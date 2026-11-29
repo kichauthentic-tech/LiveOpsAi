@@ -79,6 +79,17 @@ export function readAdsDays(columns: DataRawColumn[], rows: Record<string, unkno
 export function parseAdsCampaignOverview(rows: unknown[][]): ParsedDataRawImport {
   const headerIdx = rows.findIndex((r) => Array.isArray(r) && r.some((c) => COL.cost.test(String(c ?? "").trim())) && GRANULARITY_HEAD.test(String(r[0] ?? "").trim()));
   if (headerIdx === -1) {
+    // "Live campaign data" / "Product campaign data": mỗi chiến dịch một dòng, gộp cả kỳ — không có số từng ngày.
+    // Bản có cột "Theo ngày" thứ hai thì mỗi dòng = một chiến dịch × một ngày — vẫn chưa phải file tổng toàn cửa hàng.
+    const campaignHead = rows.slice(0, 5).find((r) => Array.isArray(r) && /^(campaign id|id chiến dịch)$/i.test(String(r[0] ?? "").trim().normalize("NFC")));
+    if (campaignHead) {
+      const perDay = campaignHead.some((c) => COL.date.test(String(c ?? "").trim().normalize("NFC")));
+      throw new Error(
+        perDay
+          ? 'Đây là 1 trong 2 file theo chiến dịch từng ngày ("Live campaign data" / "Product campaign data"). Thả CẢ 2 file cùng lúc — app cộng LIVE + Product theo ngày. Hoặc dùng 1 file "Campaign overview data" xem Theo ngày.'
+          : 'Đây là file theo CHIẾN DỊCH gộp cả kỳ ("Live campaign data" / "Product campaign data") — không có số từng ngày. Tải lại 2 file này ở chế độ xem Theo ngày (có cột "Theo ngày") rồi thả cả 2 file cùng lúc, hoặc dùng 1 file "Campaign overview data" xem Theo ngày.'
+      );
+    }
     throw new Error('Không thấy dòng tiêu đề ("By Day / Cost" hoặc "Theo ngày / Chi phí") — file có đúng là "Campaign overview data" tải từ TikTok Ads (GMV Max) không?');
   }
   const header = rows[headerIdx];
@@ -143,6 +154,112 @@ export function parseAdsCampaignOverview(rows: unknown[][]): ParsedDataRawImport
     summary: totals ? { totals } : undefined,
     rows: dataRows
   };
+}
+
+// ---------- 2 file theo chiến dịch × ngày → cùng khuôn "Campaign overview data" (2026-11-29) ----------
+// "Live campaign data" + "Product campaign data" tải ở chế độ có cột "Theo ngày": mỗi dòng = một chiến dịch trong một ngày
+// (VERA T11: LIVE 18.357 dòng / 633 chiến dịch, phần lớn toàn 0; Product 261 dòng / 9 chiến dịch). Cộng cả 2 file theo
+// ngày = Ads toàn cửa hàng (LIVE GMV Max + Product GMV Max), đúng thứ Report đọc (readAdsDays: ngày, chi phí, đơn, doanh
+// thu). Chỉ lưu 1 dòng / ngày (đỡ tải dữ liệu về); thêm 6 cột tách LIVE/Product — tên cột cố ý KHÔNG bắt đầu bằng "Chi
+// phí"/"Số lượng đơn hàng SKU"/"Doanh thu gộp" để readAdsDays không đọc nhầm.
+
+export type TikTokCampaignDayKind = "live" | "product";
+
+const CAMPAIGN_ID = /^(campaign id|id chiến dịch)$/i;
+const norm = (v: unknown) => String(v ?? "").trim().normalize("NFC");
+
+/** File theo chiến dịch có cột ngày → "live" | "product"; khác → null. LIVE có cột lượt xem phiên LIVE, Product thì không. */
+export function detectTikTokCampaignDayFile(rows: unknown[][], fileName = ""): TikTokCampaignDayKind | null {
+  const head = rows.slice(0, 5).find((r) => Array.isArray(r) && CAMPAIGN_ID.test(norm(r[0])));
+  if (!head) return null;
+  const h = head.map(norm);
+  if (!h.some((c) => COL.date.test(c))) return null;
+  if (h.some((c) => /\bLIVE\b/.test(c))) return "live";
+  if (/^live/i.test(fileName.trim())) return "live";
+  return "product";
+}
+
+const SPLIT_COLS = {
+  live: { cost: "LIVE GMV Max · chi phí", orders: "LIVE GMV Max · đơn SKU", revenue: "LIVE GMV Max · doanh thu gộp" },
+  product: { cost: "Product GMV Max · chi phí", orders: "Product GMV Max · đơn SKU", revenue: "Product GMV Max · doanh thu gộp" }
+} as const;
+const KIND_LABEL: Record<TikTokCampaignDayKind, string> = { live: '"Live campaign data"', product: '"Product campaign data"' };
+
+/** Cộng 2 file (LIVE + Product) theo ngày → bảng cùng khuôn file "Campaign overview data" bản tiếng Việt. */
+export function mergeTikTokCampaignDayFiles(files: { kind: TikTokCampaignDayKind; rows: unknown[][] }[]): ParsedDataRawImport {
+  for (const kind of ["live", "product"] as const) {
+    const n = files.filter((f) => f.kind === kind).length;
+    if (n === 0) throw new Error(`Còn thiếu file ${KIND_LABEL[kind]} (theo ngày). Thả CẢ 2 file Live + Product cùng lúc — thiếu một file thì chi phí và ROI tháng sẽ sai.`);
+    if (n > 1) throw new Error(`Có ${n} file ${KIND_LABEL[kind]} — mỗi loại chỉ một file.`);
+  }
+  type Acc = { cost: number; orders: number; revenue: number; live: [number, number, number]; product: [number, number, number] };
+  const byDate = new Map<string, Acc>();
+  const currencies = new Set<string>();
+  for (const f of files) {
+    const headIdx = f.rows.findIndex((r) => Array.isArray(r) && CAMPAIGN_ID.test(norm(r[0])));
+    const h = f.rows[headIdx].map(norm);
+    const idx = (p: RegExp) => h.findIndex((c) => p.test(c));
+    const [di, ci, oi, ri, cur] = [idx(COL.date), idx(COL.cost), idx(COL.orders), idx(COL.revenue), idx(COL.currency)];
+    if (ci < 0 || oi < 0 || ri < 0) throw new Error(`File ${KIND_LABEL[f.kind]} thiếu cột Chi phí / Số lượng đơn hàng SKU / Doanh thu gộp — tải lại bản đủ cột.`);
+    const seen = new Set<string>();
+    for (const r of f.rows.slice(headIdx + 1)) {
+      if (!Array.isArray(r) || r.every(blank)) continue;
+      if (norm(r[0]) === "-" || norm(r[0]) === "") continue; // dòng tổng (nếu có)
+      const date = adsDate(r[di]);
+      if (!date) throw new Error(`File ${KIND_LABEL[f.kind]} có dòng không đọc được ngày ("${norm(r[di])}") — file có bị sửa tay không?`);
+      const key = `${norm(r[0])}|${date}`;
+      if (seen.has(key)) throw new Error(`File ${KIND_LABEL[f.kind]} có chiến dịch ${norm(r[0])} lặp ngày ${date} — tải lại từ TikTok Ads.`);
+      seen.add(key);
+      if (cur >= 0 && norm(r[cur])) currencies.add(norm(r[cur]));
+      const [c, o, v] = [adsNum(r[ci]), adsNum(r[oi]), adsNum(r[ri])];
+      const a = byDate.get(date) ?? { cost: 0, orders: 0, revenue: 0, live: [0, 0, 0], product: [0, 0, 0] };
+      a.cost += c;
+      a.orders += o;
+      a.revenue += v;
+      a[f.kind][0] += c;
+      a[f.kind][1] += o;
+      a[f.kind][2] += v;
+      byDate.set(date, a);
+    }
+  }
+  if ([...currencies].some((c) => !VIET_DONG.test(c))) throw new Error(`File tính bằng ${[...currencies].join(", ")} — app chỉ nhận tiền Việt (đồng).`);
+  const dates = [...byDate.keys()].sort();
+  if (dates.length === 0) throw new Error("2 file không có ngày nào.");
+  const months = new Set(dates.map((d) => d.slice(0, 7)));
+  if (months.size > 1) throw new Error(`2 file trải ${months.size} tháng (${[...months].sort().join(", ")}). Mỗi lần một tháng — chọn lại khoảng ngày trong TikTok Ads rồi tải lại.`);
+
+  // Không lưu cột tiền tệ: đã kiểm ở trên là tiền Việt, report không đọc cột đó.
+  const D = "Theo ngày", C = "Chi phí", O = "Số lượng đơn hàng SKU (Cửa hàng hiện tại)", R = "Doanh thu gộp (Cửa hàng hiện tại)";
+  const labels = [D, C, O, R, ...Object.values(SPLIT_COLS.live), ...Object.values(SPLIT_COLS.product)];
+  const columns: DataRawColumn[] = labels.map((l) => ({ key: l, label: l }));
+  // Làm tròn từng ngày: doanh thu trong file có số lẻ (TikTok) — giữ số nguyên như file tổng.
+  const round = (n: number) => Math.round(n);
+  const rows = dates.map((date) => {
+    const a = byDate.get(date)!;
+    return {
+      [D]: date, [C]: round(a.cost), [O]: round(a.orders), [R]: round(a.revenue),
+      [SPLIT_COLS.live.cost]: round(a.live[0]), [SPLIT_COLS.live.orders]: round(a.live[1]), [SPLIT_COLS.live.revenue]: round(a.live[2]),
+      [SPLIT_COLS.product.cost]: round(a.product[0]), [SPLIT_COLS.product.orders]: round(a.product[1]), [SPLIT_COLS.product.revenue]: round(a.product[2])
+    } as Record<string, unknown>;
+  });
+  const sumOf = (k: string) => rows.reduce((s, r) => s + (r[k] as number), 0);
+  const totals: Record<string, unknown> = Object.fromEntries(labels.filter((l) => l !== D).map((l) => [l, sumOf(l)]));
+  return {
+    periodLabel: `${dates[0]} ~ ${dates[dates.length - 1]}`,
+    periodStart: dates[0],
+    periodEnd: dates[dates.length - 1],
+    columns,
+    summary: { totals: { [D]: "-", ...totals }, source: "live_product_campaign_day_files" },
+    rows
+  };
+}
+
+/** Tách LIVE / Product từ bảng đã gộp (chỉ có khi tải bằng 2 file theo chiến dịch); file tổng → null. */
+export function adsSplitTotals(rows: Record<string, unknown>[]): Record<TikTokCampaignDayKind, { cost: number; orders: number; revenue: number }> | null {
+  if (!rows.length || !(SPLIT_COLS.live.cost in rows[0])) return null;
+  const sum = (k: string) => rows.reduce((s, r) => s + adsNum(r[k]), 0);
+  const of = (kind: TikTokCampaignDayKind) => ({ cost: sum(SPLIT_COLS[kind].cost), orders: sum(SPLIT_COLS[kind].orders), revenue: sum(SPLIT_COLS[kind].revenue) });
+  return { live: of("live"), product: of("product") };
 }
 
 // ---------- số của một tháng ----------

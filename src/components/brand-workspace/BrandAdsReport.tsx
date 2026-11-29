@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { defaultReportMonth } from "../../lib/defaultMonth";
 import { LiveSession, UserRole, BrandMonthlyReport as BrandMonthlyReportType, BrandDataRawImport, DataRawReportType } from "../../types";
 import { AlertTriangle, FileSpreadsheet, Loader2, Lock, Megaphone, Target, Trash2, Upload } from "lucide-react";
-import { parseDataRawExcel, preloadSpreadsheetReader, type ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
-import { adsMonthStats, adsPrevSameCut, readAdsDays } from "../../lib/dataraw/adsCampaignOverview";
+import { parseTikTokAdsFiles, preloadSpreadsheetReader, type ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
+import { adsMonthStats, adsPrevSameCut, adsSplitTotals, readAdsDays } from "../../lib/dataraw/adsCampaignOverview";
 import { fetchAdsMonthSlice, type AdsMonthSlice } from "../../lib/dataraw/monthlyProductSlice";
 import { createOrReplaceDataRawImport, dataRawImportsRead, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
 import { useConfirm } from "../../hooks/useConfirm";
@@ -144,12 +144,16 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
   );
   const previewStats = useMemo(() => (adsPreview ? adsMonthStats(readAdsDays(adsPreview.parsed.columns, adsPreview.parsed.rows)) : null), [adsPreview]);
 
-  const handleAdsFile = async (file: File) => {
+  const previewSplit = useMemo(() => (adsPreview ? adsSplitTotals(adsPreview.parsed.rows) : null), [adsPreview]);
+
+  // 1 file "Campaign overview data", hoặc 2 file Live + Product campaign data (theo ngày) chọn / thả cùng lúc.
+  const handleAdsFiles = async (files: File[]) => {
     setAdsError(null);
     setAdsPreview(null);
+    if (!files.length) return;
     try {
-      const parsed = await parseDataRawExcel(file, ADS_TYPE);
-      setAdsPreview({ parsed, fileName: file.name, replace: findExistingImportForMonth(adsImports, parsed.periodStart) });
+      const { parsed, fileName } = await parseTikTokAdsFiles(files);
+      setAdsPreview({ parsed, fileName, replace: findExistingImportForMonth(adsImports, parsed.periodStart) });
     } catch (e) {
       setAdsError(errorMessage(e, "Không đọc được file."));
     }
@@ -192,7 +196,7 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
             <Target className="w-4 h-4 text-[var(--accent-text)]" /> Ads toàn cửa hàng · tháng {fmtMonth(month)}
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1">
-            Nguồn: file &quot;Campaign overview data&quot; của TikTok Ads (gồm LIVE GMV Max và Product GMV Max), xem theo ngày. ROI = doanh thu
+            Nguồn: file Ads TikTok theo ngày, gồm LIVE GMV Max và Product GMV Max. ROI = doanh thu
             gộp ÷ chi phí, cùng cách TikTok tính. So với tháng {fmtMonth(prevMonthStr(month))}
             {adsStats?.lastDate && adsStats.lastDate < end ? ` cắt cùng số ngày (1–${Number(adsStats.lastDate.slice(8))})` : ""}.
           </p>
@@ -207,19 +211,30 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
       {adsError && <div className="p-3 bg-red-950/80 border border-red-800/50 rounded-xl text-red-300 text-xs font-semibold">{adsError}</div>}
 
       {canManage && !adsPreview && (
-        <label className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--surface-hover)]">
-          <Upload className="w-4 h-4 text-[var(--text-muted)]" />
-          <span className="font-bold text-[var(--text)] text-xs">
-            {adsImportOfMonth ? "Tải file mới để thay file tháng này" : "Chọn file Ads (.xlsx) tải từ TikTok Ads"}
+        <label
+          className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-[var(--surface-hover)]"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            handleAdsFiles(Array.from(e.dataTransfer.files));
+          }}
+        >
+          <span className="flex items-center gap-2">
+            <Upload className="w-4 h-4 text-[var(--text-muted)]" />
+            <span className="font-bold text-[var(--text)] text-xs">
+              {adsImportOfMonth ? "Tải file mới để thay file tháng này" : "Chọn hoặc thả file Ads (.xlsx) tải từ TikTok Ads"}
+            </span>
           </span>
+          <span className="text-2xs text-[var(--text-faint)]">1 file Campaign overview data, hoặc cả 2 file Live + Product campaign data</span>
           <input
             type="file"
             accept=".xlsx,.xls"
+            multiple
             className="hidden"
             onChange={(e) => {
-              const f = e.target.files?.[0];
+              const files = Array.from(e.target.files ?? []);
               e.target.value = "";
-              if (f) handleAdsFile(f);
+              handleAdsFiles(files);
             }}
           />
         </label>
@@ -236,6 +251,14 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
             <b className="text-[var(--text)]">{fmtVndFull(previewStats.cost)}</b> · {fmtVndFull(previewStats.orders)} đơn SKU · doanh thu gộp{" "}
             <b className="text-[var(--text)]">{fmtVndFull(previewStats.revenue)}</b> · ROI {previewStats.roi != null ? `${fmtFixed(previewStats.roi, 1)}x` : "—"}
           </p>
+          {previewSplit && (
+            <p className="text-2xs text-[var(--text-muted)]">
+              {(["live", "product"] as const).map((k) => {
+                const v = previewSplit[k];
+                return `${k === "live" ? "LIVE GMV Max" : "Product GMV Max"}: chi phí ${fmtVndFull(v.cost)} · ${fmtVndFull(v.orders)} đơn · doanh thu gộp ${fmtVndFull(v.revenue)} · ROI ${v.cost > 0 ? `${fmtFixed(v.revenue / v.cost, 1)}x` : "—"}`;
+              }).join("  |  ")}
+            </p>
+          )}
           <p className="text-2xs text-amber-300">
             File không ghi tên shop — kiểm lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.
           </p>
@@ -343,7 +366,7 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
 }
 
 const ADS_INTRO: Record<ReportPlatform, string> = {
-  TikTok: 'Tải file "Campaign overview data" (xem theo ngày) từ TikTok Ads, mỗi tháng một file.',
+  TikTok: 'Tải file "Campaign overview data" (xem theo ngày) từ TikTok Ads, hoặc cả 2 file "Live campaign data" + "Product campaign data" bản theo ngày — mỗi tháng một lần.',
   Shopee: 'Tải file Ads từ Quảng cáo Shopee, mỗi loại Ads một file cho cả tháng.',
 };
 // Khung nhập file Ads của từng sàn — thêm sàn mà quên khung là lỗi compile.

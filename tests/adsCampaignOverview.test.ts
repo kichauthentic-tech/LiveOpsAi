@@ -103,3 +103,14 @@ describe("đọc ô", () => {
     expect(adsPrevSameCut([{ ...cur[0], date: "2026-10-31" }], prev, "2026-10-31")).toHaveLength(4);
   });
 });
+
+describe("file theo chiến dịch (không phải Campaign overview data)", () => {
+  // Tiêu đề thật của "Live campaign data" / "Product campaign data" (VERA T11, TikTok tiếng Việt): mỗi chiến dịch một dòng.
+  const LIVE = ["ID chiến dịch", "Tên chiến dịch", "Ngân sách hiện tại", "Chi phí", "Doanh thu gộp", "ROI", "Số lượng đơn hàng SKU", "Đơn vị tiền tệ"];
+  const PRODUCT = ["Campaign ID", "Campaign name", "Cost", "SKU orders", "Gross revenue", "ROI", "Currency"];
+  test("báo rõ là file theo chiến dịch, chỉ đúng file cần tải", () => {
+    for (const h of [LIVE, PRODUCT]) {
+      expect(() => parseAdsCampaignOverview([h, ["1880653385726097", "26'NOV-ROI 3", "1344578", "22720251", "226443458", "9.97", "1220", "VND"]])).toThrow(/theo CHIẾN DỊCH.*Campaign overview data/);
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { DataRawColumn, DataRawReportType } from "../../types";
 import { buildProductListAgg } from "./productListAgg";
-import { parseAdsCampaignOverview } from "./adsCampaignOverview";
+import { detectTikTokCampaignDayFile, mergeTikTokCampaignDayFiles, parseAdsCampaignOverview } from "./adsCampaignOverview";
 import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFiles";
 import { detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
 import { translateShopeeSheets } from "./shopeeEnglish";
@@ -295,6 +295,23 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "creator_live_performance": return parseCreatorLivePerformance(rows);
     case "ads_campaign_overview": return parseAdsCampaignOverview(rows);
   }
+}
+
+/**
+ * File Ads TikTok: 1 file "Campaign overview data" (theo ngày), HOẶC 2 file "Live campaign data" + "Product campaign data"
+ * bản theo ngày — app cộng 2 file theo ngày thành cùng khuôn file tổng (adsCampaignOverview.ts).
+ */
+export async function parseTikTokAdsFiles(files: File[]): Promise<{ parsed: ParsedDataRawImport; fileName: string }> {
+  const read = await Promise.all(files.map(async (f) => ({ file: f, rows: await readSheetRows(await f.arrayBuffer()) })));
+  const kinds = read.map((r) => detectTikTokCampaignDayFile(r.rows, r.file.name));
+  if (read.length === 1 && !kinds[0]) return { parsed: parseAdsCampaignOverview(read[0].rows), fileName: read[0].file.name };
+  const odd = read.filter((_, i) => !kinds[i]).map((r) => `"${r.file.name}"`);
+  if (odd.length) {
+    throw new Error(`${odd.join(", ")} không phải file "Live campaign data" / "Product campaign data" theo ngày. Thả 1 file "Campaign overview data", HOẶC cả 2 file Live + Product (bản có cột "Theo ngày") cùng lúc.`);
+  }
+  const parsed = mergeTikTokCampaignDayFiles(read.map((r, i) => ({ kind: kinds[i]!, rows: r.rows })));
+  const ordered = [...read].sort((a, b) => (kinds[read.indexOf(a)] === "live" ? -1 : 1) - (kinds[read.indexOf(b)] === "live" ? -1 : 1));
+  return { parsed, fileName: ordered.map((r) => r.file.name).join(" + ") };
 }
 
 /** File Ads Shopee: tự nhận 1 trong 3 loại theo tên cột rồi đọc — để thả cả 3 file vào một ô (Franklin có đủ 3 loại Ads). */
