@@ -347,7 +347,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
         {d.spread && (
           <div className="pn">
             <div className="pnh">{tr(`Phân bố ${METRIC.gmvPerHour} của ${d.spread.count} phiên`, `${METRIC.gmvPerHour} distribution across ${d.spread.count} sessions`)}</div>
-            <div className="pns">{tr("Bỏ phiên dưới 6 phút. Vạch trắng = trung vị.", "Sessions under 6 minutes excluded. White mark = median.")}</div>
+            <div className="pns">{tr("Bỏ phiên dưới 6 phút. Vạch dọc = trung vị.", "Sessions under 6 minutes excluded. Vertical line = median.")}</div>
             <div className="bx" dangerouslySetInnerHTML={{ __html: spreadHtml(d.spread) }} />
           </div>
         )}

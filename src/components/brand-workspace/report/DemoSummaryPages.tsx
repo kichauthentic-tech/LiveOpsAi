@@ -226,7 +226,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         (r.prev != null && r.prev > 0 ? ` · ${p.prevMonthShort} ${amt(r.prev)} (${fmtP((r.act / r.prev - 1) * 100, 0)})` : ""),
       value: r.act / 1e6,
       mark: r.plan / 1e6,
-      text: `${amt(r.act)} / ${amt(r.plan)} · ${fmtP((r.act / r.plan) * 100, 0, false)}`,
+      text: `${fmtP((r.act / r.plan) * 100, 0, false)}<small>${amt(r.act)} / ${amt(r.plan)}</small>`,
       cls: r.act / r.plan < PLAN_OK ? "red" : ""
     })),
     hbMax / 1e6
@@ -329,7 +329,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     const dayBars = dayRows
       .map((r) => {
         const t = r.targetToDate ?? r.target;
-        return t != null ? { name: DAY_TYPE_SHORT[r.key as CampDayBucket], sub: p.spans[r.key as CampDayBucket] ?? "", value: r.actual / 1e6, mark: t / 1e6, text: `${amt(r.actual)} / ${amt(t)} · ${fmtP((r.actual / t) * 100, 0, false)}`, cls: r.actual / t < 0.9 ? "red" : "" } : null;
+        return t != null ? { name: DAY_TYPE_SHORT[r.key as CampDayBucket], sub: p.spans[r.key as CampDayBucket] ?? "", value: r.actual / 1e6, mark: t / 1e6, text: `${fmtP((r.actual / t) * 100, 0, false)}<small>${amt(r.actual)} / ${amt(t)}</small>`, cls: r.actual / t < 0.9 ? "red" : "" } : null;
       })
       .filter((r): r is NonNullable<typeof r> => r != null);
     const dayMax = Math.ceil((Math.max(...dayBars.map((r) => Math.max(r.value, r.mark)), 0) * 1.1) / 100) * 100;
@@ -386,7 +386,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
           </div>
         </DemoPanel>
         {dayBars.length > 0 && (
-          <DemoPanel title={t(`${gl} so với target theo loại ngày`, `${gl} vs target by day type`)} sub={t(`Vạch trắng là ${liveTarget.toLowerCase()} của từng loại ngày.`, `The white mark is the ${liveTarget.toLowerCase()} for each day type.`)}>
+          <DemoPanel title={t(`${gl} so với target theo loại ngày`, `${gl} vs target by day type`)} sub={t(`Vạch dọc là ${liveTarget.toLowerCase()} của từng loại ngày.`, `The vertical line is the ${liveTarget.toLowerCase()} for each day type.`)}>
             <Html className="hb" html={hbars(dayBars, dayMax)} />
           </DemoPanel>
         )}
@@ -419,8 +419,8 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
           <DemoPanel
             title={t(`${METRIC.gmvPerHour} so với kế hoạch tháng ${Number(mm)}, theo loại ngày`, `${METRIC.gmvPerHour} vs the ${monthLong(Number(mm))} plan, by day type`)}
             sub={t(
-              `Thanh = thực tế ${end} · vạch trắng = kế hoạch.${below === ph.length ? ` Cả ${ph.length === 4 ? "bốn" : ph.length} loại ngày đều dưới 95% ${METRIC.gmvPerHour} kế hoạch.` : below > 0 ? ` ${below}/${ph.length} loại ngày dưới 95% ${METRIC.gmvPerHour} kế hoạch.` : ` Cả ${ph.length} loại ngày đạt từ 95% ${METRIC.gmvPerHour} kế hoạch.`}`,
-              `Bar = actual ${end} · white mark = plan.${below === ph.length ? ` All ${ph.length} day types are below 95% of planned ${METRIC.gmvPerHour}.` : below > 0 ? ` ${below}/${ph.length} day types are below 95% of planned ${METRIC.gmvPerHour}.` : ` All ${ph.length} day types reached at least 95% of planned ${METRIC.gmvPerHour}.`}`
+              `Thanh = thực tế ${end} · vạch dọc = kế hoạch.${below === ph.length ? ` Cả ${ph.length === 4 ? "bốn" : ph.length} loại ngày đều dưới 95% ${METRIC.gmvPerHour} kế hoạch.` : below > 0 ? ` ${below}/${ph.length} loại ngày dưới 95% ${METRIC.gmvPerHour} kế hoạch.` : ` Cả ${ph.length} loại ngày đạt từ 95% ${METRIC.gmvPerHour} kế hoạch.`}`,
+              `Bar = actual ${end} · vertical line = plan.${below === ph.length ? ` All ${ph.length} day types are below 95% of planned ${METRIC.gmvPerHour}.` : below > 0 ? ` ${below}/${ph.length} day types are below 95% of planned ${METRIC.gmvPerHour}.` : ` All ${ph.length} day types reached at least 95% of planned ${METRIC.gmvPerHour}.`}`
             )}
           >
             <Html className="hb" html={planBars} />

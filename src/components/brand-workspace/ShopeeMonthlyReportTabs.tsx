@@ -911,8 +911,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
                   <DemoPanel
                     title={tr(`${SM.gmv} tách thành ${METRIC.salesConfirmed} và phần đơn huỷ`, `${SM.gmv} split into ${METRIC.salesConfirmed} and cancellations`)}
                     sub={tr(
-                      `${winNote ? `Cùng kỳ ${winNote} mỗi tháng` : "Cả tháng"} · thanh = ${METRIC.salesConfirmed}, vạch trắng = ${SM.gmv} (Sales(Placed Order)) · số xác nhận tính tới lúc tải Live List.`,
-                      `${winNote ? `Same period ${winNote} each month` : "Full month"} · bar = ${METRIC.salesConfirmed}, white mark = ${SM.gmv} (Sales(Placed Order)) · confirmed figures as of the Live List download.`
+                      `${winNote ? `Cùng kỳ ${winNote} mỗi tháng` : "Cả tháng"} · thanh = ${METRIC.salesConfirmed}, vạch dọc = ${SM.gmv} (Sales(Placed Order)) · số xác nhận tính tới lúc tải Live List.`,
+                      `${winNote ? `Same period ${winNote} each month` : "Full month"} · bar = ${METRIC.salesConfirmed}, vertical line = ${SM.gmv} (Sales(Placed Order)) · confirmed figures as of the Live List download.`
                     )}
                   >
                     <Html className="hb" html={cancelBars} />

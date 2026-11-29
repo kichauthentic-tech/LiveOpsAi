@@ -71,7 +71,7 @@ export const AffiliateTrackPanel: React.FC<{
       {bars.length > 0 && (
         <div className="pn">
           <div className="pnh">{t("GMV phiên so với Target từng phiên creator", "Session GMV vs Target for each creator session")}</div>
-          <div className="pns">{t("Thanh = GMV phiên creator · vạch trắng = Target của phiên.", "Bar = creator session GMV · white mark = session Target.")}</div>
+          <div className="pns">{t("Thanh = GMV phiên creator · vạch dọc = Target của phiên.", "Bar = creator session GMV · vertical line = session Target.")}</div>
           <div className="hb" id="c_aff" dangerouslySetInnerHTML={{ __html: hbars(bars) }} />
         </div>
       )}

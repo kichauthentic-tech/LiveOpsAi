@@ -158,7 +158,7 @@
 .rt .pill.r{color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); border-color: color-mix(in srgb, var(--red) 30%, transparent);}
 .rt .pill.y{color: var(--gold); background: color-mix(in srgb, var(--gold) 15%, transparent); border-color: color-mix(in srgb, var(--gold) 30%, transparent);}
 .rt .pill.m{color: var(--muted); background: color-mix(in srgb, var(--muted) 15%, transparent); border-color: color-mix(in srgb, var(--muted) 30%, transparent);}
-.rt .hb{display: grid; grid-template-columns: minmax(96px, 170px) 1fr 108px; gap: 8px 10px; align-items: center; font-size: 13px;}
+.rt .hb{display: grid; grid-template-columns: minmax(96px, 170px) 1fr minmax(108px, max-content); gap: 8px 10px; align-items: center; font-size: 13px;}
 .rt .hb .nm{min-width: 0; overflow-wrap: anywhere;}
 .rt .nm small{display: block; color: var(--muted); font-size: 11px;}
 .rt .hb .trk{position: relative; height: 18px; background: color-mix(in srgb, var(--line) 55%, transparent); border-radius: 5px;}
@@ -168,7 +168,8 @@
 .rt .hb .fill.red{background: var(--red);}
 .rt .hb .fill.stk{top: 2px; bottom: 2px; border-radius: 0;}
 .rt .hb .mk{position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--cream);}
-.rt .hb .v{text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 12px;}
+.rt .hb .v{text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap;}
+.rt .hb .v small{display: block; color: var(--muted); font-size: 11px; font-weight: 500;}
 .rt details{margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px;}
 .rt details summary{cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted);}
 .rt details p, .rt details li{font-size: 12px; color: var(--muted); margin: 6px 0 0; max-width: 84ch;}
