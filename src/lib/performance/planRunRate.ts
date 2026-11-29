@@ -236,6 +236,44 @@ export function runRateLive(rr: PlanRunRate, completeThrough: string | null): Li
 }
 
 /**
+ * Target + giờ kế hoạch "tới nay" theo đúng luật của runRateLive (audit Report 29/11): ngày ≤ ngày đủ số tính mọi ca (target
+ * cả ngày, như `targetToDate`); ngày sau mốc tới ngày cuối có số chỉ tính ca ĐÃ có số. Trước đây Report chia cho `targetToDate`
+ * (mọi ca tới ngày cuối có số) ⇒ CROCS T11 cộng target 182M của 2 ca 26/11 chưa nhập số, % target tụt 92,7% → 89,8%.
+ * Giờ kế hoạch không tính ca đã huỷ (ca huỷ không có giờ, cùng luật planHourRows); target giữ ca huỷ như targetToDate.
+ */
+export function planToDateLive(
+  rr: Pick<PlanRunRate, "slots" | "through">,
+  completeThrough: string | null
+): { target: number; hours: number; byBucket: Partial<Record<CampDayBucket, { target: number; hours: number }>> } {
+  const byBucket: Partial<Record<CampDayBucket, { target: number; hours: number }>> = {};
+  let target = 0, hours = 0;
+  if (!rr.through) return { target, hours, byBucket };
+  for (const t of rr.slots) {
+    const d = t.planSlot.date;
+    if (d > rr.through) continue;
+    const settled = completeThrough != null && d <= completeThrough;
+    if (!settled && t.state !== "done") continue;
+    const h = t.state === "cancelled" ? 0 : Math.max(0, slotHoursOf(t.planSlot.startTime, t.planSlot.endTime));
+    const b = (byBucket[t.bucket] ??= { target: 0, hours: 0 });
+    b.target += t.target;
+    b.hours += h;
+    target += t.target;
+    hours += h;
+  }
+  return { target, hours, byBucket };
+}
+
+const slotHoursOf = (start: string, end: string): number => {
+  const m = (x: string) => {
+    const [h, mi] = (x || "0:0").split(":").map(Number);
+    return (h || 0) * 60 + (mi || 0);
+  };
+  let d = m(end) - m(start);
+  if (d <= 0) d += 24 * 60;
+  return d / 60;
+};
+
+/**
  * Ca kế hoạch đã qua mà chưa có số, tách theo mốc ngày đủ số: ngày ≤ mốc = VẪN trong mẫu số (target cả ngày) nên kéo run-rate
  * xuống; ngày sau mốc = đang chờ số, CHƯA vào mẫu số (runRateLive). `completeThrough` undefined = luật cũ (mọi ca đều trong mẫu số).
  */

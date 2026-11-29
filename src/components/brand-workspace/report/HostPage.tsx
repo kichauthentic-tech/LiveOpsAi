@@ -22,7 +22,7 @@ const M1 = (v: number) => dec(v / 1e6, 1) + "M";
 const pctSigned = (v: number, d = 0) => `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}%`;
 const GREY = "#8a8a94";
 const pctOfChange = (prev: number | null | undefined, cur: number | null | undefined) => (prev != null && cur != null && prev > 0 ? (cur / prev - 1) * 100 : null);
-const MIN_RANK_SESSIONS = 5; // demo: "Chưa xếp hạng host dưới 5 phiên"
+export const MIN_RANK_SESSIONS = 5; // demo: "Chưa xếp hạng host dưới 5 phiên"
 
 export interface HostSlotRow {
   label: string;
@@ -86,13 +86,20 @@ export function hostKpis(d: HostPageData): PageMetric[] {
   const out: PageMetric[] = [];
   const hs = hostsAll(d.rows).filter((h) => h.m.gmvPerHour != null);
   const ranked = hs.filter((h) => h.m.sessions >= MIN_RANK_SESSIONS);
-  const best = [...(ranked.length ? ranked : hs)].sort((a, b) => b.m.gmvPerHour! - a.m.gmvPerHour!)[0];
+  // Ô "Top host" = đúng host mà tiêu đề/Insight nêu: host cao hơn trung bình có ý nghĩa thống kê (tỷ lệ cao nhất); không có thì
+  // host tỷ lệ so trung bình nhiều tháng cao nhất; chưa có số tin cậy mới lấy GMV/giờ thô (audit 29/11: ô chọn Thiện 6 phiên
+  // +121% trong khi tiêu đề khen Hùng +17% có ý nghĩa).
+  const rel = (h: HostAll) => d.reliability.get(h.key);
+  const pool = ranked.length ? ranked : hs;
+  const above = pool.filter((h) => rel(h)?.verdict === "above").sort((a, b) => rel(b)!.ratio - rel(a)!.ratio);
+  const withRel = pool.filter((h) => rel(h) != null).sort((a, b) => rel(b)!.ratio - rel(a)!.ratio);
+  const best = above[0] ?? withRel[0] ?? [...pool].sort((a, b) => b.m.gmvPerHour! - a.m.gmvPerHour!)[0];
   if (best) {
     const r = d.reliability.get(best.key);
     out.push({
       label: `${d.shortName(best.name)} · ${METRIC.gmvPerHour}`,
       value: fmtVndShort(best.m.gmvPerHour),
-      change: pctOfChange(d.prev?.gphByHost.get(best.key), best.m.gmvPerHour),
+      change: best.m.sessions >= MIN_RANK_SESSIONS ? pctOfChange(d.prev?.gphByHost.get(best.key), best.m.gmvPerHour) : null,
       note: `${r ? `${reliabilityText({ ratio: r.ratio, lo: null, hi: null })} ${tr(`so với trung bình ${d.relMonths} tháng`, `vs the ${d.relMonths}-month average`)} · ` : ""}${best.m.sessions} ${tr("phiên", "sessions")}`
     });
   }
@@ -126,7 +133,9 @@ function pairHtml(k: PairKey, hs: HostAll[], t: DayTypeMetrics, shortName: (n: s
     const lo = Math.min(...all);
     const hi = Math.max(...all);
     const g = Math.max((hi - lo) * 0.12, step / 2);
-    return [forceZero ? 0 : Math.floor((lo - g) / step) * step, Math.ceil((hi + g) / step) * step] as const;
+    // Mọi giá trị ≥ 0 (doanh số/giờ, lượt xem, tỷ lệ) thì đáy trục không xuống dưới 0 — audit 29/11: Shopee "Sales/giờ −2M".
+    const floor = Math.floor((lo - g) / step) * step;
+    return [forceZero || (lo >= 0 && floor < 0) ? 0 : floor, Math.ceil((hi + g) / step) * step] as const;
   };
   const stepX = k === "d" ? 10 : k === "c" ? 1 : k === "a" || k === "b" ? 200 : 1;
   const stepY = k === "b" || k === "d" ? 2 : 0.04;
@@ -208,7 +217,7 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
       row(METRIC.gmvPerHour, M1(team.gmvPerHour ?? 0), (h) => M1(h.m.gmvPerHour ?? 0)),
       ...(d.prev
         ? [
-            row(`${METRIC.gmvPerHour} ${tr("so với", "vs")} ${d.prevMonthLabel}`, vsPrev(d.prev.teamGph, team.gmvPerHour), (h) => vsPrev(d.prev!.gphByHost.get(h.key), h.m.gmvPerHour))
+            row(`${METRIC.gmvPerHour} ${tr("so với", "vs")} ${d.prevMonthLabel}`, vsPrev(d.prev.teamGph, team.gmvPerHour), (h) => (h.m.sessions >= MIN_RANK_SESSIONS ? vsPrev(d.prev!.gphByHost.get(h.key), h.m.gmvPerHour) : "—"))
           ]
         : []),
       row(shopee ? METRIC.viewersPerHour : METRIC.viewsPerHour, fmtInt(team.viewsPerHour ?? 0), (h) => fmtInt(h.m.viewsPerHour ?? 0)),

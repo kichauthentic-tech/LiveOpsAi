@@ -312,7 +312,7 @@ export function controlLabel(key: ControlRow["key"]): string {
 }
 
 export const VERDICT_TEXT: Record<ControlVerdict, string> = byLang(() => ({
-  ops: t("livestream YFB giảm mạnh hơn các kênh còn lại, cần rà soát vận hành livestream", "YFB livestream fell more than the other channels; livestream operations need review"),
+  ops: t("livestream YFB giảm mạnh hơn các kênh còn lại, cần kiểm tra vận hành livestream", "YFB livestream fell more than the other channels; livestream operations need review"),
   agency_better: t("các kênh còn lại giảm mạnh hơn, livestream YFB giữ tốt hơn", "the other channels fell more; YFB livestream held up better"),
   market: t("livestream đi cùng các kênh còn lại", "livestream moved in line with the other channels")
 }));

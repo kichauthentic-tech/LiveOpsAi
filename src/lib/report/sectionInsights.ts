@@ -144,7 +144,7 @@ export function shopInsight(i: ShopInsightInput): SectionInsight | null {
 
   const opsRow = control.find((r) => r.key !== "all" && controlVerdict(r) === "ops");
   const action = opsRow
-    ? t(`${controlLabel(opsRow.key)} giảm mạnh hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần rà soát vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau.`, `${controlLabel(opsRow.key)} fell more than the other channels (approximate control group), so livestream operations need review — see the Root-cause page for which factor declined and adjust next month's schedule.`)
+    ? t(`${controlLabel(opsRow.key)} giảm mạnh hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần kiểm tra vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau.`, `${controlLabel(opsRow.key)} fell more than the other channels (approximate control group), so livestream operations need review — see the Root-cause page for which factor declined and adjust next month's schedule.`)
     : affiliateDelta != null && affiliateDelta <= -1
       ? t("Tỷ trọng Affiliate LIVE giảm — rà lịch creator và gói hỗ trợ affiliate cho tháng sau.", "Affiliate LIVE share fell — review the creator schedule and affiliate support package for next month.")
       : refundDelta != null && refundDelta >= 2
@@ -359,6 +359,41 @@ export const chartSkuLabel = (name: string, max = 30) => {
   return `${cut}…${code && !cut.includes(code) ? ` · ${code}` : ""}`;
 };
 
+/**
+ * Nhãn chart cho cả nhóm SKU: nhãn ngắn trùng nhau (Franklin Shopee: 3 "Áo Thể Thao Franklin Chính…", 2 "Vợt… · C45" — audit
+ * 29/11) thì mỗi nhãn = 3 từ đầu chung của nhóm + 2 từ đầu tiên chỉ tên đó có ("Áo Thể Thao · Đen/Xám", "Vợt Pickleball
+ * Franklin · Hayden Patriquin"). Nhãn không trùng giữ chartSkuLabel. Chạy lại chartSkuLabel trên kết quả giữ nguyên.
+ */
+export function distinctSkuLabels(names: string[], max = 30): string[] {
+  const base = names.map((n) => chartSkuLabel(n, max));
+  const words = (n: string) => shortSku(n).replace(/[|–—()]/g, " ").replace(/ - /g, " ").split(/\s+/).filter(Boolean);
+  const groups = new Map<string, number[]>();
+  base.forEach((b, i) => groups.set(b, [...(groups.get(b) ?? []), i]));
+  const out = [...base];
+  for (const idx of groups.values()) {
+    if (idx.length < 2) continue;
+    const ws = idx.map((i) => words(names[i]));
+    const common = new Set(ws[0].filter((w) => ws.every((x) => x.includes(w))));
+    let prefix = 0;
+    while (prefix < ws[0].length && ws.every((x) => x[prefix] === ws[0][prefix])) prefix++;
+    const headOf = (n: number) => ws[0].slice(0, Math.min(n, prefix || n)).join(" ");
+    idx.forEach((i, k) => {
+      const ownW = ws[k].filter((w) => !common.has(w));
+      if (!ownW.length) return;
+      // Giữ trong `max` ký tự để chartSkuLabel chạy lại (ProductsPage) không cắt mất phần phân biệt.
+      const tries = [[3, 2], [2, 2], [2, 1], [1, 1]].map(([h, o]) => `${headOf(h)} · ${ownW.slice(0, o).join(" ")}`);
+      out[i] = tries.find((l) => l.length <= max) ?? tries[tries.length - 1];
+    });
+  }
+  // Vẫn trùng (tên giống hệt nhau) ⇒ đánh số để mỗi điểm một nhãn.
+  const seen = new Map<string, number>();
+  return out.map((l) => {
+    const c = (seen.get(l) ?? 0) + 1;
+    seen.set(l, c);
+    return c > 1 ? `${l} (${c})` : l;
+  });
+}
+
 export function productsInsight(
   skus: SkuMoves | null,
   promo: { name: string; gmv: number; orders: number } | null,
@@ -475,7 +510,7 @@ export function contextInsight(camps: CampCompareRow[], slots: SlotInsightRow[],
     .sort((a, b) => a.h - b.h)[0];
   const action = worstCamp
     ? t(
-        `Rà soát cách vận hành ${worstCamp.r.key === "daily" ? DAY_TYPE.daily : CAMP_SHORT[worstCamp.r.key]}: GMV/giờ ${signed(worstCamp.h, 0)} so với cùng ${worstCamp.r.key === "daily" ? "kỳ" : "khung"} tháng trước.`,
+        `Kiểm tra cách vận hành ${worstCamp.r.key === "daily" ? DAY_TYPE.daily : CAMP_SHORT[worstCamp.r.key]}: GMV/giờ ${signed(worstCamp.h, 0)} so với cùng ${worstCamp.r.key === "daily" ? "kỳ" : "khung"} tháng trước.`,
         `Review how ${worstCamp.r.key === "daily" ? DAY_TYPE.daily : CAMP_SHORT[worstCamp.r.key]} is run: GMV/hour ${signed(worstCamp.h, 0)} vs the same ${worstCamp.r.key === "daily" ? "period" : "window"} last month.`
       )
     : bestSlot && worstSlot && bestSlot !== worstSlot && worstSlot.cur.gmvPerHour! <= bestSlot.cur.gmvPerHour! * 0.8
@@ -500,7 +535,7 @@ export function sectionNextSteps(
   add(ins.products?.action);
   add(ins.people?.action);
   const ctx = ins.context?.action;
-  if (!(ctx && controlOpsGroup === "daily" && (ctx.startsWith(`Rà soát cách vận hành ${DAY_TYPE.daily}:`) || ctx.startsWith(`Review how ${DAY_TYPE.daily} is run:`)))) add(ctx);
+  if (!(ctx && controlOpsGroup === "daily" && (ctx.startsWith(`Kiểm tra cách vận hành ${DAY_TYPE.daily}:`) || ctx.startsWith(`Review how ${DAY_TYPE.daily} is run:`)))) add(ctx);
   if (!controlOpsGroup) add(ins.shop?.action);
   return out;
 }

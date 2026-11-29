@@ -195,7 +195,7 @@ test("Bối cảnh — đếm khung camp tăng/giảm cùng khung tháng trướ
   expect(i.headline).toBe("Khung giờ bắt đầu phiên: tối (từ 17h) hiệu quả nhất (20,5M/giờ), sáng (trước 12h) thấp nhất (19,5M/giờ, 18 phiên).");
   expect(i.points).toEqual([]);
   expect(`${i.headline} ${i.points.join(" ")}`).not.toMatch(/Daily −22,5%/);
-  expect(i.action).toMatch(/^Rà soát cách vận hành Daily: GMV\/giờ −37%/);
+  expect(i.action).toMatch(/^Kiểm tra cách vận hành Daily: GMV\/giờ −37%/);
 });
 
 test("Bối cảnh — câu Ads (file TikTok Ads): có ca thì thêm một điểm; tháng chưa có ca nào (Franklin T9) vẫn nói Ads", () => {
@@ -209,11 +209,11 @@ test("Bối cảnh — câu Ads (file TikTok Ads): có ca thì thêm một đi�
 test("Việc cần làm của các phần gom về phần 7, bỏ việc autoNextSteps đã nói", () => {
   const ins = (action: string | null) => ({ headline: "x", points: [], action });
   const all = {
-    shop: ins("Ngày thường giảm mạnh hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần rà soát vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau."),
+    shop: ins("Ngày thường giảm mạnh hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần kiểm tra vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau."),
     why: ins("Điểm nghẽn ở traffic vào phòng — xem lại khung giờ, thumbnail, tiêu đề phiên và ngân sách Ads cho live."),
     products: ins("Kiểm tra Baya Platform - Winter White: tồn kho, giá và thời lượng giới thiệu trên live (GMV mỗi ngày −32%)."),
     people: ins(null),
-    context: ins("Rà soát cách vận hành Daily: GMV/giờ −38% so với cùng kỳ tháng trước.")
+    context: ins("Kiểm tra cách vận hành Daily: GMV/giờ −38% so với cùng kỳ tháng trước.")
   };
   // CROCS T9: ngày thường hụt do vận hành ⇒ chỉ còn việc về SKU.
   expect(sectionNextSteps(all, "daily")).toEqual(["Kiểm tra Baya Platform - Winter White: tồn kho, giá và thời lượng giới thiệu trên live (GMV mỗi ngày −32%)."]);

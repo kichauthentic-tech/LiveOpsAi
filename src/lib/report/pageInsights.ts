@@ -283,7 +283,7 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
   const inhouseNote = i.inhouseLive && i.control.length ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : "";
   const cause = ops
     ? t(
-        `${ops.label}: livestream YFB ${signed(ops.liveChg, 0)}, các kênh còn lại ${signed(ops.restChg, 0)} — livestream giảm mạnh hơn phần còn lại của shop (${basis}) nên cần rà soát vận hành livestream.${inhouseNote}`,
+        `${ops.label}: livestream YFB ${signed(ops.liveChg, 0)}, các kênh còn lại ${signed(ops.restChg, 0)} — livestream giảm mạnh hơn phần còn lại của shop (${basis}) nên cần kiểm tra vận hành livestream.${inhouseNote}`,
         `${ops.label}: YFB livestream ${signed(ops.liveChg, 0)}, other channels ${signed(ops.restChg, 0)} — livestream fell more than the rest of the shop (${basis}), so livestream operations need review.${inhouseNote}`
       )
     : i.control.length
@@ -300,11 +300,11 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
       )
     : "";
   const weakAdvice = weak.length
-    ? t(`Rà soát GMV/giờ ở ${weak.map((d) => d.label).join(", ")} (trang Phân tích nguyên nhân) trước khi giữ nguyên số giờ live.`, `Review GMV/hour on ${weak.map((d) => d.label).join(", ")} (Root-cause page) before keeping the same live hours.`)
+    ? t(`Kiểm tra GMV/giờ ở ${weak.map((d) => d.label).join(", ")} (trang Phân tích nguyên nhân) trước khi giữ nguyên số giờ live.`, `Review GMV/hour on ${weak.map((d) => d.label).join(", ")} (Root-cause page) before keeping the same live hours.`)
     : "";
   const neg = byAbs.filter((c) => c.delta < 0)[0];
   const impact = neg ? t(`${neg.label} là kênh giảm lớn nhất (${moneySigned(neg.delta)}).`, `${neg.label} is the channel with the largest decline (${moneySigned(neg.delta)}).`) : NONE;
-  // Kênh giảm lớn nhất (ngoài livestream) luôn có việc riêng, kể cả khi livestream cũng cần rà soát.
+  // Kênh giảm lớn nhất (ngoài livestream) luôn có việc riêng, kể cả khi livestream cũng cần kiểm tra.
   // Shop chỉ nhận livestream: kênh khác do brand vận hành ⇒ chỉ báo số cho brand, không nhận việc thay brand.
   const negAdvice = !neg || neg.yfb
     ? ""
@@ -312,7 +312,7 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
       ? t(`Thông tin cho brand: ${neg.label} giảm ${money(Math.abs(neg.delta))} — kênh do brand vận hành, YFB không có việc ở kênh này.`, `For the brand's information: ${neg.label} fell by ${money(Math.abs(neg.delta))} — a brand-run channel with no YFB action.`)
       : t(`Trao đổi với brand kế hoạch ${neg.label} cho tháng sau và theo dõi tỷ trọng kênh.`, `Align with the brand on next month's ${neg.label} plan and track the channel mix.`);
   const advise = ops
-    ? join(t(`Rà soát khung giờ, host và kịch bản livestream ở ${ops.label} trước khi kết luận.`, `Review time slots, hosts and livestream scripts for ${ops.label} before concluding.`), negAdvice)
+    ? join(t(`Kiểm tra khung giờ, host và kịch bản livestream ở ${ops.label} trước khi kết luận.`, `Review time slots, hosts and livestream scripts for ${ops.label} before concluding.`), negAdvice)
     : join(weakAdvice, negAdvice) || t("Duy trì lịch livestream hiện tại.", "Keep the current livestream schedule.");
   return { observe, cause: join(cause, weakNote), impact, advise };
 }
@@ -328,6 +328,29 @@ export interface WhyInsightInput {
   mix: { mix: number; rate: number } | null;
   /** Tên chỉ số doanh số trong câu (mặc định LIVE GMV; Shopee "GMV"). */
   gmvLabel?: string;
+  /** % đổi từng yếu tố hiệu suất theo loại ngày (bảng "Thay đổi các yếu tố theo loại ngày"). Có thì khi cả tháng chưa yếu tố
+   *  nào đổi từ 10%, Nguyên nhân đọc tiếp xuống loại ngày thay vì dừng ở "chưa kết luận" (audit 29/11). */
+  dayFactors?: { label: string; gphChange: number; factors: { label: string; change: number }[] }[];
+}
+
+/** Yếu tố hiệu suất giải thích GMV/giờ của từng loại ngày đổi từ 10%: yếu tố cùng chiều đổi từ 10% (tối đa 2); không có thì
+ *  nêu yếu tố cùng chiều lớn nhất kèm "dưới 10%". */
+function dayFactorNotes(days: NonNullable<WhyInsightInput["dayFactors"]>): { label: string; gphChange: number; text: string }[] {
+  return days
+    .filter((d) => isBigChange(d.gphChange))
+    .sort((a, b) => Math.abs(b.gphChange) - Math.abs(a.gphChange))
+    .map((d) => {
+      const same = d.factors.filter((f) => Math.sign(f.change) === Math.sign(d.gphChange)).sort((a, b) => Math.abs(b.change) - Math.abs(a.change));
+      const big = same.filter((f) => isBigChange(f.change)).slice(0, 2);
+      const list = (xs: typeof same) => xs.map((f) => `${f.label} ${signed(f.change, 0)}`).join(", ");
+      const up = d.gphChange > 0;
+      const text = big.length
+        ? t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)}) ${up ? "nhờ" : "do"} ${list(big)}`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)}) ${up ? "driven by" : "due to"} ${list(big)}`)
+        : same[0]
+          ? t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)}): không yếu tố nào đổi từ 10%, lớn nhất ${list([same[0]])}`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)}): no factor moved 10% or more; largest ${list([same[0]])}`)
+          : t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)})`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)})`);
+      return { label: d.label, gphChange: d.gphChange, text };
+    });
 }
 
 /** Yếu tố hiệu suất dẫn dắt GMV/giờ: ưu tiên yếu tố đổi từ 10%; không có thì lấy yếu tố lớn nhất nhưng đánh dấu yếu (chưa kết luận). */
@@ -387,7 +410,10 @@ export function whyBlocks(i: WhyInsightInput): InsightBlocks {
       : t("Không loại ngày nào đổi GMV/giờ từ 10%.", "No day type moved GMV/hour by 10% or more.")
   );
   const { lead, leadWeak } = whyLead(i);
-  const cause = lead
+  const dayNotes = i.dayFactors ? dayFactorNotes(i.dayFactors) : [];
+  const cause = lead && leadWeak && dayNotes.length
+    ? t(`Cả tháng chưa yếu tố hiệu suất nào đổi từ 10% (${lead.label} đóng góp nhiều nhất: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); thay đổi nằm ở từng loại ngày: ${dayNotes.map((d) => d.text).join("; ")}.`, `No performance factor moved 10% or more over the whole month (${lead.label} contributed most: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); the change sits in individual day types: ${dayNotes.map((d) => d.text).join("; ")}.`)
+    : lead
     ? leadWeak
       ? t(`${lead.label} đóng góp tuyệt đối lớn nhất vào mức ${i.gmvPerHourChange < 0 ? "giảm" : "tăng"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) nhưng đổi dưới 10%; chưa yếu tố hiệu suất nào cùng chiều đổi từ 10% nên chưa kết luận được nguyên nhân.`, `${lead.label} contributed the most to the ${i.gmvPerHourChange < 0 ? "decline" : "increase"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) but moved by less than 10%; no performance factor in the same direction moved 10% or more, so no cause can be concluded yet.`)
       : t(`${lead.label} là yếu tố hiệu suất đóng góp tuyệt đối lớn nhất vào mức ${i.gmvPerHourChange < 0 ? "giảm" : "tăng"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}).`, `${lead.label} is the performance factor contributing the most to the ${i.gmvPerHourChange < 0 ? "decline" : "increase"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}).`)
@@ -403,7 +429,7 @@ export function whyBlocks(i: WhyInsightInput): InsightBlocks {
       ? t(`Đưa ${lead.label} về mức kỳ trước sẽ bổ sung khoảng ${money(Math.abs(lead.value))} ${G}.`, `Bringing ${lead.label} back to last period's level would add about ${money(Math.abs(lead.value))} ${G}.`)
       : t("Chưa tách được cơ cấu lịch và hiệu suất.", "Schedule mix and performance could not be separated yet.");
   const dayAdvice = negSig.length
-    ? t(`Rà soát ${negSig.map((d) => `${d.label} (GMV/giờ ${signed(d.change, 0)})`).join(", ")} trước vì giảm từ 10%: xem khung giờ, host và kịch bản của loại ngày này.`, `Review ${negSig.map((d) => `${d.label} (GMV/hour ${signed(d.change, 0)})`).join(", ")} first, as it fell 10% or more: check its time slots, hosts and scripts.`)
+    ? t(`Kiểm tra ${negSig.map((d) => `${d.label} (GMV/giờ ${signed(d.change, 0)})`).join(", ")} trước vì giảm từ 10%: xem khung giờ, host và kịch bản của loại ngày này.`, `Review ${negSig.map((d) => `${d.label} (GMV/hour ${signed(d.change, 0)})`).join(", ")} first, as it fell 10% or more: check its time slots, hosts and scripts.`)
     : "";
   const focus = negSig[0] ?? sig[0];
   const factorAdvice = lead && lead.value < 0
@@ -547,8 +573,13 @@ export function peopleBlocks(i: PeopleInsightInput): InsightBlocks {
   const adjusted = slots.length > 0 && slots.every((s) => s.index != null);
   slots.sort((a, b) => (adjusted ? b.index! - a.index! : b.gmvPerHour - a.gmvPerHour));
   const bestS = slots[0], worstS = slots[slots.length - 1];
+  // Xếp theo chỉ số khử loại ngày thì in CHÍNH chỉ số đó trước; GMV/giờ tuyệt đối để trong ngoặc (audit 29/11: "cao nhất tối
+  // 21,5M… thấp nhất chiều 22,1M" — xếp theo % nhưng in số tuyệt đối nên đọc như mâu thuẫn).
   const slotNote = (s: (typeof slots)[number]) =>
-    t(`${s.label} ${money(s.gmvPerHour)}/giờ${adjusted ? ` (${Math.round(s.index! * 100)}% mức trung bình cùng loại ngày)` : ""}`, `${s.label} ${money(s.gmvPerHour)}/hour${adjusted ? ` (${Math.round(s.index! * 100)}% of the same-day-type average)` : ""}`);
+    adjusted
+      ? t(`${s.label} đạt ${Math.round(s.index! * 100)}% mức trung bình cùng loại ngày (${money(s.gmvPerHour)}/giờ`, `${s.label} at ${Math.round(s.index! * 100)}% of the same-day-type average (${money(s.gmvPerHour)}/hour`)
+      : t(`${s.label} ${money(s.gmvPerHour)}/giờ (`, `${s.label} ${money(s.gmvPerHour)}/hour (`);
+  const rawFlip = adjusted && bestS && worstS && bestS !== worstS && bestS.gmvPerHour < worstS.gmvPerHour;
   const observe = join(
     above.length
       ? t(`Cao hơn trung bình ${i.months} tháng có ý nghĩa thống kê (khoảng tin cậy 95%): ${above.map(txt).join("; ")}.`, `Significantly above the ${i.months}-month average (95% confidence interval): ${above.map(txt).join("; ")}.`)
@@ -570,7 +601,10 @@ export function peopleBlocks(i: PeopleInsightInput): InsightBlocks {
     : "";
   const cause = join(
     bestS && worstS && bestS !== worstS
-      ? t(`Khung giờ bắt đầu phiên${adjusted ? " (đã so với trung bình cùng loại ngày)" : ""}: cao nhất là ${slotNote(bestS)}, ${bestS.n} phiên; thấp nhất là ${slotNote(worstS)}, ${worstS.n} phiên.`, `Session start time slots${adjusted ? " (vs the same-day-type average)" : ""}: highest is ${slotNote(bestS)}, ${bestS.n} sessions; lowest is ${slotNote(worstS)}, ${worstS.n} sessions.`)
+      ? join(
+          t(`Khung giờ bắt đầu phiên${adjusted ? " (đã so với trung bình cùng loại ngày)" : ""}: cao nhất là ${slotNote(bestS)}, ${bestS.n} phiên); thấp nhất là ${slotNote(worstS)}, ${worstS.n} phiên).`, `Session start time slots${adjusted ? " (vs the same-day-type average)" : ""}: highest is ${slotNote(bestS)}, ${bestS.n} sessions); lowest is ${slotNote(worstS)}, ${worstS.n} sessions).`),
+          rawFlip ? t(`GMV/giờ tuyệt đối của ${worstS.label} cao hơn vì khung này có nhiều phiên rơi vào loại ngày bán cao; so trong cùng loại ngày thì thấp hơn.`, `${worstS.label} has the higher raw GMV/hour because more of its sessions fall on high-selling day types; within the same day type it is lower.`) : ""
+        )
       : t("Chưa đủ phiên theo khung giờ để so sánh (cần từ 3 phiên mỗi khung).", "Not enough sessions per time slot to compare (needs at least 3 per slot)."),
     sigNote
   );
@@ -623,7 +657,7 @@ export function adsBlocks(i: AdsInsightPageInput): InsightBlocks {
   const advise = lowest && over && over.pct > 100 && lowest.label === over.label
     ? t(`Đánh giá lại phân bổ Ads của ${lowest.label} trước khi tăng chi.`, `Review the Ads allocation for ${lowest.label} before increasing spend.`)
     : lowest
-      ? t(`Rà soát hiệu quả Ads của ${lowest.label} (ROAS Live thấp nhất) trước khi tăng chi.`, `Review Ads efficiency on ${lowest.label} (lowest ROAS Live) before increasing spend.`)
+      ? t(`Kiểm tra hiệu quả Ads của ${lowest.label} (ROAS Live thấp nhất) trước khi tăng chi.`, `Review Ads efficiency on ${lowest.label} (lowest ROAS Live) before increasing spend.`)
       : t("Giữ phân bổ Ads hiện tại và theo dõi ROAS Live theo loại ngày.", "Keep the current Ads allocation and track ROAS Live by day type.");
   return { observe, cause, impact, advise };
 }

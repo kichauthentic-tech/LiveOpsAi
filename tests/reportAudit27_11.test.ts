@@ -100,7 +100,7 @@ describe("trang Toàn shop: tổng GMV ngang nhau nhưng hiệu suất mỗi gi�
   it("có loại ngày GMV/giờ giảm vượt ngưỡng ⇒ không khuyên giữ lịch", () => {
     const b = shopBlocks({ ...base, channels: [], weakDays: [{ label: "Daily", gphChange: -15, hoursChange: 16 }] });
     expect(b.cause).toContain("Daily (−15%");
-    expect(b.advise).toContain("Rà soát GMV/giờ ở Daily");
+    expect(b.advise).toContain("Kiểm tra GMV/giờ ở Daily");
     expect(b.advise).not.toContain("Duy trì");
   });
   it("không có ⇒ giữ câu cũ", () => {

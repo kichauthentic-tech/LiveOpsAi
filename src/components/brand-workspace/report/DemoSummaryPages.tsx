@@ -57,6 +57,9 @@ export interface SummaryDemoProps {
   score: ScoreRow[];
   spans: Partial<Record<CampDayBucket, string>>;
   planHours: PlanHourRow[];
+  /** Kế hoạch TỚI NAY (cùng luật ngày đủ số với % target tới nay) — tháng còn dở thì thẻ Giờ live / GMV/giờ so với số này,
+   *  không so với cả tháng (audit 29/11: 4 thẻ đầu trang từng dùng 4 mẫu số). Vắng = so với cả tháng như cũ. */
+  planToDate?: { target: number; hours: number } | null;
   actualHours: Partial<Record<CampDayBucket, number>>;
   /** Target của ca kế hoạch đã huỷ — nằm trong Target tháng nhưng không nằm trong bảng kế hoạch theo loại ngày. */
   cancelledTarget?: number;
@@ -237,6 +240,12 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     const N = p.channelNames ?? tiktokChannelNames();
     const growth = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null && a > 0 ? (b / a - 1) * 100 : null);
     const planGph = tHours > 0 ? tTarget / tHours : null;
+    // Tháng còn dở: cả 4 thẻ cùng mốc "tới nay" (KPI shop tới nay đã tính ở bảng Kết quả; giờ + GMV/giờ theo các ca kế hoạch tới nay).
+    const toDate = p.partial && p.planToDate && p.planToDate.hours > 0 ? p.planToDate : null;
+    const hoursToDate = toDate ? toDate.hours : null;
+    const gphToDate = toDate && toDate.target > 0 ? toDate.target / toDate.hours : null;
+    const gphBase = gphToDate ?? planGph;
+    const shopToDate = p.partial ? p.score.find((r) => r.key === "shop")?.targetToDate ?? null : null;
     const shopActual = p.shop?.actual ?? cur.shopGmv;
     const tiles: DemoKpi[] = [
       {
@@ -244,7 +253,9 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         val: amt(shopActual),
         note: (
           <>
-            {p.shop && <><span className={`pc ${pcTone((p.shop.actual / p.shop.target) * 100)}`}>{pct1((p.shop.actual / p.shop.target) * 100)} KPI {amt(p.shop.target)}</span>{p.shop.projected != null ? `${t("dự báo", "projected")} ${amt(p.shop.projected)} · ` : ""}</>}
+            {p.shop && (shopToDate != null
+              ? <><span className={`pc ${pcTone((p.shop.actual / shopToDate) * 100)}`}>{pct1((p.shop.actual / shopToDate) * 100)} {t("KPI tới nay", "of KPI to date")}</span>{`${t("KPI tháng", "monthly KPI")} ${amt(p.shop.target)}${p.shop.projected != null ? ` · ${t("dự báo", "projected")} ${amt(p.shop.projected)}` : ""} · `}</>
+              : <><span className={`pc ${pcTone((p.shop.actual / p.shop.target) * 100)}`}>{pct1((p.shop.actual / p.shop.target) * 100)} KPI {amt(p.shop.target)}</span>{p.shop.projected != null ? `${t("dự báo", "projected")} ${amt(p.shop.projected)} · ` : ""}</>)}
             {chg(growth(prev?.shopGmv, cur.shopGmv))} {vs}
           </>
         )
@@ -263,7 +274,12 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       {
         lab: `${METRIC.liveHours} · ${upTo(p.curEndDay)}`,
         val: `${fmtFixed(doneHours, 1)}h`,
-        note: planHoursMonth > 0 ? (
+        note: hoursToDate != null ? (
+          <>
+            <span className={`pc ${pcTone((doneHours / hoursToDate) * 100)}`}>{pct1((doneHours / hoursToDate) * 100)} {t("kế hoạch tới nay", "of plan to date")} {Math.round(hoursToDate)}h</span>
+            {t("kế hoạch tháng", "monthly plan")} {Math.round(planHoursMonth)}h · {chg(p.hoursChange)} {vs}
+          </>
+        ) : planHoursMonth > 0 ? (
           <>
             <span className={`pc ${pcTone(((doneHours / planHoursMonth) * 100) / (p.partial ? timePct / 100 : 1))}`}>{pct1((doneHours / planHoursMonth) * 100)} {t("kế hoạch tháng", "of monthly plan")} {Math.round(planHoursMonth)}h</span>
             {chg(p.hoursChange)} {vs}
@@ -275,7 +291,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         val: p.gmvPerHour != null ? amt(p.gmvPerHour) : "—",
         note: (
           <>
-            {planGph && p.gmvPerHour != null ? <span className={`pc ${pcTone((p.gmvPerHour / planGph / PLAN_OK) * 100)}`}>{pct1((p.gmvPerHour / planGph) * 100)} {t("kế hoạch", "of plan")} {amt(planGph)}</span> : null}
+            {gphBase && p.gmvPerHour != null ? <span className={`pc ${pcTone((p.gmvPerHour / gphBase / PLAN_OK) * 100)}`}>{pct1((p.gmvPerHour / gphBase) * 100)} {gphToDate ? t("kế hoạch tới nay", "of plan to date") : t("kế hoạch", "of plan")} {amt(gphBase)}</span> : null}
             {chg(p.gmvPerHourChange)} {vs}
           </>
         )

@@ -37,7 +37,7 @@ test("Toàn shop VERA: so với các kênh còn lại, tách brand tự live, kh
   expect(b.cause).toContain("YFB chỉ vận hành livestream nên các kênh còn lại là nhóm đối chứng");
   expect(b.cause).toContain("Phiên brand tự live không tính vào bên nào.");
   expect(b.cause).not.toContain("Không so livestream");
-  expect(b.advise).toContain("Rà soát khung giờ");
+  expect(b.advise).toContain("Kiểm tra khung giờ");
   expect(b.advise).not.toContain("Trao đổi với brand kế hoạch Livestream YFB");
   const other = shopBlocks({ totalChange: 1, windowLabel: "", channels: [{ label: "Video", delta: -50e6 }], control: [], liveOnly: true });
   expect(other.advise).toMatch(/^Thông tin cho brand: Video giảm .* YFB không có việc ở kênh này\.$/);

@@ -417,7 +417,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
         ...drivers.parts.map((p) => ({ l: DRIVER_LABEL[p.key], v: p.value, t: "delta", txt: M(p.value) })),
         { l: driverLabels.to, v: drivers.to, t: "total", txt: fmtM(drivers.to) }
       ],
-      { min: ax.min, max: ax.max, h: 290 }
+      { min: ax.min, max: ax.max, h: 290, pct: true }
     );
   }
 

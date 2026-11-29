@@ -41,13 +41,23 @@ export function keyMetricsHeadline(i: KeyMetricsHeadlineInput): string {
   if (rows.length === 0) return t("Chưa có tháng trước để so sánh chỉ số.", "No previous month to compare metrics with.");
   const down = rows.filter((r) => r.tone === "down");
   const up = rows.filter((r) => r.tone === "up");
+  // Chỉ số tô theo chiều (quy mô, UPT gồm quà, Avg. price…) đổi từ 10% — bảng tô xanh/đỏ nên tiêu đề phải nêu, không được nói
+  // "không có gì đổi" (audit 29/11: CROCS T11 tiêu đề "không chỉ số nào…" cạnh Items sold +57%, UPT +34%, Avg. price −26%).
+  const shift = rows.filter((r) => r.tone === "shift").sort((a, b) => Math.abs(b.change!) - Math.abs(a.change!));
+  const sg = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v))}%`;
+  const shiftTxt = shift.length
+    ? shift.slice(0, 3).map((r) => `${r.label} ${sg(r.change!)}`).join(", ") + (shift.length > 3 ? t(` và ${shift.length - 3} chỉ số khác`, ` and ${shift.length - 3} more`) : "")
+    : "";
   if (down.length === 0 && up.length === 0)
-    return t(`Cả tháng so với ${i.prevLabel}: không chỉ số nào tốt lên hay xấu đi từ 10%.`, `Full month vs ${i.prevLabel}: no metric improved or declined by 10% or more.`);
+    return shift.length
+      ? t(`Cả tháng so với ${i.prevLabel}: tỷ lệ chuyển đổi giữ trong ±10%; quy mô đổi từ 10%: ${shiftTxt}.`, `Full month vs ${i.prevLabel}: conversion rates within ±10%; scale changed 10% or more: ${shiftTxt}.`)
+      : t(`Cả tháng so với ${i.prevLabel}: không chỉ số nào tốt lên hay xấu đi từ 10%.`, `Full month vs ${i.prevLabel}: no metric improved or declined by 10% or more.`);
   const first = down.find((r) => !r.result) ?? down[0];
   const parts: string[] = [];
   if (down.length) parts.push(t(`${down.length} chỉ số suy giảm từ 10% (đầu tiên trong phễu: ${first.label} ${Math.round(first.change!)}%)`, `${down.length} metric(s) declined 10% or more (first in the funnel: ${first.label} ${Math.round(first.change!)}%)`));
   if (up.length) parts.push(t(`${up.length} chỉ số cải thiện từ 10%`, `${up.length} metric(s) improved 10% or more`));
-  return t(`Cả tháng so với ${i.prevLabel}: ${parts.join(", ")}.`, `Full month vs ${i.prevLabel}: ${parts.join(", ")}.`);
+  if (shift.length) parts.push(t(`quy mô đổi: ${shiftTxt}`, `scale changes: ${shiftTxt}`));
+  return t(`Cả tháng so với ${i.prevLabel}: ${parts.join("; ")}.`, `Full month vs ${i.prevLabel}: ${parts.join("; ")}.`);
 }
 
 /** Trang khác: câu đầu của khối Quan sát (đã là câu có số); trang chưa đủ số thì nói thẳng. */

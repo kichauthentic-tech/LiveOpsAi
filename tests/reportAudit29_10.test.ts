@@ -250,7 +250,7 @@ describe("N6 · Đề xuất trang Toàn shop không bỏ sót kênh giảm lớ
   const ch = [{ label: "Affiliate LIVE", delta: -320e6 }, { label: "Video", delta: 165e6 }];
   it("livestream cần rà soát và Affiliate giảm nhiều nhất ⇒ có cả hai việc", () => {
     const b = shopBlocks({ totalChange: -2, windowLabel: "1–25/10", channels: ch, control: [{ label: "Campaign", liveChg: -2, restChg: 12, verdict: "ops" }] });
-    expect(b.advise).toContain("Rà soát khung giờ, host và kịch bản livestream ở Campaign");
+    expect(b.advise).toContain("Kiểm tra khung giờ, host và kịch bản livestream ở Campaign");
     expect(b.advise).toContain("Trao đổi với brand kế hoạch Affiliate LIVE");
   });
   it("không có kênh giảm ⇒ chỉ việc livestream", () => {
@@ -274,7 +274,9 @@ describe("C13 · khung giờ: chỉ số khử loại ngày", () => {
     // Tối có GMV/giờ thô cao nhất (nhiều ngày camp) nhưng chỉ số thấp nhất
     const r = peopleBlocks({ ...base, slots: [{ label: "tối", gmvPerHour: 24e6, n: 20, index: 0.7 }, { label: "sáng", gmvPerHour: 15e6, n: 20, index: 1.1 }] });
     expect(r.cause).toContain("đã so với trung bình cùng loại ngày");
-    expect(r.cause).toContain("sáng 15M/giờ (110% mức trung bình cùng loại ngày)");
+    expect(r.cause).toContain("sáng đạt 110% mức trung bình cùng loại ngày (15M/giờ");
+    // xếp theo chỉ số khử loại ngày mà số tuyệt đối ngược chiều ⇒ có câu giải thích (audit 29/11)
+    expect(r.cause).toContain("GMV/giờ tuyệt đối của tối cao hơn");
     expect(r.advise).toContain("dời bớt phiên tối sang sáng");
   });
   it("không có chỉ số ⇒ giữ cách cũ nhưng ghi chưa khử loại ngày", () => {

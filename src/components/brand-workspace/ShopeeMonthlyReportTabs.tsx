@@ -15,7 +15,7 @@ import { SummaryDemoPage } from "./report/DemoSummaryPages";
 import { ShopeeChannelsPage, ShopeeGrowthPage, ShopeePromoPage, ShopeeShopAdsPanel, ShopeeShopCancelPanel, ShopeeShopProductsPanel, ShopeeShopTrendPanel, shopeeShopHeadlines } from "./report/ShopeeShopPages";
 import { shopeeShopSplitThrough, shopeeShopTrend } from "../../lib/report/shopeeShopReport";
 import { ProductsPageBody, productsKpis, type ProductsPageData } from "./report/ProductsPage";
-import { HostPageBody, hostKpis, type HostPageData } from "./report/HostPage";
+import { HostPageBody, hostKpis, type HostPageData, MIN_RANK_SESSIONS } from "./report/HostPage";
 import { NextLivePlanPanel, LIVE_TARGET_MANUAL_KEY, decodeLiveTarget, encodeLiveTarget } from "./report/NextMonthPanels";
 import { fmtM, fmtP, hbars, heat, pill, tbl, W, waterfall, type TableRow } from "./report/demoCharts";
 import { saveMonthlyReportSectionNote } from "../../lib/db/monthlyReports";
@@ -29,7 +29,7 @@ import { changeTone } from "../../lib/report/brandReport";
 import { isBigChange } from "../../lib/report/changeThreshold";
 import { skuImageKey, type ScatterPoint } from "../../lib/report/reportVisuals";
 import { hostReliability, isBorderline, reliabilityText } from "../../lib/report/deepAnalysis";
-import { chartSkuLabel, hostVsPeer, type HostInsightRow } from "../../lib/report/sectionInsights";
+import { distinctSkuLabels, hostVsPeer, type HostInsightRow } from "../../lib/report/sectionInsights";
 import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, sumDayTypeParts, dataQuality, filterSessions, splitUnassignedHost } from "../../lib/performance/hostPerformance";
 import { platformOf } from "../../lib/reportPlatform";
 import { cancelledPlan } from "../../lib/performance/planRunRate";
@@ -51,6 +51,7 @@ import {
   pctChange,
   shortName,
   shopeeCancelMonths,
+  CANCEL_MIN_ORDERS,
   shopeeCounts,
   shopeeHeadlines,
   shopeeInsights,
@@ -317,7 +318,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     if (prevSessions.length === 0) return undefined;
     const rows = byHostDayType(prevSessions, bucketAny);
     return {
-      gphByHost: new Map(rows.map((r) => [r.key, dayTypeMetrics(sumDayTypeParts(r.byBucket)).gmvPerHour])),
+      // Host dưới 5 phiên tháng trước: số tháng trước quá nhiễu để so (audit 29/11: Thiện +121% từ vài phiên T10) ⇒ không so.
+      gphByHost: new Map(rows.map((r) => { const m = dayTypeMetrics(sumDayTypeParts(r.byBucket)); return [r.key, m.sessions >= MIN_RANK_SESSIONS ? m.gmvPerHour : null]; })),
       teamGph: dayTypeMetrics(sumDayTypeParts(dayTypeTeamTotals(rows, { sessions: prevSessions, bucketOf: bucketAny }))).gmvPerHour,
       medianGph: null
     };
@@ -354,9 +356,10 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     const rows = sku?.rows ?? [];
     const byName = new Map(s.products.top.map((x) => [x.name, x]));
     const clicks = rows.reduce((a, r) => a + (byName.get(r.name)?.clicks ?? 0), 0);
-    return rows
-      .filter((r) => r.ctor != null && (byName.get(r.name)?.clicks ?? 0) > 0 && clicks > 0)
-      .map((r) => ({ key: r.name, label: chartSkuLabel(r.name), full: r.name, x: ((byName.get(r.name)!.clicks) / clicks) * 100, y: r.ctor!, size: r.gmv, tone: r.prevRank == null ? "flat" : r.rank < r.prevRank ? "up" : r.rank > r.prevRank ? "down" : "flat" }));
+    const kept = rows.filter((r) => r.ctor != null && (byName.get(r.name)?.clicks ?? 0) > 0 && clicks > 0);
+    const labels = distinctSkuLabels(kept.map((r) => r.name));
+    return kept
+      .map((r, i) => ({ key: r.name, label: labels[i], full: r.name, x: ((byName.get(r.name)!.clicks) / clicks) * 100, y: r.ctor!, size: r.gmv, tone: r.prevRank == null ? "flat" : r.rank < r.prevRank ? "up" : r.rank > r.prevRank ? "down" : "flat" }));
   }, [sku, s.products.top]);
   const skuCur = useMemo(() => shopeeSkuSlices(s, cut).cur, [s, cut]);
   const productsData: ProductsPageData = {
@@ -504,7 +507,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       const a = cancelPrev ? rate(cancelPrev) : null;
       const z = rate(cancelCur);
       return [
-        `${SHOPEE_TAB_LABEL[b]}<br><span class="nt" style="font-size:11px">${cancelCur.byBucket[b].sessions} ${tr("phiên", "sessions")}</span>`,
+        `${SHOPEE_TAB_LABEL[b]}<br><span class="nt" style="font-size:11px">${cancelCur.byBucket[b].sessions} ${tr("phiên", "sessions")} · ${cancelCur.byBucket[b].orders ?? 0} ${tr("đơn", "orders")}</span>`,
         ...cancel.map((c) => pct(rate(c), 1)),
         a != null && z != null ? { t: `${z - a >= 0 ? "+" : "−"}${fmtFixed(Math.abs(z - a), 1)} ${tr("điểm", "pts")}`, c: "nt" } : "—"
       ];
@@ -522,7 +525,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         ...d.parts.map((p) => ({ l: SHOPEE_FACTOR_LABEL[p.key], v: p.value, t: "delta", txt: signedM(p.value) })),
         { l: pm.curLabel, v: d.to, t: "total", txt: fmtM(d.to) }
       ],
-      { min: ax.min, max: ax.max, h: 290 }
+      { min: ax.min, max: ax.max, h: 290, pct: true }
     );
   }
   const whyKpis: WhyKpi[] = [
@@ -716,6 +719,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             score={shopeeScoreRows(pm)}
             spans={shopeeSpans(s)}
             planHours={shopeePlanHours(s, pm)}
+            planToDate={scoreAll?.targetToDate != null && scoreAll.planHoursToDate ? { target: scoreAll.targetToDate, hours: scoreAll.planHoursToDate } : null}
             actualHours={Object.fromEntries(pm.score.filter((r) => r.key !== "all").map((r) => [r.key, r.hours]))}
             gmvLabel={gmvLabel}
             channelNames={{ total: SHOPEE_SHOP.totalSales, live: "Livestream", sellerLive: SHOPEE_SHOP.sellerLive, affiliateLive: SHOPEE_SHOP.affiliateLive, video: tr("Video (người bán + Affiliate Video)", "Video (seller + Affiliate Video)"), card: SHOPEE_SHOP.productCard }}
@@ -733,7 +737,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
 
         {/* ===== cả shop · channels ===== */}
         <section id="mr-channels" className="space-y-4 scroll-mt-16" style={secStyle("channels")}>
-          <ShopeeChannelsPage no={secNo("channels")} title={secTitle("channels")} headline={shopHeads.channels} {...shopProps} />
+          <ShopeeChannelsPage no={secNo("channels")} title={secTitle("channels")} headline={shopHeads.channels} {...shopProps} adsElsewhere={shown.ads} />
         </section>
 
         {/* ===== 2 · Key Metrics ===== */}
@@ -915,7 +919,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
                   </DemoPanel>
                   <DemoPanel
                     title={tr("Tỷ lệ đơn huỷ theo loại ngày", "Cancellation rate by day type")}
-                    sub={tr(`% giá trị đặt không thành đơn xác nhận = 1 − ${METRIC.salesConfirmed} ÷ ${SM.gmv}; mỗi tháng theo khung campaign của chính tháng đó.`, `% of placed value not confirmed = 1 − ${METRIC.salesConfirmed} ÷ ${SM.gmv}; each month uses its own campaign windows.`)}
+                    sub={tr(`% giá trị đặt không thành đơn xác nhận = 1 − ${METRIC.salesConfirmed} ÷ ${SM.gmv}; mỗi tháng theo khung campaign của chính tháng đó. Dưới ${CANCEL_MIN_ORDERS} đơn: chỉ tham khảo.`, `% of placed value not confirmed = 1 − ${METRIC.salesConfirmed} ÷ ${SM.gmv}; each month uses its own campaign windows. Under ${CANCEL_MIN_ORDERS} orders: reference only.`)}
                   >
                     <DemoTable html={cancelDayHtml} />
                   </DemoPanel>

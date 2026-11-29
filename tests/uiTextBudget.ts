@@ -25,7 +25,8 @@ const SKIP_PATH = /^(server\/|lib\/dataraw\/|lib\/db\/|shims\/|lib\/performance\
 /** Từ điển cố ý: Glossary + tên/công thức chỉ số. Không phải chữ thừa. */
 const DICTIONARY = /(GlossaryDialog|metricGlossary)/;
 /** Câu Insight gửi brand trong Report Tháng — là hàng gửi khách, không cắt. */
-const BRAND_INSIGHT = /(pageInsights|sectionInsights|monthlyReportInsights|shopeeSnapshot|shopeePages|reportEngines|brand-workspace\/report\/|MonthlyReportTabs)/;
+// pageHeadlines = tiêu đề kết luận trên đầu mỗi trang Report Tháng (chữ brand đọc, cùng loại pageInsights) — 29/11 trước đó bị đếm nhầm vào màn vận hành.
+const BRAND_INSIGHT = /(pageInsights|pageHeadlines|sectionInsights|monthlyReportInsights|shopeeSnapshot|shopeePages|reportEngines|brand-workspace\/report\/|MonthlyReportTabs)/;
 
 export interface TextHit {
   file: string;

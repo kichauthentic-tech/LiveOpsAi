@@ -66,7 +66,7 @@ describe("Nguyên nhân: nêu từng loại ngày, loại ngày giảm đứng t
   });
   it("không khẳng định nguyên nhân ở khối Tác động, đề xuất rà soát loại ngày giảm", () => {
     expect(r.impact).not.toContain("Nguyên nhân");
-    expect(r.advise).toContain("Rà soát Daily (GMV/giờ −15%)");
+    expect(r.advise).toContain("Kiểm tra Daily (GMV/giờ −15%)");
     expect(r.advise).not.toContain("Giữ kịch bản");
   });
   it("tiêu đề nêu Daily, không nêu CTOR đổi dưới 10%", () => {
@@ -87,7 +87,7 @@ describe("Khung giờ: chỉ nói 'chung cả tháng' khi cả tháng đổi tư
     expect(b.cause).not.toContain("chung cả tháng");
     expect(b.cause).toContain("(cả tháng +7%)");
     expect(b.cause).toContain("cao nhất là tối");
-    expect(b.cause).toContain("43 phiên; thấp nhất là chiều");
+    expect(b.cause).toContain("43 phiên); thấp nhất là chiều đạt 93%");
   });
 });
 

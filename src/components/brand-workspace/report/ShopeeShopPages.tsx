@@ -294,7 +294,9 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
 const srcBlockLabel = (b: string): string =>
   (({ card: SS.productCard, live: SS.sellerLive, video: SS.sellerVideo, affiliate: SS.affiliate, ads: `${SS.shopeeAds} ${tr("(chồng lên các kênh)", "(overlaps the channels)")}` }) as Record<string, string>)[b];
 
-export const ShopeeChannelsPage: React.FC<PageProps> = (p) => {
+/** `adsElsewhere`: trang Quảng cáo có hiện ⇒ bảng Dịch vụ Hiển thị ở đây bỏ đi (audit 29/11: cùng loại Ads hai trang hai ROAS —
+ *  16,7 / 12,6 ở đây, 16,5x / 12,3x ở trang Ads vì trang Ads gộp thêm GMV Max-Shop). Brand không có trang Ads thì giữ. */
+export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }> = (p) => {
   const { shop, prev } = p;
   if (!shop || !shop.channels) return <Empty {...p} />;
   const cur = shopeeShopSourcesThrough(shop, shop.throughDay);
@@ -347,7 +349,7 @@ export const ShopeeChannelsPage: React.FC<PageProps> = (p) => {
           </p>
         )}
       </DemoPanel>
-      {adsRows.length > 0 && (
+      {adsRows.length > 0 && !p.adsElsewhere && (
         <DemoPanel title={`${tr("Doanh số qua", "Sales via")} ${SS.shopeeAds}`} sub={tr(`Chồng lên các nguồn doanh số, đã nằm trong ${SS.totalSales.toLowerCase()}, không cộng thêm.`, `Overlaps the sales sources; already included in ${SS.totalSales.toLowerCase()}, not added on top.`)}>
           <DemoTable html={tbl([tr("Loại quảng cáo", "Ad type"), tr("Doanh số", "Sales"), SS.cost, "ROAS"], adsRows.map((s) => [esc(s.source), fmtM(s.sales), s.cost > 0 ? fmtM(s.cost) : "—", s.roas > 0 ? fmtFixed(s.roas, 1) : "—"]))} />
         </DemoPanel>

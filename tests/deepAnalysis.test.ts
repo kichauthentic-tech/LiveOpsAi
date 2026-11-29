@@ -111,7 +111,7 @@ test("nhóm đối chứng CROCS 1–22/09: ngày thường hụt do vận hành
   expect(controlVerdict(by.camp)).toBe("agency_better");
   expect(controlVerdict(by.all)).toBe("agency_better");
   expect(controlLine(rows.map((r) => (r.key === "daily" ? { ...r, days: 9 } : r)))).toBe(
-    "So với các kênh còn lại của shop (Daily): livestream YFB −19%, các kênh còn lại +1%, lượt truy cập shop −4% ⇒ livestream YFB giảm mạnh hơn các kênh còn lại, cần rà soát vận hành livestream."
+    "So với các kênh còn lại của shop (Daily): livestream YFB −19%, các kênh còn lại +1%, lượt truy cập shop −4% ⇒ livestream YFB giảm mạnh hơn các kênh còn lại, cần kiểm tra vận hành livestream."
   );
   // Cùng chiều, lệch < 10 điểm ⇒ đi cùng thị trường; không có ngày nào ⇒ không có dòng.
   expect(controlVerdict({ ...by.all, liveChg: -12, restChg: -8 })).toBe("market");

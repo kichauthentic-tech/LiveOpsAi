@@ -371,8 +371,12 @@ export interface ShopeeCancelMonth {
   confirmed: number;
   /** % giá trị đơn đặt chưa thành đơn xác nhận (huỷ/chưa thanh toán) tại lúc tải Live List. null = file chưa có cột Confirmed. */
   cancelRate: number | null;
-  byBucket: Record<ShopeeBucket, { gmv: number; confirmed: number; sessions: number }>;
+  byBucket: Record<ShopeeBucket, { gmv: number; confirmed: number; sessions: number; orders: number }>;
 }
+
+/** Dưới số đơn này một loại ngày không được xếp "huỷ cao nhất" — vài đơn giá cao huỷ là ra 50% (audit 29/11: Franklin T10
+ *  cả tháng live 32 đơn, Insight kết luận "huỷ cao nhất Pay Day 54,3%"). */
+export const CANCEL_MIN_ORDERS = 30;
 
 export function shopeeCancelMonths(p: ShopeePageModel): ShopeeCancelMonth[] {
   return p.model.months.map((m) => {
@@ -382,7 +386,7 @@ export function shopeeCancelMonths(p: ShopeePageModel): ShopeeCancelMonth[] {
     const byBucket = Object.fromEntries(
       SHOPEE_BUCKETS.map((b) => {
         const r = rows.filter((x) => bucketOfDate(m, x.date) === b);
-        return [b, { gmv: sum(r, (x) => x.gmv), confirmed: sum(r, (x) => x.confirmed), sessions: r.length }];
+        return [b, { gmv: sum(r, (x) => x.gmv), confirmed: sum(r, (x) => x.confirmed), sessions: r.length, orders: sum(r, (x) => x.orders) }];
       })
     ) as ShopeeCancelMonth["byBucket"];
     return { month: m.month, gmv, confirmed, cancelRate: gmv > 0 && confirmed > 0 ? (1 - confirmed / gmv) * 100 : null, byBucket };
@@ -685,7 +689,7 @@ function withoutPrevRank(s: ShopeeReportSnapshot, rows: SkuMoves["rows"], b: Ins
         : "—",
     advise:
       conv.length >= 2
-        ? t(`Rà soát giá, voucher và cách giới thiệu ${shortName(conv[conv.length - 1].name, 40)} trong phiên; giữ nhóm sản phẩm dẫn đầu trong kịch bản.`, `Review pricing, vouchers and how ${shortName(conv[conv.length - 1].name, 40)} is presented in sessions; keep the leading products in the script.`)
+        ? t(`Kiểm tra giá, voucher và cách giới thiệu ${shortName(conv[conv.length - 1].name, 40)} trong phiên; giữ nhóm sản phẩm dẫn đầu trong kịch bản.`, `Review pricing, vouchers and how ${shortName(conv[conv.length - 1].name, 40)} is presented in sessions; keep the leading products in the script.`)
         : t("Giữ nhóm sản phẩm dẫn đầu trong kịch bản.", "Keep the leading products in the script.")
   };
 }
@@ -730,10 +734,16 @@ export function shopeeCancelBlocks(cancel: ShopeeCancelMonth[]): InsightBlocks {
   if (!c || c.cancelRate == null) return SHOPEE_EMPTY_BLOCKS;
   const p = cancel.length >= 2 ? cancel[cancel.length - 2] : null;
   const d = p?.cancelRate != null ? c.cancelRate - p.cancelRate : null;
-  const worst = SHOPEE_BUCKETS.map((b) => ({ b, ...c.byBucket[b] })).filter((x) => x.gmv > 0 && x.confirmed > 0).map((x) => ({ ...x, rate: (1 - x.confirmed / x.gmv) * 100 })).sort((a, b) => b.rate - a.rate)[0];
+  const withRate = SHOPEE_BUCKETS.map((b) => ({ b, ...c.byBucket[b] })).filter((x) => x.gmv > 0 && x.confirmed > 0).map((x) => ({ ...x, rate: (1 - x.confirmed / x.gmv) * 100 }));
+  const worst = withRate.filter((x) => (x.orders ?? 0) >= CANCEL_MIN_ORDERS).sort((a, b) => b.rate - a.rate)[0];
+  const small = withRate.length > 0 && !worst;
   return {
     observe: `${t("Đơn huỷ chiếm", "Cancellations are")} ${pctTxt(c.cancelRate, 1)} ${t(`${SM.gmv} kỳ này`, `of ${SM.gmv} this period`)}${p?.cancelRate != null ? ` (${monthShortLabel(p.month)}: ${pctTxt(p.cancelRate, 1)}${d != null ? `, ${d >= 0 ? "+" : "−"}${Math.abs(d).toLocaleString(numLocale(), { maximumFractionDigits: 1 })} ${t("điểm", "pts")}` : ""})` : ""}.`,
-    cause: worst ? t(`Tỷ lệ huỷ cao nhất ở ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}).`, `Highest cancellation rate on ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}).`) : "—",
+    cause: worst
+      ? t(`Tỷ lệ huỷ cao nhất ở ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}, ${worst.orders} đơn).`, `Highest cancellation rate on ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}, ${worst.orders} orders).`)
+      : small
+        ? t(`Chưa so được tỷ lệ huỷ giữa các loại ngày: mỗi loại ngày dưới ${CANCEL_MIN_ORDERS} đơn, vài đơn giá trị cao huỷ là đổi cả tỷ lệ.`, `Cancellation rates cannot be compared across day types yet: each has fewer than ${CANCEL_MIN_ORDERS} orders, so a few high-value cancellations swing the rate.`)
+        : "—",
     impact: t(
       `${METRIC.salesConfirmed} ${money(c.confirmed)} so với ${SM.gmv} ${money(c.gmv)}, chênh ${money(c.gmv - c.confirmed)}. Số xác nhận tính tới lúc tải Live List; đơn còn chờ thanh toán có thể thành đơn xác nhận sau.`,
       `${METRIC.salesConfirmed} ${money(c.confirmed)} vs ${SM.gmv} ${money(c.gmv)}, a gap of ${money(c.gmv - c.confirmed)}. Confirmed figures are as of the Live List download; orders awaiting payment may still be confirmed.`

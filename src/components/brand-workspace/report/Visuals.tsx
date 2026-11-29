@@ -171,7 +171,8 @@ const ScatterBody: React.FC<{ points: ScatterPoint[]; x: ScatterAxis; y: Scatter
     const lo = Math.min(...a);
     const hi = Math.max(...a);
     const d = (hi - lo || Math.abs(hi) || 1) * 0.15;
-    return [lo - d, hi + d] as [number, number];
+    // Số không âm (doanh số, tỷ trọng, tỷ lệ) thì đáy trục dừng ở 0 — audit 29/11: trục "Sales/giờ −2M", "Tỷ trọng −8,8%".
+    return [lo >= 0 ? Math.max(0, lo - d) : lo - d, hi + d] as [number, number];
   };
   return (
     <div style={{ height: 340 }}>

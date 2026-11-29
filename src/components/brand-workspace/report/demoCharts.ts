@@ -26,10 +26,15 @@ export const TX = (x: number, y: number, t: string, o: { a?: string; c?: string;
 export const svg = (w: number, h: number, inner: string) => `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" style="display:block;height:auto">${inner}</svg>`;
 
 // biểu đồ cầu: steps = [{l, v, t: "total"|"delta", txt}]
-export function waterfall(steps: { l: string; v: number; t?: string; txt: string }[], o: { h?: number; max: number; min: number }): string {
+// Trục cắt (min > 0) để thấy các bậc nhỏ ⇒ cột tổng có dấu ngắt trục ở chân, và `pct` ghi % đổi của cột tổng cuối so với
+// cột tổng đầu (audit 29/11: 4,51B → 5,20B vẽ cao gần gấp đôi trong khi chỉ +15%).
+export function waterfall(steps: { l: string; v: number; t?: string; txt: string }[], o: { h?: number; max: number; min: number; pct?: boolean }): string {
   const Wd = 640, H = o.h || 270, m = { l: 8, r: 8, t: 28, b: 46 };
   const pw = Wd - m.l - m.r, ph = H - m.t - m.b, n = steps.length, bw = (pw / n) * 0.6;
   const Y = (v: number) => m.t + ((o.max - v) / (o.max - o.min)) * ph;
+  const cut = o.min > 0;
+  const totals = steps.filter((s) => s.t === "total");
+  const firstTotal = totals.length >= 2 ? totals[0].v : null;
   let cur = 0, out = `<line x1="${m.l}" x2="${Wd - m.r}" y1="${H - m.b}" y2="${H - m.b}" style="stroke:var(--line)"/>`;
   steps.forEach((s, i: number) => {
     const cx = m.l + (pw / n) * (i + 0.5);
@@ -38,9 +43,16 @@ export function waterfall(steps: { l: string; v: number; t?: string; txt: string
     const top = Y(Math.max(a, b)), bot = Y(Math.min(a, b));
     const col = s.t === "total" ? "var(--gold)" : s.v >= 0 ? "var(--green)" : "var(--red)";
     out += `<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${Math.max(bot - top, 1.5)}" rx="3" style="fill:${col}"/>`;
+    if (cut && s.t === "total" && bot - top > 24) {
+      const yb = H - m.b - 12, x0 = cx - bw / 2 - 3, x1 = cx + bw / 2 + 3;
+      out += `<rect x="${x0}" y="${yb - 3}" width="${x1 - x0}" height="6" style="fill:var(--panel)"/>`;
+      out += `<line x1="${x0}" x2="${x1}" y1="${yb - 1}" y2="${yb - 5}" style="stroke:var(--muted);stroke-width:1.5"/><line x1="${x0}" x2="${x1}" y1="${yb + 5}" y2="${yb + 1}" style="stroke:var(--muted);stroke-width:1.5"/>`;
+    }
     if (i < n - 1) { const yy = Y(cur); out += `<line x1="${cx + bw / 2}" x2="${cx + pw / n - bw / 2}" y1="${yy}" y2="${yy}" style="stroke:var(--muted);stroke-dasharray:3 3;opacity:.6"/>`; }
     const neg = s.t !== "total" && s.v < 0;
-    out += TX(cx, neg ? bot + 15 : top - 7, s.txt, { c: "var(--cream)", w: 700, s: 12 });
+    const isLast = o.pct && s.t === "total" && i === n - 1 && firstTotal != null && firstTotal > 0;
+    const pctTxt = isLast ? ` (${s.v >= firstTotal! ? "+" : "−"}${Math.abs(Math.round((s.v / firstTotal! - 1) * 100))}%)` : "";
+    out += TX(cx, neg ? bot + 15 : top - 7, s.txt + pctTxt, { c: "var(--cream)", w: 700, s: 12 });
     s.l.split("\n").forEach((ln: string, k: number) => { out += TX(cx, H - m.b + 17 + k * 13, ln); });
   });
   return svg(Wd, H, out);
