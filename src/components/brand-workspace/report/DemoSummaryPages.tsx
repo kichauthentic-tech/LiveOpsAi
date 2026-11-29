@@ -10,7 +10,7 @@ import { parseRatePct, type RefundTrackRow } from "../../../lib/report/nextMonth
 import { DAY_TYPE_SHORT } from "./theme";
 import { columns, fmtP, hbars, pill, tbl, waterfall, type TableRow } from "./demoCharts";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, DemoStack, DemoTable, Html, pcTone, type DemoKpi } from "./DemoBlocks";
-import { t, monthLong } from "../../../lib/displayLang";
+import { t, monthLong, monthShort } from "../../../lib/displayLang";
 
 // Ba trang dựng đúng theo bản demo Report Tháng (scratchpad/build/template.html): Tổng quan & KPI (#p1), Key Metrics (#p10),
 // Hủy, hoàn & NMV (#p2). Component chỉ nhận số đã tính ở MonthlyReportTabs.tsx và trình bày; không tự tính nghiệp vụ.
@@ -68,7 +68,7 @@ export interface SummaryDemoProps {
   /** Sàn của số — quyết định tên doanh số (TikTok GMV / Shopee Sales). Vắng = TikTok. */
   platform?: "Shopee";
   /** Có thì trang dựng theo kiểu "Tổng quan cả shop" (4 ô + GMV theo kênh + target theo loại ngày); vắng (Shopee) thì giữ bố cục cũ. */
-  channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null };
+  channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; prev2?: { label: string; mix: ChannelSplit | null } };
   /** Tên kênh theo sàn (Shopee dùng đúng chữ Seller Centre); vắng = tên TikTok. */
   channelNames?: ChannelNames;
   insight: React.ReactNode;
@@ -299,13 +299,26 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     ];
 
     const liveSplit = cur.liveLinked + cur.affiliate;
-    const rows: { name: string; v: number | null; prevV: number | null; color: string; sub?: boolean }[] = [
-      { name: N.live, v: liveSplit, prevV: prev ? prev.liveLinked + prev.affiliate : null, color: CH_COLOR.sellerLive },
-      { name: N.sellerLive, v: cur.liveLinked, prevV: prev?.liveLinked ?? null, color: CH_COLOR.sellerLive, sub: true },
-      { name: N.affiliateLive, v: cur.affiliate, prevV: prev?.affiliate ?? null, color: CH_COLOR.affiliate, sub: true },
-      { name: N.video, v: cur.video, prevV: prev?.video ?? null, color: CH_COLOR.video },
-      { name: N.card, v: cur.card, prevV: prev?.card ?? null, color: CH_COLOR.card }
+    // Cột GMV 3 tháng cùng ngày (tháng trước nữa · tháng trước · tháng này) — số tuyệt đối; tỷ trọng 4 tháng nằm ở trang Thị trường.
+    const p2 = p.channels.prev2?.mix ?? null;
+    const p2Label = p.channels.prev2?.label ?? "";
+    const rows: { name: string; v: number | null; prevV: number | null; prev2V: number | null; color: string; sub?: boolean }[] = [
+      { name: N.live, v: liveSplit, prevV: prev ? prev.liveLinked + prev.affiliate : null, prev2V: p2 ? p2.liveLinked + p2.affiliate : null, color: CH_COLOR.sellerLive },
+      { name: N.sellerLive, v: cur.liveLinked, prevV: prev?.liveLinked ?? null, prev2V: p2?.liveLinked ?? null, color: CH_COLOR.sellerLive, sub: true },
+      { name: N.affiliateLive, v: cur.affiliate, prevV: prev?.affiliate ?? null, prev2V: p2?.affiliate ?? null, color: CH_COLOR.affiliate, sub: true },
+      { name: N.video, v: cur.video, prevV: prev?.video ?? null, prev2V: p2?.video ?? null, color: CH_COLOR.video },
+      { name: N.card, v: cur.card, prevV: prev?.card ?? null, prev2V: p2?.card ?? null, color: CH_COLOR.card }
     ];
+    const curShort = monthShort(p.month);
+    const gmvCols: { label: string; get: (r: (typeof rows)[number]) => number | null; total: number | null | undefined; muted: boolean }[] = [
+      ...(p2 ? [{ label: p2Label, get: (r: (typeof rows)[number]) => r.prev2V, total: p2.shopGmv, muted: true }] : []),
+      ...(prev ? [{ label: p.prevMonthShort, get: (r: (typeof rows)[number]) => r.prevV, total: prev.shopGmv, muted: true }] : []),
+      { label: curShort, get: (r: (typeof rows)[number]) => r.v, total: cur.shopGmv, muted: false }
+    ];
+    const multi = gmvCols.length > 1;
+    // Tháng đủ (file shop tới ngày cuối tháng) ⇒ "cả tháng"; ghi "1–31 mỗi tháng" sai với tháng 30 ngày.
+    const fullMonth = throughDay >= new Date(Number(p.month.slice(0, 4)), Number(mm), 0).getDate();
+    const colList = gmvCols.map((c) => c.label).join(", ");
     const donut = [
       { color: CH_COLOR.sellerLive, v: cur.liveLinked },
       { color: CH_COLOR.affiliate, v: cur.affiliate },
@@ -325,7 +338,11 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       <DemoPage>
         <DemoHead no={p.no} title={p.title} headline={p.headline} />
         <DemoKpis items={tiles} />
-        <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={t(`Tới ${throughDay}/${mm}. % tăng giảm ${vs} cùng ngày.`, `To ${throughDay}/${mm}. % change ${vs}, same days.`)}>
+        <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={multi
+          ? fullMonth
+            ? t(`${METRIC.gmv} cả tháng (${colList}). % tăng giảm ${vs}.`, `Full-month ${METRIC.gmv} (${colList}). % change ${vs}.`)
+            : t(`${METRIC.gmv} 1–${throughDay} mỗi tháng (${colList}). % tăng giảm ${vs} cùng ngày.`, `${METRIC.gmv} for days 1–${throughDay} of each month (${colList}). % change ${vs}, same days.`)
+          : t(`Tới ${throughDay}/${mm}. % tăng giảm ${vs} cùng ngày.`, `To ${throughDay}/${mm}. % change ${vs}, same days.`)}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 20, alignItems: "center" }}>
             <ChannelDonut parts={donut} total={cur.shopGmv} center={amt(cur.shopGmv)} label={N.total} />
             <div style={{ flex: "1 1 320px", minWidth: 0, overflowX: "auto" }}>
@@ -333,7 +350,9 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
                 <thead>
                   <tr style={{ color: "var(--muted)", fontSize: 12, borderBottom: "1px solid var(--line)" }}>
                     <th style={{ textAlign: "left", fontWeight: 500, padding: "6px 8px" }}>{t("Kênh", "Channel")}</th>
-                    <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{METRIC.gmv}</th>
+                    {gmvCols.map((c) => (
+                      <th key={c.label} style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px", whiteSpace: "nowrap" }}>{multi ? `${METRIC.gmv} ${c.label}` : METRIC.gmv}</th>
+                    ))}
                     <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{t("Tỷ trọng", "Share")}</th>
                     <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{t("So", "vs")} {p.prevMonthShort}</th>
                   </tr>
@@ -345,14 +364,19 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
                         {!r.sub && <i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, marginRight: 8, background: r.color }} />}
                         {r.name}
                       </td>
-                      <td style={{ padding: "9px 8px", textAlign: "right" }}>{r.v != null ? amt(r.v) : "—"}</td>
+                      {gmvCols.map((c) => {
+                        const v = c.get(r);
+                        return <td key={c.label} style={{ padding: "9px 8px", textAlign: "right", color: c.muted ? "var(--muted)" : undefined, fontWeight: c.muted ? 400 : undefined }}>{v != null ? amt(v) : "—"}</td>;
+                      })}
                       <td style={{ padding: "9px 8px", textAlign: "right" }}>{r.v != null ? fmtP((r.v / cur.shopGmv) * 100, 1, false) : "—"}</td>
                       <td style={{ padding: "9px 8px", textAlign: "right" }}>{chg(growth(r.prevV, r.v)) ?? "—"}</td>
                     </tr>
                   ))}
                   <tr style={{ fontWeight: 800 }}>
                     <td style={{ padding: "9px 8px" }}>{N.total}</td>
-                    <td style={{ padding: "9px 8px", textAlign: "right" }}>{amt(cur.shopGmv)}</td>
+                    {gmvCols.map((c) => (
+                      <td key={c.label} style={{ padding: "9px 8px", textAlign: "right", color: c.muted ? "var(--muted)" : undefined, fontWeight: c.muted ? 400 : undefined }}>{c.total != null ? amt(c.total) : "—"}</td>
+                    ))}
                     <td style={{ padding: "9px 8px", textAlign: "right" }}>100%</td>
                     <td style={{ padding: "9px 8px", textAlign: "right" }}>{chg(growth(prev?.shopGmv, cur.shopGmv)) ?? "—"}</td>
                   </tr>

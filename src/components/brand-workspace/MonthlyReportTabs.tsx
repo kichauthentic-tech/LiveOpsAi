@@ -1525,7 +1525,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             planToDate={planRR ? { target: planRR.toDate.target, hours: planRR.toDate.hours } : null}
             cancelledTarget={planRR ? cancelledPlanTarget(planRR.rr.slots) : undefined}
             actualHours={Object.fromEntries(campDetailRows.map((r) => [r.key, r.hours]))}
-            channels={channelMixes[channelMixes.length - 1] ? { throughDay: shopCur?.through ? Number(shopCur.through.slice(8, 10)) : Number(cmp.curEnd.slice(8)), cur: channelMixes[channelMixes.length - 1]!, prev: channelMixes[channelMixes.length - 2] ?? null } : undefined}
+            channels={channelMixes[channelMixes.length - 1] ? { throughDay: shopCur?.through ? Number(shopCur.through.slice(8, 10)) : Number(cmp.curEnd.slice(8)), cur: channelMixes[channelMixes.length - 1]!, prev: channelMixes[channelMixes.length - 2] ?? null, prev2: { label: monthShort(last4Months[last4Months.length - 3]), mix: channelMixes[channelMixes.length - 3] ?? null } } : undefined}
             insight={demoInsight("summary")}
           />
         </section>
