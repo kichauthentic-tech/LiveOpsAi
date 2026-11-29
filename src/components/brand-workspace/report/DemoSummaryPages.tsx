@@ -71,6 +71,9 @@ export interface SummaryDemoProps {
   channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; prev2?: { label: string; mix: ChannelSplit | null } };
   /** Tên kênh theo sàn (Shopee dùng đúng chữ Seller Centre); vắng = tên TikTok. */
   channelNames?: ChannelNames;
+  /** false = bỏ khối "theo kênh" (giữ 4 ô + target theo loại ngày). Shopee: trang Kênh bán ngay sau có cùng bảng theo 4 nguồn
+   *  doanh số của Seller Centre (gộp trùng 29/11 — hai bảng cùng số nhưng gộp kênh khác nhau). */
+  channelTable?: boolean;
   insight: React.ReactNode;
 }
 
@@ -338,6 +341,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       <DemoPage>
         <DemoHead no={p.no} title={p.title} headline={p.headline} />
         <DemoKpis items={tiles} />
+        {p.channelTable !== false && (
         <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={multi
           ? fullMonth
             ? t(`${METRIC.gmv} cả tháng (${colList}). % tăng giảm ${vs}.`, `Full-month ${METRIC.gmv} (${colList}). % change ${vs}.`)
@@ -385,6 +389,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
             </div>
           </div>
         </DemoPanel>
+        )}
         {dayBars.length > 0 && (
           <DemoPanel title={t(`${gl} so với target theo loại ngày`, `${gl} vs target by day type`)} sub={t(`Vạch dọc là ${liveTarget.toLowerCase()} của từng loại ngày.`, `The vertical line is the ${liveTarget.toLowerCase()} for each day type.`)}>
             <Html className="hb" html={hbars(dayBars, dayMax)} />

@@ -198,14 +198,13 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
   const rows = (["daily", "camp", "all"] as const).map((k) => control.find((r) => r.key === k)).filter((r): r is ControlRow => !!r);
   const all = control.find((r) => r.key === "all");
   const curLbl = range(w.curStart, w.curEnd), prevLbl = range(w.prevStart, w.prevEnd);
-  const shopChg = pctOf(shopPrev?.gmv, shopCur?.gmv);
   const shareCur = all && shopCur && shopCur.gmv > 0 ? (all.liveCur / shopCur.gmv) * 100 : null;
   const sharePrev = all && shopPrev && shopPrev.gmv > 0 ? (all.livePrev / shopPrev.gmv) * 100 : null;
   // Brand tự live = Seller LIVE của tài khoản shop ngoài các phiên YFB (cùng cửa sổ ngày với nhóm đối chứng).
   const own = all ? [Math.max(0, all.shopLivePrev - all.livePrev), Math.max(0, all.shopLiveCur - all.liveCur)] as const : null;
   const ownChg = own ? pctOf(own[0], own[1]) : null;
   const kpis: DemoKpi[] = [
-    { label: `Total GMV · ${curLbl}`, value: shopCur ? fmtM(shopCur.gmv) : "—", note: shopChg != null ? `${fmtP(shopChg, 1)} ${t("so với", "vs")} ${prevLbl}` : t("chưa có số kỳ trước", "no previous-period data") },
+    // 29/11 (gộp trùng): bỏ ô Total GMV — cùng số và cùng % so tháng trước đã ở ô đầu trang Tổng quan.
     { label: t("Tỷ trọng livestream YFB", "YFB livestream share"), value: shareCur != null ? fmtP(shareCur, 1, false) : "—", note: sharePrev != null && shareCur != null ? `${prevLbl}: ${fmtP(sharePrev, 1, false)} (${shareCur - sharePrev < 0 ? "−" : "+"}${fmtFixed(Math.abs(shareCur - sharePrev), 1)} ${t("điểm", "pts")})` : "" },
     // Audit 27/11: bỏ ô "Lượt truy cập shop" và ô "Affiliate LIVE" — cùng số đã có ở bảng so sánh và cầu kênh ngay dưới.
     ...(inhouseLive
@@ -342,14 +341,9 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
   const chgCls = (v: number | null, neutral: boolean) => (v == null || neutral || !sig(v) ? "nt" : v > 0 ? "up" : "dn");
   const productCtrChg = rate(pc.prev, pi.prev) && rate(pc.cur, pi.cur) ? ((rate(pc.cur, pi.cur) as number) / (rate(pc.prev, pi.prev) as number) - 1) * 100 : null;
   // 27/11: bỏ kiểu xem "Chỉ số hoá (tháng trước = 100)" theo yêu cầu user — chỉ còn chuỗi chuyển đổi.
-  const tableHtml = tbl(
-    [t("Tỷ lệ", "Rate"), prevShort, t("Tháng này", "This month"), "±"],
-    [
-      [`${METRIC.err} (Views ÷ LIVE impressions)`, pct1(ratio[0].p ?? 0), { t: pct1(ratio[0].c ?? 0), c: chgCls(ratio[0].chg, false) }, { t: sgn(ratio[0].chg), c: chgCls(ratio[0].chg, false) }],
-      ["Product CTR", pct1(rate(pc.prev, pi.prev) ?? 0), pct1(rate(pc.cur, pi.cur) ?? 0), { t: sgn(productCtrChg), c: chgCls(productCtrChg, false) }],
-      [`${METRIC.ctor} (Orders ÷ Product clicks)`, pct1(ratio[2].p ?? 0), { t: pct1(ratio[2].c ?? 0), c: chgCls(ratio[2].chg, false) }, { t: sgn(ratio[2].chg), c: chgCls(ratio[2].chg, false) }]
-    ]
-  );
+  // 29/11 (gộp trùng): bỏ bảng "Tỷ lệ" dưới phễu — ERR và CTOR đã ở mũi tên phễu; chỉ Product CTR (nhánh Product impressions,
+  // không nằm trên chuỗi) còn lại thành một dòng.
+  const pCtrPrev = rate(pc.prev, pi.prev), pCtrCur = rate(pc.cur, pi.cur);
   return (
     <div className="pn">
       <div className="pnh">{t("Phễu LIVE", "LIVE funnel")}</div>
@@ -380,9 +374,12 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
             );
           })}
         </div>
-      <div className="tw" style={{ marginTop: 12 }}>
-        <table dangerouslySetInnerHTML={{ __html: tableHtml }} />
-      </div>
+      {pCtrCur != null && (
+        <p className="pns" style={{ marginTop: 10 }}>
+          Product CTR (Product clicks ÷ Product impressions): <b>{pct1(pCtrCur)}</b> · {prevShort}: {pct1(pCtrPrev ?? 0)}{" "}
+          <span className={chgCls(productCtrChg, false)} style={{ fontWeight: 700 }}>{sgn(productCtrChg)}</span>
+        </p>
+      )}
     </div>
   );
 };
@@ -501,8 +498,10 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
         </div>
       )}
       {absHtml && (
-        <div className="pn">
-          <div className="pnh">{t("Số đo từng loại ngày", "Measures by day type")}</div>
+        // 29/11 (gộp trùng): cột tháng này của bảng này = bảng "Thay đổi các yếu tố theo loại ngày" ở trên ⇒ gập lại, bấm để mở
+        // (đủ số T-2/T-1/T vẫn ở đây và ở file Excel).
+        <details className="pn">
+          <summary className="pnh" style={{ cursor: "pointer" }}>{t(`Số đo từng loại ngày · ${keyMonths.map((m) => monthShort(m.month)).join(", ")} (bấm để mở)`, `Measures by day type · ${keyMonths.map((m) => monthShort(m.month)).join(", ")} (click to expand)`)}</summary>
           <div className="pns">
             {t(
               `Ô đổi từ 10% trở lên so với tháng trước được tô (xanh tăng, đỏ giảm, đậm hơn khi thay đổi lớn). Mỗi loại ngày là một nhóm cột ${keyMonths.map((m) => monthShort(m.month)).join(", ")} cùng màu nhận diện.`,
@@ -523,7 +522,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
             <p>{t("UPT và Avg. price có thể gồm quà tặng kèm của các chương trình trong kỳ. Report chưa tách quà tặng theo loại ngày.", "UPT and Avg. price may include free gifts from the period's promotions. The report does not yet separate gifts by day type.")}</p>
             <p>{t("Tách cơ cấu và hiệu suất: hiệu ứng cơ cấu = thay đổi tỷ trọng Giờ live giữa Daily và các đợt Campaign; hiệu ứng hiệu suất = thay đổi GMV/giờ trong từng loại ngày.", "Mix vs performance: the mix effect = change in the share of live hours between Daily and Campaign periods; the performance effect = change in GMV/hour within each day type.")}</p>
           </details>
-        </div>
+        </details>
       )}
       {insight}
     </>

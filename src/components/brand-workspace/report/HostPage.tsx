@@ -12,7 +12,7 @@ import type { PageMetric } from "./ui";
 import { numLocale, t as tr } from "../../../lib/displayLang";
 
 // Trang 6 "Host & khung giờ" dựng theo demo (scratchpad/build/template.html, #p6): KPI → hồ sơ host (4 cặp chỉ số) + GMV/giờ theo khung giờ
-// → Host PFM cả tháng → Host PFM theo loại ngày (tab) → phân bố GMV/giờ + bảng khung giờ → Top phiên. Markup/class lấy nguyên từ demo.
+// → Host PFM cả tháng → Host PFM theo loại ngày (tab) → phân bố GMV/giờ → Top phiên (bảng khung giờ bỏ 29/11, số nằm ở biểu đồ). Markup/class lấy nguyên từ demo.
 
 /** Tên chỉ số theo sàn của trang (Shopee: doanh số là "Sales"). */
 const metricOf = (d: { variant?: string }): typeof BASE_METRIC => (d.variant === "shopee" ? METRIC_SHOPEE : BASE_METRIC);
@@ -105,10 +105,7 @@ export function hostKpis(d: HostPageData): PageMetric[] {
   }
   const t = teamAll(d.team);
   if (t.sessions > 0 && t.gmvPerHour != null) out.push({ label: `${tr("Trung bình team", "Team average")} · ${METRIC.gmvPerHour}`, value: fmtVndShort(t.gmvPerHour), change: pctOfChange(d.prev?.teamGph, t.gmvPerHour), note: `${t.sessions} ${tr("phiên", "sessions")} · ${dec(t.hours, 1)} ${tr("giờ", "h")}` });
-  const slot = [...d.slots].filter((s) => s.cur != null).sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0))[0];
-  if (slot && slot.cur != null) {
-    out.push({ label: slot.label, value: fmtVndShort(slot.cur), note: slot.change != null ? pctSigned(slot.change) : undefined });
-  }
+  // Khung giờ chỉ còn ở biểu đồ cột (gộp trùng 29/11: trước hiện 3 lần — ô này, biểu đồ, bảng khung giờ — cùng 6 số).
   if (d.spread) out.push({ label: tr(`Trung vị ${METRIC.gmvPerHour} mỗi phiên`, `Median ${METRIC.gmvPerHour} per session`), value: fmtVndShort(d.spread.median), change: pctOfChange(d.prev?.medianGph, d.spread.median), note: `${tr("nửa giữa", "middle half")}: ${fmtVndShort(d.spread.p25)}–${fmtVndShort(d.spread.p75)}` });
   return out;
 }
@@ -205,10 +202,6 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
     const c = pctOfChange(prev, cur);
     return c == null ? "—" : ch(pctSigned(c), 10);
   };
-  const peer = (h: HostAll): Cell => {
-    const vp = d.vsPeer.get(h.key);
-    return vp == null ? "—" : ch(pctSigned(vp), 15);
-  };
   return tbl(
     [tr("Chỉ số", "Metric"), tr("Cả team", "Whole team"), ...sorted.map((h) => esc(`${d.shortName(h.name)}${h.m.sessions < MIN_RANK_SESSIONS ? ` · ${h.m.sessions}` : ""}`))],
     [
@@ -228,8 +221,9 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
             row(METRIC.ctor, fmtPct(team.ctor), (h) => fmtPct(h.m.ctor))
           ]),
       row(METRIC.upt, dec(team.upt ?? 0, 2), (h) => dec(h.m.upt ?? 0, 2)),
-      row(tr(`So trung bình ${d.relMonths} tháng · phiên`, `vs ${d.relMonths}-month average · sessions`), "—", rel),
-      row(tr("So trung bình tháng này", "vs this month's average"), "—", peer)
+      // Bỏ dòng "So trung bình tháng này" (gộp trùng 29/11): 3 mốc so sánh cho một host từng trái dấu nhau; giữ so tháng trước
+      // + so trung bình nhiều tháng (mốc đã chỉnh loại ngày, có khoảng tin cậy).
+      row(tr(`So trung bình ${d.relMonths} tháng · phiên`, `vs ${d.relMonths}-month average · sessions`), "—", rel)
     ]
   );
 }
@@ -291,7 +285,8 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
   const pairNames = PAIR_KEYS.map((k) => ({ k, name: hs.length >= 3 ? pairHtml(k, hs, team, d.shortName, viewsLabel, METRIC).name : "" }));
   const slotMax = Math.max(5, Math.ceil((Math.max(...d.slots.flatMap((s) => [s.prev ?? 0, s.cur ?? 0])) / 1e6) * 1.25 / 5) * 5);
   const slotChart = columns(
-    d.slots.map((s) => ({ l: `${s.label}\n${s.curN} ${tr("phiên", "sessions")}`, v: [s.prev != null ? s.prev / 1e6 : null, s.cur != null ? s.cur / 1e6 : null] })),
+    // Nhãn mang luôn số phiên hai tháng + % đổi (thay bảng khung giờ đã bỏ — gộp trùng 29/11).
+    d.slots.map((s) => ({ l: `${s.label}\n${s.prevN} → ${s.curN} ${tr("phiên", "sessions")}${s.change != null ? ` · ${pctSigned(s.change)}` : ""}`, v: [s.prev != null ? s.prev / 1e6 : null, s.cur != null ? s.cur / 1e6 : null] })),
     [{ color: "var(--blue)" }, { color: "var(--gold)" }],
     { min: 0, max: slotMax, h: 260, fmt: (v: number) => dec(v, 1) + "M" }
   );
@@ -315,7 +310,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
         {d.slots.some((s) => s.cur != null || s.prev != null) && (
           <div className="pn">
             <div className="pnh">{tr(`${METRIC.gmvPerHour} theo khung giờ bắt đầu phiên`, `${METRIC.gmvPerHour} by session start time`)}</div>
-            <div className="pns">{tr(`${d.prevPeriod} so với ${d.curPeriod}. Bảng khung giờ tô khi đổi từ 10%.`, `${d.prevPeriod} vs ${d.curPeriod}. The time-slot table colours changes of 10% or more.`)}</div>
+            <div className="pns">{tr(`${d.prevPeriod} so với ${d.curPeriod}. Dưới cột: số phiên hai tháng · % đổi.`, `${d.prevPeriod} vs ${d.curPeriod}. Below each pair: sessions in both months · % change.`)}</div>
             <div dangerouslySetInnerHTML={{ __html: slotChart }} />
             <div className="legend">
               <span><i style={{ background: "var(--blue)" }} />{d.prevPeriod}</span>
@@ -349,27 +344,6 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
             <div className="pnh">{tr(`Phân bố ${METRIC.gmvPerHour} của ${d.spread.count} phiên`, `${METRIC.gmvPerHour} distribution across ${d.spread.count} sessions`)}</div>
             <div className="pns">{tr("Bỏ phiên dưới 6 phút. Vạch dọc = trung vị.", "Sessions under 6 minutes excluded. Vertical line = median.")}</div>
             <div className="bx" dangerouslySetInnerHTML={{ __html: spreadHtml(d.spread) }} />
-          </div>
-        )}
-        {d.slots.some((s) => s.cur != null || s.prev != null) && (
-          <div className="pn">
-            <div className="pnh">{tr(`${METRIC.gmvPerHour} theo khung giờ`, `${METRIC.gmvPerHour} by time slot`)}</div>
-            <div className="tw">
-              <table
-                dangerouslySetInnerHTML={{
-                  __html: tbl(
-                    [tr("Khung giờ", "Time slot"), tr("Phiên", "Sessions"), d.prevMonthLabel, d.curMonthLabel, "±"],
-                    d.slots.map((s) => [
-                      esc(s.label),
-                      `${s.prevN} → ${s.curN}`,
-                      s.prev != null ? fmtVndShort(s.prev) : "—",
-                      s.cur != null ? fmtVndShort(s.cur) : "—",
-                      s.change == null ? "—" : { t: pctSigned(s.change), c: s.tone === "down" ? "dn" : s.tone === "up" ? "up" : "nt" }
-                    ])
-                  )
-                }}
-              />
-            </div>
           </div>
         )}
       </div>

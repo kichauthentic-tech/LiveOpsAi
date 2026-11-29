@@ -239,7 +239,7 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
   const newG = mix?.groups.find((g) => g.name === "new"), oldG = mix?.groups.find((g) => g.name === "existing");
   const spikes = shopeeShopSpikeDays(shop);
   const tiles: DemoKpi[] = [
-    { lab: `${SS.totalSales} · ${tr("tới ngày", "to day")} ${through}`, val: fmtM(shop.placed), note: notes(chgNote(growth(sumP((d) => d.placed), shop.placed), vs), `${SS.salesConfirmed} ${fmtM(shop.confirmed)}`) },
+    // Gộp trùng 29/11: bỏ ô Tổng doanh số — cùng số đã ở ô đầu trang Tổng quan (Đơn đã xác nhận nằm ở trang Đơn huỷ).
     { lab: SS.visits, val: nf(shop.visits), note: notes(chgNote(growth(sumP((d) => d.visits), shop.visits), vs), `${SS.orderConversion.toLowerCase()} ${pc(ratio(shop.orders, shop.visits), 2)}`) },
     { lab: SS.buyers, val: nf(shop.buyers), note: notes(`${nf(shop.newBuyers)} ${SS.newBuyers.toLowerCase()}, ${nf(shop.oldBuyers)} ${SS.existingBuyers.toLowerCase()}`) },
     { lab: `${tr("Doanh số từ", "Sales from")} ${SS.newBuyers.toLowerCase()}`, val: newG ? fmtM(newG.sales) : "—", note: newG ? `${pc(newG.share, 0)} ${tr("doanh số", "of sales")} · ${nf(newG.buyers)} ${tr("người mua", "buyers")}` : shop.gift ? tr("chưa tách được hàng quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.salesComposition}` }
