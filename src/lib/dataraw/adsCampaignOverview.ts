@@ -15,11 +15,22 @@ import { CAMP_DAY_BUCKET_ORDER, type CampDayBucket } from "../campaignDays";
 // - Doanh thu gộp tính theo đơn gốc TRƯỚC huỷ/hoàn (Franklin T9: 798tr > GMV cả shop 771tr) ⇒ không bao giờ trình
 //   bày như "% của GMV".
 
+/** Một phần (LIVE GMV Max hoặc Product GMV Max) của một ngày. `views` = "Số lượt xem phiên LIVE" (chỉ LIVE). */
+export interface AdsPart {
+  cost: number;
+  orders: number;
+  revenue: number;
+  views?: number;
+}
+
 export interface AdsDay {
   date: string; // YYYY-MM-DD
   cost: number;
   orders: number;
   revenue: number;
+  /** Chỉ có khi tháng tải bằng 2 file Live + Product campaign data (theo ngày); file "Campaign overview data" không tách. */
+  live?: AdsPart;
+  product?: AdsPart;
 }
 
 const COL = {
@@ -66,11 +77,21 @@ function colKey(columns: DataRawColumn[], pattern: RegExp): string | undefined {
 export function readAdsDays(columns: DataRawColumn[], rows: Record<string, unknown>[]): AdsDay[] {
   const k = { date: colKey(columns, COL.date), cost: colKey(columns, COL.cost), orders: colKey(columns, COL.orders), revenue: colKey(columns, COL.revenue) };
   if (!k.date || !k.cost) return [];
+  // Cột tách LIVE/Product do app tự đặt tên lúc gộp 2 file (mergeTikTokCampaignDayFiles) — khoá = nhãn.
+  const labels = new Set(columns.map((c) => c.key));
+  const split = labels.has(SPLIT_COLS.live.cost) && labels.has(SPLIT_COLS.product.cost);
+  const hasViews = labels.has(LIVE_VIEWS_COL);
   const out: AdsDay[] = [];
   for (const r of rows) {
     const date = adsDate(r[k.date]);
     if (!date) continue;
-    out.push({ date, cost: adsNum(r[k.cost]), orders: k.orders ? adsNum(r[k.orders]) : 0, revenue: k.revenue ? adsNum(r[k.revenue]) : 0 });
+    const day: AdsDay = { date, cost: adsNum(r[k.cost]), orders: k.orders ? adsNum(r[k.orders]) : 0, revenue: k.revenue ? adsNum(r[k.revenue]) : 0 };
+    if (split) {
+      day.live = { cost: adsNum(r[SPLIT_COLS.live.cost]), orders: adsNum(r[SPLIT_COLS.live.orders]), revenue: adsNum(r[SPLIT_COLS.live.revenue]) };
+      if (hasViews) day.live.views = adsNum(r[LIVE_VIEWS_COL]);
+      day.product = { cost: adsNum(r[SPLIT_COLS.product.cost]), orders: adsNum(r[SPLIT_COLS.product.orders]), revenue: adsNum(r[SPLIT_COLS.product.revenue]) };
+    }
+    out.push(day);
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -183,6 +204,9 @@ const SPLIT_COLS = {
   live: { cost: "LIVE GMV Max · chi phí", orders: "LIVE GMV Max · đơn SKU", revenue: "LIVE GMV Max · doanh thu gộp" },
   product: { cost: "Product GMV Max · chi phí", orders: "Product GMV Max · đơn SKU", revenue: "Product GMV Max · doanh thu gộp" }
 } as const;
+// Lượt xem phiên LIVE do LIVE GMV Max mang về (cột "Số lượt xem phiên LIVE" của file Live campaign data). Tháng gộp trước 30/11 không có.
+const LIVE_VIEWS_COL = "LIVE GMV Max · lượt xem phiên LIVE";
+const VIEWS_SRC = /^(số lượt xem phiên live|live (session )?views)/i;
 const KIND_LABEL: Record<TikTokCampaignDayKind, string> = { live: '"Live campaign data"', product: '"Product campaign data"' };
 
 /** Cộng 2 file (LIVE + Product) theo ngày → bảng cùng khuôn file "Campaign overview data" bản tiếng Việt. */
@@ -192,14 +216,14 @@ export function mergeTikTokCampaignDayFiles(files: { kind: TikTokCampaignDayKind
     if (n === 0) throw new Error(`Còn thiếu file ${KIND_LABEL[kind]} (theo ngày). Thả CẢ 2 file Live + Product cùng lúc — thiếu một file thì chi phí và ROI tháng sẽ sai.`);
     if (n > 1) throw new Error(`Có ${n} file ${KIND_LABEL[kind]} — mỗi loại chỉ một file.`);
   }
-  type Acc = { cost: number; orders: number; revenue: number; live: [number, number, number]; product: [number, number, number] };
+  type Acc = { cost: number; orders: number; revenue: number; views: number; live: [number, number, number]; product: [number, number, number] };
   const byDate = new Map<string, Acc>();
   const currencies = new Set<string>();
   for (const f of files) {
     const headIdx = f.rows.findIndex((r) => Array.isArray(r) && CAMPAIGN_ID.test(norm(r[0])));
     const h = f.rows[headIdx].map(norm);
     const idx = (p: RegExp) => h.findIndex((c) => p.test(c));
-    const [di, ci, oi, ri, cur] = [idx(COL.date), idx(COL.cost), idx(COL.orders), idx(COL.revenue), idx(COL.currency)];
+    const [di, ci, oi, ri, cur, vi] = [idx(COL.date), idx(COL.cost), idx(COL.orders), idx(COL.revenue), idx(COL.currency), idx(VIEWS_SRC)];
     if (ci < 0 || oi < 0 || ri < 0) throw new Error(`File ${KIND_LABEL[f.kind]} thiếu cột Chi phí / Số lượng đơn hàng SKU / Doanh thu gộp — tải lại bản đủ cột.`);
     const seen = new Set<string>();
     for (const r of f.rows.slice(headIdx + 1)) {
@@ -212,7 +236,8 @@ export function mergeTikTokCampaignDayFiles(files: { kind: TikTokCampaignDayKind
       seen.add(key);
       if (cur >= 0 && norm(r[cur])) currencies.add(norm(r[cur]));
       const [c, o, v] = [adsNum(r[ci]), adsNum(r[oi]), adsNum(r[ri])];
-      const a = byDate.get(date) ?? { cost: 0, orders: 0, revenue: 0, live: [0, 0, 0], product: [0, 0, 0] };
+      const a = byDate.get(date) ?? { cost: 0, orders: 0, revenue: 0, views: 0, live: [0, 0, 0], product: [0, 0, 0] };
+      if (f.kind === "live" && vi >= 0) a.views += adsNum(r[vi]);
       a.cost += c;
       a.orders += o;
       a.revenue += v;
@@ -230,7 +255,7 @@ export function mergeTikTokCampaignDayFiles(files: { kind: TikTokCampaignDayKind
 
   // Không lưu cột tiền tệ: đã kiểm ở trên là tiền Việt, report không đọc cột đó.
   const D = "Theo ngày", C = "Chi phí", O = "Số lượng đơn hàng SKU (Cửa hàng hiện tại)", R = "Doanh thu gộp (Cửa hàng hiện tại)";
-  const labels = [D, C, O, R, ...Object.values(SPLIT_COLS.live), ...Object.values(SPLIT_COLS.product)];
+  const labels = [D, C, O, R, ...Object.values(SPLIT_COLS.live), LIVE_VIEWS_COL, ...Object.values(SPLIT_COLS.product)];
   const columns: DataRawColumn[] = labels.map((l) => ({ key: l, label: l }));
   // Làm tròn từng ngày: doanh thu trong file có số lẻ (TikTok) — giữ số nguyên như file tổng.
   const round = (n: number) => Math.round(n);
@@ -238,7 +263,7 @@ export function mergeTikTokCampaignDayFiles(files: { kind: TikTokCampaignDayKind
     const a = byDate.get(date)!;
     return {
       [D]: date, [C]: round(a.cost), [O]: round(a.orders), [R]: round(a.revenue),
-      [SPLIT_COLS.live.cost]: round(a.live[0]), [SPLIT_COLS.live.orders]: round(a.live[1]), [SPLIT_COLS.live.revenue]: round(a.live[2]),
+      [SPLIT_COLS.live.cost]: round(a.live[0]), [SPLIT_COLS.live.orders]: round(a.live[1]), [SPLIT_COLS.live.revenue]: round(a.live[2]), [LIVE_VIEWS_COL]: round(a.views),
       [SPLIT_COLS.product.cost]: round(a.product[0]), [SPLIT_COLS.product.orders]: round(a.product[1]), [SPLIT_COLS.product.revenue]: round(a.product[2])
     } as Record<string, unknown>;
   });

@@ -45,6 +45,8 @@ import { fetchAffiliateActuals } from "../../lib/db/affiliateActuals";
 import { fetchAffiliatePlanMonth } from "../../lib/db/affiliatePlanMonths";
 import { creatorRates, keyMetricsTable, bucketStats, campSpanLabels, changeTone, creatorPlanRows, creatorSessionRows, creatorTotals, dayTypeFactorRows, scoreRows, type KeyMetricsMonth, type KeyMetricsTab } from "../../lib/report/brandReport";
 import { AdsPlanPanel } from "./report/AdsPlanPanel";
+import { LiveGmvMaxPanel } from "./report/LiveGmvMaxPanel";
+import { liveAdsCoverage, liveGmvMaxMonth } from "../../lib/report/liveGmvMax";
 import { ProductsPageBody, productsKpis, type ProductsPageData } from "./report/ProductsPage";
 import { HostPageBody, hostKpis, type HostPageData, MIN_RANK_SESSIONS } from "./report/HostPage";
 import { DemoInsight, DemoShopPage, DemoWhyPage } from "./report/DemoShopWhy";
@@ -465,6 +467,17 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Cột live = ca agency (cùng số ô KPI phần 1 và bảng Campaign phần 6); phần còn lại vẫn từ Shop Analytics.
   // Cửa sổ = shopWin (cắt theo ngày cuối file shop cho CẢ hai tháng) — không phải cmp.
   const agencyLiveByDate = useMemo(() => ({ prev: liveGmvByDate(livePrev?.rows ?? []), cur: liveGmvByDate(liveCurrent?.rows ?? []) }), [livePrev, liveCurrent]);
+  // LIVE GMV Max riêng — chỉ khi tháng tải Ads bằng 2 file Live + Product campaign data (lib/report/liveGmvMax.ts).
+  const liveAdsCur = useMemo(() => (adsCurSlice?.days.length ? liveGmvMaxMonth(adsCurSlice.days) : null), [adsCurSlice]);
+  const liveAdsPrev = useMemo(
+    () => (liveAdsCur && adsPrevSlice?.days.length ? liveGmvMaxMonth(adsPrevSameCut(adsCurSlice!.days, adsPrevSlice.days, end)) : null),
+    [liveAdsCur, adsCurSlice, adsPrevSlice, end]
+  );
+  const liveAdsCoverageCur = useMemo(
+    () => (liveAdsCur ? liveAdsCoverage(adsCurSlice!.days, shopDaysOf(month)?.days, agencyLiveByDate.cur) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [liveAdsCur, adsCurSlice, view, month, hiddenMonths, agencyLiveByDate]
+  );
   const adsPlan = useMemo(() => {
     const rows = adsPlanRows?.key === `${brandId}|${month}` ? adsPlanRows.rows : [];
     return rows.length ? adsTrackingMonth(rows, month, bucketCur, agencyLiveByDate.cur) : null;
@@ -1678,6 +1691,16 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               );
             })() : (
               canManage && warnBox(<>Chưa có file Ads tháng {month.slice(5)}/{month.slice(0, 4)} trong bản chụp này. Brand có chạy Ads: tải file Ads TikTok (Campaign overview data, hoặc 2 file Live + Product campaign data) ở Nhập Ads rồi bấm Cập nhật số liệu. Không chạy Ads thì bỏ qua — brand không thấy dòng này.</>)
+            )}
+            {liveAdsCur && liveAdsCur.live.cost > 0 && (
+              <LiveGmvMaxPanel
+                cur={liveAdsCur}
+                prev={liveAdsPrev}
+                prevLabel={adsCur?.lastDate && adsCur.lastDate < end ? `1–${Number(adsCur.lastDate.slice(8))}/${prevMonth.slice(5)}` : monthLong(prevMonth)}
+                coverage={liveAdsCoverageCur}
+                month={month}
+                P={P}
+              />
             )}
           {pageInsight("ads")}
         </section>

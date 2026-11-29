@@ -80,6 +80,8 @@ const RECHARTS_FILES = [
   "components/brand-workspace/report/ui.tsx",
   // GĐ2 biểu đồ Report Tháng (cầu, scatter) — chỉ MonthlyReportTabs import nên cùng chunk lazy.
   "components/brand-workspace/report/Visuals.tsx",
+  // LIVE GMV Max riêng ở trang Quảng cáo (30/11) — chỉ MonthlyReportTabs import nên cùng chunk lazy.
+  "components/brand-workspace/report/LiveGmvMaxPanel.tsx",
   // Báo Cáo Tuần (17/11): tab agency nạp lazy (lazyNamed ở App.tsx) — recharts nằm trong chunk riêng của tab, không vào file chính.
   "components/WeeklyReport.tsx"
   // Trang Quảng cáo dựng lại theo demo bằng SVG (demoCharts.ts) — không còn dùng recharts.
