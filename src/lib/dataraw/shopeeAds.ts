@@ -123,6 +123,19 @@ const VI_LIVE_HEADERS: Record<string, string> = {
   "Ngày bắt đầu": "Start Date", "Ngày kết thúc": "End Date", "Giờ bắt đầu hàng ngày": "Daily Start Time", "Giờ kết thúc hàng ngày": "Daily End Time",
   "Ngân sách": "Budget", "Lượt xem": "Views", "Số đơn hàng": "Orders", "Tỷ lệ chuyển đổi": "Conversion Rate", "Doanh số": "GMV", "Chi phí": "Expense"
 };
+// Shop+ Ads / Product Ads xuất tiếng Anh (Seller Centre để ngôn ngữ English) → đổi về tên cột tiếng Việt, lưu chung một khuôn.
+// Chỉ dùng cho 2 loại này: "GMV", "Expense", "Status"... của Livestream Ads giữ tên tiếng Anh.
+const EN_VN_ADS_HEADERS: Record<string, string> = {
+  Sequence: "Thứ tự", "Ad Name": "Tên Dịch vụ Hiển thị", Status: "Trạng thái", "Ads Type": "Loại Dịch vụ Hiển thị", "Product ID": "Mã sản phẩm",
+  Creative: "Nội dung Dịch vụ Hiển thị", "Bidding Method": "Phương thức đấu thầu", Placement: "Vị trí", Keywords: "Từ khóa",
+  "Start Date": "Ngày bắt đầu", "End Date": "Ngày kết thúc", SOV: "Tỷ lệ Hiển thị", Impression: "Số lượt xem", Clicks: "Số lượt click",
+  CTR: "Tỷ Lệ Click", "Add to Cart": "Thêm vào giỏ hàng", "Add to Cart Rate": "Tỷ lệ Thêm vào giỏ hàng", Conversions: "Lượt chuyển đổi",
+  "Direct Conversions": "Lượt chuyển đổi trực tiếp", "Conversion Rate": "Tỷ lệ chuyển đổi", "Direct Conversion Rate": "Tỷ lệ chuyển đổi trực tiếp",
+  "Cost per Conversion": "Chi phí cho mỗi lượt chuyển đổi", "Cost per Direct Conversion": "Chi phí cho mỗi lượt chuyển đổi trực tiếp",
+  "Items Sold": "Sản phẩm đã bán", "Direct Items Sold": "Sản phẩm đã bán trực tiếp", GMV: "Doanh số", "Direct GMV": "Doanh số trực tiếp",
+  Expense: "Chi phí", "Direct ROAS": "ROAS trực tiếp", "Direct ACOS": "ACOS trực tiếp", "Product Impressions": "Lượt xem Sản phẩm",
+  "Product Clicks": "Lượt clicks Sản phẩm", "Product CTR": "Tỷ lệ Click Sản phẩm"
+};
 const SHOP_COLS = ["Tên Dịch vụ Hiển thị", "Trạng thái", "Phương thức đấu thầu", "Từ khóa", "Số lượt xem", "Số lượt click", "Lượt chuyển đổi", "Lượt chuyển đổi trực tiếp", "Sản phẩm đã bán", "Doanh số", "Doanh số trực tiếp", "Chi phí"] as const;
 const PRODUCT_COLS = ["Tên Dịch vụ Hiển thị", "Trạng thái", "Mã sản phẩm", "Phương thức đấu thầu", "Số lượt xem", "Số lượt click", "Thêm vào giỏ hàng", "Lượt chuyển đổi", "Lượt chuyển đổi trực tiếp", "Sản phẩm đã bán", "Doanh số", "Doanh số trực tiếp", "Chi phí"] as const;
 
@@ -213,8 +226,8 @@ export function detectShopeeAdsKind(rows: unknown[][]): ShopeeAdsKind | null {
     if (!SEQ.includes(first)) continue;
     const h = r.map(cell);
     if (!h.some((c) => EXPENSE.includes(c))) continue;
-    if (h.includes("Mã sản phẩm")) return "shopee_product_ads";
-    if (h.includes("Từ khóa")) return "shopee_shop_ads";
+    if (h.includes("Mã sản phẩm") || (h.includes("Product ID") && h.includes("Ad Name"))) return "shopee_product_ads";
+    if (h.includes("Từ khóa") || (h.includes("Keywords") && h.includes("Ad Name"))) return "shopee_shop_ads";
     if (h.includes("Campaign Name") || h.includes("Tên chiến dịch")) return "shopee_ads";
   }
   return null;
@@ -241,9 +254,9 @@ export function parseShopeeAdsRows(rows: unknown[][]): ParsedDataRawImport {
   return toParsed(t);
 }
 
-/** Cả hai file tiếng Việt cùng khuôn: kiểm cột, ROAS ≈ doanh số ÷ chi phí (cột "ROAS" của file làm tròn 2 số lẻ). */
+/** Hai file cùng khuôn (tiếng Việt, hoặc tiếng Anh đã đổi tên cột): kiểm cột, ROAS ≈ doanh số ÷ chi phí (cột "ROAS" làm tròn 2 số lẻ). */
 function parseVnAds(rows: unknown[][], cols: readonly string[], what: string): ParsedDataRawImport {
-  const t = readAdsTable(rows);
+  const t = readAdsTable(rows, EN_VN_ADS_HEADERS);
   if (!t) throw new Error(`Không phải file ${what} của Shopee (không thấy dòng tiêu đề cột).`);
   needColumns(t.header, cols);
   for (const rec of t.records) {
