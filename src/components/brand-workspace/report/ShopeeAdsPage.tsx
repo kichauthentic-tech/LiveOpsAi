@@ -17,15 +17,21 @@ const pc = (v: number | null, d = 1) => (v == null ? "—" : `${fmtFixed(v, d)}%
 const status = (s: string) => pill(s, shopeeAdsRunning(s) ? "g" : "y");
 const roasCell = (v: number | null) => ({ t: x1(v), c: v == null ? "" : v >= 10 ? "up" : v < 3 ? "dn" : "" });
 
-/** 4 ô đầu trang. */
-export function shopeeAdsMetrics(a: ShopeeAdsSuite): PageMetric[] {
+/** 4 ô đầu trang. `prev` = bộ Ads tháng trước; tổng tiền chỉ so khi `comparable` (tháng báo cáo đủ ngày, cùng các loại Ads) — tỷ lệ so luôn được.
+ *  Chi phí tăng không phải "tốt" nên ±% của ô chi phí/ACOS nằm trong dòng chú thích (không dùng ô `change` tô xanh khi tăng). */
+export function shopeeAdsMetrics(a: ShopeeAdsSuite, prev?: { suite: ShopeeAdsSuite; label: string; comparable: boolean } | null): PageMetric[] {
   const z = analyzeShopeeAds(a);
   const t = z.totals;
+  const p = prev ? analyzeShopeeAds(prev.suite) : null;
+  const sameTypes = !!p && p.types.map((x) => x.label).join("|") === z.types.map((x) => x.label).join("|");
+  const rel = (pv: number | null | undefined, v: number | null | undefined) => (pv != null && v != null && pv > 0 ? (v / pv - 1) * 100 : null);
+  const vs = (c: number | null) => (c == null || !prev ? "" : ` · ${tr("so", "vs")} ${prev.label} ${c >= 0 ? "+" : "−"}${fmtFixed(Math.abs(c), 0)}%`);
+  const money = sameTypes && !!prev?.comparable;
   return [
-    { label: METRIC.expense, value: fmtVndShort(t.expense), note: `${z.types.length} ${tr("loại Ads", "Ads types")}: ${z.types.map((x) => x.label).join(", ")}` },
-    { label: tr("Doanh số từ Ads", "Sales from Ads"), value: fmtVndShort(t.gmv), note: `${METRIC.roas} ${x1(t.roas)} · ${tr("đơn trực tiếp", "direct orders")} ${fmtVndShort(t.gmvDirect)} (${x1(t.roasDirect)})` },
-    { label: METRIC.acos, value: pc(t.acos), note: tr("Expense ÷ doanh số từ Ads", "Expense ÷ sales from Ads") },
-    { label: `${METRIC.expense} / ${tr("lượt chuyển đổi", "conversion")}`, value: t.costPerConversion != null ? fmtVndShort(t.costPerConversion) : "—", note: `${fmtInt(t.conversions)} ${tr("lượt chuyển đổi", "conversions")}` }
+    { label: METRIC.expense, value: fmtVndShort(t.expense), note: `${z.types.length} ${tr("loại Ads", "Ads types")}: ${z.types.map((x) => x.label).join(", ")}${money ? vs(rel(p!.totals.expense, t.expense)) : ""}` },
+    { label: tr("Doanh số từ Ads", "Sales from Ads"), value: fmtVndShort(t.gmv), change: money ? rel(p!.totals.gmv, t.gmv) : null, note: `${METRIC.roas} ${x1(t.roas)}${sameTypes ? vs(rel(p!.totals.roas, t.roas)) : ""} · ${tr("đơn trực tiếp", "direct orders")} ${fmtVndShort(t.gmvDirect)} (${x1(t.roasDirect)})` },
+    { label: METRIC.acos, value: pc(t.acos), note: `${tr("Expense ÷ doanh số từ Ads", "Expense ÷ sales from Ads")}${sameTypes ? vs(rel(p!.totals.acos, t.acos)) : ""}` },
+    { label: `${METRIC.expense} / ${tr("lượt chuyển đổi", "conversion")}`, value: t.costPerConversion != null ? fmtVndShort(t.costPerConversion) : "—", note: `${fmtInt(t.conversions)} ${tr("lượt chuyển đổi", "conversions")}${sameTypes ? vs(rel(p!.totals.costPerConversion, t.costPerConversion)) : ""}` }
   ];
 }
 

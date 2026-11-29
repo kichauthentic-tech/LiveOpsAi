@@ -21,6 +21,7 @@ const dec = (v: number, d: number) => v.toLocaleString(numLocale(), { minimumFra
 const M1 = (v: number) => dec(v / 1e6, 1) + "M";
 const pctSigned = (v: number, d = 0) => `${v >= 0 ? "+" : "−"}${dec(Math.abs(v), d)}%`;
 const GREY = "#8a8a94";
+const pctOfChange = (prev: number | null | undefined, cur: number | null | undefined) => (prev != null && cur != null && prev > 0 ? (cur / prev - 1) * 100 : null);
 const MIN_RANK_SESSIONS = 5; // demo: "Chưa xếp hạng host dưới 5 phiên"
 
 export interface HostSlotRow {
@@ -63,6 +64,8 @@ export interface HostPageData {
   curPeriod: string;
   prevMonthLabel: string; // "T9"
   curMonthLabel: string; // "T10"
+  /** Tháng trước, cùng cửa sổ ngày: GMV/giờ từng host (khoá = host key), cả team và trung vị mỗi phiên — để các ô đầu trang và bảng host có ±% so với tháng trước. Vắng = không so. */
+  prev?: { gphByHost: Map<string, number | null>; teamGph: number | null; medianGph: number | null };
   /** Report Shopee: phiên không có Product clicks ⇒ bỏ LIVE CTR/CTOR, Views đọc là Viewers; cột Top phiên dùng ATC/Viewer, Orders/ATC (ctr/ctor của HostTopSession). */
   variant?: "shopee";
 }
@@ -89,16 +92,17 @@ export function hostKpis(d: HostPageData): PageMetric[] {
     out.push({
       label: `${d.shortName(best.name)} · ${METRIC.gmvPerHour}`,
       value: fmtVndShort(best.m.gmvPerHour),
+      change: pctOfChange(d.prev?.gphByHost.get(best.key), best.m.gmvPerHour),
       note: `${r ? `${reliabilityText({ ratio: r.ratio, lo: null, hi: null })} ${tr(`so với trung bình ${d.relMonths} tháng`, `vs the ${d.relMonths}-month average`)} · ` : ""}${best.m.sessions} ${tr("phiên", "sessions")}`
     });
   }
   const t = teamAll(d.team);
-  if (t.sessions > 0 && t.gmvPerHour != null) out.push({ label: `${tr("Trung bình team", "Team average")} · ${METRIC.gmvPerHour}`, value: fmtVndShort(t.gmvPerHour), note: `${t.sessions} ${tr("phiên", "sessions")} · ${dec(t.hours, 1)} ${tr("giờ", "h")}` });
+  if (t.sessions > 0 && t.gmvPerHour != null) out.push({ label: `${tr("Trung bình team", "Team average")} · ${METRIC.gmvPerHour}`, value: fmtVndShort(t.gmvPerHour), change: pctOfChange(d.prev?.teamGph, t.gmvPerHour), note: `${t.sessions} ${tr("phiên", "sessions")} · ${dec(t.hours, 1)} ${tr("giờ", "h")}` });
   const slot = [...d.slots].filter((s) => s.cur != null).sort((a, b) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0))[0];
   if (slot && slot.cur != null) {
     out.push({ label: slot.label, value: fmtVndShort(slot.cur), note: slot.change != null ? pctSigned(slot.change) : undefined });
   }
-  if (d.spread) out.push({ label: tr(`Trung vị ${METRIC.gmvPerHour} mỗi phiên`, `Median ${METRIC.gmvPerHour} per session`), value: fmtVndShort(d.spread.median), note: `${tr("nửa giữa", "middle half")}: ${fmtVndShort(d.spread.p25)}–${fmtVndShort(d.spread.p75)}` });
+  if (d.spread) out.push({ label: tr(`Trung vị ${METRIC.gmvPerHour} mỗi phiên`, `Median ${METRIC.gmvPerHour} per session`), value: fmtVndShort(d.spread.median), change: pctOfChange(d.prev?.medianGph, d.spread.median), note: `${tr("nửa giữa", "middle half")}: ${fmtVndShort(d.spread.p25)}–${fmtVndShort(d.spread.p75)}` });
   return out;
 }
 
@@ -188,6 +192,10 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
     const r = d.reliability.get(h.key);
     return r ? { t: `${reliabilityText({ ratio: r.ratio, lo: null, hi: null })} · ${r.sessions}`, c: r.verdict === "above" ? "up" : r.verdict === "below" ? "dn" : "" } : "—";
   };
+  const vsPrev = (prev: number | null | undefined, cur: number | null | undefined): Cell => {
+    const c = pctOfChange(prev, cur);
+    return c == null ? "—" : ch(pctSigned(c), 10);
+  };
   const peer = (h: HostAll): Cell => {
     const vp = d.vsPeer.get(h.key);
     return vp == null ? "—" : ch(pctSigned(vp), 15);
@@ -198,6 +206,11 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
       row(METRIC.gmv, fmtVndShort(team.gmv), (h) => fmtVndShort(h.m.gmv)),
       row(`${METRIC.liveHours} · ${tr("phiên", "sessions")}`, `${fmtHours(team.hours)} · ${team.sessions}`, (h) => `${fmtHours(h.m.hours)} · ${h.m.sessions}`),
       row(METRIC.gmvPerHour, M1(team.gmvPerHour ?? 0), (h) => M1(h.m.gmvPerHour ?? 0)),
+      ...(d.prev
+        ? [
+            row(`${METRIC.gmvPerHour} ${tr("so với", "vs")} ${d.prevMonthLabel}`, vsPrev(d.prev.teamGph, team.gmvPerHour), (h) => vsPrev(d.prev!.gphByHost.get(h.key), h.m.gmvPerHour))
+          ]
+        : []),
       row(shopee ? METRIC.viewersPerHour : METRIC.viewsPerHour, fmtInt(team.viewsPerHour ?? 0), (h) => fmtInt(h.m.viewsPerHour ?? 0)),
       ...(shopee
         ? []

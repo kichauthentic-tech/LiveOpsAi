@@ -180,6 +180,8 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
   const out: { kind: PieceKind; month: string }[] = [
     { kind: "topSku", month },
     { kind: "topPromo", month },
+    // 29/11: khuyến mãi tháng trước — ô "Tiền giảm giá khuyến mãi" có ±% so với tháng trước (chỉ so khi tháng report đủ ngày).
+    { kind: "topPromo", month: shiftMonth(month, -1) },
     { kind: "skuRank", month },
     { kind: "skuRank", month: shiftMonth(month, -1) },
     { kind: "ads", month },
@@ -353,6 +355,8 @@ export interface SnapshotView {
   liveRaw: Record<string, CreatorLivePerfMonthSlice | null>; // theo tháng trong cửa sổ
   topSku: TopSkuMonthSlice | null;
   topPromo: PromotionMonthSlice | null;
+  /** Khuyến mãi tháng trước; null = bản chụp dựng trước 29/11 hoặc tháng trước chưa có file. */
+  topPromoPrev: PromotionMonthSlice | null;
   /** Theo tháng trong cửa sổ — null = bản chụp cũ chưa có phần này (v1) hoặc tháng bị che với brand. */
   shopDays: Record<string, ShopDaysMonthSlice | null>;
   cardGmv: Record<string, CardGmvMonthSlice | null>;
@@ -390,7 +394,8 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
     gifts,
     liveRaw,
     topSku: get<TopSkuMonthSlice>("topSku", s.month),
-    topPromo: get<PromotionMonthSlice>("topPromo", s.month)
+    topPromo: get<PromotionMonthSlice>("topPromo", s.month),
+    topPromoPrev: get<PromotionMonthSlice>("topPromo", shiftMonth(s.month, -1))
   };
 }
 

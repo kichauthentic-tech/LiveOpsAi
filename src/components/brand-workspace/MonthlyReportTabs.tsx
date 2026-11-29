@@ -26,7 +26,7 @@ import { CAMP_DAY_BUCKET_LABEL, CAMP_DAY_BUCKET_ORDER, effectiveCamp, resolveCam
 import { liveFunnel, sessionSpread } from "../../lib/report/rhythm";
 import { adsMonthStats, adsPrevSameCut } from "../../lib/dataraw/adsCampaignOverview";
 import { fmtKeyMetric, KEY_METRICS, keyMetricSheetColumns, keyMetricSheetLabel, keyMetricSheetValue, keyMetricValue, type KeyMetrics } from "../../lib/report/keyMetrics";
-import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, HOST_DAY_TYPE_ORDER, dataQuality, filterSessions, hostKey, splitUnassignedHost, DataQuality } from "../../lib/performance/hostPerformance";
+import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, sumDayTypeParts, HOST_DAY_TYPE_ORDER, dataQuality, filterSessions, hostKey, splitUnassignedHost, DataQuality } from "../../lib/performance/hostPerformance";
 
 import { fmtDateVn, fmtFixed, fmtVndFull, fmtVndShort } from "../../lib/format";
 import { CHANNELS, DAY_TYPE_SHORT, PAL, alpha, SECTIONS, chartTooltipStyle, usePal, type ReportSectionId } from "./report/theme";
@@ -182,20 +182,21 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Kế hoạch THÁNG SAU (Target Live + lịch Booking Creator) cho brand xem cả khi ops chưa Chốt (user quyết 29/10) — file xuất gửi trước họp cần có; các tháng trước/hiện tại vẫn chỉ lấy khi đã Chốt.
   // Affiliate (tab Affiliate, 0102/0155): phiên creator tháng report (trang 8) + lịch creator tháng sau (trang 9). Bảng nhỏ, đọc
   // thẳng như Kế Hoạch Tháng, không vào bản chụp. Role brand chỉ thấy tháng ops đã Chốt (RLS 0155) ⇒ không có dòng thì khối ẩn.
-  const [affiliate, setAffiliate] = useState<{ cur: AffiliateActualEntry[]; next: AffiliateActualEntry[]; nextMeta: AffiliatePlanMonth | null }>({ cur: [], next: [], nextMeta: null });
+  const [affiliate, setAffiliate] = useState<{ cur: AffiliateActualEntry[]; prev: AffiliateActualEntry[]; next: AffiliateActualEntry[]; nextMeta: AffiliatePlanMonth | null }>({ cur: [], prev: [], next: [], nextMeta: null });
   useEffect(() => {
     let cancelled = false;
     Promise.all([
       fetchAffiliateActuals(brandId, `${month}-01`).catch(() => []),
+      fetchAffiliateActuals(brandId, `${prevMonth}-01`).catch(() => []),
       fetchAffiliateActuals(brandId, `${nextMonth}-01`).catch(() => []),
       fetchAffiliatePlanMonth(brandId, `${nextMonth}-01`).catch(() => null)
-    ]).then(([cur, next, nextMeta]) => {
-      if (!cancelled) setAffiliate({ cur, next, nextMeta });
+    ]).then(([cur, prev, next, nextMeta]) => {
+      if (!cancelled) setAffiliate({ cur, prev, next, nextMeta });
     });
     return () => {
       cancelled = true;
     };
-  }, [brandId, month, nextMonth, forBrand]);
+  }, [brandId, month, prevMonth, nextMonth, forBrand]);
   // Ads theo ngày dán từ file tracking của brand (0184): target + thực tế tách Live / Product / Creator. Bảng nhỏ, đọc thẳng như
   // Affiliate, không vào bản chụp; brand đọc được khi tháng đã phát hành (RLS). DB chưa chạy 0184 ⇒ coi như chưa có.
   const [adsPlanRows, setAdsPlanRows] = useState<{ key: string; rows: AdsDayRow[] } | null>(null);
@@ -635,6 +636,11 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const creatorSum = useMemo(() => creatorTotals(creatorRows), [creatorRows]);
   const trackCols = useMemo(() => affiliateTrackColumns(affiliate.cur), [affiliate.cur]);
   const trackSum = useMemo(() => affiliateTrackTotals(trackCols), [trackCols]);
+  // Tháng trước cùng số ngày (tháng report còn dở ⇒ chỉ lấy phiên tới cùng ngày), để trang Affiliate có ±% so với tháng trước.
+  const trackSumPrev = useMemo(() => {
+    const cols = affiliateTrackColumns(affiliate.prev).filter((c) => c.date != null && c.date >= cmp.prevStart && c.date <= cmp.prevEnd);
+    return cols.length > 0 ? affiliateTrackTotals(cols) : null;
+  }, [affiliate.prev, cmp]);
   const creatorPlan = useMemo(() => creatorPlanRows(affiliate.next, creatorRows), [affiliate.next, creatorRows]);
   const creatorBest = useMemo(() => {
     const best: Record<string, number> = {};
@@ -706,6 +712,23 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const rows = byHostDayType(counted.sessions, counted.bucketOf);
     return [rows, dayTypeTeamTotals(rows, counted)] as const;
   }, [completedInPeriod, campOverrides]);
+  // Tháng trước, cùng cửa sổ ngày — GMV/giờ từng host, cả team, trung vị mỗi phiên (±% ở trang Host).
+  const hostPrev = useMemo<HostPageData["prev"]>(() => {
+    if (hidden(prevMonth)) return undefined;
+    const prevSessions = filterSessions(
+      sessions.filter((s) => s.brandId === brandId && s.date >= cmp.prevStart && s.date <= cmp.prevEnd && s.status === "Completed" && platformOf(s) === REPORT_PLATFORM),
+      {}
+    );
+    if (prevSessions.length === 0) return undefined;
+    const bucketOf = (date: string) => resolveCampBucketType(date, prevCampOverrides);
+    const rows = byHostDayType(prevSessions, bucketOf);
+    return {
+      gphByHost: new Map(rows.map((r) => [r.key, dayTypeMetrics(sumDayTypeParts(r.byBucket)).gmvPerHour])),
+      teamGph: dayTypeMetrics(sumDayTypeParts(dayTypeTeamTotals(rows, { sessions: prevSessions, bucketOf }))).gmvPerHour,
+      medianGph: sessionSpread(livePrev?.rows ?? [], cmp.prevStart, cmp.prevEnd)?.median ?? null
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessions, brandId, cmp, prevCampOverrides, livePrev, prevMonth, hiddenMonths]);
   const hostShortName = (name: string) => {
     const w = (n: string, k: number) => n.trim().split(/\s+/).slice(-k).join(" ");
     return hostDayType.filter((r) => w(r.name, 1) === w(name, 1)).length > 1 ? w(name, 2) : w(name, 1);
@@ -722,6 +745,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     giftPeriodLabel: trendDay && giftSameWindow ? t(`4 kỳ 1–${trendDay}`, `4 periods 1–${trendDay}`) : t("4 tháng, theo kỳ file Sản Phẩm", "4 months, by Product file period"),
     giftMaxPriceLabel: fmtVndShort(GIFT_MAX_PRICE),
     promo: topPromo,
+    promoPrev: view.topPromoPrev?.totalDiscount != null && view.topPromoPrev.totalDiscount > 0 && !hidden(prevMonth) ? { totalDiscount: view.topPromoPrev.totalDiscount, label: monthShort(prevMonth), comparable: !cmp.partial } : null,
     promoShop: view.shopDays[month]?.days?.length ? { days: view.shopDays[month]!.days.map((d) => ({ date: d.date, gmv: d.gmv, orders: d.orders })), monthStart: start } : null,
     prevMonthNo: Number(prevMonth.slice(5)),
     points: skuPoints
@@ -732,6 +756,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     vsPeer: hostInsight.vsPeer,
     reliability: reliabilityByKey,
     relMonths,
+    prev: hostPrev,
     shortName: hostShortName,
     slots: slotRows.map((r) => {
       const c = pctChange(r.prev.gmvPerHour, r.cur.gmvPerHour);
@@ -1456,6 +1481,13 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             gmvPerHour={liveCurStats.gmvPerHour}
             gmvPerHourChange={pctChange(livePrevStats.gmvPerHour, liveCurStats.gmvPerHour)}
             hoursChange={pctChange(livePrevStats.hours, liveCurStats.hours)}
+            gmvChange={pctChange(livePrevStats.gmv, liveCurStats.gmv)}
+            scoreChange={{
+              all: pctChange(livePrevStats.gmv, liveCurStats.gmv),
+              shop: shopCur && shopPrevSame ? pctChange(shopPrevSame.gmv, shopCur.gmv) : null,
+              ...Object.fromEntries(campDetailRows.map((r) => [r.key, pctChange(r.prev.gmv, r.cur.gmv)]))
+            }}
+            prevGph={{ all: livePrevStats.gmvPerHour, ...Object.fromEntries(campDetailRows.map((r) => [r.key, r.prev.gmvPerHour])) }}
             bridge={bridgeTarget}
             score={scoreboard}
             spans={keySpans[keySpans.length - 1] ?? {}}
@@ -1688,7 +1720,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         <section id="mr-affiliate" className="space-y-4 scroll-mt-16" style={secStyle("affiliate")}>
           <PageHead {...head("affiliate")} no={secNo("affiliate")} title={secTitle("affiliate")} sub={t("Phiên livestream của creator trong tháng · số liệu thực tế từ tab Affiliate", "Creator livestream sessions this month · actuals from the Affiliate tab")} />
           {creatorRows.length > 0 ? (
-            <AffiliateTrackPanel cols={trackCols} monthLabel={month.slice(5)} />
+            <AffiliateTrackPanel cols={trackCols} monthLabel={month.slice(5)} compare={trackSumPrev && trackSum.sessions > 0 ? { prevLabel: monthShort(prevMonth), prevPeriod: cmp.partial ? `1–${Number(cmp.prevEnd.slice(8))}/${prevMonth.slice(5)}` : monthShort(prevMonth), cur: trackSum, prev: trackSumPrev } : undefined} />
           ) : (
             canManage && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Nạp Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
           )}

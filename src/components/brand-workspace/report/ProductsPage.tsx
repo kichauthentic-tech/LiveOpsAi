@@ -34,6 +34,8 @@ export interface ProductsPageData {
   giftPeriodLabel: string;
   giftMaxPriceLabel: string;
   promo: PromotionMonthSlice | null;
+  /** Tiền giảm giá khuyến mãi tháng trước, để ô KPI có ±% (chỉ khi `comparable` = tháng report đủ ngày; file khuyến mãi là số cả kỳ). */
+  promoPrev?: { totalDiscount: number; label: string; comparable: boolean } | null;
   /** Shop Analytics theo ngày của tháng (GMV, Orders) — để tính % đơn shop dùng từng CTKM; null = chưa có file. */
   promoShop?: { days: ShopDayOrders[]; monthStart: string } | null;
   prevMonthNo: number;
@@ -55,6 +57,8 @@ export function promoCountNote(promo: PromotionMonthSlice): string {
   );
 }
 
+const promoChg = (c: number) => `${c < 0 ? "−" : "+"}${fmtFixed(Math.abs(c), 0)}%`;
+
 /** Bốn ô KPI đầu trang (đúng thứ tự demo): Top 1 SKU · Độ tập trung SKU · Quà tặng kèm · Tiền giảm giá khuyến mãi. */
 export function productsKpis(d: ProductsPageData): PageMetric[] {
   const out: PageMetric[] = [];
@@ -65,7 +69,7 @@ export function productsKpis(d: ProductsPageData): PageMetric[] {
     out.push({ label: tr("Độ tập trung SKU", "SKU concentration"), value: `${fmtInt(d.skuRank.skusFor80Pct)} / ${fmtInt(d.skuRank.sellingSkus)}`, note: tr(`SKU đầu bảng tạo 80% ${g} (${share}%)`, `top SKUs making 80% of ${g} (${share}%)`) });
   }
   if (d.promo?.totalDiscount != null && d.promo.totalDiscount > 0) {
-    out.push({ label: tr("Tiền giảm giá khuyến mãi", "Promotion discounts"), value: fmtVndShort(d.promo.totalDiscount), note: promoCountNote(d.promo) });
+    out.push({ label: tr("Tiền giảm giá khuyến mãi", "Promotion discounts"), value: fmtVndShort(d.promo.totalDiscount), note: promoCountNote(d.promo) + (d.promoPrev?.comparable && d.promoPrev.totalDiscount > 0 ? ` · ${tr("so", "vs")} ${d.promoPrev.label} ${promoChg((d.promo.totalDiscount / d.promoPrev.totalDiscount - 1) * 100)}` : "") });
   }
   return out;
 }

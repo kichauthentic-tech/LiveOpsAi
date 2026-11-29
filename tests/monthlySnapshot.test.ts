@@ -81,7 +81,7 @@ test("dựng lần đầu: bản tổng hợp SKU chỉ đọc 1 lần mỗi th�
   expect(calls.some((c) => c.startsWith("creatorLive"))).toBe(false);
   expect(reused).toEqual([]);
   expect(fetched.sort()).toEqual(
-    ["ads|2026-08", "ads|2026-09", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "cardGmv|2026-09", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "gifts|2026-09", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "shopDays|2026-09", "skuRank|2026-08", "skuRank|2026-09", "topPromo|2026-09", "topSku|2026-09"]
+    ["ads|2026-08", "ads|2026-09", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "cardGmv|2026-09", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "gifts|2026-09", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "shopDays|2026-09", "skuRank|2026-08", "skuRank|2026-09", "topPromo|2026-08", "topPromo|2026-09", "topSku|2026-09"]
   );
   // Chỉ ca của brand, trong cửa sổ 4 tháng, trừ ca huỷ; không mang theo aiAnalysis.
   expect(snapshot.sessions.map((s) => s.id).sort()).toEqual(["aug", "jul", "jun", "sep1", "sep2"]);
@@ -150,7 +150,7 @@ test("tháng trước lấy từ bản chụp tháng trước (cùng stamp) thay
   const sep = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [] });
   // Cửa sổ T9 = T6..T9; bản chụp T8 (T5..T8) đã có shop + thẻ SP của T6, T7, T8.
   // skuRank|2026-08 = piece tháng report của bản chụp T8 ⇒ hạng tháng trước không phải đọc lại file T8.
-  expect(sep.reused.sort()).toEqual(["ads|2026-08", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "skuRank|2026-08"]);
+  expect(sep.reused.sort()).toEqual(["ads|2026-08", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "skuRank|2026-08", "topPromo|2026-08"]);
   expect(calls).not.toContain("productAgg 2026-08-01");
   expect(calls).not.toContain("shopDays 2026-08-01");
   expect(calls).not.toContain("ads 2026-08-01");

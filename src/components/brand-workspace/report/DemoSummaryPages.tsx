@@ -47,6 +47,12 @@ export interface SummaryDemoProps {
   gmvPerHour: number | null;
   gmvPerHourChange: number | null;
   hoursChange: number | null;
+  /** % đổi của GMV doanh số chính (LIVE GMV / Sales) so với tháng trước, cùng số ngày. */
+  gmvChange?: number | null;
+  /** % đổi GMV từng dòng của bảng "Kết quả so với Target" (khoá = ScoreRow.key) so với tháng trước, cùng số ngày. */
+  scoreChange?: Partial<Record<ScoreRow["key"], number | null>>;
+  /** GMV/giờ tháng trước (cùng số ngày) theo loại ngày + "all" — hiện cạnh thanh GMV/giờ so với kế hoạch. */
+  prevGph?: Partial<Record<CampDayBucket | "all", number | null>>;
   bridge: BridgePoint[] | null;
   score: ScoreRow[];
   spans: Partial<Record<CampDayBucket, string>>;
@@ -110,13 +116,16 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   const all = p.score.find((r) => r.key === "all");
   const base = all ? all.targetToDate ?? all.target : null;
   const liveTarget = p.partial ? t("Target tới nay", "Target to date") : t("Target tháng", "Monthly target");
+  const chg = (v: number | null | undefined) =>
+    v == null ? null : <span style={{ color: !isBigChange(v) ? undefined : v >= 0 ? "var(--green)" : "var(--red)" }}>{v >= 0 ? "+" : "−"}{fmtNum(Math.abs(v), 0)}%</span>;
+  const vs = `${t("so với", "vs")} ${p.prevMonthShort}`;
   const upTo = (d: number) => t(`tới ${d}/${mm}`, `to ${d}/${mm}`);
   const monthN = t(`tháng ${Number(mm)}`, monthLong(Number(mm)));
   const kpis: DemoKpi[] = [
     {
       lab: p.partial ? `${gl} · ${upTo(p.curEndDay)}` : `${gl} · ${monthN}`,
       val: amt(p.liveActual),
-      note: base ? <><span className={`pc ${pcTone((p.liveActual / base) * 100)}`}>{pct1((p.liveActual / base) * 100)}</span> {liveTarget} {amt(base)}</> : (p.gmvLabel ? t("chưa có Target", "no Target yet") : t("chưa có Target LIVE", "no LIVE Target yet"))
+      note: base ? <><span className={`pc ${pcTone((p.liveActual / base) * 100)}`}>{pct1((p.liveActual / base) * 100)}</span> {liveTarget} {amt(base)}{p.gmvChange != null && <> · {chg(p.gmvChange)} {vs}</>}</> : (p.gmvLabel ? t("chưa có Target", "no Target yet") : t("chưa có Target LIVE", "no LIVE Target yet"))
     }
   ];
   // Giờ live thực hiện so với giờ cam kết trong Kế Hoạch Tháng (cả tháng; ca đã huỷ không có giờ kế hoạch).
@@ -174,6 +183,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   // (riêng dòng KPI Total GMV không nằm trong cầu nên ghi chênh ngay cạnh Target của dòng đó).
   const showGapCol = !(bridgeHtml && base != null);
   const label = (k: ScoreRow["key"]) => (k === "all" ? `${gl} YFB` : k === "shop" ? `KPI ${METRIC.totalGmv}` : `${DAY_TYPE_SHORT[k as CampDayBucket]}${p.spans[k as CampDayBucket] ? ` · ${p.spans[k as CampDayBucket]}` : ""}`);
+  const hasScoreChange = p.score.some((r) => p.scoreChange?.[r.key] != null);
   const scoreRows = p.score.map((r) => {
     const t = r.targetToDate ?? r.target;
     const d = t != null ? r.actual - t : null;
@@ -184,7 +194,8 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         `<b>${amt(r.actual)}</b>`,
         t != null ? amt(t) + (!showGapCol && r.key === "shop" && d != null ? ` (${sgnM(d)})` : "") : "—",
         ...(showGapCol ? [d != null ? { t: sgnM(d), c: d >= 0 ? "up" : "dn" } : "—"] : []),
-        { t: t ? pct1((r.actual / t) * 100) : "—", c: "nt" }
+        { t: t ? pct1((r.actual / t) * 100) : "—", c: "nt" },
+        ...(hasScoreChange ? [(() => { const c = p.scoreChange?.[r.key]; return c == null ? "—" : { t: fmtP(c, 0), c: !isBigChange(c) ? "nt" : c > 0 ? "up" : "dn" }; })()] : [])
       ]
     };
   });
@@ -201,13 +212,15 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   const tActualHours = ph.reduce((a, r) => a + actHours(r), 0);
   const tActual = ph.reduce((a, r) => a + r.actualGmvPerHour! * actHours(r), 0);
   // Thực tế và % kế hoạch chỉ ở biểu đồ (gồm thanh Cả tháng); bảng bên dưới chỉ còn phần kế hoạch — audit trùng lặp 30/10.
-  const bars = ph.map((r) => ({ name: DAY_TYPE_SHORT[r.key], planH: r.planHours, actH: p.actualHours[r.key], act: r.actualGmvPerHour!, plan: r.planGmvPerHour! }));
-  if (tHours > 0 && ph.length > 1) bars.push({ name: t("Cả tháng", "Whole month"), planH: tHours, actH: tActualHours, act: tActual / tActualHours, plan: tTarget / tHours });
+  const bars = ph.map((r) => ({ name: DAY_TYPE_SHORT[r.key], planH: r.planHours, actH: p.actualHours[r.key], act: r.actualGmvPerHour!, plan: r.planGmvPerHour!, prev: p.prevGph?.[r.key] ?? null }));
+  if (tHours > 0 && ph.length > 1) bars.push({ name: t("Cả tháng", "Whole month"), planH: tHours, actH: tActualHours, act: tActual / tActualHours, plan: tTarget / tHours, prev: p.prevGph?.all ?? null });
   const hbMax = Math.ceil((Math.max(...bars.map((r) => Math.max(r.plan, r.act)), 0) * 1.1) / 1e6) * 1e6;
   const planBars = hbars(
     bars.map((r) => ({
       name: r.name,
-      sub: t(`${Math.round(r.planH)} giờ kế hoạch${r.actH != null ? ` · ${fmtFixed(r.actH, 1)} giờ thực hiện` : ""}`, `${Math.round(r.planH)} planned hours${r.actH != null ? ` · ${fmtFixed(r.actH, 1)} hours delivered` : ""}`),
+      sub:
+        t(`${Math.round(r.planH)} giờ kế hoạch${r.actH != null ? ` · ${fmtFixed(r.actH, 1)} giờ thực hiện` : ""}`, `${Math.round(r.planH)} planned hours${r.actH != null ? ` · ${fmtFixed(r.actH, 1)} hours delivered` : ""}`) +
+        (r.prev != null && r.prev > 0 ? ` · ${p.prevMonthShort} ${amt(r.prev)} (${fmtP((r.act / r.prev - 1) * 100, 0)})` : ""),
       value: r.act / 1e6,
       mark: r.plan / 1e6,
       text: `${amt(r.act)} / ${amt(r.plan)} · ${fmtP((r.act / r.plan) * 100, 0, false)}`,
@@ -222,10 +235,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   if (p.channels) {
     const { cur, prev, throughDay } = p.channels;
     const N = p.channelNames ?? tiktokChannelNames();
-    const chg = (v: number | null | undefined) =>
-      v == null ? null : <span style={{ color: !isBigChange(v) ? undefined : v >= 0 ? "var(--green)" : "var(--red)" }}>{v >= 0 ? "+" : "−"}{fmtNum(Math.abs(v), 0)}%</span>;
     const growth = (a: number | null | undefined, b: number | null | undefined) => (a != null && b != null && a > 0 ? (b / a - 1) * 100 : null);
-    const vs = `${t("so với", "vs")} ${p.prevMonthShort}`;
     const planGph = tHours > 0 ? tTarget / tHours : null;
     const shopActual = p.shop?.actual ?? cur.shopGmv;
     const tiles: DemoKpi[] = [
@@ -246,6 +256,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
           <>
             {base ? <span className={`pc ${pcTone((p.liveActual / base) * 100)}`}>{pct1((p.liveActual / base) * 100)} {t("target tới nay", "of target to date")}</span> : null}
             {p.liveTargetMonth ? `${t("target tháng", "monthly target")} ${amt(p.liveTargetMonth)}${p.liveProjected != null ? ` · ${t("dự báo", "projected")} ${amt(p.liveProjected)}` : ""}` : t("chưa có Target LIVE", "no LIVE Target yet")}
+            {p.gmvChange != null && <> · {chg(p.gmvChange)} {vs}</>}
           </>
         )
       },
@@ -360,7 +371,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
             `Target from the locked month plan; % is on the ${p.partial ? "cumulative Target to date" : "monthly Target"}.${p.shop?.throughDay && p.shop.throughDay !== p.curEndDay ? ` ${gl} through ${p.curEndDay}/${mm}; ${METRIC.totalGmv} KPI through ${p.shop.throughDay}/${mm} (last day of the Shop Analytics file).` : ""}`
           )}
         >
-          <DemoTable html={tbl(["", t("Thực tế", "Actual"), p.partial ? t("Target tới nay", "Target to date") : "Target", ...(showGapCol ? [t("Chênh lệch", "Gap")] : []), "% Target"], scoreRows)} />
+          <DemoTable html={tbl(["", t("Thực tế", "Actual"), p.partial ? t("Target tới nay", "Target to date") : "Target", ...(showGapCol ? [t("Chênh lệch", "Gap")] : []), "% Target", ...(hasScoreChange ? [`${t("So với", "vs")} ${p.prevMonthShort}`] : [])], scoreRows)} />
         </DemoPanel>
       </DemoStack>
       {ph.length > 0 && (

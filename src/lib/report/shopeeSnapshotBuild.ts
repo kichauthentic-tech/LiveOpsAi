@@ -87,6 +87,8 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     },
     shop,
     shopPrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.shop ?? null,
+    overviewPrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.overview ?? null,
+    adsSuitePrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.adsSuite ?? null,
     // Chuỗi 3 tháng: bản chụp tháng trước giữ phần cả shop của nó + 1 tháng trước nữa ⇒ tháng này giữ tối đa 2 tháng trước.
     shopHistory: (() => {
       const ps = prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined;

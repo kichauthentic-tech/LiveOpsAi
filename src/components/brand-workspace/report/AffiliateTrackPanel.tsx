@@ -1,7 +1,8 @@
 import React from "react";
-import { affiliateTrackGroups, type AffiliateTrackColumn } from "../../../lib/report/affiliateTrack";
+import { affiliateTrackGroups, type AffiliateTrackColumn, type AffiliateTrackTotals } from "../../../lib/report/affiliateTrack";
 import { fmtFixed, fmtVndFull, fmtVndShort } from "../../../lib/format";
-import { esc, hbars } from "./demoCharts";
+import { esc, fmtP, hbars, tbl, type Cell, type TableRow } from "./demoCharts";
+import { isBigChange } from "../../../lib/report/changeThreshold";
 import { monthLong, t } from "../../../lib/displayLang";
 
 // Trang Affiliate theo bản demo Report Tháng (#p8): thanh Direct GMV so với Target từng phiên, rồi MỘT bảng dọc "Theo dõi"
@@ -17,7 +18,30 @@ const CAMP_PILL: Record<string, string> = {
 const campPill = (c: string) => `<span class="pill m" style="${CAMP_PILL[c] ?? ""}">${esc(c)}</span>`;
 const mil = (v: number) => v / 1e6;
 
-export const AffiliateTrackPanel: React.FC<{ cols: AffiliateTrackColumn[]; monthLabel: string }> = ({ cols, monthLabel }) => {
+/** Tổng tháng này vs tháng trước (cùng số ngày) — ±% từng chỉ số; % Target đổi theo điểm phần trăm. */
+function compareHtml(c: { prevLabel: string; cur: AffiliateTrackTotals; prev: AffiliateTrackTotals }): string {
+  const rel = (p: number | null, v: number | null): Cell => (p != null && v != null && p > 0 ? { t: fmtP((v / p - 1) * 100, 0), c: !isBigChange((v / p - 1) * 100) ? "nt" : v > p ? "up" : "dn" } : "—");
+  const row = (label: string, f: (x: AffiliateTrackTotals) => number | null, show: (v: number) => string): TableRow => {
+    const a = f(c.prev), b = f(c.cur);
+    return [label, a != null ? show(a) : "—", b != null ? show(b) : "—", rel(a, b)];
+  };
+  const pts = (p: number | null, v: number | null): Cell => (p != null && v != null ? { t: `${v - p < 0 ? "−" : "+"}${fmtFixed(Math.abs(v - p), 0)} ${t("điểm", "pts")}`, c: "nt" } : "—");
+  const rows: TableRow[] = [
+    row(t("Số phiên", "Sessions"), (x) => x.sessions, (v) => String(v)),
+    row("Direct GMV", (x) => x.directGmv, fmtVndShort),
+    row(t("Giờ live", "Live hours"), (x) => (x.hours > 0 ? x.hours : null), (v) => fmtFixed(v, 1)),
+    row(t("GMV/giờ", "GMV/hour"), (x) => x.gmvPerHour, fmtVndShort),
+    row("ROAS", (x) => x.roas, (v) => `${fmtFixed(v, 1)}x`),
+    [t("% Target", "% of Target"), c.prev.pctTarget != null ? fmtP(c.prev.pctTarget, 0, false) : "—", c.cur.pctTarget != null ? fmtP(c.cur.pctTarget, 0, false) : "—", pts(c.prev.pctTarget, c.cur.pctTarget)]
+  ];
+  return tbl([t("Chỉ số", "Metric"), c.prevLabel, t("Tháng này", "This month"), "±"], rows);
+}
+
+export const AffiliateTrackPanel: React.FC<{
+  cols: AffiliateTrackColumn[];
+  monthLabel: string;
+  compare?: { prevLabel: string; prevPeriod: string; cur: AffiliateTrackTotals; prev: AffiliateTrackTotals };
+}> = ({ cols, monthLabel, compare }) => {
   const groups = affiliateTrackGroups(FMT);
   const bars = cols
     .filter((c) => c.targetGmv != null && c.directGmv != null)
@@ -37,6 +61,13 @@ export const AffiliateTrackPanel: React.FC<{ cols: AffiliateTrackColumn[]; month
   };
   return (
     <>
+      {compare && (
+        <div className="pn">
+          <div className="pnh">{t("So với tháng trước", "Versus last month")}</div>
+          <div className="pns">{t(`Tổng phiên creator, ${compare.prevPeriod} so với tháng này. Ô đổi từ 10% trở lên được tô; % Target đổi tính theo điểm phần trăm.`, `Creator session totals, ${compare.prevPeriod} vs this month. Cells that changed 10% or more are coloured; the % of Target change is in percentage points.`)}</div>
+          <div className="tw"><table dangerouslySetInnerHTML={{ __html: compareHtml(compare) }} /></div>
+        </div>
+      )}
       {bars.length > 0 && (
         <div className="pn">
           <div className="pnh">{t("GMV phiên so với Target từng phiên creator", "Session GMV vs Target for each creator session")}</div>

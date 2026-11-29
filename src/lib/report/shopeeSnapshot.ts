@@ -122,6 +122,9 @@ export interface ShopeeReportSnapshot {
   ads?: { expense: number; gmv: number; orders: number; roas: number | null; costPerOrder: number | null; campaigns: number; shopName: string | null } | null;
   /** 3 loại Ads của tháng (31/10, Franklin whole shop): Livestream Ads + Shop+ Ads + Product Ads, mỗi loại null = chưa tải file. Thiếu hẳn = bản chụp cũ. `ads` ở trên giữ phần Livestream Ads. */
   adsSuite?: ShopeeAdsSuite | null;
+  /** File overview và Ads của bản chụp THÁNG TRƯỚC (29/11) — để trang Nguyên nhân/Ads có ±% so với tháng trước. null/thiếu = tháng trước chưa có bản chụp hoặc chưa có file. */
+  overviewPrev?: ShopeeOverview | null;
+  adsSuitePrev?: ShopeeAdsSuite | null;
   /** Phần CẢ SHOP (bản 7, 0193): Total GMV, kênh, khuyến mãi, người mua, sản phẩm cả shop. null = chưa tải Shop Stats; thiếu = bản chụp cũ. */
   shop?: ShopeeShopSnapshot | null;
   /** Phần cả shop của bản chụp tháng trước (để so cùng ngày); null = tháng trước chưa có. */
@@ -207,6 +210,8 @@ export interface ShopeeSnapshotInput {
   ads?: ShopeeAdsStats | null;
   /** Shop+ Ads / Product Ads của tháng (0192) — null = chưa tải. */
   adsSuite?: ShopeeAdsSuite | null;
+  overviewPrev?: ShopeeOverview | null;
+  adsSuitePrev?: ShopeeAdsSuite | null;
   /** Phần cả shop đã dựng từ 5 file cả shop (shopeeShopReport.ts). */
   shop?: ShopeeShopSnapshot | null;
   shopPrev?: ShopeeShopSnapshot | null;
@@ -400,6 +405,8 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
       ? { expense: input.ads.expense, gmv: input.ads.gmv, orders: input.ads.orders, roas: input.ads.roas, costPerOrder: input.ads.costPerOrder, campaigns: input.ads.campaigns.length, shopName: input.ads.shopName }
       : null,
     adsSuite: input.adsSuite && hasShopeeAds(input.adsSuite) ? input.adsSuite : null,
+    overviewPrev: input.overviewPrev ?? null,
+    adsSuitePrev: input.adsSuitePrev && hasShopeeAds(input.adsSuitePrev) ? input.adsSuitePrev : null,
     shop: input.shop ?? null,
     shopPrev: input.shopPrev ?? null,
     shopHistory: input.shopHistory ?? [],

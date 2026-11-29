@@ -30,7 +30,7 @@ import { isBigChange } from "../../lib/report/changeThreshold";
 import { skuImageKey, type ScatterPoint } from "../../lib/report/reportVisuals";
 import { hostReliability, isBorderline, reliabilityText } from "../../lib/report/deepAnalysis";
 import { chartSkuLabel, hostVsPeer, type HostInsightRow } from "../../lib/report/sectionInsights";
-import { byHost, byHostDayType, dayTypeTeamTotals, dataQuality, filterSessions, splitUnassignedHost } from "../../lib/performance/hostPerformance";
+import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, sumDayTypeParts, dataQuality, filterSessions, splitUnassignedHost } from "../../lib/performance/hostPerformance";
 import { platformOf } from "../../lib/reportPlatform";
 import { cancelledPlan } from "../../lib/performance/planRunRate";
 import { todayVn } from "../../lib/performance/brandCommitment";
@@ -310,6 +310,18 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const unassigned = useMemo(() => splitUnassignedHost(byHost(completed)).unassigned, [completed]);
   const hostQuality = useMemo(() => dataQuality(completed), [completed]);
   const slots = useMemo(() => shopeeSlots(pm), [pm]);
+  // Tháng trước cùng cửa sổ ngày: GMV/giờ từng host và cả team (±% ở trang Host). Chưa có trung vị tháng trước nên ô đó không so.
+  const hostPrev = useMemo<HostPageData["prev"]>(() => {
+    const end = `${prevMonth}-${String(Math.min(cut ?? 31, lastDayOf(prevMonth))).padStart(2, "0")}`;
+    const prevSessions = shopeeSessions.filter((x) => x.date >= `${prevMonth}-01` && x.date <= end && x.status === "Completed");
+    if (prevSessions.length === 0) return undefined;
+    const rows = byHostDayType(prevSessions, bucketAny);
+    return {
+      gphByHost: new Map(rows.map((r) => [r.key, dayTypeMetrics(sumDayTypeParts(r.byBucket)).gmvPerHour])),
+      teamGph: dayTypeMetrics(sumDayTypeParts(dayTypeTeamTotals(rows, { sessions: prevSessions, bucketOf: bucketAny }))).gmvPerHour,
+      medianGph: null
+    };
+  }, [shopeeSessions, prevMonth, cut, bucketAny]);
   const hostShortName = (name: string) => {
     const w = (n: string, k: number) => n.trim().split(/\s+/).slice(-k).join(" ");
     return hostDayType.filter((r) => w(r.name, 1) === w(name, 1)).length > 1 ? w(name, 2) : w(name, 1);
@@ -321,6 +333,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     vsPeer: hostPeer.vsPeer,
     reliability: new Map(reliability.map((r) => [r.key, r])),
     relMonths,
+    prev: hostPrev,
     shortName: hostShortName,
     slots: slots.map((r) => {
       const c = pctChange(r.prev.gmvPerHour, r.cur.gmvPerHour);
@@ -601,18 +614,35 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       ]
     };
   }, [months, lastIdx, cut]);
+  // Phễu overview: số lượng + tỷ lệ từng bước. Có overview tháng trước ⇒ thêm cột ±%: số lượng chỉ so khi tháng báo cáo đủ ngày
+  // (file overview là số cả kỳ, tháng còn dở so với tháng đủ là sai), tỷ lệ so luôn được.
+  const overviewRows = (x: NonNullable<typeof o>): [string, number, number | null, string][] => [
+    [METRIC.viewers, x.viewers, null, ""],
+    [METRIC.engagedViewers, x.engaged, x.viewers > 0 ? (x.engaged / x.viewers) * 100 : null, `÷ ${METRIC.viewers}`],
+    ["Product Impressions", x.productImpressions, null, ""],
+    ["Product Clicks", x.productClicks, x.productImpressions > 0 ? (x.productClicks / x.productImpressions) * 100 : null, "÷ Product Impressions (CTR)"],
+    [METRIC.atc, x.atc, x.viewers > 0 ? (x.atc / x.viewers) * 100 : null, `÷ ${METRIC.viewers} (${METRIC.atcRate})`],
+    [`${METRIC.orders} (Placed Order)`, x.ordersPlaced, x.atc > 0 ? (x.ordersPlaced / x.atc) * 100 : null, `÷ ${METRIC.atc}`]
+  ];
+  const overviewPrevRows = o && s.overviewPrev ? overviewRows(s.overviewPrev) : null;
+  const ovCountCmp = overviewPrevRows != null && cut == null;
+  const ovChg = (p: number | null | undefined, v: number | null | undefined): { t: string; c: string } | string => {
+    if (p == null || v == null || !(p > 0)) return "—";
+    const c = (v / p - 1) * 100;
+    return { t: `${c < 0 ? "−" : "+"}${fmtFixed(Math.abs(c), 0)}%`, c: !isBigChange(c) ? "nt" : c > 0 ? "up" : "dn" };
+  };
   const overviewHtml = o
     ? tbl(
-        [tr("Bước", "Step"), tr("Số lượng", "Count"), tr("Tỷ lệ", "Rate"), tr("Cách tính", "Formula")],
+        [tr("Bước", "Step"), tr("Số lượng", "Count"), ...(ovCountCmp ? [`± ${monthShortLabel(prevMonth)}`] : []), tr("Tỷ lệ", "Rate"), ...(overviewPrevRows ? [`± ${monthShortLabel(prevMonth)}`] : []), tr("Cách tính", "Formula")],
         // ATC trên Shopee bấm được từ nhiều chỗ (giỏ hàng nổi, ghim sản phẩm) nên có thể lớn hơn Product Clicks — tỷ lệ ATC tính trên Viewers.
-        ([
-          [METRIC.viewers, o.viewers, null, ""],
-          [METRIC.engagedViewers, o.engaged, o.viewers > 0 ? (o.engaged / o.viewers) * 100 : null, `÷ ${METRIC.viewers}`],
-          ["Product Impressions", o.productImpressions, null, ""],
-          ["Product Clicks", o.productClicks, o.productImpressions > 0 ? (o.productClicks / o.productImpressions) * 100 : null, "÷ Product Impressions (CTR)"],
-          [METRIC.atc, o.atc, o.viewers > 0 ? (o.atc / o.viewers) * 100 : null, `÷ ${METRIC.viewers} (${METRIC.atcRate})`],
-          [`${METRIC.orders} (Placed Order)`, o.ordersPlaced, o.atc > 0 ? (o.ordersPlaced / o.atc) * 100 : null, `÷ ${METRIC.atc}`]
-        ] as [string, number, number | null, string][]).map(([l, v, r, how]) => [`<b>${l}</b>`, fmtInt(v), r != null ? pct(r, 2) : "—", { t: how, c: "nt" }])
+        overviewRows(o).map(([l, v, r, how], i) => [
+          `<b>${l}</b>`,
+          fmtInt(v),
+          ...(ovCountCmp ? [ovChg(overviewPrevRows![i][1], v)] : []),
+          r != null ? pct(r, 2) : "—",
+          ...(overviewPrevRows ? [r != null ? ovChg(overviewPrevRows[i][2], r) : "—"] : []),
+          { t: how, c: "nt" }
+        ])
       )
     : "";
   const sourcesHtml = o && o.sources.length
@@ -679,6 +709,9 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             gmvPerHour={scoreAll?.gmvPerHour ?? null}
             gmvPerHourChange={kmChg("gmvPerHour")}
             hoursChange={kmChg("hours")}
+            gmvChange={kmChg("gmv")}
+            scoreChange={Object.fromEntries(SHOPEE_TABS.map((k) => [k, kmRow("gmv", k)?.changes[lastIdx] ?? null]))}
+            prevGph={Object.fromEntries(SHOPEE_TABS.map((k) => [k, lastIdx > 0 ? (kmRow("gmvPerHour", k)?.values[lastIdx - 1] ?? null) : null]))}
             bridge={shopeeTargetBridge(pm)}
             score={shopeeScoreRows(pm)}
             spans={shopeeSpans(s)}
@@ -829,7 +862,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
               headline={heads.ads}
               metrics={
                 fullAds
-                  ? shopeeAdsMetrics(s.adsSuite!)
+                  ? shopeeAdsMetrics(s.adsSuite!, s.adsSuitePrev && hasShopeeAds(s.adsSuitePrev) ? { suite: s.adsSuitePrev, label: monthShortLabel(prevMonth), comparable: cut == null } : null)
                   : s.ads
                   ? [
                       { label: METRIC.expense, value: fmtVndShort(s.ads.expense), note: tr(`${s.ads.campaigns} chiến dịch Live Ads`, `${s.ads.campaigns} Live Ads campaigns`) },
