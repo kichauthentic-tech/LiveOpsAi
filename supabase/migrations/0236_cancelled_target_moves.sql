@@ -79,7 +79,7 @@ as $$
   select case
     when p_slot_id is null then true
     else coalesce((
-      select s.status <> 'cancelled' and coalesce(ls.status, '') <> 'Cancelled'
+      select s.status <> 'cancelled' and ls.status is distinct from 'Cancelled'
         from shift_slots s left join live_sessions ls on ls.id = s.session_id
        where s.id = p_slot_id
     ), true)

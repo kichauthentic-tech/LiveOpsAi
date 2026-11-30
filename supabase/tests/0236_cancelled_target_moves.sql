@@ -10,7 +10,8 @@ create schema auth; create schema private;
 create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
 create function current_user_role() returns text language sql as $$ select coalesce(current_setting('test.role', true),'operations') $$;
 create table brand_month_plans (id uuid primary key default gen_random_uuid(), month date, status text, camp_ranges jsonb default '{}');
-create table live_sessions (id uuid primary key default gen_random_uuid(), date date, start_time time, end_time time, status text default 'Upcoming');
+create type session_status as enum ('Live Now', 'Upcoming', 'Completed', 'Cancelled');
+create table live_sessions (id uuid primary key default gen_random_uuid(), date date, start_time time, end_time time, status session_status default 'Upcoming');
 create table shift_slots (id uuid primary key default gen_random_uuid(), date date, start_time time, end_time time, status text, session_id uuid references live_sessions(id));
 create table brand_month_plan_slots (id uuid primary key default gen_random_uuid(), plan_id uuid references brand_month_plans(id), date date, start_time time, end_time time, target_gmv numeric default 0, slot_id uuid references shift_slots(id) on delete set null, unique(plan_id,date,start_time,end_time));
 create table plan_target_audit (batch_id uuid, plan_id uuid, plan_slot_id uuid, date date, start_time time, end_time time, old_target numeric, new_target numeric, note text, changed_by uuid);
@@ -66,7 +67,9 @@ update brand_month_plan_slots set slot_id='80000000-0000-0000-0000-000000000000'
 commit;
 select * from v where date='2026-12-13'; select total();
 \echo == S8 làm tròn: đặt b=10.000.001 rồi huỷ b
+begin; select set_config('test.role','admin',true);
 update brand_month_plan_slots set target_gmv=10000001 where slot_id='b0000000-0000-0000-0000-000000000000';
+commit;
 select total() before;
 update live_sessions set status='Cancelled' where id=(select session_id from shift_slots where id='b0000000-0000-0000-0000-000000000000');
 select total() after, (select sum(target_gmv) from brand_month_plan_slots) exact, (select min(target_gmv) from brand_month_plan_slots) min_target;
