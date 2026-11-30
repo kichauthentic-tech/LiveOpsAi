@@ -305,7 +305,7 @@ export const METRIC_HINT: Record<string, string> = byLang(() =>
   [METRIC.kpiGmv]: "KPI GMV cả shop brand giao trong tháng",
   [METRIC.targetGmv]: "GMV mục tiêu của live trong kỳ/phiên (Kế Hoạch Tháng; affiliate: target theo creator)",
   [METRIC.pctTarget]: "Thực đạt ÷ Target",
-  [METRIC.runRate]: "Thực đạt ÷ target các ca kế hoạch có ngày ≤ ngày cuối có số liệu (ca huỷ vẫn giữ target, ca ngoài plan target = 0)",
+  [METRIC.runRate]: "Thực đạt ÷ target các ca kế hoạch có ngày ≤ ngày cuối có số liệu (ca huỷ trước ngày dồn target sang ca sau, ca ngoài plan target = 0)",
   [METRIC.nmv]: "Net Merchandise Value ước tính = GMV × (1 − tỷ lệ hoàn hủy)",
   [METRIC.orders]: "Số đơn hàng",
   [METRIC.skuOrders]: "Số đơn tính theo SKU (1 đơn nhiều SKU đếm nhiều lần)",

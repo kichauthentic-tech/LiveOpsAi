@@ -342,7 +342,7 @@ const STATUS_LABEL: Record<WaveStatus, string> = { done: "đã xong", live: "đa
 // Xuất Excel — đúng những gì đã hiện trên màn hình, mỗi dòng thuộc MỘT tài khoản (không dòng tổng gộp)
 // ---------------------------------------------------------------------------
 
-export const SHIFT_STATE_LABEL: Record<PlanSlotState, string> = { done: "Đã có số liệu", no_data: "Chưa có số liệu", pending: "Chưa tới", cancelled: "Đã huỷ (giữ target)" };
+export const SHIFT_STATE_LABEL: Record<PlanSlotState, string> = { done: "Đã có số liệu", no_data: "Chưa có số liệu", pending: "Chưa tới", cancelled: "Đã huỷ" };
 const WEEKDAY_NAMES = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const weekdayOf = (d: string) => WEEKDAY_NAMES[(new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7];
 const pctNum = (v: number | null) => (v == null ? "" : Math.round(v * 1000) / 10);

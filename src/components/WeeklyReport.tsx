@@ -329,7 +329,7 @@ export const ChannelSection: React.FC<{ w: WeeklyChannel; brand?: Pick<Brand, "n
         </div>
       )}
       <p className="text-2xs text-[var(--text-faint)]">
-        {w.targetSource === "plan" ? "Target: Kế Hoạch Tháng đã chốt (ca huỷ giữ target, ca mở thêm target 0)." : w.targetSource === "sessions" ? "Kế hoạch tháng chưa chốt — target lấy từ target của từng ca." : "Chưa có target."}
+        {w.targetSource === "plan" ? "Target: Kế Hoạch Tháng đã chốt (ca mở thêm target 0)." : w.targetSource === "sessions" ? "Kế hoạch tháng chưa chốt — target lấy từ target của từng ca." : "Chưa có target."}
         {w.manualCount > 0 && ` ${w.manualCount} ca trong kỳ là số tự khai, chưa có file giao ca/đối soát — còn có thể lệch.`}
         {` Nền kênh = ${w.baselineSessions} ca có số trong ${WEEKLY_THRESHOLDS.baselineDays} ngày gần nhất.`}
       </p>

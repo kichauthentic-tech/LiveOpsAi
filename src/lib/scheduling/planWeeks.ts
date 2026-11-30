@@ -36,7 +36,7 @@ export function summarizePlanSpan(
   for (const d of drafts) {
     if (!inSpan.has(d.date)) continue;
     const o = outcomeOf(d);
-    // Ca đã huỷ: không còn là ca/giờ live, nhưng target vẫn tính (luật run-rate "ca kế hoạch huỷ giữ target").
+    // Ca đã huỷ: không còn là ca/giờ live; target còn lại trên ca (huỷ trong ngày / đã qua — 0236) vẫn tính.
     if (o?.state !== "cancelled") {
       s.slots += 1;
       s.hours += slotHours(d);

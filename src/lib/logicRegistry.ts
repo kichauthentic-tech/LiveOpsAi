@@ -158,8 +158,9 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     usedIn: "Dashboard 'Tháng này', Báo Cáo, Lịch Vận Hành brand",
     summary: "Thực đạt ÷ target tới nay, theo kế hoạch ban đầu. MỘT hàm cho mọi màn.",
     rules: [
-      { kind: "hard", text: "Target = Σ target ca của Kế Hoạch Tháng đã chốt; không chia lại khi lịch đổi", where: "performance/planRunRate.ts" },
-      { kind: "hard", text: "Ca kế hoạch bị huỷ hoặc mất liên kết VẪN giữ target trong mẫu số", help: "Bỏ đi thì huỷ ca lại làm run-rate đẹp lên." },
+      { kind: "hard", text: "Target = Σ target ca của Kế Hoạch Tháng đã chốt; tổng tháng không đổi khi lịch đổi", where: "performance/planRunRate.ts" },
+      { kind: "hard", text: "Ca huỷ TRƯỚC ngày live: target dồn sang ca còn chạy từ ngày mai (cùng đợt trước), mở lại thì lấy lại", where: "migration 0236", help: "Ca còn lại thấy ngay phần phải bù; tổng tháng giữ nguyên." },
+      { kind: "hard", text: "Ca huỷ trong ngày / đã qua, hoặc mất liên kết: GIỮ target trong mẫu số", help: "Dời target ca đã qua sang tương lai làm run-rate tới nay đẹp giả." },
       { kind: "hard", text: "Ca mở thêm ngoài kế hoạch: cộng vào thực đạt, target = 0", help: "Cho nó target mới thì thêm ca bù lại làm run-rate xấu đi." },
       { kind: "soft", text: "Chỉ tính tới NGÀY ĐỦ SỐ: ngày có ≥ 90% giờ ca đã chạy có số", consts: [{ label: "Độ phủ số liệu", value: pct(COMPLETE_DAY_SHARE) }], help: "Số đối soát về trễ (trung vị 3 ngày); cắt theo ngày cuối có số bất kỳ làm run-rate tụt giả." },
       { kind: "soft", text: "Sau ngày đủ số: đếm từng ca có số, không chờ hết ngày", where: "runRateUpdate.ts" }

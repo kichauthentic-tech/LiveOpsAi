@@ -393,7 +393,8 @@ export default function MonthPlan({
     return m;
   }, [monthRR]);
   const outcomeOf = (d: PlanDraftSlot) => (d.id ? outcomeById.get(d.id) : undefined);
-  // Ca kế hoạch đã huỷ (ca chờ/ca thật huỷ sau chốt) vẫn nằm trong kế hoạch — giữ target run-rate, brand thấy gạch ngang — nhưng KHÔNG
+  // Ca kế hoạch đã huỷ (ca chờ/ca thật huỷ sau chốt) vẫn nằm trong kế hoạch — brand thấy gạch ngang; huỷ trước ngày thì target đã dồn
+  // sang ca sắp tới (0236), huỷ trong ngày/đã qua thì giữ target (ca hụt) — nhưng KHÔNG
   // còn là giờ live. 30/11: CROCS T12 lưới 103 ca/306,5h trong khi lịch thật 91 ca/269,5h, vì 12 ca huỷ vẫn cộng giờ ⇒ "vượt 46,5h" sai.
   // Giờ/số ca/dự báo/kiểm lỗi của lưới chỉ tính ca còn chạy; Σ target vẫn tính cả ca huỷ (luật run-rate).
   const liveDrafts = useMemo(() => (locked ? drafts.filter((d) => !(d.id && outcomeById.get(d.id)?.state === "cancelled")) : drafts), [locked, drafts, outcomeById]);
@@ -578,10 +579,10 @@ export default function MonthPlan({
   };
   const remove = async (key: string) => {
     const d = drafts.find((x) => x.key === key);
-    // Bỏ ca khỏi kế hoạch đã chốt = bỏ luôn target của nó khỏi target tháng. Luật run-rate: ca kế hoạch HUỶ thì
-    // giữ target — muốn vậy thì huỷ ca ở Nhân sự ca, đừng bỏ khỏi lưới. Nói rõ trước khi bỏ.
+    // Bỏ ca khỏi kế hoạch đã chốt = bỏ luôn target của nó khỏi target tháng. Còn HUỶ ca (0236, 01/12): huỷ trước ngày live thì target
+    // tự dồn sang ca sắp tới, tổng tháng giữ nguyên — muốn vậy thì huỷ ca, đừng bỏ khỏi lưới. Nói rõ trước khi bỏ.
     if (locked && d?.id && d.targetGmv > 0 && !(await confirm(
-      `Bỏ ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${d.startTime}–${d.endTime} khỏi kế hoạch đã chốt?\n\nTarget ${fmtVndShort(d.targetGmv)} của ca này sẽ bị trừ khỏi target tháng. Nếu chỉ là ca không chạy được (vẫn tính vào mẫu số run-rate) thì huỷ ca ở Bảng Vận Hành thay vì bỏ khỏi lưới.`,
+      `Bỏ ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${d.startTime}–${d.endTime} khỏi kế hoạch đã chốt?\n\nTarget ${fmtVndShort(d.targetGmv)} của ca này sẽ bị trừ khỏi target tháng. Ca không chạy được thì huỷ ở Bảng Vận Hành — target tự dồn sang ca sau.`,
       { danger: true }
     ))) return;
     setDrafts((prev) => withForecast(prev.filter((x) => x.key !== key)));

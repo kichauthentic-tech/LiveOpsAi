@@ -154,6 +154,6 @@ describe("runRateExportSheets", () => {
     expect(overview.rows[1]).toMatchObject({ "Tài khoản": "JOCKEY · Shopee", "Thực đạt": 120e6, "Run-rate (%)": "", "Ghi chú": "Chưa chốt Kế Hoạch Tháng" });
     expect(shifts.rows).toHaveLength(5);
     expect(shifts.rows.every((r) => r["Tài khoản"] === "CROCS")).toBe(true);
-    expect(shifts.rows[2]["Trạng thái"]).toBe("Đã huỷ (giữ target)");
+    expect(shifts.rows[2]["Trạng thái"]).toBe("Đã huỷ");
   });
 });

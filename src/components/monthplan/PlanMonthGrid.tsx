@@ -9,7 +9,7 @@ import { summarizePlanSpan, type SlotOutcome } from "../../lib/scheduling/planWe
 // Lưới ngày × ca của Kế Hoạch Tháng (đề xuất 27/10, user duyệt cả 4 quyết định):
 // - mỗi ca là MỘT dòng rút gọn "20–23 · 62,6M"; bấm để sửa giờ/target trong khung nổi — trước đó 87 ca × 3 ô nhập luôn mở (281 ô);
 // - kế hoạch đã chốt: ca tới hạn hiện thực đạt, xanh = đạt target ca, đỏ = dưới; đầu ô ngày + cột "Tuần" là % target tới nay (cùng luật
-//   run-rate: ca huỷ / qua giờ chưa có số giữ target trong mẫu số);
+//   run-rate: ca huỷ trong ngày / qua giờ chưa có số giữ target trong mẫu số; huỷ trước ngày thì target đã dồn đi — 0236);
 // - ca tăng cường và ca live ngoài kế hoạch nằm ngay trong ô ngày (viền đứt), thay hai khối riêng phía trên lưới. Chúng KHÔNG thuộc
 //   target tháng nên không vào % ngày/tuần.
 
@@ -189,7 +189,7 @@ function SlotChip({ d, p, active, onEdit }: { d: PlanDraftSlot; p: Props; active
     if (p.slotBand && d.targetGmv > 0) title += ` · khoảng bình thường ${fmtVndShort(d.targetGmv * p.slotBand.lo)}–${fmtVndShort(d.targetGmv * p.slotBand.hi)}${v === "below" ? " — DƯỚI khoảng, đáng xem lại" : v === "above" ? " — trên khoảng" : ""}`;
   } else if (o?.state === "cancelled") {
     right = <span className="text-[var(--text-faint)]">huỷ</span>;
-    title += " · ca đã huỷ — vẫn giữ target trong run-rate";
+    title += d.targetGmv > 0 ? " · huỷ sát ngày — giữ target" : " · huỷ — target dồn ca sau";
   } else if (o?.state === "no_data") {
     right = <span className="text-amber-400 font-bold">chưa số liệu</span>;
     border = "border-amber-800";
