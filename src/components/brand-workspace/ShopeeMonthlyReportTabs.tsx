@@ -240,12 +240,12 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const nextAlloc = useMemo(() => (nextPlan && nextPlan.slots.length > 0 ? planCampAllocation(nextPlan.slots, effectiveCamp(nextPlan.plan.campRanges), nextCancelled.ids) : null), [nextPlan, nextCancelled]);
 
   // Hàng của bảng Kế hoạch Target Live — khối Insight trang Tháng sau đọc đúng các hàng này.
-  const nextRows = SHOPEE_BUCKETS.map((key) => {
+  const nextRows = useMemo(() => SHOPEE_BUCKETS.map((key) => {
     const a = nextAlloc?.find((x) => x.key === key);
     const c = pm.score.find((r) => r.key === key);
     return { key, name: SHOPEE_TAB_LABEL[key], achieved: c?.gmvPerHour ?? null, sessionsCur: c?.sessions ?? 0, plan: a && (a.slots > 0 || a.target > 0) ? { hours: a.hours, target: a.target, slots: a.slots } : undefined };
-  });
-  const nextTotal = { key: "all", name: tr("Cả tháng", "Whole month"), achieved: scoreAll?.gmvPerHour ?? null, sessionsCur: scoreAll?.sessions ?? 0 };
+  }), [nextAlloc, pm.score]);
+  const nextTotal = useMemo(() => ({ key: "all", name: tr("Cả tháng", "Whole month"), achieved: scoreAll?.gmvPerHour ?? null, sessionsCur: scoreAll?.sessions ?? 0 }), [scoreAll]);
 
   // ---- Host: ca Shopee của brand trong app (cùng các hàm của report TikTok), loại ngày theo khung camp của từng tháng trong bản chụp.
   const bucketAny = useMemo(() => {
