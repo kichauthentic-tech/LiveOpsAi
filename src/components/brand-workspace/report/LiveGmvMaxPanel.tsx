@@ -33,7 +33,7 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
   ];
   const hl = cur.heavyLow;
   const chartData = cur.days.map((d) => ({ day: Number(d.date.slice(8)), cost: d.cost, roi: d.roi, heavyLow: d.heavyLow }));
-  const covData = coverage?.days.map((d) => ({ day: Number(d.date.slice(8)), seller: d.seller, ads: d.ads })) ?? [];
+  const covData = coverage?.days.map((d) => ({ day: Number(d.date.slice(8)), live: d.live, ads: d.ads })) ?? [];
   const tip = { contentStyle: chartTooltipStyle, labelFormatter: (d: unknown) => `${t("Ngày", "Day")} ${d}/${month.slice(5)}` };
 
   return (
@@ -98,7 +98,7 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
       {coverage && (
         <div className="mt-5">
           <div className="text-xs font-bold mb-1" style={{ color: PAL.gold }}>
-            {t("Doanh thu gộp LIVE GMV Max so với Seller LIVE GMV cùng ngày", "LIVE GMV Max gross revenue vs Seller LIVE GMV on the same days")}
+            {t("Doanh thu gộp LIVE GMV Max so với toàn bộ LIVE GMV của shop cùng ngày", "LIVE GMV Max gross revenue vs all LIVE GMV of the shop on the same days")}
           </div>
           <div style={{ height: 200 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -107,23 +107,24 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
                 <XAxis dataKey="day" stroke={P.muted} fontSize={11} />
                 <YAxis stroke={P.muted} fontSize={11} tickFormatter={(v) => fmtVndShort(v)} width={52} />
                 <Tooltip {...tip} formatter={(v) => fmtVndFull(chartNum(v))} />
-                <Bar dataKey="seller" name={t("Seller LIVE GMV (cả tài khoản)", "Seller LIVE GMV (whole account)")} fill={P.muted} fillOpacity={0.45} radius={[3, 3, 0, 0]} />
+                <Bar dataKey="live" name={t("Tổng LIVE GMV", "Total LIVE GMV")} fill={P.muted} fillOpacity={0.45} radius={[3, 3, 0, 0]} />
                 <Line dataKey="ads" name={t("Doanh thu gộp LIVE GMV Max", "LIVE GMV Max gross revenue")} stroke={P.gold} dot={false} strokeWidth={2} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          <ChartLegend items={[[t("Seller LIVE GMV cả tài khoản (Shop Analytics)", "Seller LIVE GMV, whole account (Shop Analytics)"), PAL.muted], [t("Doanh thu gộp LIVE GMV Max", "LIVE GMV Max gross revenue"), PAL.gold]]} />
+          <ChartLegend items={[[t("Tổng LIVE GMV: tài khoản shop + creator affiliate (Shop Analytics)", "Total LIVE GMV: shop account + affiliate creators (Shop Analytics)"), PAL.muted], [t("Doanh thu gộp LIVE GMV Max", "LIVE GMV Max gross revenue"), PAL.gold]]} />
           <p className="mt-2 text-xs" style={{ color: PAL.cream }}>
             {coverage.verdict === "most"
               ? t(
-                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% Seller LIVE GMV (${fmtVndShort(coverage.seller)}) — TikTok tính gần như toàn bộ doanh thu phiên live vào Ads. ROI LIVE GMV Max là doanh thu cả phiên trên mỗi đồng chi, không phải doanh thu Ads mang thêm.`,
-                  `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of Seller LIVE GMV (${fmtVndShort(coverage.seller)}) — TikTok credits almost all LIVE revenue to Ads. LIVE GMV Max ROI is whole-session revenue per unit of spend, not extra revenue from Ads.`
+                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% toàn bộ LIVE GMV của shop (tài khoản shop ${fmtVndShort(coverage.sellerLive)} + creator affiliate ${fmtVndShort(coverage.affiliateLive)}) — TikTok ghi gần như mọi doanh thu live vào Ads, cả phiên của creator affiliate. ROI LIVE GMV Max là GMV live ÷ chi phí, không đo được Ads mang thêm bao nhiêu.`,
+                  `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of all shop LIVE GMV (shop account ${fmtVndShort(coverage.sellerLive)} + affiliate creators ${fmtVndShort(coverage.affiliateLive)}) — TikTok credits almost all LIVE revenue to Ads, affiliate sessions included. LIVE GMV Max ROI is LIVE GMV ÷ cost; it cannot show how much Ads added.`
                 )
               : t(
-                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% Seller LIVE GMV (${fmtVndShort(coverage.seller)}); ${coverage.nearAllDays} ngày Ads ghi ≥ 90% doanh thu phiên.`,
-                  `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of Seller LIVE GMV (${fmtVndShort(coverage.seller)}); on ${coverage.nearAllDays} days Ads recorded ≥ 90% of LIVE revenue.`
+                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% toàn bộ LIVE GMV của shop (${fmtVndShort(coverage.live)}); ${coverage.nearAllDays} ngày Ads ghi ≥ 90% doanh thu live.`,
+                  `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of all shop LIVE GMV (${fmtVndShort(coverage.live)}); on ${coverage.nearAllDays} days Ads recorded ≥ 90% of LIVE revenue.`
                 )}
-            {coverage.yfb > 0 && t(` Cùng các ngày đó, phiên YFB ${fmtVndShort(coverage.yfb)}.`, ` Same days, YFB sessions ${fmtVndShort(coverage.yfb)}.`)}
+            {coverage.shopPct != null && t(` Cả LIVE + Product GMV Max ghi ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% Total GMV cùng các ngày.`, ` LIVE + Product GMV Max together recorded ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% of shop GMV on the same days.`)}
+            {coverage.yfb > 0 && t(` Phiên YFB cùng các ngày: ${fmtVndShort(coverage.yfb)}.`, ` YFB sessions on the same days: ${fmtVndShort(coverage.yfb)}.`)}
           </p>
         </div>
       )}

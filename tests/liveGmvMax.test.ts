@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { mergeTikTokCampaignDayFiles, readAdsDays, type AdsDay } from "../src/lib/dataraw/adsCampaignOverview";
-import { liveAdsCoverage, liveGmvMaxMonth } from "../src/lib/report/liveGmvMax";
+import { adsShopShare, liveAdsCoverage, liveGmvMaxMonth } from "../src/lib/report/liveGmvMax";
 import type { ShopDayLite } from "../src/lib/dataraw/monthlyProductSlice";
 import { LiveGmvMaxPanel } from "../src/components/brand-workspace/report/LiveGmvMaxPanel";
 import { PAL_HEX } from "../src/components/brand-workspace/report/theme";
@@ -16,7 +16,8 @@ const merged = mergeTikTokCampaignDayFiles([
 ]);
 const DAYS = readAdsDays(merged.columns, merged.rows);
 
-const shopDay = (date: string, liveDirect: number): ShopDayLite => ({ date, gmv: 0, refunds: 0, orders: 0, visitors: 0, liveLinked: liveDirect * 1.2, affiliate: 0, video: 0, liveDirect });
+// Shop Analytics giả lập: LIVE cả shop = tài khoản shop (liveLinked) + affiliate; GMV cả shop = doanh thu Ads cả 2 loại.
+const shopDay = (d: AdsDay, live: number): ShopDayLite => ({ date: d.date, gmv: d.revenue, refunds: 0, orders: 0, visitors: 0, liveLinked: live * 0.8, affiliate: live * 0.2, video: 0 });
 
 describe("LIVE GMV Max riêng", () => {
   test("mỗi ngày có số tách LIVE / Product + lượt xem LIVE", () => {
@@ -49,13 +50,15 @@ describe("LIVE GMV Max riêng", () => {
     expect(liveGmvMaxMonth(plain)).toBeNull();
   });
 
-  test("so với Seller LIVE GMV: Ads ≈ toàn bộ ⇒ 'most', còn lại 'part'", () => {
+  test("so với toàn bộ LIVE GMV của shop: Ads ≈ toàn bộ ⇒ 'most', còn lại 'part'", () => {
     const yfb = new Map([["2026-11-11", 100_000_000]]);
-    const all = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d.date, d.live!.revenue)), yfb)!;
+    const all = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d, d.live!.revenue)), yfb)!;
     expect(all.verdict).toBe("most");
     expect(all.pct).toBeCloseTo(100, 0);
+    expect(all.affiliateLive / all.live).toBeCloseTo(0.2, 2);
+    expect(all.shopPct!).toBeCloseTo(100, 0);
     expect(all.yfb).toBe(100_000_000);
-    const half = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d.date, d.live!.revenue * 2)), new Map())!;
+    const half = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d, d.live!.revenue * 2)), new Map())!;
     expect(half.verdict).toBe("part");
     expect(half.pct).toBeCloseTo(50, 0);
     expect(liveAdsCoverage(DAYS, [], new Map())).toBeNull();
@@ -63,11 +66,25 @@ describe("LIVE GMV Max riêng", () => {
 
   test("vẽ được: bảng 2 dòng + câu ngày chi đậm + câu so Seller LIVE", () => {
     const m = liveGmvMaxMonth(DAYS)!;
-    const cov = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d.date, d.live!.revenue * 1.02)), new Map());
+    const cov = liveAdsCoverage(DAYS, DAYS.map((d) => shopDay(d, d.live!.revenue * 0.93)), new Map());
     const html = renderToStaticMarkup(React.createElement(LiveGmvMaxPanel, { cur: m, prev: null, prevLabel: "T10", coverage: cov, month: "2026-11", P: PAL_HEX }));
     expect(html).toContain("LIVE GMV Max");
     expect(html).toContain("Product GMV Max");
     expect(html).toContain("10/11, 15/11, 25/11");
-    expect(html).toMatch(/gần như toàn bộ doanh thu phiên live/);
+    expect(html).toMatch(/ghi gần như mọi doanh thu live vào Ads/);
+    expect(html).toMatch(/% Total GMV/);
+  });
+});
+
+describe("Ads toàn cửa hàng so Total GMV", () => {
+  test("Ads ghi ≈ Total GMV ⇒ 'most'; chi phí % Total GMV; thiếu số ⇒ null", () => {
+    const shop = DAYS.slice(0, 27).map((d) => ({ date: d.date, gmv: d.revenue / 1.02, refunds: 0, orders: 0, visitors: 0, liveLinked: 0, affiliate: 0, video: 0 }));
+    const s = adsShopShare(DAYS, shop)!;
+    expect(s.days).toBe(27);
+    expect(s.revenuePct).toBeCloseTo(102, 0);
+    expect(s.verdict).toBe("most");
+    expect(s.costPct).toBeCloseTo((s.cost / s.shopGmv) * 100, 5);
+    expect(adsShopShare(DAYS, shop.map((d) => ({ ...d, gmv: d.gmv * 3 })))!.verdict).toBe("part");
+    expect(adsShopShare(DAYS, null)).toBeNull();
   });
 });
