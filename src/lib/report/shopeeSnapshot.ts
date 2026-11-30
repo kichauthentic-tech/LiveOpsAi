@@ -555,18 +555,28 @@ export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { 
   const sessionsChanged = snapshot.sessionsSig !== shopeeSessionsSig(live.sessions, snapshot.brandId, snapshot.month);
   const same = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
   // 30/11: Live List tháng trước bị ghép/khôi phục mà report tháng này vẫn "Đã mới nhất" ⇒ so cả Live List các tháng lịch sử (khi bản chụp có lưu).
-  const filesChanged = !same(snapshot.stamps, live.stamps) || (snapshot.historyStamps != null && live.historyStamps != null && !same(snapshot.historyStamps, live.historyStamps));
+  // Bản chụp trước 30/11 chưa lưu historyStamps ⇒ chỉ tính file lịch sử UP SAU lúc chốt (không báo giả cho mọi report cũ).
+  const historyChanged =
+    live.historyStamps == null
+      ? false
+      : snapshot.historyStamps != null
+        ? !same(snapshot.historyStamps, live.historyStamps)
+        : live.historyStamps.some((x) => x.slice(x.indexOf("@") + 1) > snapshot.computedAt);
+  const filesChanged = !same(snapshot.stamps, live.stamps) || historyChanged;
   const formulaChanged = snapshot.version !== SHOPEE_SNAPSHOT_VERSION;
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
 }
 
-/** Dấu Live List phủ `months` tháng trước tháng report (cùng cửa sổ HISTORY_MONTHS của shopeeSnapshotBuild). */
+/** Dấu file các tháng trước mà report này đọc: Live List `months` tháng trước (Key Metrics / Nguyên nhân) + 5 file cả shop
+ *  2 tháng trước (Kênh bán 3 tháng, đọc thẳng file khi tháng đó chưa có report). */
 export function shopeeHistoryStampsFor(imports: DataRawImportStamp[], month: string, months = 3): string[] {
   const [y, m] = month.split("-").map(Number);
-  const first = new Date(Date.UTC(y, m - 1 - months, 1)).toISOString().slice(0, 10);
+  const from = (n: number) => new Date(Date.UTC(y, m - 1 - n, 1)).toISOString().slice(0, 10);
   const before = `${month}-01`;
+  const shopKinds = SHOPEE_SHOP_KINDS as string[];
   return imports
-    .filter((i) => i.reportType === "shopee_live_list" && !!i.periodStart && !!i.periodEnd && i.periodStart < before && i.periodEnd >= first)
+    .filter((i) => !!i.periodStart && !!i.periodEnd && i.periodStart < before)
+    .filter((i) => (i.reportType === "shopee_live_list" && i.periodEnd! >= from(months)) || (shopKinds.includes(i.reportType) && i.periodEnd! >= from(2)))
     .map((i) => `${i.id}@${i.importedAt}`)
     .sort();
 }

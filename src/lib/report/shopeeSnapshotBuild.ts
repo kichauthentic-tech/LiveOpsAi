@@ -22,6 +22,22 @@ function prevMonthOf(month: string): string {
 
 const HISTORY_MONTHS = 3;
 
+/** Phần cả shop của một tháng dựng THẲNG từ 5 file cả shop trong Dữ Liệu Gốc. Dùng khi tháng đó chưa có report Shopee
+ *  (30/11: Franklin Shopee chỉ có report từ T10 ⇒ up file cả shop T8/T9 cũng không bao giờ hiện ở trang Kênh bán). */
+async function shopFromFiles(brandId: string, month: string, imports: { reportType: string; periodStart?: string; periodEnd?: string }[]) {
+  const start = `${month}-01`;
+  const end = `${month}-31`;
+  const has = (k: string) => imports.some((i) => i.reportType === k && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
+  if (!has("shopee_shop_stats")) return null;
+  const files = await Promise.all(SHOPEE_SHOP_KINDS.map((k) => (has(k) ? fetchOverlappingBatchRows(brandId, k, start, end).catch(() => null) : null)));
+  const rows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
+  SHOPEE_SHOP_KINDS.forEach((k, i) => {
+    if (files[i]?.hasAnyBatch) rows[k] = files[i]!.rows;
+  });
+  const stats = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
+  return buildShopeeShopSnapshot(rows, stats ? { start: stats.periodStart!, end: stats.periodEnd! } : null, []);
+}
+
 async function historyMonth(brandId: string, month: string) {
   const [live, plan] = await Promise.all([
     fetchOverlappingBatchRows(brandId, "shopee_live_list", `${month}-01`, `${month}-31`).catch(() => null),
@@ -58,6 +74,13 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     fetchOverlappingBatchRows(brandId, "shopee_product_list", `${prevMonth}-01`, `${prevMonth}-31`).catch(() => null)
   ]);
   const prev: ShopeeHeadline | null = (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.headline ?? null;
+  // Cả shop tháng trước + tháng trước nữa: lấy từ bản chụp tháng trước nếu có, thiếu thì đọc thẳng file cả shop của tháng đó.
+  const ps = prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined;
+  const prev2Month = prevMonthOf(prevMonth);
+  const [shopPrev, shopPrev2] = await Promise.all([
+    ps?.shop ? Promise.resolve(ps.shop) : shopFromFiles(brandId, prevMonth, imports),
+    (ps?.shopHistory ?? []).some((h) => h.month === prev2Month) ? Promise.resolve(null) : shopFromFiles(brandId, prev2Month, imports)
+  ]);
   const shopRows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
   SHOPEE_SHOP_KINDS.forEach((k, i) => {
     if (shopFiles[i]?.hasAnyBatch) shopRows[k] = shopFiles[i]!.rows;
@@ -86,14 +109,15 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
       product: productAds.hasAnyBatch ? shopeeProductAdsGroup(productAds.rows) : null
     },
     shop,
-    shopPrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.shop ?? null,
+    shopPrev: shopPrev ?? null,
     overviewPrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.overview ?? null,
     adsSuitePrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.adsSuite ?? null,
-    // Chuỗi 3 tháng: bản chụp tháng trước giữ phần cả shop của nó + 1 tháng trước nữa ⇒ tháng này giữ tối đa 2 tháng trước.
-    shopHistory: (() => {
-      const ps = prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined;
-      return [...(ps?.shopHistory ?? []), ...(ps?.shop ? [shopeeShopMonthOf(ps.shop, prevMonth)] : [])].slice(-2);
-    })(),
+    // Chuỗi 3 tháng: tháng trước nữa + tháng trước (từ bản chụp tháng trước, thiếu thì từ file cả shop) ⇒ tối đa 2 tháng trước.
+    shopHistory: [
+      ...(ps?.shopHistory ?? []).filter((h) => h.month === prev2Month),
+      ...(shopPrev2 ? [shopeeShopMonthOf(shopPrev2, prev2Month)] : []),
+      ...(shopPrev ? [shopeeShopMonthOf(shopPrev, prevMonth)] : [])
+    ],
     campOverrides: effectiveCamp(plan?.plan.campRanges),
     history,
     prevProducts: prevProductRows?.hasAnyBatch ? readShopeeProducts(prevProductRows.rows) : null,

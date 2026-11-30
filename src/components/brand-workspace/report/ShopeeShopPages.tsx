@@ -303,18 +303,35 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
   const pv = prev ? shopeeShopSourcesThrough(prev, Math.min(shop.throughDay, prev.throughDay)) : null;
   const total = cur.total;
   // Đúng bốn nguồn doanh số của Shopee; Tiếp thị liên kết kèm Affiliate Video / Affiliate Live. Bốn dòng đầu cộng đúng Tổng doanh số.
-  const rows: { name: string; v: number; pv: number | null; sub?: boolean }[] = [
-    { name: SS.productCard, v: cur.card, pv: pv?.card ?? null },
-    { name: SS.sellerLive, v: cur.live, pv: pv?.live ?? null },
-    { name: SS.sellerVideo, v: cur.video, pv: pv?.video ?? null },
-    { name: SS.affiliate, v: cur.affiliate, pv: pv?.affiliate ?? null },
-    { name: SS.affiliateVideo, v: cur.affVideo, pv: pv?.affVideo ?? null, sub: true },
-    { name: SS.affiliateLive, v: cur.affLive, pv: pv?.affLive ?? null, sub: true },
-    { name: SS.totalSales, v: total, pv: pv?.total ?? null }
+  type Src = Pick<typeof cur, "card" | "live" | "video" | "affiliate" | "affVideo" | "affLive" | "total">;
+  // Có ≥ 2 tháng file cả shop ⇒ cột doanh số từng tháng (tối đa 3, cùng ngày 1–N như bảng kênh của TikTok); tháng cuối = tháng này.
+  const months: { label: string; s: Src }[] =
+    p.trend.length >= 2
+      ? p.trend.map((m) => {
+          const x = shopeeShopMonthThrough(m, cut(p.trend));
+          return { label: monthName(m), s: { ...x, total: x.placed } };
+        })
+      : [];
+  const multi = months.length >= 2;
+  const prevS: Src | null = multi ? months[months.length - 2].s : pv;
+  const rows: { name: string; get: (x: Src) => number; sub?: boolean }[] = [
+    { name: SS.productCard, get: (x) => x.card },
+    { name: SS.sellerLive, get: (x) => x.live },
+    { name: SS.sellerVideo, get: (x) => x.video },
+    { name: SS.affiliate, get: (x) => x.affiliate },
+    { name: SS.affiliateVideo, get: (x) => x.affVideo, sub: true },
+    { name: SS.affiliateLive, get: (x) => x.affLive, sub: true },
+    { name: SS.totalSales, get: (x) => x.total }
   ];
+  const cols: Src[] = multi ? months.map((m) => m.s) : [cur];
   const chanHtml = tbl(
-    [tr("Nguồn doanh số", "Sales source"), tr("Doanh số", "Sales"), `% ${SS.totalSales.toLowerCase()}`, `${tr("So", "vs")} ${p.prevLabel}`],
-    rows.map((r) => [r.sub ? `<span class="nt" style="padding-left:14px">${esc(r.name)}</span>` : `<b>${esc(r.name)}</b>`, fmtM(r.v), pc(ratio(r.v, total)), chgCell(growth(r.pv, r.v))])
+    [tr("Nguồn doanh số", "Sales source"), ...(multi ? months.map((m) => `${tr("Doanh số", "Sales")} ${m.label}`) : [tr("Doanh số", "Sales")]), `% ${SS.totalSales.toLowerCase()}`, `${tr("So", "vs")} ${p.prevLabel}`],
+    rows.map((r) => [
+      r.sub ? `<span class="nt" style="padding-left:14px">${esc(r.name)}</span>` : `<b>${esc(r.name)}</b>`,
+      ...cols.map((x) => fmtM(r.get(x))),
+      pc(ratio(r.get(cur), total)),
+      chgCell(growth(prevS ? r.get(prevS) : null, r.get(cur)))
+    ])
   );
   const blocks = ["card", "live", "affiliate", "video"] as const;
   const srcHtml = blocks
@@ -333,10 +350,12 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
       <DemoHead no={p.no} title={p.title} headline={p.headline} />
       <DemoPanel
         title={`${SS.totalSales} ${tr("theo nguồn doanh số", "by sales source")}`}
-        sub={tr(`Đơn đã đặt, tới ngày ${shop.throughDay}. % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders through day ${shop.throughDay}. % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)}
+        sub={multi
+          ? tr(`Đơn đã đặt, ngày 1–${shop.throughDay} mỗi tháng (${months.map((m) => m.label).join(", ")}). % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders, days 1–${shop.throughDay} of each month (${months.map((m) => m.label).join(", ")}). % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)
+          : tr(`Đơn đã đặt, tới ngày ${shop.throughDay}. % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders through day ${shop.throughDay}. % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)}
       >
         <DemoTable html={chanHtml} />
-        {!pv && <p className="pns">{tr(`${p.prevLabel} chưa có file cả shop nên chưa so được.`, `${p.prevLabel} has no whole-shop file, so no comparison yet.`)}</p>}
+        {!prevS && <p className="pns">{tr(`${p.prevLabel} chưa có file cả shop nên chưa so được.`, `${p.prevLabel} has no whole-shop file, so no comparison yet.`)}</p>}
       </DemoPanel>
       <TrendChannelsPanel trend={p.trend} />
       <DemoPanel title={`${SS.traffic} ${tr("của từng nguồn doanh số", "for each sales source")}`} sub={<>{tr("Doanh số (Đơn đã đặt) theo nguồn lưu lượng dẫn vào đơn.", "Sales (placed orders) by the traffic source leading to the order.")}<ContextTag /></>}>

@@ -86,12 +86,25 @@ describe("report Shopee: Live List tháng trước đổi ⇒ report tháng này
     expect(stamps).toEqual(["aug@t", "oct@t"]);
   });
 
+  it("dấu lịch sử gồm cả 5 file cả shop của 2 tháng trước (Kênh bán đọc thẳng file khi tháng đó chưa có report)", async () => {
+    const { shopeeHistoryStampsFor } = await import("../src/lib/report/shopeeSnapshot");
+    const imp = (id: string, reportType: string, periodStart: string, periodEnd: string) => ({ id, reportType, periodStart, periodEnd, importedAt: "t" });
+    const stamps = shopeeHistoryStampsFor(
+      [imp("s8", "shopee_shop_stats", "2026-08-01", "2026-08-31"), imp("s9", "shopee_shop_stats", "2026-09-01", "2026-09-30"), imp("v10", "shopee_voucher", "2026-10-01", "2026-10-30"), imp("s11", "shopee_shop_stats", "2026-11-01", "2026-11-26")] as never,
+      "2026-11"
+    );
+    expect(stamps).toEqual(["s9@t", "v10@t"]);
+  });
+
   it("freshness: bản chụp có historyStamps mà Live List tháng trước đổi ⇒ filesChanged; bản chụp cũ không có ⇒ không báo", async () => {
     const { shopeeSnapshotFreshness, shopeeSessionsSig } = await import("../src/lib/report/shopeeSnapshot");
     const base = { brandId: "b", month: "2026-11", stamps: ["a@1"], sessionsSig: shopeeSessionsSig([], "b", "2026-11"), version: 0 } as never as Parameters<typeof shopeeSnapshotFreshness>[0];
     const live = { sessions: [], stamps: ["a@1"], historyStamps: ["oct@2"] };
     expect(shopeeSnapshotFreshness({ ...base, historyStamps: ["oct@1"] }, live).filesChanged).toBe(true);
     expect(shopeeSnapshotFreshness({ ...base, historyStamps: ["oct@2"] }, live).filesChanged).toBe(false);
-    expect(shopeeSnapshotFreshness(base, live).filesChanged).toBe(false);
+    // bản chụp cũ (không historyStamps): file lịch sử up TRƯỚC lúc chốt ⇒ không báo; up SAU ⇒ báo
+    const old = { ...base, computedAt: "2026-11-06T01:06:14.82+00:00" } as typeof base;
+    expect(shopeeSnapshotFreshness(old, { ...live, historyStamps: ["oct@2026-10-29T10:41:55.999+00:00"] }).filesChanged).toBe(false);
+    expect(shopeeSnapshotFreshness(old, { ...live, historyStamps: ["sep@2026-11-30T08:00:00+00:00"] }).filesChanged).toBe(true);
   });
 });
