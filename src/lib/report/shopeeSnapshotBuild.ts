@@ -6,7 +6,7 @@ import { SHOPEE_SHOP_KINDS, reconcileShopLive, type ShopeeShopKind } from "../da
 import { buildShopeeShopSnapshot, shopeeShopMonthOf } from "./shopeeShopReport";
 import { fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchMonthlyReportSnapshot } from "../db/monthlyReportSnapshots";
-import { buildShopeeSnapshot, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
+import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
 import { fetchMonthPlan } from "../db/monthPlans";
 import { effectiveCamp } from "../campaignDays";
 
@@ -98,6 +98,7 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     history,
     prevProducts: prevProductRows?.hasAnyBatch ? readShopeeProducts(prevProductRows.rows) : null,
     plan: plan ? { targetGmv: plan.plan.targetGmv, locked: plan.plan.status === "locked", slots: plan.slots } : null,
-    stamps: shopeeStampsFor(imports, month)
+    stamps: shopeeStampsFor(imports, month),
+    historyStamps: shopeeHistoryStampsFor(imports, month, HISTORY_MONTHS)
   });
 }

@@ -1,3 +1,4 @@
+import { pickMostOverlap } from "./batchPick";
 import { supabase } from "../supabaseClient";
 import { detectShopFileTemplate, vnDateOfTimestamp, type ShopFileTemplate } from "../refundStatus";
 import { DataRawColumn, DataRawReportType } from "../../types";
@@ -56,8 +57,9 @@ async function pickOverlappingBatch(brandId: string, reportType: DataRawReportTy
     (i) => i.period_start && i.period_end && i.period_start <= monthEnd && i.period_end >= monthStart
   );
   if (overlapping.length === 0) return null;
-  return overlapping.sort((a, b) => (b.period_end! < a.period_end! ? -1 : 1))[0];
+  return pickMostOverlap(overlapping, monthStart, monthEnd);
 }
+
 
 async function readBatch(batchId: string): Promise<{ rows: Record<string, unknown>[]; columns: DataRawColumn[] }> {
   const [{ data: meta, error }, byImport] = await Promise.all([

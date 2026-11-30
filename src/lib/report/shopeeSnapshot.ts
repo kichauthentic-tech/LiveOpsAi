@@ -91,6 +91,8 @@ export interface ShopeeReportSnapshot {
   computedAt: string;
   /** Dấu file + ca lúc dựng — so với hiện tại để biết bản chụp còn mới không. */
   stamps: string[];
+  /** Dấu Live List của 3 tháng trước (Key Metrics / Nguyên nhân đọc chúng). Bản chụp trước 30/11 không có ⇒ không so phần này. */
+  historyStamps?: string[];
   sessionsSig: string;
   files: { live: boolean; daily: boolean; products: boolean; overview: boolean };
   headline: ShopeeHeadline;
@@ -206,6 +208,7 @@ export interface ShopeeSnapshotInput {
   files: ShopeeSnapshot_Files;
   prev: ShopeeHeadline | null;
   stamps: string[];
+  historyStamps?: string[];
   /** File Ads Shopee của tháng (0142) — null = chưa tải. */
   ads?: ShopeeAdsStats | null;
   /** Shop+ Ads / Product Ads của tháng (0192) — null = chưa tải. */
@@ -379,6 +382,7 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
     month,
     computedAt: input.computedAt ?? new Date().toISOString(),
     stamps: input.stamps,
+    ...(input.historyStamps ? { historyStamps: input.historyStamps } : {}),
     sessionsSig: shopeeSessionsSig(input.sessions, brandId, month),
     files: input.files,
     headline,
@@ -547,11 +551,24 @@ export interface ShopeeFreshness {
   formulaChanged: boolean;
 }
 
-export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { sessions: LiveSession[]; stamps: string[] }): ShopeeFreshness {
+export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { sessions: LiveSession[]; stamps: string[]; historyStamps?: string[] }): ShopeeFreshness {
   const sessionsChanged = snapshot.sessionsSig !== shopeeSessionsSig(live.sessions, snapshot.brandId, snapshot.month);
-  const filesChanged = [...snapshot.stamps].sort().join(",") !== [...live.stamps].sort().join(",");
+  const same = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
+  // 30/11: Live List tháng trước bị ghép/khôi phục mà report tháng này vẫn "Đã mới nhất" ⇒ so cả Live List các tháng lịch sử (khi bản chụp có lưu).
+  const filesChanged = !same(snapshot.stamps, live.stamps) || (snapshot.historyStamps != null && live.historyStamps != null && !same(snapshot.historyStamps, live.historyStamps));
   const formulaChanged = snapshot.version !== SHOPEE_SNAPSHOT_VERSION;
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
+}
+
+/** Dấu Live List phủ `months` tháng trước tháng report (cùng cửa sổ HISTORY_MONTHS của shopeeSnapshotBuild). */
+export function shopeeHistoryStampsFor(imports: DataRawImportStamp[], month: string, months = 3): string[] {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1 - months, 1)).toISOString().slice(0, 10);
+  const before = `${month}-01`;
+  return imports
+    .filter((i) => i.reportType === "shopee_live_list" && !!i.periodStart && !!i.periodEnd && i.periodStart < before && i.periodEnd >= first)
+    .map((i) => `${i.id}@${i.importedAt}`)
+    .sort();
 }
 
 /** Dấu các file Shopee phủ tháng này — "id@giờ up". Đổi khi up thêm / ghi đè / xoá file. */

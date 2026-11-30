@@ -247,6 +247,49 @@ export function parseShopeeLiveList(rows: unknown[][]): ParsedDataRawImport {
   };
 }
 
+/**
+ * Live List cùng tháng đã có mà file mới KHÔNG phủ hết kỳ bản cũ ⇒ phải ghép, không thay.
+ * Gốc (30/11, VERA Shopee): file 30–31/10 (Data Period 25/10–01/11) up ngày 01/11 rơi vào "cùng tháng 10" với bản 01–29/10
+ * và THAY cả batch ⇒ mất 59 phiên, Key Metrics/trang 1 report T11 không còn cột T10. Live List là 1 dòng / phiên,
+ * không cộng dồn từ ngày 1 như file TikTok, nên bản sau không chắc là bản bao trùm bản trước.
+ */
+export function liveListNeedsMerge(old: { periodStart?: string; periodEnd?: string } | undefined, next: { periodStart?: string; periodEnd?: string }): boolean {
+  if (!old?.periodStart || !old.periodEnd || !next.periodStart || !next.periodEnd) return false;
+  return next.periodStart > old.periodStart || next.periodEnd < old.periodEnd;
+}
+
+/** Ghép dòng bản cũ + file mới theo "Start Time" (một shop không mở hai phiên cùng phút): phiên có trong file mới lấy số file mới
+ *  (số tải sau, đã chốt thêm đơn), phiên chỉ có ở bản cũ giữ nguyên. Đánh lại "No." theo giờ bắt đầu mới → cũ như file Shopee. */
+export function mergeShopeeLiveList(oldRows: Record<string, unknown>[], next: ParsedDataRawImport): ParsedDataRawImport & { merged: { kept: number; fromFile: number } } {
+  const key = (r: Record<string, unknown>) => {
+    const dt = shopeeDateTime(val(r, "Start Time"));
+    return dt ? `${dt.date} ${dt.time}` : null;
+  };
+  const byKey = new Map<string, Record<string, unknown>>();
+  for (const r of oldRows) {
+    const k = key(r);
+    if (k) byKey.set(k, r);
+  }
+  const before = byKey.size;
+  let replaced = 0;
+  for (const r of next.rows) {
+    const k = key(r);
+    if (!k) continue;
+    if (byKey.has(k)) replaced++;
+    byKey.set(k, r);
+  }
+  const rows = [...byKey.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([, r], i) => ({ ...r, "No.": i + 1 }));
+  const dates = [...byKey.keys()].map((k) => k.slice(0, 10)).sort();
+  return {
+    ...next,
+    periodLabel: `${dates[0]} ~ ${dates[dates.length - 1]}`,
+    periodStart: dates[0],
+    periodEnd: dates[dates.length - 1],
+    rows,
+    merged: { kept: before - replaced, fromFile: next.rows.length }
+  };
+}
+
 // ---------- sản phẩm ----------
 
 export interface ShopeeProduct {

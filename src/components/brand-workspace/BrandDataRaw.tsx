@@ -12,6 +12,7 @@ import { importReconciliationFromParsed } from "../../lib/db/liveReconciliation"
 import { errorMessage } from "../../lib/errorMessage";
 import { useConfirm } from "../../hooks/useConfirm";
 import { platformOf } from "../../lib/reportPlatform";
+import { liveListNeedsMerge, mergeShopeeLiveList } from "../../lib/dataraw/shopeeFiles";
 import { ShopeeShopPanel } from "./ShopeeShopPanel";
 import { profileOf } from "../../lib/platforms/profiles";
 import { PageHeader } from "../common/PageHeader";
@@ -152,6 +153,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   const [notice, setNotice] = useState<string | null>(null);
   // File mỗi sàn dùng để ĐỐI SOÁT ca (một dòng mỗi phiên live) — cũng là file giao ca: up ở loại này là tự tạo lần đối soát, không up lần hai.
   const isReconType = activeType === SNAPSHOT_FILE_TYPE[platform];
+  const mergeLiveList = activeType === "shopee_live_list" && !!parsedPreview && liveListNeedsMerge(replaceTarget, parsedPreview);
   const brandSessions = useMemo(() => allSessions.filter((s) => s.brandId === brandId), [allSessions, brandId]);
 
   const activeTab = ALL_TABS.find((t) => t.id === activeType)!;
@@ -200,7 +202,11 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
     setLoading(true);
     setError(null);
     try {
-      const batch = await createOrReplaceDataRawImport(brandId, activeType, fileName, parsedPreview, replaceTarget?.id);
+      // Live List Shopee lệch kỳ với bản cùng tháng ⇒ ghép dòng cũ + file mới (không xoá phiên của bản cũ). Đối soát vẫn chạy trên đúng file vừa up.
+      const toSave = mergeLiveList
+        ? mergeShopeeLiveList((await fetchDataRawRows(replaceTarget!.id)).map((r) => r.raw), parsedPreview)
+        : parsedPreview;
+      const batch = await createOrReplaceDataRawImport(brandId, activeType, fileName, toSave, replaceTarget?.id);
       setImports((prev) => (replaceTarget ? prev.map((i) => (i.id === batch.id ? batch : i)) : [batch, ...prev]));
       setExpandedGroups((prev) => new Set(prev).add(groupMonthKey(batch)));
       const justParsed = parsedPreview;
@@ -376,10 +382,16 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
               {parsedPreview.periodLabel && <> — kỳ: <span className="text-[var(--text)]">{fmtPeriodLabel(parsedPreview.periodLabel)}</span></>}
             </p>
 
-            {replaceTarget && (
+            {replaceTarget && mergeLiveList && (
+              <div className="bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] text-xs font-semibold p-3 rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+                <span>Đã có {fmtPeriodLabel(replaceTarget.periodLabel ?? "")} ({replaceTarget.rowCount} phiên) ⇒ sẽ <span className="underline">GHÉP</span>, phiên trùng giờ lấy số file mới.</span>
+              </div>
+            )}
+            {replaceTarget && !mergeLiveList && (
               <div className="bg-amber-950/40 border border-amber-800/50 text-amber-400 text-xs font-semibold p-3 rounded-xl flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                Đã có import tháng này ({replaceTarget.rowCount} dòng, tải lúc {new Date(replaceTarget.importedAt).toLocaleString("vi-VN")}) — xác nhận sẽ <span className="underline">THAY THẾ</span> toàn bộ bằng {parsedPreview.rows.length} dòng mới, không cộng dồn.
+                <span>Đã có import tháng này ({replaceTarget.rowCount} dòng, tải lúc {new Date(replaceTarget.importedAt).toLocaleString("vi-VN")}) — xác nhận sẽ <span className="underline">THAY THẾ</span> toàn bộ bằng {parsedPreview.rows.length} dòng mới, không cộng dồn.</span>
               </div>
             )}
 
@@ -401,8 +413,8 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
               {parsedPreview.rows.length > 20 && <p className="text-2xs text-[var(--text-faint)] p-2">...và {parsedPreview.rows.length - 20} dòng khác</p>}
             </div>
             <div className="flex gap-2">
-              <button onClick={handleConfirmImport} disabled={loading} className="bg-[var(--accent)] text-[var(--accent-text)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
-                {loading ? "Đang lưu..." : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
+              <button onClick={handleConfirmImport} disabled={loading} className="bg-[var(--accent)] text-[var(--accent-contrast)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
+                {loading ? "Đang lưu..." : mergeLiveList ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
               </button>
               <button onClick={() => { setParsedPreview(null); setReplaceTarget(undefined); setFileName(""); }} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
                 Huỷ

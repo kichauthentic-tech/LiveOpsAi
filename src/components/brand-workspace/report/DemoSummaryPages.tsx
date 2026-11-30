@@ -259,7 +259,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
             {p.shop && (shopToDate != null
               ? <><span className={`pc ${pcTone((p.shop.actual / shopToDate) * 100)}`}>{pct1((p.shop.actual / shopToDate) * 100)} {t("KPI tới nay", "of KPI to date")}</span>{`${t("KPI tháng", "monthly KPI")} ${amt(p.shop.target)}${p.shop.projected != null ? ` · ${t("dự báo", "projected")} ${amt(p.shop.projected)}` : ""} · `}</>
               : <><span className={`pc ${pcTone((p.shop.actual / p.shop.target) * 100)}`}>{pct1((p.shop.actual / p.shop.target) * 100)} KPI {amt(p.shop.target)}</span>{p.shop.projected != null ? `${t("dự báo", "projected")} ${amt(p.shop.projected)} · ` : ""}</>)}
-            {chg(growth(prev?.shopGmv, cur.shopGmv))} {vs}
+            {growth(prev?.shopGmv, cur.shopGmv) != null && <>{chg(growth(prev?.shopGmv, cur.shopGmv))} {vs}</>}
           </>
         )
       },
@@ -280,12 +280,12 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         note: hoursToDate != null ? (
           <>
             <span className={`pc ${pcTone((doneHours / hoursToDate) * 100)}`}>{pct1((doneHours / hoursToDate) * 100)} {t("kế hoạch tới nay", "of plan to date")} {Math.round(hoursToDate)}h</span>
-            {t("kế hoạch tháng", "monthly plan")} {Math.round(planHoursMonth)}h · {chg(p.hoursChange)} {vs}
+            {t("kế hoạch tháng", "monthly plan")} {Math.round(planHoursMonth)}h{p.hoursChange != null && <> · {chg(p.hoursChange)} {vs}</>}
           </>
         ) : planHoursMonth > 0 ? (
           <>
             <span className={`pc ${pcTone(((doneHours / planHoursMonth) * 100) / (p.partial ? timePct / 100 : 1))}`}>{pct1((doneHours / planHoursMonth) * 100)} {t("kế hoạch tháng", "of monthly plan")} {Math.round(planHoursMonth)}h</span>
-            {chg(p.hoursChange)} {vs}
+            {p.hoursChange != null && <>{chg(p.hoursChange)} {vs}</>}
           </>
         ) : <>{t("chưa có giờ kế hoạch", "no planned hours yet")}</>
       },
@@ -295,7 +295,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
         note: (
           <>
             {gphBase && p.gmvPerHour != null ? <span className={`pc ${pcTone((p.gmvPerHour / gphBase / PLAN_OK) * 100)}`}>{pct1((p.gmvPerHour / gphBase) * 100)} {gphToDate ? t("kế hoạch tới nay", "of plan to date") : t("kế hoạch", "of plan")} {amt(gphBase)}</span> : null}
-            {chg(p.gmvPerHourChange)} {vs}
+            {p.gmvPerHourChange != null && <>{chg(p.gmvPerHourChange)} {vs}</>}
           </>
         )
       }

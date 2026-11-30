@@ -4,7 +4,7 @@ import { fmtVndShort } from "../format";
 import { t, numLocale } from "../displayLang";
 import type { ReportPlatform } from "../reportPlatform";
 import { buildMonthlyReportSnapshot, COVERAGE_TYPES, snapshotFreshness, snapshotHeadline, type MonthlyReportSnapshot } from "./monthlySnapshot";
-import { shopeeSnapshotFreshness, shopeeStampsFor, type ShopeeReportSnapshot } from "./shopeeSnapshot";
+import { shopeeHistoryStampsFor, shopeeSnapshotFreshness, shopeeStampsFor, type ShopeeReportSnapshot } from "./shopeeSnapshot";
 import { buildShopeeReportSnapshot } from "./shopeeSnapshotBuild";
 
 // Report Tháng theo sàn (0139; Bước 2 lộ trình đa sàn 07/10): TikTok và Shopee là HAI report độc lập — nguồn file, cách dựng
@@ -90,10 +90,10 @@ const TIKTOK_ENGINE: ReportEngine = {
 const SHOPEE_ENGINE: ReportEngine = {
   build: async (x) => ({ snapshot: await buildShopeeReportSnapshot({ brandId: x.brandId, month: x.month, sessions: x.sessions }), fetched: [], reused: [] }),
   freshness: (snap, live) => {
-    const f = shopeeSnapshotFreshness(snap as ShopeeReportSnapshot, { sessions: live.sessions, stamps: shopeeStampsFor(live.stamps, live.month) });
+    const f = shopeeSnapshotFreshness(snap as ShopeeReportSnapshot, { sessions: live.sessions, stamps: shopeeStampsFor(live.stamps, live.month), historyStamps: shopeeHistoryStampsFor(live.stamps, live.month) });
     return {
       upToDate: f.upToDate,
-      changes: [f.sessionsChanged && "ca Shopee đổi số/lịch/người", f.filesChanged && "file Shopee mới", f.formulaChanged && "cách tính và tên chỉ số mới (đúng tên cột Shopee)"].filter((x): x is string => !!x)
+      changes: [f.sessionsChanged && "ca Shopee đổi số/lịch/người", f.filesChanged && "file Shopee mới (tháng này hoặc Live List tháng trước)", f.formulaChanged && "cách tính và tên chỉ số mới (đúng tên cột Shopee)"].filter((x): x is string => !!x)
     };
   },
   coverage: (snap) => {
