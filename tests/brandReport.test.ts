@@ -163,3 +163,20 @@ test("affiliate CROCS T9: 6 phiên creator, Khói 64,7% GMV; lịch T10 so GMV/g
   expect(Math.round(plan[1].ratio! * 10) / 10).toBe(1.4); // 30M ÷ 21,3M (phiên 24/09)
   expect([plan[2].bestGmvPerHour, plan[2].ratio, plan[2].budgetAds]).toEqual([null, null, 2e6]);
 });
+
+// CROCS T11 (01/12): "Mạnh Ka - Giày Thể Thao" 10/11 restart (18:11–20:52 rồi 21:29–22:35) là MỘT phiên; "Mạnh Ka" và
+// "Mạnh Ka - Giày Thể Thao" là MỘT creator — trước đây Report Tháng ra 5 phiên của 3 creator.
+test("Affiliate report: restart gộp một phiên, nickname khác cùng creator", async () => {
+  const { mergeSameCreatorSameDay } = await import("../src/lib/affiliate/trackExport");
+  const rows = mergeSameCreatorSameDay([
+    entry({ creatorName: "Khói", liveDateLabel: "9/11/2026", timelineLabel: "18:11 - 23:59", directGmv: 139_595_672, durationHours: 5.8, status: "done" }),
+    entry({ creatorName: "Mạnh Ka - Giày Thể Thao", liveDateLabel: "10/11/2026", timelineLabel: "18:11 - 20:52", directGmv: 1_046_843, durationHours: 2.7, orders: 2, status: "done" }),
+    entry({ creatorName: "Mạnh Ka - Giày Thể Thao", liveDateLabel: "10/11/2026", timelineLabel: "21:29 - 22:35", directGmv: 2_449_094, durationHours: 1.1, orders: 3, status: "done" }),
+    entry({ creatorName: "Mạnh Ka", liveDateLabel: "25/11/2026", timelineLabel: "18:28 - 22:47", directGmv: 7_139_402, durationHours: 4.3, status: "done" })
+  ]);
+  const t = creatorTotals(creatorSessionRows(rows));
+  expect([t.sessions, t.creators]).toEqual([3, 2]);
+  const s10 = rows.find((r) => r.liveDateLabel === "10/11/2026")!;
+  expect([s10.timelineLabel, s10.directGmv, s10.orders]).toEqual(["18:11 - 22:35", 3_495_937, 5]);
+  expect(t.top!.creator).toBe("Khói");
+});

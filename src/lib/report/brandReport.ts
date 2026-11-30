@@ -3,6 +3,7 @@ import { CAMP_DAY_BUCKET_ORDER, resolveCampBucketType, type CampDayBucket, type 
 import type { CreatorLivePerfRow } from "../dataraw/creatorLivePerfSlice";
 import { vnDateOf } from "../dataraw/vnDate";
 import { entryStatus, parseDayLabel, planBudget, planHours } from "../affiliate/plan";
+import { sameCreator } from "../affiliate/planMatch";
 import { KEY_METRICS, keyMetricValue, type KeyMetricDef } from "./keyMetrics";
 import { liveStatsFromRows, pctChange, type CampCompareRow, type LiveStats } from "./monthlyReportInsights";
 import { isBigChange } from "./changeThreshold";
@@ -228,11 +229,20 @@ export function creatorTotals(rows: CreatorSessionRow[]): CreatorTotals {
       t.adsGmv += r.gmv;
       t.adsSessions++;
     }
-    by.set(r.creator.trim().toLowerCase(), (by.get(r.creator.trim().toLowerCase()) ?? 0) + r.gmv);
+    // Cùng một creator dù khác nickname/tài khoản ("Mạnh Ka" và "Mạnh Ka - Giày Thể Thao") — luật sameCreator như gộp restart;
+    // nhóm mang tên ngắn nhất.
+    const name = r.creator.trim();
+    const key = [...by.keys()].find((k) => sameCreator(k, name));
+    if (key == null) by.set(name, r.gmv);
+    else {
+      const gmv = (by.get(key) ?? 0) + r.gmv;
+      by.delete(key);
+      by.set(name.length < key.length ? name : key, gmv);
+    }
   }
   t.creators = by.size;
   const best = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (best && t.gmv > 0) t.top = { creator: rows.find((r) => r.creator.trim().toLowerCase() === best[0])!.creator, share: (best[1] / t.gmv) * 100 };
+  if (best && t.gmv > 0) t.top = { creator: best[0], share: (best[1] / t.gmv) * 100 };
   return t;
 }
 

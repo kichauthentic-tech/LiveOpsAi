@@ -13,6 +13,8 @@ import { isBigChange } from "../../lib/report/changeThreshold";
 import { todayVn } from "../../lib/performance/brandCommitment";
 import { cutoffToday } from "../../lib/report/reportCutoff";
 import { parseDayLabel } from "../../lib/affiliate/plan";
+import { mergeSameCreatorSameDay } from "../../lib/affiliate/trackExport";
+import { fillCreatorAdsFromDaily } from "../../lib/affiliate/creatorAds";
 import { refundImmature, chooseNmvRate, compareRefundRates, refundMonthStatus, type RefundMonthStatus } from "../../lib/refundStatus";
 import { hydrateSnapshotSessions, MonthlyReportSnapshot, reportWindow, snapshotView } from "../../lib/report/monthlySnapshot";
 import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
@@ -204,12 +206,23 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       fetchAffiliateActuals(brandId, `${month}-01`).catch(() => []),
       fetchAffiliateActuals(brandId, `${prevMonth}-01`).catch(() => []),
       fetchAffiliateActuals(brandId, `${nextMonth}-01`).catch(() => []),
-      fetchAffiliatePlanMonth(brandId, `${nextMonth}-01`).catch(() => null)
-    ]).then(([cur, prev, next, nextMeta]) => {
+      fetchAffiliatePlanMonth(brandId, `${nextMonth}-01`).catch(() => null),
+      fetchAdsDaily(brandId, month, REPORT_PLATFORM).catch(() => [] as AdsDayRow[]),
+      fetchAdsDaily(brandId, prevMonth, REPORT_PLATFORM).catch(() => [] as AdsDayRow[])
+    ]).then(([cur, prev, next, nextMeta, adsCur, adsPrev]) => {
       // Mốc chốt số: phiên creator có ngày sau mốc không thuộc report (phiên không ghi ngày thì giữ).
       const cut = snapshot.cutoff;
       const curIn = cut ? cur.filter((e) => { const d = parseDayLabel(e.liveDateLabel); return !d || d <= cut; }) : cur;
-      if (!cancelled) setAffiliate({ cur: curIn, prev, next, nextMeta });
+      // Restart (cùng creator, cùng ngày, nghỉ ≤60 phút — vd "Mạnh Ka - Giày Thể Thao" 10/11 hai đoạn) là MỘT phiên, như tab
+      // Affiliate "Theo dõi" và Excel gửi brand. Chỉ gộp lúc trình bày, dữ liệu lưu giữ nguyên từng đoạn.
+      // Ads creator phiên chưa điền thì lấy cột Creator của Ads theo ngày (ngày chỉ có một phiên creator) — fillCreatorAdsFromDaily.
+      if (!cancelled)
+        setAffiliate({
+          cur: fillCreatorAdsFromDaily(mergeSameCreatorSameDay(curIn), adsCur),
+          prev: fillCreatorAdsFromDaily(mergeSameCreatorSameDay(prev), adsPrev),
+          next,
+          nextMeta
+        });
     });
     return () => {
       cancelled = true;
