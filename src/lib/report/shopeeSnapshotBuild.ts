@@ -9,6 +9,7 @@ import { fetchMonthlyReportSnapshot } from "../db/monthlyReportSnapshots";
 import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
 import { fetchMonthPlan } from "../db/monthPlans";
 import { effectiveCamp } from "../campaignDays";
+import { normalizeCutoff, withinCutoff } from "./reportCutoff";
 
 // Phần có I/O của bản chụp Report Shopee: đọc 4 loại file Shopee trong kho Dữ Liệu Gốc của tháng + bản chụp Shopee
 // tháng trước (để so cùng kỳ), rồi giao cho hàm thuần buildShopeeSnapshot (lib/report/shopeeSnapshot.ts).
@@ -47,8 +48,12 @@ async function historyMonth(brandId: string, month: string) {
   return streams.length > 0 ? { month, streams, campOverrides: effectiveCamp(plan?.plan.campRanges) } : null;
 }
 
-export async function buildShopeeReportSnapshot(input: { brandId: string; month: string; sessions: LiveSession[] }): Promise<ShopeeReportSnapshot> {
-  const { brandId, month, sessions } = input;
+export async function buildShopeeReportSnapshot(input: { brandId: string; month: string; sessions: LiveSession[]; cutoff?: string | null; previousCutoff?: string | null }): Promise<ShopeeReportSnapshot> {
+  const { brandId, month } = input;
+  // Mốc chốt số (lib/report/reportCutoff.ts): ca, Live List, file theo ngày của tháng report chỉ tới mốc. File tổng cả kỳ không cắt được.
+  const cutoff = normalizeCutoff(month, input.cutoff === undefined ? input.previousCutoff : input.cutoff);
+  const inCut = (date: string) => withinCutoff(date, month, cutoff);
+  const sessions = input.sessions.filter((s) => inCut(s.date));
   const start = `${month}-01`;
   const end = `${month}-31`;
   const [live, daily, products, overview, ads, shopAds, productAds, imports, prevStored, plan, shopFiles] = await Promise.all([
@@ -86,18 +91,18 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     if (shopFiles[i]?.hasAnyBatch) shopRows[k] = shopFiles[i]!.rows;
   });
   const statsImport = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
-  const dailyDays = readShopeeDays(daily.rows).filter((d) => d.date.startsWith(month));
+  const dailyDays = readShopeeDays(daily.rows).filter((d) => d.date.startsWith(month) && inCut(d.date));
   const shop = buildShopeeShopSnapshot(shopRows, statsImport ? { start: statsImport.periodStart!, end: statsImport.periodEnd! } : null, []);
   if (shop?.channels && dailyDays.length > 0) {
     const w = reconcileShopLive(shop.channels.live, dailyDays.reduce((a, d) => a + d.salesPlaced, 0));
     if (w) shop.warnings.push(w);
   }
-  return buildShopeeSnapshot({
+  const snap = buildShopeeSnapshot({
     brandId,
     month,
     sessions,
-    streams: readShopeeStreams(live.rows).filter((s) => s.date.startsWith(month)),
-    days: readShopeeDays(daily.rows).filter((d) => d.date.startsWith(month)),
+    streams: readShopeeStreams(live.rows).filter((s) => s.date.startsWith(month) && inCut(s.date)),
+    days: dailyDays,
     products: readShopeeProducts(products.rows),
     overview: overview.hasAnyBatch ? readShopeeOverview(overview.rows) : null,
     files: { live: live.hasAnyBatch, daily: daily.hasAnyBatch, products: products.hasAnyBatch, overview: overview.hasAnyBatch },
@@ -125,4 +130,5 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     stamps: shopeeStampsFor(imports, month),
     historyStamps: shopeeHistoryStampsFor(imports, month, HISTORY_MONTHS)
   });
+  return { ...snap, cutoff };
 }

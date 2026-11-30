@@ -83,6 +83,7 @@ import type { TermsPeriod } from "../../lib/commercial/terms";
 import { monthEndIso } from "../../lib/refundStatus";
 import { reportScopeOf, type ReportScope } from "../../lib/report/reportScope";
 import { publishClosesMonthNotice } from "../../lib/closedMonth";
+import { cutoffFileGaps, cutoffGapText, cutoffLabel, cutoffToday } from "../../lib/report/reportCutoff";
 
 // Report Tuần không còn là tab riêng ở menu (2026-08-23) — gộp làm chế độ xem "Tuần" ngay trong
 // Report Tháng qua toggle bên dưới, tái dùng nguyên BrandWeeklyReport.tsx (đã tự chặn quyền qua
@@ -223,7 +224,13 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     [sessions, brandId, start, end, platform]
   );
 
-  const completedSessions = useMemo(() => sessionsInPeriod.filter((s) => s.status === "Completed"), [sessionsInPeriod]);
+  // Mốc chốt số của bản chụp (lib/report/reportCutoff.ts) — ca sau mốc không thuộc report nên không cần đối soát trước khi gửi.
+  const storedCutoff = ((stored?.snapshot as { cutoff?: string | null } | undefined)?.cutoff ?? null) as string | null;
+  const cutoffGaps = useMemo(() => (importStamps ? cutoffFileGaps(platform, month, storedCutoff, importStamps) : []), [platform, month, storedCutoff, importStamps]);
+  const completedSessions = useMemo(
+    () => sessionsInPeriod.filter((s) => s.status === "Completed" && (!storedCutoff || s.date <= storedCutoff)),
+    [sessionsInPeriod, storedCutoff]
+  );
 
   const unreconciledSessions = useMemo(
     () => completedSessions.filter((s) => dataSourceTier(s) !== "reconciled"),
@@ -289,8 +296,8 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   );
   const upToDate = freshness?.upToDate;
 
-  const buildSnapshot = async (): Promise<{ snapshot: MonthlyReportSnapshot; fetched: string[]; reused: string[] }> => {
-    const r = await engine.build({ brandId, month, sessions, planMonthTotals, brandPlatformRates, previous: (stored?.snapshot as AnySnapshot | undefined) ?? null });
+  const buildSnapshot = async (cutoff?: string | null): Promise<{ snapshot: MonthlyReportSnapshot; fetched: string[]; reused: string[] }> => {
+    const r = await engine.build({ brandId, month, sessions, planMonthTotals, brandPlatformRates, previous: (stored?.snapshot as AnySnapshot | undefined) ?? null, cutoff });
     // Bảng bản chụp lưu jsonb — mỗi sàn một hình dạng; lớp db gõ theo bản TikTok.
     return { ...r, snapshot: r.snapshot as MonthlyReportSnapshot };
   };
@@ -301,15 +308,16 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     await refreshImportStamps();
   };
 
-  const handleCreateOrRefresh = async () => {
+  // cutoff: undefined = giữ mốc đang có; string/null = đổi mốc (luôn dựng lại).
+  const handleCreateOrRefresh = async (cutoff?: string | null) => {
     setErrorMsg(null);
-    if (stored && upToDate) {
+    if (stored && upToDate && cutoff === undefined) {
       showToast("Số liệu đã mới nhất — không có ca hay file nào đổi từ lần chốt trước, không cần tải lại.", "info");
       return;
     }
     setBuilding(true);
     try {
-      const { snapshot, fetched, reused } = await buildSnapshot();
+      const { snapshot, fetched, reused } = await buildSnapshot(cutoff);
       if (stored && isPublished) {
         const ok = await confirm(
           `Report ${platform} tháng ${fmtMonth(month)} ĐÃ PHÁT HÀNH — cập nhật xong brand thấy ngay số mới.\n\n${
@@ -342,7 +350,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
     try {
       const dates = sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform && s.status !== "Cancelled").map((s) => s.date);
-      const blocker = publishBlocker(platform, month, await fetchDataRawImportStamps(brandId), todayVn(), dates);
+      const blocker = publishBlocker(platform, month, await fetchDataRawImportStamps(brandId), cutoffToday(storedCutoff, todayVn()), dates);
       if (blocker) {
         setErrorMsg(blocker);
         return;
@@ -356,6 +364,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
         ? `• Số liệu chốt lúc ${fmtStamp(stored.computedAt)} và đã có thay đổi sau đó — phát hành bây giờ là gửi số đã chốt. Huỷ rồi bấm "Cập nhật số liệu" nếu muốn gửi số mới nhất.`
         : null,
       !stored ? "• Chưa có số liệu chốt — phát hành sẽ tự tổng hợp số trước." : null,
+      cutoffGaps.length > 0 && storedCutoff ? `• ${cutoffGapText(cutoffGaps, storedCutoff)}` : null,
       unreconciledSessions.length > 0
         ? `• Còn ${unreconciledSessions.length} ca chưa đối soát với ${platform} (${manualOnly.length} ca talent tự khai). Phát hành vẫn gửi số hiện có.`
         : null
@@ -435,6 +444,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   };
 
   const isPublished = report?.status === "published";
+  const [monthStartIso, monthEndIso2] = [`${month}-01`, end];
 
   // canManage && onOpenAdsReport: tab "Nhập Ads" bị ẩn khỏi sidebar với role brand
   // (App.tsx), nên chỉ hiện nút nhảy tab khi chắc chắn tới được — brand vẫn thấy đúng tên tab
@@ -587,8 +597,29 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                       Có thay đổi từ lần chốt: {freshness.changes.join(" · ")}
                     </span>
                   ))}
+                <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)]" title="Report chỉ lấy ca và số theo ngày tới ngày này (vd chốt số ngày 25). Để trống = tới ngày mới nhất có số. Đổi ngày là dựng lại số liệu ngay.">
+                  Chốt số tới
+                  <input
+                    type="date"
+                    aria-label="Chốt số tới ngày"
+                    value={storedCutoff ?? ""}
+                    min={monthStartIso}
+                    max={monthEndIso2}
+                    disabled={building}
+                    onChange={(e) => {
+                      const v = e.target.value || null;
+                      if (v !== storedCutoff && (!v || (v >= monthStartIso && v <= monthEndIso2))) void handleCreateOrRefresh(v);
+                    }}
+                    className="px-2 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] text-xs disabled:opacity-60"
+                  />
+                  {storedCutoff && (
+                    <button onClick={() => void handleCreateOrRefresh(null)} disabled={building} className="underline hover:opacity-80 disabled:opacity-60">
+                      Bỏ mốc
+                    </button>
+                  )}
+                </label>
                 <button
-                  onClick={handleCreateOrRefresh}
+                  onClick={() => void handleCreateOrRefresh()}
                   disabled={building}
                   className={`px-3 py-1.5 rounded-lg font-bold inline-flex items-center gap-1.5 disabled:opacity-60 ${
                     freshness && !upToDate
@@ -615,6 +646,14 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       {/* FIX L4 (audit 2026-08-21): banner này là cảnh báo cho Ops tự đối soát trước khi phát hành,
           không phải nội dung cho brand — trước đây hiện cho mọi role kể cả brand, khiến brand đọc
           nhầm câu "đối soát trước khi phát hành report cho khách" như đang nói với chính họ. */}
+      {canManage && storedCutoff && cutoffGaps.length > 0 && (
+        <div className="p-3 bg-amber-950/80 border border-amber-800/50 rounded-xl text-amber-200 text-xs flex gap-2" data-testid="cutoff-gaps">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>
+            <b>Mốc chốt số {cutoffLabel(storedCutoff)}:</b> {cutoffGapText(cutoffGaps, storedCutoff)}
+          </span>
+        </div>
+      )}
       {canManage && unreconciledSessions.length > 0 && (
         <div className="p-4 bg-amber-950/80 border border-amber-800/50 rounded-xl space-y-2">
           <div className="flex items-center gap-2 text-amber-200 font-bold text-sm">
@@ -658,7 +697,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                 thêm hay file mới, bấm "Cập nhật số liệu".
               </p>
               <button
-                onClick={handleCreateOrRefresh}
+                onClick={() => void handleCreateOrRefresh()}
                 disabled={building}
                 className="px-5 py-2 bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 text-white font-bold rounded-xl shadow inline-flex items-center gap-2"
               >

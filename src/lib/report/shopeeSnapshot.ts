@@ -94,6 +94,8 @@ export interface ShopeeReportSnapshot {
   /** Dấu Live List của 3 tháng trước (Key Metrics / Nguyên nhân đọc chúng). Bản chụp trước 30/11 không có ⇒ không so phần này. */
   historyStamps?: string[];
   sessionsSig: string;
+  /** Mốc chốt số (30/11, lib/report/reportCutoff.ts) — ca + file theo ngày của tháng chỉ tới ngày này. Thiếu/null = tới ngày mới nhất có số. */
+  cutoff?: string | null;
   files: { live: boolean; daily: boolean; products: boolean; overview: boolean };
   headline: ShopeeHeadline;
   /** Headline tháng trước (từ bản chụp Shopee tháng trước) — null nếu chưa có. */
@@ -552,7 +554,9 @@ export interface ShopeeFreshness {
 }
 
 export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { sessions: LiveSession[]; stamps: string[]; historyStamps?: string[] }): ShopeeFreshness {
-  const sessionsChanged = snapshot.sessionsSig !== shopeeSessionsSig(live.sessions, snapshot.brandId, snapshot.month);
+  const cut = snapshot.cutoff ?? null;
+  const liveSessions = cut ? live.sessions.filter((s) => !s.date.startsWith(snapshot.month) || s.date <= cut) : live.sessions;
+  const sessionsChanged = snapshot.sessionsSig !== shopeeSessionsSig(liveSessions, snapshot.brandId, snapshot.month);
   const same = (a: string[], b: string[]) => [...a].sort().join(",") === [...b].sort().join(",");
   // 30/11: Live List tháng trước bị ghép/khôi phục mà report tháng này vẫn "Đã mới nhất" ⇒ so cả Live List các tháng lịch sử (khi bản chụp có lưu).
   // Bản chụp trước 30/11 chưa lưu historyStamps ⇒ chỉ tính file lịch sử UP SAU lúc chốt (không báo giả cho mọi report cũ).

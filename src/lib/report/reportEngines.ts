@@ -21,6 +21,8 @@ export interface ReportBuildInput {
   planMonthTotals?: Map<string, number>;
   brandPlatformRates: BrandPlatformRate[];
   previous?: AnySnapshot | null;
+  /** Mốc chốt số; undefined = giữ mốc của bản chụp cũ, null = bỏ mốc. */
+  cutoff?: string | null;
 }
 
 export interface ReportFreshnessView {
@@ -43,6 +45,7 @@ export interface ReportEngine {
 }
 
 const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const cutPrefix = (cutoff: string | null | undefined) => (cutoff ? t(`chốt số tới ${dm(cutoff)} · `, `figures cut off at ${dm(cutoff)} · `) : "");
 const line = (label: string, a: string, b: string) => `${label}: ${a === b ? a + " (không đổi)" : `${a} → ${b}`}`;
 
 const TIKTOK_ENGINE: ReportEngine = {
@@ -62,7 +65,7 @@ const TIKTOK_ENGINE: ReportEngine = {
     const s = snap as MonthlyReportSnapshot;
     // Chỉ loại file report còn đọc — bản chụp cũ còn ghi Live Performance (21/09) làm mốc sai.
     const ends = COVERAGE_TYPES.map((t) => s.coverage.datarawThrough[t]).filter((d): d is string => !!d).sort();
-    return `${s.coverage.sessionsThrough ? t(`ca có số liệu tới ${dm(s.coverage.sessionsThrough)}`, `sessions with data through ${dm(s.coverage.sessionsThrough)}`) : t("chưa có ca nào có số liệu", "no sessions with data yet")} · ${ends.length ? t(`Dữ Liệu Gốc tới ${dm(ends[0])}`, `TikTok files through ${dm(ends[0])}`) : t("chưa có file Dữ Liệu Gốc", "no TikTok files yet")}`;
+    return `${cutPrefix(s.cutoff)}${s.coverage.sessionsThrough ? t(`ca có số liệu tới ${dm(s.coverage.sessionsThrough)}`, `sessions with data through ${dm(s.coverage.sessionsThrough)}`) : t("chưa có ca nào có số liệu", "no sessions with data yet")} · ${ends.length ? t(`Dữ Liệu Gốc tới ${dm(ends[0])}`, `TikTok files through ${dm(ends[0])}`) : t("chưa có file Dữ Liệu Gốc", "no TikTok files yet")}`;
   },
   headlineChange: (b0, a0) => {
     const before = snapshotHeadline(b0 as MonthlyReportSnapshot), after = snapshotHeadline(a0 as MonthlyReportSnapshot);
@@ -88,7 +91,11 @@ const TIKTOK_ENGINE: ReportEngine = {
 };
 
 const SHOPEE_ENGINE: ReportEngine = {
-  build: async (x) => ({ snapshot: await buildShopeeReportSnapshot({ brandId: x.brandId, month: x.month, sessions: x.sessions }), fetched: [], reused: [] }),
+  build: async (x) => ({
+    snapshot: await buildShopeeReportSnapshot({ brandId: x.brandId, month: x.month, sessions: x.sessions, cutoff: x.cutoff, previousCutoff: (x.previous as ShopeeReportSnapshot | null | undefined)?.cutoff ?? null }),
+    fetched: [],
+    reused: []
+  }),
   freshness: (snap, live) => {
     const f = shopeeSnapshotFreshness(snap as ShopeeReportSnapshot, { sessions: live.sessions, stamps: shopeeStampsFor(live.stamps, live.month), historyStamps: shopeeHistoryStampsFor(live.stamps, live.month) });
     return {
@@ -99,7 +106,7 @@ const SHOPEE_ENGINE: ReportEngine = {
   coverage: (snap) => {
     const sh = snap as ShopeeReportSnapshot;
     const files = [sh.files.overview && "overview", sh.files.daily && "theo ngày", sh.files.live && "Live List", sh.files.products && "Product List", sh.ads && "Ads"].filter(Boolean).join(", ");
-    return t(`doanh số tới ${sh.headline.lastDay ? dm(sh.headline.lastDay) : "—"} · file: ${files || "chưa có"}`, `sales through ${sh.headline.lastDay ? dm(sh.headline.lastDay) : "—"} · files: ${(files || "none").replace("theo ngày", "daily")}`);
+    return cutPrefix(sh.cutoff) + t(`doanh số tới ${sh.headline.lastDay ? dm(sh.headline.lastDay) : "—"} · file: ${files || "chưa có"}`, `sales through ${sh.headline.lastDay ? dm(sh.headline.lastDay) : "—"} · files: ${(files || "none").replace("theo ngày", "daily")}`);
   },
   headlineChange: (b, a) => `GMV Shopee: ${fmtVndShort((b as ShopeeReportSnapshot).headline.gmv)} → ${fmtVndShort((a as ShopeeReportSnapshot).headline.gmv)}`,
   get description() {

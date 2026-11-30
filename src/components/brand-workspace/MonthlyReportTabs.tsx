@@ -11,6 +11,8 @@ import { cancelledPlan, planRunRate, planToDateLive } from "../../lib/performanc
 import { dataCoverage } from "../../lib/performance/channelHealth";
 import { isBigChange } from "../../lib/report/changeThreshold";
 import { todayVn } from "../../lib/performance/brandCommitment";
+import { cutoffToday } from "../../lib/report/reportCutoff";
+import { parseDayLabel } from "../../lib/affiliate/plan";
 import { refundImmature, chooseNmvRate, compareRefundRates, refundMonthStatus, type RefundMonthStatus } from "../../lib/refundStatus";
 import { hydrateSnapshotSessions, MonthlyReportSnapshot, reportWindow, snapshotView } from "../../lib/report/monthlySnapshot";
 import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
@@ -172,12 +174,13 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     // Cùng khung camp hiệu lực với phần còn lại của report (effectiveCamp — audit workflow #8); trước đây
     // run-rate đọc khung Kế Hoạch Tháng còn bảng khung camp đọc khung đã ghi đè ⇒ hai khung trong một trang.
     const camp = effectiveCamp(p.plan.campRanges);
-    const today = todayVn();
+    // Mốc chốt số: "hôm nay" của report là ngày sau mốc (ca kế hoạch sau mốc chưa tính là đã tới).
+    const today = cutoffToday(snapshot.cutoff, todayVn());
     const rr = planRunRate(month, p.slots, shiftSlots, bs, today, camp);
     // "Tới nay" theo ngày đủ số như Dashboard (runRateLive): ngày cuối mới nhập dở chỉ tính target/giờ của ca đã có số.
     const complete = dataCoverage(bs, today, `${month}-01`, rr.through ?? undefined).completeThrough;
     return { rr, bs, camp, toDate: planToDateLive(rr, complete) };
-  }, [plans, month, sessions, brandId, shiftSlots]);
+  }, [plans, month, sessions, brandId, shiftSlots, snapshot.cutoff]);
   // Tháng T−2 chỉ để lấy khung camp + target cho trang Key Metrics 3 tháng.
   const prev2Month = useMemo(() => prevMonthStrLocal(prevMonth), [prevMonth]);
   useEffect(() => {
@@ -203,12 +206,15 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       fetchAffiliateActuals(brandId, `${nextMonth}-01`).catch(() => []),
       fetchAffiliatePlanMonth(brandId, `${nextMonth}-01`).catch(() => null)
     ]).then(([cur, prev, next, nextMeta]) => {
-      if (!cancelled) setAffiliate({ cur, prev, next, nextMeta });
+      // Mốc chốt số: phiên creator có ngày sau mốc không thuộc report (phiên không ghi ngày thì giữ).
+      const cut = snapshot.cutoff;
+      const curIn = cut ? cur.filter((e) => { const d = parseDayLabel(e.liveDateLabel); return !d || d <= cut; }) : cur;
+      if (!cancelled) setAffiliate({ cur: curIn, prev, next, nextMeta });
     });
     return () => {
       cancelled = true;
     };
-  }, [brandId, month, prevMonth, nextMonth, forBrand]);
+  }, [brandId, month, prevMonth, nextMonth, forBrand, snapshot.cutoff]);
   // Ads theo ngày dán từ file tracking của brand (0184): target + thực tế tách Live / Product / Creator. Bảng nhỏ, đọc thẳng như
   // Affiliate, không vào bản chụp; brand đọc được khi tháng đã phát hành (RLS). DB chưa chạy 0184 ⇒ coi như chưa có.
   const [adsPlanRows, setAdsPlanRows] = useState<{ key: string; rows: AdsDayRow[] } | null>(null);
@@ -216,11 +222,12 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     let cancelled = false;
     fetchAdsDaily(brandId, month, REPORT_PLATFORM)
       .catch(() => [])
-      .then((rows) => !cancelled && setAdsPlanRows({ key: `${brandId}|${month}`, rows }));
+      // Mốc chốt số: ngày sau mốc bỏ phần thực tế (giữ target để còn "Target cả tháng").
+      .then((rows) => !cancelled && setAdsPlanRows({ key: `${brandId}|${month}`, rows: snapshot.cutoff ? rows.map((r) => (r.date > snapshot.cutoff! ? { ...r, actual: null } : r)) : rows }));
     return () => {
       cancelled = true;
     };
-  }, [brandId, month]);
+  }, [brandId, month, snapshot.cutoff]);
   const planCur = plans[month] ?? null;
   const nextPlanFull = plans[nextMonth] ?? null;
 

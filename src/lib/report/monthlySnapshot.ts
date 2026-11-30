@@ -23,6 +23,7 @@ import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
 import { hasLiveNumbers, sessionsInRange } from "./sessionsLivePerf";
 import { platformOf } from "../reportPlatform";
 import { PLATFORM_PROFILES } from "../platforms/profiles";
+import { normalizeCutoff, withinCutoff } from "./reportCutoff";
 
 // Bản chụp số liệu Report Tháng (2026-09-25, migration 0119).
 //
@@ -86,6 +87,8 @@ export interface MonthlyReportSnapshot {
   rates: BrandPlatformRate[];
   pieces: SnapshotPieces;
   coverage: SnapshotCoverage;
+  /** Mốc chốt số (30/11, lib/report/reportCutoff.ts): ca + số theo ngày của tháng report chỉ tới ngày này. Thiếu/null = tới ngày mới nhất có số. */
+  cutoff?: string | null;
 }
 
 export interface SnapshotCoverage {
@@ -205,6 +208,8 @@ export interface BuildSnapshotInput {
   brandPlatformRates: BrandPlatformRate[];
   /** Bản chụp cũ của chính tháng này (nếu có) — nguồn tái dùng piece. */
   previous?: MonthlyReportSnapshot | null;
+  /** Mốc chốt số; undefined = giữ mốc của bản chụp cũ, null = bỏ mốc. */
+  cutoff?: string | null;
 }
 
 export interface BuildSnapshotResult {
@@ -238,12 +243,13 @@ export function hydrateSnapshotSessions(snapshot: MonthlyReportSnapshot): LiveSe
 
 // Bản chụp này là Report TikTok (Shopee có bản chụp riêng — shopeeSnapshot.ts, 0139): chỉ giữ ca TikTok. Trước 06/10
 // nó giữ cả ca Shopee nên số live của Report TikTok VERA/JOCKEY cộng lẫn GMV Shopee (pickLivePerfSource đọc mọi ca).
-function windowSessions(sessions: LiveSession[], brandId: string, month: string): LiveSession[] {
+function windowSessions(sessions: LiveSession[], brandId: string, month: string, cutoff: string | null = null): LiveSession[] {
   const win = reportWindow(month);
   const start = monthBounds(win[0]).start;
   const end = monthBounds(month).end;
   return sessions.filter(
-    (s) => s.brandId === brandId && platformOf(s) === REPORT_PLATFORM_OF_SNAPSHOT && s.date >= start && s.date <= end && s.status !== "Cancelled"
+    (s) =>
+      s.brandId === brandId && platformOf(s) === REPORT_PLATFORM_OF_SNAPSHOT && s.date >= start && s.date <= end && s.status !== "Cancelled" && withinCutoff(s.date, month, cutoff)
   );
 }
 
@@ -259,8 +265,9 @@ function windowPlanTotals(planMonthTotals: Map<string, number> | undefined, bran
 /** Loại file Report Tháng đọc — dòng "Dữ Liệu Gốc tới …" lấy ngày sớm nhất trong các loại này. */
 export const COVERAGE_TYPES: DataRawReportType[] = ["product_list", "shop_analytics", "shop_promotion"];
 
-function coverageOf(sessions: LiveSession[], imports: DataRawImportStamp[], brandId: string, month: string): SnapshotCoverage {
-  const { start, end } = monthBounds(month);
+function coverageOf(sessions: LiveSession[], imports: DataRawImportStamp[], brandId: string, month: string, cutoff: string | null = null): SnapshotCoverage {
+  const { start } = monthBounds(month);
+  const end = cutoff ?? monthBounds(month).end;
   const withNumbers = sessions.filter((s) => s.brandId === brandId && s.date >= start && s.date <= end && hasLiveNumbers(s));
   const sessionsThrough = withNumbers.reduce<string | null>((max, s) => (max === null || s.date > max ? s.date : max), null);
   const datarawThrough: SnapshotCoverage["datarawThrough"] = {};
@@ -303,7 +310,8 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
 
 export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Promise<BuildSnapshotResult> {
   const { brandId, month } = input;
-  const sessions = windowSessions(input.sessions, brandId, month);
+  const cutoff = normalizeCutoff(month, input.cutoff === undefined ? input.previous?.cutoff : input.cutoff);
+  const sessions = windowSessions(input.sessions, brandId, month, cutoff);
   const needed = requiredPieces(month, sessions, brandId);
 
   const [imports, prevMonthPieces] = await Promise.all([
@@ -342,7 +350,8 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
       planMonthTotals: windowPlanTotals(input.planMonthTotals, brandId, month),
       rates: input.brandPlatformRates.filter((r) => r.brandId === brandId),
       pieces,
-      coverage: coverageOf(sessions, imports, brandId, month)
+      coverage: coverageOf(sessions, imports, brandId, month, cutoff),
+      cutoff
     },
     fetched,
     reused
@@ -369,7 +378,15 @@ export interface SnapshotView {
 }
 
 export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
-  const get = <T,>(kind: PieceKind, m: string): T | null => (s.pieces[pieceKey(kind, m)]?.data as T | undefined) ?? null;
+  const raw = <T,>(kind: PieceKind, m: string): T | null => (s.pieces[pieceKey(kind, m)]?.data as T | undefined) ?? null;
+  // Piece lưu NGUYÊN số file (tái dùng được khi đổi mốc); số theo ngày của tháng report cắt theo mốc lúc đọc.
+  const cut = s.cutoff ?? null;
+  const get = <T,>(kind: PieceKind, m: string): T | null => {
+    const v = raw<T>(kind, m);
+    if (!v || !cut || m !== s.month || (kind !== "shopDays" && kind !== "ads")) return v;
+    const days = (v as unknown as { days?: { date: string }[] }).days;
+    return Array.isArray(days) ? ({ ...v, days: days.filter((d) => d.date <= cut) } as T) : v;
+  };
   const liveRaw: SnapshotView["liveRaw"] = {};
   const shopDays: SnapshotView["shopDays"] = {};
   const cardGmv: SnapshotView["cardGmv"] = {};
@@ -413,7 +430,8 @@ const SESSION_SIG_FIELDS: (keyof LiveSession)[] = [
 function sessionSig(s: SnapshotSession | LiveSession): string {
   // "" / undefined / null coi như nhau — bản chụp đã bỏ trường trống (trimSession).
   return JSON.stringify(SESSION_SIG_FIELDS.map((f) => {
-    const v = (s as unknown as Record<string, unknown>)[f];
+    // Bản chụp lưu target KẾ HOẠCH (ca tăng cường = 0, trimSession) ⇒ so cùng cách, không thì ca tăng cường luôn bị báo "đổi".
+    const v = f === "targetGmv" ? planTargetOf(s as LiveSession) : (s as unknown as Record<string, unknown>)[f];
     return v === undefined || v === "" ? null : v;
   }));
 }
@@ -436,7 +454,7 @@ export function snapshotFreshness(
 ): SnapshotFreshness {
   const { start, end } = monthBounds(s.month);
   const before = new Map(s.sessions.map((x) => [x.id, x]));
-  const now = windowSessions(live.sessions, s.brandId, s.month);
+  const now = windowSessions(live.sessions, s.brandId, s.month, s.cutoff ?? null);
   const changed = new Set<string>();
   const changedThisMonth = new Set<string>();
   const mark = (id: string, date: string) => {
