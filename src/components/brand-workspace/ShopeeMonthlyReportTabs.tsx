@@ -395,7 +395,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         nextUnpriced: nextPlan && planSlotTargetSum(nextPlan.slots) <= 0 && nextPlan.slots.length > nextCancelled.count ? { sessions: nextPlan.slots.length - nextCancelled.count, hours: planSums(nextRows).hours, achieved: scoreAll?.gmvPerHour ?? null } : null,
         withAds: scope.ads
       }),
-    [s, pm, hostPeer, relByName, relMonths, nextMonth, nextPlan, scope.ads]
+    [s, pm, hostPeer, relByName, relMonths, nextMonth, nextPlan, nextRows, nextTotal, nextCancelled.count, scoreAll?.gmvPerHour, scope.ads]
   );
   const heads = useMemo(() => shopeeHeadlines(s, pm, auto, PAGE_LABEL), [s, pm, auto]);
   const insight = (page: ShopeeInsightPage) => (

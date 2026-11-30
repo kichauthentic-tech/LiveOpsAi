@@ -63,7 +63,7 @@ export const TalentToday: React.FC<Props> = ({
   brands,
   currentRole,
   myTalentId,
-  currentUserId,
+  currentUserId: _currentUserId,
   onSessionsUpdated,
   onRequestDropout,
   onOpenTab,
