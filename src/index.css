@@ -340,7 +340,8 @@ tr[data-open="true"] > .sticky-col { background-color: color-mix(in srgb, var(--
   ô đen lốm đốm và chữ nhạt không đọc được. Thay tay từng chỗ không đáng (và component mới rất dễ
   lại viết theo thói quen dark). Lớp này ánh xạ các utility đó sang sắc độ sáng tương ứng CHỈ KHI
   <html> không có class .dark (useTheme.tsx bật .dark cho yfb/midnight):
-    bg-{màu}-950|900[/x]  → {màu}-100     text-{màu}-200|300|400[/x] → {màu}-700
+    bg-{màu}-950|900[/x]  → {màu}-100     text-{màu}-100|200|300|400[/x] → {màu}-700
+    (text-*-100 thêm 30/11: toast + vài nút viết chữ -100 trên nền -950 ⇒ chữ trắng trên nền đã đổi sáng)
     border-{màu}-700|800|900[/x] → {màu}-300
   Nằm ngoài @layer nên thắng utility của Tailwind (layered) mà không cần !important.
   Chữ text-white trên nút màu đặc không đụng — vẫn đúng ở cả hai theme.
@@ -352,6 +353,9 @@ html:not(.dark) [class*=" bg-emerald-950/"],
 html:not(.dark) [class~="bg-emerald-900"],
 html:not(.dark) [class^="bg-emerald-900/"],
 html:not(.dark) [class*=" bg-emerald-900/"] { background-color: #d1fae5; }
+html:not(.dark) [class~="text-emerald-100"],
+html:not(.dark) [class^="text-emerald-100/"],
+html:not(.dark) [class*=" text-emerald-100/"],
 html:not(.dark) [class~="text-emerald-200"],
 html:not(.dark) [class^="text-emerald-200/"],
 html:not(.dark) [class*=" text-emerald-200/"],
@@ -376,6 +380,9 @@ html:not(.dark) [class*=" bg-rose-950/"],
 html:not(.dark) [class~="bg-rose-900"],
 html:not(.dark) [class^="bg-rose-900/"],
 html:not(.dark) [class*=" bg-rose-900/"] { background-color: #ffe4e6; }
+html:not(.dark) [class~="text-rose-100"],
+html:not(.dark) [class^="text-rose-100/"],
+html:not(.dark) [class*=" text-rose-100/"],
 html:not(.dark) [class~="text-rose-200"],
 html:not(.dark) [class^="text-rose-200/"],
 html:not(.dark) [class*=" text-rose-200/"],
@@ -400,6 +407,9 @@ html:not(.dark) [class*=" bg-red-950/"],
 html:not(.dark) [class~="bg-red-900"],
 html:not(.dark) [class^="bg-red-900/"],
 html:not(.dark) [class*=" bg-red-900/"] { background-color: #fee2e2; }
+html:not(.dark) [class~="text-red-100"],
+html:not(.dark) [class^="text-red-100/"],
+html:not(.dark) [class*=" text-red-100/"],
 html:not(.dark) [class~="text-red-200"],
 html:not(.dark) [class^="text-red-200/"],
 html:not(.dark) [class*=" text-red-200/"],
@@ -424,6 +434,9 @@ html:not(.dark) [class*=" bg-amber-950/"],
 html:not(.dark) [class~="bg-amber-900"],
 html:not(.dark) [class^="bg-amber-900/"],
 html:not(.dark) [class*=" bg-amber-900/"] { background-color: #fef3c7; }
+html:not(.dark) [class~="text-amber-100"],
+html:not(.dark) [class^="text-amber-100/"],
+html:not(.dark) [class*=" text-amber-100/"],
 html:not(.dark) [class~="text-amber-200"],
 html:not(.dark) [class^="text-amber-200/"],
 html:not(.dark) [class*=" text-amber-200/"],
@@ -472,6 +485,9 @@ html:not(.dark) [class*=" bg-sky-950/"],
 html:not(.dark) [class~="bg-sky-900"],
 html:not(.dark) [class^="bg-sky-900/"],
 html:not(.dark) [class*=" bg-sky-900/"] { background-color: #e0f2fe; }
+html:not(.dark) [class~="text-sky-100"],
+html:not(.dark) [class^="text-sky-100/"],
+html:not(.dark) [class*=" text-sky-100/"],
 html:not(.dark) [class~="text-sky-200"],
 html:not(.dark) [class^="text-sky-200/"],
 html:not(.dark) [class*=" text-sky-200/"],
