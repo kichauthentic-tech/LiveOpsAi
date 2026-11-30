@@ -102,7 +102,7 @@ export function stack100(cols: { l: string; v: number[] }[], segs: { color: stri
 }
 // phân tán: pts = [{x, y, r, l, color, dx, dy, a}]
 export function scatter(
-  pts: { x: number; y: number; r: number; l: string; color: string; dx?: number; dy?: number | null; a?: string }[],
+  pts: { x: number; y: number; r: number; l: string; color: string; dx?: number; dy?: number | null; a?: string; lead?: boolean }[],
   o: {
     h?: number; x0: number; x1: number; y0: number; y1: number; kx?: number; ky?: number;
     xf: (v: number) => string; yf: (v: number) => string; xl: string; yl: string;
@@ -120,6 +120,14 @@ export function scatter(
   if (o.vx != null) out += `<line x1="${X(o.vx)}" x2="${X(o.vx)}" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--cream);stroke-dasharray:4 4;opacity:.6"/>`;
   if (o.vy != null) out += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(o.vy)}" y2="${Y(o.vy)}" style="stroke:var(--cream);stroke-dasharray:4 4;opacity:.6"/>`;
   (o.quad || []).forEach((q) => { out += TX(q.x, q.y, q.t, { a: q.a || "start", s: 11, c: "var(--gold-dim)", w: 600 }); });
+  // Nhãn đặt xa chấm (cụm dày) ⇒ đường mảnh từ mép chấm tới mép chữ, vẽ dưới chấm và chữ.
+  pts.forEach((p) => {
+    if (!p.lead) return;
+    const cx = X(p.x), cy = Y(p.y), tx = cx + (p.dx || 0), ty = cy + (p.dy || 0) - 4;
+    const ex = p.a === "start" ? tx - 3 : p.a === "end" ? tx + 3 : tx, ey = p.a === "middle" || !p.a ? (ty < cy ? ty + 6 : ty - 8) : ty;
+    const d = Math.hypot(ex - cx, ey - cy) || 1;
+    out += `<line x1="${cx + ((ex - cx) / d) * (p.r + 1)}" y1="${cy + ((ey - cy) / d) * (p.r + 1)}" x2="${ex}" y2="${ey}" style="stroke:var(--muted);stroke-width:.8;opacity:.7"/>`;
+  });
   pts.forEach((p) => {
     out += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.r}" style="fill:${p.color};fill-opacity:.75;stroke:${p.color}"/>`;
     out += TX(X(p.x) + (p.dx || 0), Y(p.y) + (p.dy != null ? p.dy : -p.r - 5), p.l, { a: p.a || "middle", s: 11, c: "var(--cream)", w: 600 });

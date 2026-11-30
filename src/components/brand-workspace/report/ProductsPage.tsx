@@ -92,7 +92,8 @@ export function skuScatterHtml(points: ScatterPoint[], axes: { xl: string; yl: s
     const g = Math.max((hi - lo) * 0.12, 0.05);
     let step = Math.max(0.1, Math.ceil((hi - lo + 2 * g) / k / 0.1) * 0.1);
     for (;;) {
-      const a0 = Math.floor((lo - g) / step) * step;
+      // Tỷ trọng/tỷ lệ không âm ⇒ trục bắt đầu từ 0 (Franklin 30/11 từng vẽ −9,6%).
+      const a0 = Math.max(lo >= 0 ? 0 : -Infinity, Math.floor((lo - g) / step) * step);
       if (a0 + k * step >= hi + g) return [Math.round(a0 * 10) / 10, Math.round((a0 + k * step) * 10) / 10] as const;
       step += 0.1;
     }
@@ -103,19 +104,50 @@ export function skuScatterHtml(points: ScatterPoint[], axes: { xl: string; yl: s
   // Toạ độ trong SVG (khung 640×340, lề như hàm scatter) để nhãn điểm sát nhau chuyển xuống dưới.
   const sx = (v: number) => 48 + ((v - x0) / (x1 - x0)) * (640 - 48 - 14);
   const sy = (v: number) => 14 + ((y1 - v) / (y1 - y0)) * (340 - 14 - 42);
-  const placed: { x: number; y: number }[] = [];
-  const pts = [...points]
-    .sort((a, b) => b.size - a.size)
-    .map((p) => {
-      const r = Math.sqrt(p.size / 1e6) * 0.62;
-      const px = sx(p.x);
-      const py = sy(p.y);
-      const clash = placed.some((q) => Math.abs(q.x - px) < 70 && Math.abs(q.y - (py - r - 5)) < 13);
-      placed.push({ x: px, y: clash ? py + r + 13 : py - r - 5 });
-      const a = px > 520 ? "end" : px < 110 ? "start" : "middle";
-      return { x: p.x, y: p.y, r: Math.max(r, 3), color: TONE_VAR[p.tone], l: esc(chartSkuLabel(p.label)), dx: a === "end" ? -4 : a === "start" ? 4 : 0, dy: clash ? r + 13 : -r - 5, a };
+  // Đặt nhãn (Franklin 30/11 "bảng rối"): mỗi nhãn thử 8 vị trí sát chấm; cụm dày hết chỗ thì thử các vòng xa dần (26→110px)
+  // và kẻ đường mảnh nối về chấm. Chọn chỗ ít đè nhất (đè chấm khác phạt gấp 40 lần đè nhãn — dễ đọc nhầm chấm), ưu tiên gần.
+  // Hộp chữ ước theo cỡ 11px đậm (~6,4px/ký tự).
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const textBox = (x: number, y: number, w: number, a: string): Box => {
+    const x0 = a === "end" ? x - w : a === "start" ? x : x - w / 2;
+    return { x0: x0 - 2, y0: y - 10, x1: x0 + w + 2, y1: y + 3 };
+  };
+  const quad = [
+    { x: 56, y: 28, t: `${axes.xl} ${tr("thấp", "low")} · ${axes.yl} ${tr("cao", "high")}`, a: "start" },
+    { x: 628, y: 292, t: `${axes.xl} ${tr("cao", "high")} · ${axes.yl} ${tr("thấp", "low")}`, a: "end" }
+  ];
+  const sized = [...points].sort((a, b) => b.size - a.size).map((p) => ({ p, r: Math.max(Math.sqrt(p.size / 1e6) * 0.62, 3), px: sx(p.x), py: sy(p.y) }));
+  const dots = sized.map((s) => ({ x0: s.px - s.r - 2, y0: s.py - s.r - 2, x1: s.px + s.r + 2, y1: s.py + s.r + 2 }));
+  const taken: Box[] = quad.map((q) => textBox(q.x, q.y, q.t.length * 6.4, q.a));
+  const pts = sized.map(({ p, r, px, py }) => {
+    const l = chartSkuLabel(p.label);
+    const w = l.length * 6.4;
+    const g = r + 4;
+    const cands: { dx: number; dy: number; a: string; lead: boolean; far: number }[] = [
+      { dx: 0, dy: -g - 1, a: "middle" }, { dx: 0, dy: g + 10, a: "middle" },
+      { dx: g, dy: 4, a: "start" }, { dx: -g, dy: 4, a: "end" },
+      { dx: g - 2, dy: -g, a: "start" }, { dx: -g + 2, dy: -g, a: "end" },
+      { dx: g - 2, dy: g + 9, a: "start" }, { dx: -g + 2, dy: g + 9, a: "end" }
+    ].map((c) => ({ ...c, lead: false, far: 0 }));
+    for (const R of [26, 40, 56, 74, 92, 110])
+      for (let k = 0; k < 16; k++) {
+        const ang = (k / 16) * 2 * Math.PI;
+        const cx = Math.cos(ang);
+        const cy = -Math.sin(ang);
+        cands.push({ dx: (R + r) * cx, dy: (R + r) * cy + 4, a: cx > 0.35 ? "start" : cx < -0.35 ? "end" : "middle", lead: true, far: R });
+      }
+    const scored = cands.map((c, i) => {
+      const b = textBox(px + c.dx, py + c.dy, w, c.a);
+      const out = b.x0 < 50 || b.x1 > 630 || b.y0 < 12 || b.y1 > 298 ? 1e6 : 0;
+      const hit = taken.reduce((s, t) => s + overlap(b, t), 0) + dots.reduce((s, t) => s + overlap(b, t) * 40, 0);
+      return { c, b, cost: out + hit + (c.lead ? 12 + c.far * 0.4 : 0) + i * 0.001 };
     });
-  return scatter(pts, { ...o, quad: [{ x: 56, y: 28, t: `${axes.xl} ${tr("thấp", "low")} · ${axes.yl} ${tr("cao", "high")}` }, { x: 628, y: 292, t: `${axes.xl} ${tr("cao", "high")} · ${axes.yl} ${tr("thấp", "low")}`, a: "end" }] });
+    const best = scored.reduce((m, s) => (s.cost < m.cost ? s : m));
+    taken.push(best.b);
+    return { x: p.x, y: p.y, r, color: TONE_VAR[p.tone], l: esc(l), dx: best.c.dx, dy: best.c.dy, a: best.c.a, lead: best.c.lead };
+  });
+  return scatter(pts, { ...o, quad });
 }
 
 // ---- Bảng Top SKU ----

@@ -107,10 +107,19 @@ describe("8 · nhãn SKU trên chart không trùng nhau", () => {
   it("mỗi điểm một nhãn, giữ phần phân biệt, chạy lại chartSkuLabel không đổi", () => {
     const l = distinctSkuLabels(names);
     expect(new Set(l).size).toBe(names.length);
-    expect(l[0]).toBe("Áo Thể Thao · Đen/Trắng");
-    expect(l[4]).toContain("Hayden");
-    expect(l[5]).toBe(chartSkuLabel(names[5]));
+    // Tên tắt "loại + mẫu" (user 30/11 "bảng rối"): bỏ hãng, "Chính Hãng", đuôi quảng cáo và từ mẫu chung (C45).
+    expect(l).toEqual(["Áo Đen/Trắng", "Áo Đen/Xám", "Áo Trắng/Đen", "Vợt Will Howells", "Vợt Hayden", "Kính Eyewear Kit"]);
     for (const x of l) expect(chartSkuLabel(x)).toBe(x);
+  });
+  it("túi mẫu nằm trọn trong tên túi khác vẫn giữ tên mẫu; tên không có hãng chung giữ cách cũ", () => {
+    const l = distinctSkuLabels([
+      ...names,
+      "Túi Franklin Pro Series II – Túi Pickleball Chuyên Nghiệp Chính Hãng",
+      "Túi Pickleball Franklin Anna Leigh Waters Pro Series Bag II Chính Hãng – Túi Thi Đấu Chuyên Nghiệp Cao Cấp",
+      "Vợt Pickleball Trẻ Em Franklin Youth PP Paddle Chính Hãng"
+    ]);
+    expect(l.slice(6)).toEqual(["Túi Pro Series II", "Túi Anna Leigh", "Vợt Trẻ Em Youth"]);
+    expect(distinctSkuLabels(["Classic - Bone - 10001-2Y2", "Crocband - Navy - 11016"])).toEqual(["Classic Bone", "Crocband Navy"]);
   });
 });
 

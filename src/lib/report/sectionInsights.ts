@@ -364,8 +364,70 @@ export const chartSkuLabel = (name: string, max = 30) => {
  * 29/11) thì mỗi nhãn = 3 từ đầu chung của nhóm + 2 từ đầu tiên chỉ tên đó có ("Áo Thể Thao · Đen/Xám", "Vợt Pickleball
  * Franklin · Hayden Patriquin"). Nhãn không trùng giữ chartSkuLabel. Chạy lại chartSkuLabel trên kết quả giữ nguyên.
  */
+/** Từ không giúp phân biệt mẫu trong tên kiểu "<loại> <Hãng> <mẫu>" (Franklin). */
+const MODEL_FILLER = new Set(["chính", "hãng", "pickleball", "thể", "thao", "nam", "nữ", "unisex", "cao", "cấp"]);
+/** Loại sản phẩm hai chữ — một chữ đầu không đủ nghĩa ("Băng", "Ống"). */
+const TYPE_TWO = /^(băng keo|ống tay)(?=\s)/i;
+const MODEL_MAX = 14;
+
+/**
+ * Nhãn "loại + mẫu" cho bộ tên dạng "<loại SP> … <Hãng> <tên mẫu> Chính Hãng – <quảng cáo>" (Franklin Shopee, user 30/11 "bảng
+ * rối"): "Vợt Pickleball Franklin C45 Hayden Patriquin Chính Hãng – Carbon…" ⇒ "Vợt Hayden"; "Áo Thể Thao Franklin … | Đen/Trắng"
+ * ⇒ "Áo Đen/Trắng". Hãng = chữ Latin viết hoa có trong ≥60% tên (≥3 tên) và đứng sau chữ đầu; từ mẫu chung của cùng loại
+ * (C45 ở mọi vợt) bỏ. Tên có dung tích (FUJIWA…) hay không có hãng giữ cách cũ (null).
+ */
+function brandModelLabels(names: string[]): (string | null)[] {
+  const clean = names.map((n) => shortSku(n).replace(/^\([^)]*\)\s*/, ""));
+  const counts = new Map<string, number>();
+  clean.forEach((n) => new Set(n.split(/\s+/).filter((w) => /^[A-Z][A-Za-z0-9-]{2,}$/.test(w) && !MODEL_FILLER.has(w.toLowerCase()))).forEach((w) => counts.set(w, (counts.get(w) ?? 0) + 1)));
+  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
+  if (!top || top[1] < 3 || top[1] < names.length * 0.6) return names.map(() => null);
+  const brand = top[0];
+  const parts = clean.map((n, i) => {
+    if (VOLUME_RE.test(n)) return null;
+    // "(Quà tặng không bán) Franklin X-40 …" ⇒ loại = "Quà".
+    if (/^\(quà/i.test(shortSku(names[i])) && n.startsWith(`${brand} `)) n = `Quà ${n}`;
+    const segs = n.split(/\s+[–—]\s+/)[0].replace(/\([^)]*\)/g, " ").split(/\s*\|\s*/);
+    const ws = segs[0].split(/\s+/).filter(Boolean);
+    const p = ws.indexOf(brand);
+    if (p < 1) return null;
+    const two = TYPE_TWO.exec(segs[0]);
+    const typeLen = two ? 2 : 1;
+    const type = two ? `${ws[0]} ${ws[1].toLowerCase()}` : ws[0];
+    const keep = (w: string) => !MODEL_FILLER.has(w.toLowerCase());
+    const pre = ws.slice(typeLen, p).filter(keep);
+    return { type, variant: segs.length > 1 ? segs[segs.length - 1] : null, pre: pre.length <= 2 ? pre : [], post: ws.slice(p + 1).filter(keep) };
+  });
+  // Từ mẫu chung của cùng loại (≥ nửa số tên loại đó, ≥2 tên) — "C45" ở mọi vợt — không phân biệt được nên bỏ.
+  const shared = new Map<string, Map<string, number>>();
+  parts.forEach((x) => {
+    if (!x) return;
+    const m = shared.get(x.type) ?? new Map<string, number>();
+    new Set(x.post).forEach((w) => m.set(w, (m.get(w) ?? 0) + 1));
+    shared.set(x.type, m);
+  });
+  const typeN = new Map<string, number>();
+  parts.forEach((x) => x && typeN.set(x.type, (typeN.get(x.type) ?? 0) + 1));
+  return parts.map((x) => {
+    if (!x) return null;
+    if (x.variant) return `${x.type} ${x.variant}`;
+    const n = typeN.get(x.type)!;
+    const own = x.post.filter((w) => !(n >= 2 && (shared.get(x.type)!.get(w) ?? 0) >= Math.max(2, Math.ceil(n / 2))));
+    // "Túi Pro Series II" nằm trọn trong tên túi Anna Leigh ⇒ bỏ hết thì giữ nguyên tên mẫu.
+    const words = [...x.pre, ...(own.length ? own : x.post)];
+    if (!words.length) return null;
+    let model = words[0];
+    for (const w of words.slice(1)) {
+      if (`${model} ${w}`.length > MODEL_MAX) break;
+      model = `${model} ${w}`;
+    }
+    return `${x.type} ${model}`;
+  });
+}
+
 export function distinctSkuLabels(names: string[], max = 30): string[] {
-  const base = names.map((n) => chartSkuLabel(n, max));
+  const bm = brandModelLabels(names);
+  const base = names.map((n, i) => bm[i] ?? chartSkuLabel(n, max));
   const words = (n: string) => shortSku(n).replace(/[|–—()]/g, " ").replace(/ - /g, " ").split(/\s+/).filter(Boolean);
   const groups = new Map<string, number[]>();
   base.forEach((b, i) => groups.set(b, [...(groups.get(b) ?? []), i]));
