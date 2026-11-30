@@ -35,10 +35,13 @@ export function summarizePlanSpan(
   const s: PlanSpanSummary = { slots: 0, hours: 0, target: 0, targetToDate: 0, actual: 0, dueCount: 0, noDataCount: 0, pct: null };
   for (const d of drafts) {
     if (!inSpan.has(d.date)) continue;
-    s.slots += 1;
-    s.hours += slotHours(d);
-    s.target += d.targetGmv || 0;
     const o = outcomeOf(d);
+    // Ca đã huỷ: không còn là ca/giờ live, nhưng target vẫn tính (luật run-rate "ca kế hoạch huỷ giữ target").
+    if (o?.state !== "cancelled") {
+      s.slots += 1;
+      s.hours += slotHours(d);
+    }
+    s.target += d.targetGmv || 0;
     if (!o || !DUE.has(o.state)) continue;
     s.dueCount += 1;
     s.targetToDate += d.targetGmv || 0;

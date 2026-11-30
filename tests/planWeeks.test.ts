@@ -24,8 +24,9 @@ const week = ["2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-2
 
 test("tuần: ca huỷ + ca qua giờ chưa số giữ target trong mẫu số tới nay (luật run-rate)", () => {
   const s = summarizePlanSpan(week, slots, (x) => out[x.id!]);
-  expect(s.slots).toBe(5);
-  expect(s.hours).toBe(15);
+  // Ca huỷ (c) không còn là ca/giờ live (01/12: lưới CROCS T12 cộng giờ ca huỷ ⇒ "vượt 46,5h" sai) nhưng vẫn giữ target.
+  expect(s.slots).toBe(4);
+  expect(s.hours).toBe(12);
   expect(s.target).toBe(267_500_000);
   expect(s.dueCount).toBe(4);
   expect(s.noDataCount).toBe(1);

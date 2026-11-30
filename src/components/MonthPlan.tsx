@@ -378,16 +378,34 @@ export default function MonthPlan({
   // Target và khoảng camp là của riêng kế hoạch (0094) — không đọc Report Tháng.
   const targetTotal = settings.targetGmv > 0 ? settings.targetGmv : 0;
   const campRanges = settings.campRanges;
-  const totals = useMemo(() => totalsOf(drafts), [drafts]);
-  const errors = useMemo(() => validateDrafts(drafts, settings), [drafts, settings]);
+  const locked = plan?.status === "locked";
+  // Run-rate của THÁNG ĐANG XEM từ kế hoạch đã chốt — một phép nối ca kế hoạch → ca thật cho cả lưới (thực đạt từng ca, % ngày/tuần) và
+  // danh sách ca ngoài kế hoạch, cùng hàm Dashboard dùng nên số khớp (cùng bỏ ca "loại khỏi báo cáo").
+  const monthRR = useMemo(() => {
+    if (!locked) return null;
+    const planSlots = lockedSlots.filter((ps) => ps.date.startsWith(month));
+    if (planSlots.length === 0) return null;
+    return planRunRate(month, planSlots, shiftSlots, platformSessions.filter((s) => s.brandId === brandId), today, campRanges);
+  }, [locked, lockedSlots, month, shiftSlots, platformSessions, brandId, today, campRanges]);
+  const outcomeById = useMemo(() => {
+    const m = new Map<string, SlotOutcome>();
+    for (const x of monthRR?.slots ?? []) m.set(x.planSlot.id, { state: x.state, actual: x.actual });
+    return m;
+  }, [monthRR]);
+  const outcomeOf = (d: PlanDraftSlot) => (d.id ? outcomeById.get(d.id) : undefined);
+  // Ca kế hoạch đã huỷ (ca chờ/ca thật huỷ sau chốt) vẫn nằm trong kế hoạch — giữ target run-rate, brand thấy gạch ngang — nhưng KHÔNG
+  // còn là giờ live. 30/11: CROCS T12 lưới 103 ca/306,5h trong khi lịch thật 91 ca/269,5h, vì 12 ca huỷ vẫn cộng giờ ⇒ "vượt 46,5h" sai.
+  // Giờ/số ca/dự báo/kiểm lỗi của lưới chỉ tính ca còn chạy; Σ target vẫn tính cả ca huỷ (luật run-rate).
+  const liveDrafts = useMemo(() => (locked ? drafts.filter((d) => !(d.id && outcomeById.get(d.id)?.state === "cancelled")) : drafts), [locked, drafts, outcomeById]);
+  const totals = useMemo(() => ({ ...totalsOf(liveDrafts), target: totalsOf(drafts).target }), [drafts, liveDrafts]);
+  const errors = useMemo(() => validateDrafts(liveDrafts, settings), [liveDrafts, settings]);
   // #12: kế hoạch từng brand không thấy brand khác — trùng phòng mặc định + số ca chạy song song toàn agency.
   const crossBrand = useMemo(
-    () => crossBrandCheck(drafts, { brandId, platform, studioId: brandStudioId || undefined, sessions, shiftSlots, today }),
-    [drafts, brandId, platform, brandStudioId, sessions, shiftSlots, today]
+    () => crossBrandCheck(liveDrafts, { brandId, platform, studioId: brandStudioId || undefined, sessions, shiftSlots, today }),
+    [liveDrafts, brandId, platform, brandStudioId, sessions, shiftSlots, today]
   );
   const hostCapacity = talents.filter((t) => t.role !== "Assistant").length;
   const overCapacity = crossBrand.peak && (crossBrand.peak.concurrent > studios.length || crossBrand.peak.concurrent > hostCapacity) ? crossBrand.peak : null;
-  const locked = plan?.status === "locked";
   // 0091: kế hoạch đã chốt vẫn sửa được; "Chốt lại" đồng bộ ca (thêm mới / huỷ ca mở bị bỏ).
   const editable = true;
   const unsynced = locked ? drafts.filter((d) => !d.slotId).length : 0;
@@ -579,7 +597,7 @@ export default function MonthPlan({
       setMsg("Không tìm thấy ca thật của ca này — đổi giờ ở Cửa sổ Ca Live.");
       return false;
     }
-    const errors = validateDrafts(drafts.map((x) => (x.key === key ? { ...x, startTime, endTime } : x)), settings);
+    const errors = validateDrafts(liveDrafts.map((x) => (x.key === key ? { ...x, startTime, endTime } : x)), settings);
     if (errors.length > 0) {
       setMsg(errors[0]);
       return false;
@@ -708,8 +726,8 @@ export default function MonthPlan({
   // Nhận target, cảnh báo thiếu target) đi qua con số này. 15/11: bỏ Kịch bản brand (hệ số % CEO nhập tay) — target thật từ brand
   // thay chỗ dự báo, nên dự báo chỉ còn một nguồn là engine v3.
   const gridOutlook = useMemo(
-    () => (forecaster && drafts.length > 0 ? planOutlook(forecaster, drafts, (d) => resolveCampBucketType(d, campRanges), targetTotal) : null),
-    [forecaster, drafts, campRanges, targetTotal]
+    () => (forecaster && liveDrafts.length > 0 ? planOutlook(forecaster, liveDrafts, (d) => resolveCampBucketType(d, campRanges), targetTotal) : null),
+    [forecaster, liveDrafts, campRanges, targetTotal]
   );
   // Lưu ý chỉ nói về CÁCH TÍNH dự báo (không phải việc phải làm) — nằm trong ngăn "Dự báo của lịch" (15/11).
   const forecastNotes: React.ReactNode[] = [];
@@ -1108,20 +1126,6 @@ export default function MonthPlan({
     }
   };
 
-  // Run-rate của THÁNG ĐANG XEM từ kế hoạch đã chốt — một phép nối ca kế hoạch → ca thật cho cả lưới (thực đạt từng ca, % ngày/tuần) và
-  // danh sách ca ngoài kế hoạch, cùng hàm Dashboard dùng nên số khớp (cùng bỏ ca "loại khỏi báo cáo").
-  const monthRR = useMemo(() => {
-    if (!locked) return null;
-    const planSlots = lockedSlots.filter((ps) => ps.date.startsWith(month));
-    if (planSlots.length === 0) return null;
-    return planRunRate(month, planSlots, shiftSlots, platformSessions.filter((s) => s.brandId === brandId), today, campRanges);
-  }, [locked, lockedSlots, month, shiftSlots, platformSessions, brandId, today, campRanges]);
-  const outcomeById = useMemo(() => {
-    const m = new Map<string, SlotOutcome>();
-    for (const x of monthRR?.slots ?? []) m.set(x.planSlot.id, { state: x.state, actual: x.actual });
-    return m;
-  }, [monthRR]);
-  const outcomeOf = (d: PlanDraftSlot) => (d.id ? outcomeById.get(d.id) : undefined);
   // Ca đã live NGOÀI kế hoạch đã chốt (target 0) — GMV vẫn cộng vào thực đạt nên % cao hơn thực. Đo 28/10: CROCS T10 1 ca (24/10, ca tăng
   // cường, 37,6M); VERA TikTok 15 ca ngoài kế hoạch nhưng 14 đã loại. Đưa vào kế hoạch là việc của "Chia lại theo lịch hiện có" (ceo/admin).
   // Từ 27/10 hiện thành dòng viền đứt trong ô ngày cùng ca tăng cường, thay cảnh báo + khối riêng trên lưới.
@@ -1469,7 +1473,7 @@ export default function MonthPlan({
       {needsTarget && !retargetOpen && (
         <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--accent)]/10 p-3 flex flex-wrap items-center gap-3 text-xs" data-testid="needs-target">
           <p className="flex-1 min-w-[240px] text-[var(--text)]">
-            <b>Chờ target tháng {fmtMonth(month)}.</b> Lịch {drafts.length} ca · {fmtH(totals.hours)}h{gridOutlook ? <> · dự báo {fmtVndShort(gridOutlook.p50)}</> : ""}.
+            <b>Chờ target tháng {fmtMonth(month)}.</b> Lịch {totals.slots} ca · {fmtH(totals.hours)}h{gridOutlook ? <> · dự báo {fmtVndShort(gridOutlook.p50)}</> : ""}.
             <InfoDot label="Nhập target vào đây thì app làm gì">
               App so target với dự báo của lịch: lệch ≤ {Math.round(INTAKE_ALLOCATE_MAX * 100)}% chỉ chia target xuống ca,
               {" "}{Math.round(INTAKE_ALLOCATE_MAX * 100)}–{Math.round(INTAKE_ADD_MAX * 100)}% gợi ý thêm ca bổ sung,
