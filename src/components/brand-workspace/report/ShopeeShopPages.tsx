@@ -428,7 +428,7 @@ export const ShopeeShopProductsPanel: React.FC<{ shop: ShopeeShopSnapshot | null
       <Html className="hb" html={bars} />
       {gifts.length > 0 && (
         <p className="pns">
-          {tr("Đã loại khỏi xếp hạng", "Excluded from the ranking")}: {gifts.map((g) => `${g.name} (${fmtM(g.sales)}, ${pc(ratio(g.sales, shop.placed), 0)} ${SS.totalSales.toLowerCase()}, ${SS.orderConversion.toLowerCase()} ${pc(g.conversion, 1)})`).join("; ")}.{" "}
+          {tr("Đã loại khỏi xếp hạng", "Excluded from the ranking")}: {gifts.map((g) => `${g.name} (${fmtM(g.sales)}, ${pc(ratio(g.sales, shop.placed + (shop.gift?.sales ?? 0)), 0)} ${SS.totalSales.toLowerCase()} ${tr("trước khi trừ", "before the deduction")}, ${SS.orderConversion.toLowerCase()} ${pc(g.conversion, 1)})`).join("; ")}.{" "}
           {tr("Hàng quà tặng không bán nhưng ghi nhận doanh số — cần xác nhận với brand đây là hàng gắn vào đơn combo hay ghi nhận sai.", "Gift items are not sold but are recorded as sales — to be confirmed with the brand whether they are attached to bundle orders or recorded in error.")}
         </p>
       )}

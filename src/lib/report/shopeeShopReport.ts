@@ -134,8 +134,8 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
     buyerMix: comp
       ? {
           groups: gift ? [] : comp.filter((r) => r.t === "buyerGroup" && r.basis === "placed").map((r) => ({ name: r.name === "new" ? "new" as const : "existing" as const, buyers: num(r.buyers), sales: num(r.sales), share: num(r.share), conversion: num(r.conversion) })),
-          categories: comp.filter((r) => r.t === "category" && r.basis === "placed").map((r) => ({ name: str(r.name), sales: num(r.sales), share: num(r.share) })),
-          prices: comp.filter((r) => r.t === "price" && r.basis === "placed").map((r) => ({ band: str(r.band), buyers: num(r.buyers), sales: num(r.sales), conversion: num(r.conversion) }))
+          categories: gift ? [] : comp.filter((r) => r.t === "category" && r.basis === "placed").map((r) => ({ name: str(r.name), sales: num(r.sales), share: num(r.share) })),
+          prices: gift ? [] : comp.filter((r) => r.t === "price" && r.basis === "placed").map((r) => ({ band: str(r.band), buyers: num(r.buyers), sales: num(r.sales), conversion: num(r.conversion) }))
         }
       : null,
     products,
