@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { PlanGroupTargetsBlock } from "../src/components/PlanGroupTargets";
 import { resolveCampBucketType } from "../src/lib/campaignDays";
-import { GROUP_BUCKETS, PlanDraftSlot, allocateDraftTargets, groupBreakdown, sumGroupTargets } from "../src/lib/scheduling/monthPlanGrid";
+import { GROUP_BUCKETS, PlanDraftSlot, allocateDraftTargets, groupBreakdown, groupShares, sumGroupTargets } from "../src/lib/scheduling/monthPlanGrid";
 
 let n = 0;
 const slot = (date: string, startTime: string, endTime: string): PlanDraftSlot => ({ key: `k${n++}`, date, startTime, endTime, targetGmv: 0, note: "" });
@@ -64,13 +64,36 @@ describe("allocateDraftTargets theo nhóm", () => {
     const byHours = allocateDraftTargets(grid, 900, zero, zero, spec({ daily: 600 }));
     expect(bySum(byHours, "daily")).toBe(600);
     const a = allocateDraftTargets(grid, 1_000_000, hoursW, hoursW, spec({}));
-    const b = allocateDraftTargets(grid, 1_000_000, hoursW, hoursW);
-    expect(a.map((d) => d.targetGmv)).toEqual(b.map((d) => d.targetGmv));
+    expect(a.reduce((x, d) => x + d.targetGmv, 0)).toBe(1_000_000);
   });
   test("khung camp nhập tay đổi nhóm của ca (bucketOf do caller quyết)", () => {
     const manual = (d: string) => (d === "2026-10-20" || d === "2026-10-21" ? "dday" : bucketOf(d));
     const out = allocateDraftTargets(grid, 1_000, hoursW, hoursW, { bucketOf: manual, targets: { dday: 500 } });
     expect(out.filter((d) => manual(d.date) === "dday").reduce((a, d) => a + d.targetGmv, 0)).toBe(500);
+  });
+});
+
+describe("% cố định theo nhóm ngày (01/12)", () => {
+  const all4 = new Set(GROUP_BUCKETS);
+  test("tháng 3 ngày mỗi camp: đúng 21/16/18/45", () => {
+    const sh = groupShares("2026-10-01", bucketOf, all4);
+    expect([sh.dday, sh.midmonth, sh.payday, sh.daily].map((x) => Math.round(x!))).toEqual([21, 16, 18, 45]);
+  });
+  test("camp nhiều ngày hơn: % loại đó tăng, Daily giảm; ít ngày hơn thì ngược lại", () => {
+    const more = (d: string) => (d >= "2026-10-08" && d <= "2026-10-11" ? "dday" : bucketOf(d)); // D-Day 4 ngày, 8–10 bị thay
+    const base = groupShares("2026-10-01", bucketOf, all4);
+    const up = groupShares("2026-10-01", more, all4);
+    expect(up.dday!).toBeGreaterThan(base.dday!);
+    expect(up.daily!).toBeLessThan(base.daily!);
+    const less = (d: string) => (d === "2026-10-08" ? "daily" : bucketOf(d)); // D-Day còn 2 ngày
+    expect(groupShares("2026-10-01", less, all4).dday!).toBeLessThan(base.dday!);
+  });
+  test("không nhập gì: target tháng chia 21/16/18/45 giữa 4 nhóm, tổng khớp từng đồng", () => {
+    const out = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, spec({}));
+    expect(bySum(out, "dday")).toBe(210_000_000);
+    expect(bySum(out, "midmonth")).toBe(160_000_000);
+    expect(bySum(out, "payday")).toBe(180_000_000);
+    expect(bySum(out, "daily")).toBe(450_000_000);
   });
 });
 

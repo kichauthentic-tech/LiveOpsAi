@@ -146,7 +146,7 @@ export function draftsFromSessions(
 // ghi `expectedGmv` — cột "dự báo" và cờ "target cao" của từng ca vẫn là của engine.
 export function allocateDraftTargets(drafts: PlanDraftSlot[], targetTotal: number, weights: number[], forecasts: number[] = weights, groups?: GroupTargetSpec): PlanDraftSlot[] {
   const w = weights.some((x) => x > 0) ? weights : drafts.map(slotHours);
-  if (groups && drafts.length > 0 && GROUP_BUCKETS.some((b) => (groups.targets[b] ?? 0) > 0)) return allocateByGroup(drafts, targetTotal, w, forecasts, groups);
+  if (groups && drafts.length > 0) return allocateByGroup(drafts, targetTotal, w, forecasts, groups);
   const sum = w.reduce((a, b) => a + b, 0);
   if (sum <= 0 || targetTotal <= 0) return drafts.map((d) => ({ ...d, targetGmv: 0 }));
   let assigned = 0;
@@ -194,6 +194,41 @@ function splitPool(amount: number, idx: number[], w: number[], hoursOf: (i: numb
   return out;
 }
 
+// Tỷ lệ chia target tháng CỐ ĐỊNH cho mọi brand/mọi sàn (user chốt 01/12): tháng bình thường có đúng 3 ngày mỗi loại camp
+// (D-Day, Mid-Month, Pay Day) thì chia 21/16/18/45%. Camp nhiều/ít ngày hơn 3 (khung camp nhập tay) thì % của loại đó tăng/giảm
+// theo số ngày (÷3 × %), Daily nhận phần còn lại. Chỉ chia các nhóm thật sự có ca trong lưới (chuẩn hoá lại về 100%).
+export const FIXED_GROUP_SHARE: Record<CampDayBucket, number> = { dday: 21, midmonth: 16, payday: 18, daily: 45 };
+export const CAMP_BASE_DAYS = 3;
+
+const monthDatesOf = (anyDate: string): string[] => {
+  const [y, m] = anyDate.split("-").map(Number);
+  if (!y || !m) return [];
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: n }, (_, i) => `${anyDate.slice(0, 7)}-${String(i + 1).padStart(2, "0")}`);
+};
+
+/** % (0–100) mỗi nhóm theo số ngày camp của tháng chứa `anyDate`; chỉ trả về nhóm trong `present`, cộng lại = 100. */
+export function groupShares(anyDate: string, bucketOf: (date: string) => CampDayBucket, present: Set<CampDayBucket>): Partial<Record<CampDayBucket, number>> {
+  const dates = monthDatesOf(anyDate);
+  const raw: Record<CampDayBucket, number> = { dday: 0, midmonth: 0, payday: 0, daily: 0 };
+  let campSum = 0;
+  for (const b of ["dday", "midmonth", "payday"] as CampDayBucket[]) {
+    const days = dates.filter((d) => bucketOf(d) === b).length;
+    raw[b] = (FIXED_GROUP_SHARE[b] * days) / CAMP_BASE_DAYS;
+    campSum += raw[b];
+  }
+  raw.daily = Math.max(0, 100 - campSum);
+  const keys = GROUP_BUCKETS.filter((b) => present.has(b));
+  let total = keys.reduce((a, b) => a + raw[b], 0);
+  const out: Partial<Record<CampDayBucket, number>> = {};
+  if (!(total > 0)) {
+    keys.forEach((b) => (out[b] = 100 / keys.length));
+    return out;
+  }
+  keys.forEach((b) => (out[b] = (raw[b] * 100) / total));
+  return out;
+}
+
 function allocateByGroup(drafts: PlanDraftSlot[], targetTotal: number, w: number[], forecasts: number[], groups: GroupTargetSpec): PlanDraftSlot[] {
   const bucket = drafts.map((d) => groups.bucketOf(d.date));
   const pools = new Map<CampDayBucket, number[]>();
@@ -206,10 +241,26 @@ function allocateByGroup(drafts: PlanDraftSlot[], targetTotal: number, w: number
     if (given(b) <= 0) continue;
     for (const [i, v] of splitPool(given(b), idx, w, hoursOf)) out[i] = v;
   }
-  // Phần còn lại của target tháng chia chung cho mọi ca thuộc nhóm không nhập (kể cả nhóm không nhập nhưng nhóm đã nhập chưa có ca).
+  // Phần còn lại của target tháng chia cho các nhóm không nhập theo % cố định (FIXED_GROUP_SHARE, tăng/giảm theo số ngày camp),
+  // trong từng nhóm chia xuống ca theo trọng số engine. Nhóm đã nhập chưa có ca thì phần của nó không chia đi đâu (báo ở UI).
   const remain = Math.max(0, targetTotal - sumGroupTargets(groups.targets));
-  const restIdx = rest.flatMap((b) => pools.get(b) ?? []).sort((a, b) => a - b);
-  for (const [i, v] of splitPool(remain, restIdx, w, hoursOf)) out[i] = v;
+  const shares = groupShares(drafts[0].date, groups.bucketOf, new Set(rest));
+  const shareSum = rest.reduce((a, b) => a + (shares[b] ?? 0), 0);
+  let assigned = 0;
+  let lastIdx: number[] = [];
+  for (const b of rest) {
+    const idx = pools.get(b) ?? [];
+    const amount = shareSum > 0 ? Math.round((remain * (shares[b] ?? 0)) / shareSum) : 0;
+    assigned += amount;
+    lastIdx = idx;
+    for (const [i, v] of splitPool(amount, idx, w, hoursOf)) out[i] = v;
+  }
+  // Phần dư làm tròn dồn vào nhóm cuối để tổng khớp từng đồng.
+  const diff = Math.round(remain - assigned);
+  if (rest.length > 0 && diff !== 0 && lastIdx.length > 0) {
+    const k = lastIdx.reduce((best, i) => (w[i] > w[best] ? i : best), lastIdx[0]);
+    out[k] += diff;
+  }
   return drafts.map((d, i) => ({ ...d, targetGmv: out[i], expectedGmv: forecasts[i] > 0 ? Math.round(forecasts[i]) : d.expectedGmv }));
 }
 
