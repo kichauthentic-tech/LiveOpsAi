@@ -44,6 +44,8 @@ const session = (over: Partial<FeedSession> = {}): FeedSession => ({
   excluded_from_reports: false,
   live_room_ids: ["7713948844338465543"],
   tiktok_room_id: null,
+  is_backfill: false,
+  live_duration_minutes: 196,
   updated_at: "2026-11-29T00:00:00Z",
   ...over
 });
@@ -93,7 +95,7 @@ describe("server: một ca → một dòng Working File", () => {
     const up = toSheetRow(session({ status: "Upcoming", actual_gmv: 0, actual_start_at: null, actual_end_at: null, data_source: "manual" }), undefined, [], tmap);
     expect(up).toMatchObject({ gmvLive: null, source: "Chưa live", start: "20:00", end: "23:00" });
     const rep: FeedReport = {
-      session_id: session().id, restart_count: 2, cross_live: true, host_late: true, late_minutes: 30, early_leave_minutes: 45,
+      session_id: session().id, restart_count: 2, cross_live: true, host_late: true, late_minutes: 30, early_leave_minutes: 45, ot_minutes: 0,
       status_note: "rớt mạng", gmv_total: null, dashboard_link_1: null, dashboard_link_2: null, atc_count: 59
     };
     const shp = toSheetRow(session({ platform: "Shopee", live_room_ids: ["SHP-2026-11-30-1956"], total_views: 2000, actual_gmv: 7_000_000 }), rep, [], tmap);
@@ -107,6 +109,35 @@ describe("server: một ca → một dòng Working File", () => {
       [], [], talents
     );
     expect(rows.map((r) => r.id)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("server: giờ công từng người (tab Chấm công) — chép luật computeSessionPnl", () => {
+  const rep = (over: Partial<FeedReport> = {}): FeedReport => ({
+    session_id: session().id, restart_count: 0, cross_live: false, host_late: false, late_minutes: 0, early_leave_minutes: 0, ot_minutes: 0,
+    status_note: "", gmv_total: null, dashboard_link_1: null, dashboard_link_2: null, atc_count: null, ...over
+  });
+  test("ca không đổi người: host + trợ cùng giờ LỊCH (20:00–23:00) + OT − kết thúc sớm − trễ", () => {
+    const lines = toSheetRow(session(), rep({ ot_minutes: 30, late_minutes: 10 }), [], tmap).pay;
+    expect(lines.map((l) => [l.name, l.role, l.minutes])).toEqual([["Thy", "host", 200], ["T.Vy", "co_host", 200]]);
+    expect(lines[0]).toMatchObject({ fullName: "Trần Ngọc Bảo Thy", baseMinutes: 180, otMinutes: 30, lateMinutes: 10 });
+  });
+  test("đổi người: mỗi người theo đoạn giờ của mình; OT/sớm chỉ gắn người đứng tới cuối ca", () => {
+    const segs: FeedSegment[] = [
+      { session_id: session().id, talent_id: "h1", role: "host", from_min: 0, to_min: 120 },
+      { session_id: session().id, talent_id: "h2", role: "host", from_min: 120, to_min: 180 }
+    ];
+    const lines = toSheetRow(session(), rep({ early_leave_minutes: 15 }), segs, tmap).pay;
+    expect(lines.map((l) => [l.name, l.role, l.minutes])).toEqual([["Thy", "host", 120], ["Minh Nhật", "host", 45], ["T.Vy", "co_host", 165]]);
+  });
+  test("không tính công: huỷ, chưa diễn ra, nạp bù, chưa có bằng chứng live; ca bị LOẠI khỏi báo cáo vẫn tính công (như app)", () => {
+    expect(toSheetRow(session({ status: "Cancelled" }), undefined, [], tmap).pay).toEqual([]);
+    expect(toSheetRow(session({ status: "Upcoming" }), undefined, [], tmap).pay).toEqual([]);
+    expect(toSheetRow(session({ is_backfill: true }), undefined, [], tmap).pay).toEqual([]);
+    const empty = { actual_gmv: 0, total_orders: 0, total_views: 0, live_duration_minutes: 0 };
+    expect(toSheetRow(session(empty), undefined, [], tmap).pay).toEqual([]);
+    expect(toSheetRow(session(empty), rep(), [], tmap).pay).toHaveLength(2); // có giao ca = có bằng chứng
+    expect(toSheetRow(session({ excluded_from_reports: true }), undefined, [], tmap).pay).toHaveLength(2);
   });
 });
 
@@ -213,6 +244,7 @@ class FakeSheet {
       setFontColor: (col: string | null) => { cells().forEach((row) => row.forEach((x) => (x.color = col ?? "#000000"))); return range; },
       setFontWeight: (w: string) => { cells().forEach((row) => row.forEach((x) => (x.bold = w === "bold"))); return proxy; },
       clear: () => { cells().forEach((row) => row.forEach((x) => Object.assign(x, blank()))); return proxy; },
+      clearContent: () => { cells().forEach((row) => row.forEach((x) => { x.v = ""; x.f = ""; })); return proxy; },
       getSheet: () => this
     };
     // Lệnh định dạng chưa giả lập ⇒ trả lại chính range để gọi nối tiếp (vd .breakApart().clear()).
@@ -265,7 +297,12 @@ function makeGas(responses: unknown[]) {
         return { getResponseCode: () => 200, getContentText: () => JSON.stringify(body) };
       }
     },
-    Utilities: { formatDate: (d: Date, tz: string, pat: string) => (pat === "yyyy-MM-dd" ? d.toLocaleDateString("sv-SE", { timeZone: tz }) : d.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" })) }
+    Utilities: {
+      formatDate: (d: Date, tz: string, pat: string) =>
+        pat === "yyyy-MM-dd" ? d.toLocaleDateString("sv-SE", { timeZone: tz })
+          : pat === "yyyy-MM" ? d.toLocaleDateString("sv-SE", { timeZone: tz }).slice(0, 7)
+            : d.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" })
+    }
   });
   vm.runInContext(readFileSync(join(__dirname, "..", "scripts", "sheets", "WorkingFileSync.gs"), "utf8"), ctx);
   return { ctx, ss, sheets, props, requests, run: (code: string) => vm.runInContext(code, ctx) };
@@ -483,4 +520,106 @@ test("sheet vùng en_US ⇒ công thức giữ dấu phẩy", () => {
   } finally {
     FakeSheet.locale = "vi_VN";
   }
+});
+
+describe("Apps Script: Chấm công (sổ công + bảng tháng cho kế toán)", () => {
+  const rep = (over: Partial<FeedReport> = {}): FeedReport => ({
+    session_id: "", restart_count: 0, cross_live: false, host_late: false, late_minutes: 0, early_leave_minutes: 0, ot_minutes: 0,
+    status_note: "", gmv_total: null, dashboard_link_1: null, dashboard_link_2: null, atc_count: null, ...over
+  });
+  const A = "00000000-0000-0000-0000-000000000401";
+  const B = "00000000-0000-0000-0000-000000000402";
+  const segB: FeedSegment[] = [
+    { session_id: B, talent_id: "h1", role: "host", from_min: 0, to_min: 120 },
+    { session_id: B, talent_id: "h2", role: "host", from_min: 120, to_min: 180 }
+  ];
+  const rowsV1 = () => [
+    toSheetRow(session({ id: A, date: "2026-11-20" }), rep({ session_id: A, ot_minutes: 30 }), [], tmap),
+    toSheetRow(session({ id: B, date: "2026-11-21" }), rep({ session_id: B }), segB, tmap)
+  ];
+  const tsRow = (d: unknown[][], nick: string) => d.find((r) => r[2] === nick)!;
+  const H5 = (d: unknown[][]) => d[4];
+
+  test("sổ công 1 dòng / người / vai / ca; bảng Công 11/2026 có giờ theo ngày, tổng, công thức đơn giá theo vùng VN", () => {
+    const g = makeGas([resp(rowsV1())]);
+    g.run("runSync_('full')");
+    const ledger = g.ss.getSheetByName("Chấm công · chi tiết")!.dump().filter((r) => r.some((x) => x !== "" && x !== undefined));
+    expect(ledger.length - 1).toBe(5); // A: Thy + T.Vy; B: Thy, Minh Nhật, T.Vy
+    const ts = g.ss.getSheetByName("Công 11/2026")!.dump();
+    const head = H5(ts);
+    const dayCol = (d: number) => head.indexOf(d);
+    const thy = tsRow(ts, "Thy");
+    expect(thy[1]).toBe("Trần Ngọc Bảo Thy");
+    expect(thy[dayCol(20)]).toBe(3.5); // 3h + OT 30'
+    expect(thy[dayCol(21)]).toBe(2);
+    expect(thy[head.indexOf("Tổng giờ công")]).toBe(5.5);
+    expect(tsRow(ts, "Minh Nhật")[dayCol(21)]).toBe(1);
+    expect(tsRow(ts, "T.Vy")[head.indexOf("Giờ trợ")]).toBe(6.5);
+    expect(String(thy[head.indexOf("Thành tiền")])).toMatch(/^=IF\(COUNT\([A-Z]+\d+;[A-Z]+\d+\)=0;"";N\(/);
+    expect(String(thy[head.indexOf("Đơn giá host/giờ")])).toContain("'Đơn giá'!$A:$E;4;0");
+    // A: Thy 3,5 + T.Vy 3,5 (OT tính cho cả host lẫn trợ như app); B: Thy 2 + Minh Nhật 1 + T.Vy 3.
+    expect(ts.find((r) => r[1] === "TỔNG CỘNG")![head.indexOf("Tổng giờ công")]).toBe(13);
+    // Tab Đơn giá có đủ người (pid), chờ kế toán nhập.
+    const price = g.ss.getSheetByName("Đơn giá")!.dump().filter((r) => r[0]);
+    expect(price.map((r) => r[2]).slice(1).sort()).toEqual(["Minh Nhật", "T.Vy", "Thy"]);
+  });
+
+  test("ô kế toán (Xác nhận, Ghi chú) giữ nguyên khi bảng dựng lại; đơn giá đã nhập không bị ghi đè", () => {
+    const g = makeGas([resp(rowsV1()), resp([toSheetRow(session({ id: A, date: "2026-11-20" }), rep({ session_id: A }), [], tmap)])]);
+    g.run("runSync_('full')");
+    const sh = g.ss.getSheetByName("Công 11/2026")!;
+    const head = H5(sh.dump());
+    const r = sh.dump().findIndex((x) => x[2] === "Thy") + 1;
+    sh.getRange(r, head.indexOf("Xác nhận") + 1).setValue(true);
+    sh.getRange(r, head.indexOf("Ghi chú kế toán") + 1).setValue("đã đối chiếu Zalo");
+    const price = g.ss.getSheetByName("Đơn giá")!;
+    const pr = price.dump().findIndex((x) => x[2] === "Thy") + 1;
+    price.getRange(pr, 4).setValue(120000);
+    g.run("runSync_('delta')"); // ca A bỏ OT ⇒ bảng dựng lại
+    const after = sh.dump();
+    const thy = tsRow(after, "Thy");
+    expect(thy[head.indexOf("Xác nhận")]).toBe(true);
+    expect(thy[head.indexOf("Ghi chú kế toán")]).toBe("đã đối chiếu Zalo");
+    expect(thy[head.indexOf("Tổng giờ công")]).toBe(5);
+    expect(price.dump()[pr - 1][3]).toBe(120000);
+  });
+
+  test("tháng đã chốt không dựng lại — chỉ ghi lệch so với app ở dòng 3", () => {
+    const g = makeGas([resp(rowsV1()), resp([toSheetRow(session({ id: A, date: "2026-11-20" }), rep({ session_id: A }), [], tmap)])]);
+    g.run("runSync_('full')");
+    g.props.set("LOCK_2026-11", "2026-12-02T00:00:00Z|13");
+    g.run("runSync_('delta')");
+    const ts = g.ss.getSheetByName("Công 11/2026")!.dump();
+    expect(tsRow(ts, "Thy")[H5(ts).indexOf("Tổng giờ công")]).toBe(5.5); // giữ số lúc chốt
+    expect(String(ts[2][7])).toContain("lệch -1 giờ");
+  });
+
+  test("ca gõ tay lúc app lỗi vào sổ công (nguồn Gõ tay) và bảng tháng; ca app bị XOÁ (đọc cả cửa sổ) rời sổ công", () => {
+    const g = makeGas([resp(rowsV1()), resp([rowsV1()[0]], { full: true })]);
+    g.run("runSync_('full')");
+    const tts = g.ss.getSheetByName("VERA TTS.")!;
+    const manual = tts.getLastRow() + 1;
+    tts.getRange(manual, 2, 1, 6).setValues([[46348, 10 / 24, 12 / 24, "", "Su", "No Assistant"]]); // 23/11/2026 10–12h
+    g.run("refreshAll_(SpreadsheetApp.getActive())");
+    let ledger = g.ss.getSheetByName("Chấm công · chi tiết")!.dump();
+    expect(ledger.some((r) => r[4] === "Su" && r[12] === "Gõ tay" && r[11] === 2)).toBe(true);
+    const ts = g.ss.getSheetByName("Công 11/2026")!.dump();
+    expect(tsRow(ts, "Su")[H5(ts).indexOf("Ghi chú kế toán")]).toContain("gõ tay");
+    g.run("runSync_('full')"); // app không còn ca B
+    ledger = g.ss.getSheetByName("Chấm công · chi tiết")!.dump();
+    expect(ledger.some((r) => r[14] === B)).toBe(false);
+    expect(ledger.some((r) => r[14] === A)).toBe(true);
+  });
+
+  test("ô chọn tháng ở Tổng quan ghi chữ 'Tháng 11/2026' (không bị Google đổi thành ngày); đọc được cả khi ô đã thành ngày", () => {
+    const g = makeGas([resp(rowsV1())]);
+    g.run("runSync_('full')");
+    expect(g.run(`monthOfLabel_("Tháng 11/2026","Asia/Ho_Chi_Minh")`)).toBe("2026-11");
+    expect(g.run(`monthOfLabel_(new Date(Date.UTC(2026,10,1,5)),"Asia/Ho_Chi_Minh")`)).toBe("2026-11");
+    const sumTab = g.ss.getSheetByName("Tổng quan")!;
+    sumTab.getRange(2, 2).setValue("Tháng 11/2026");
+    g.run("buildSummary_()");
+    expect(sumTab.dump()[1][1]).toBe("Tháng 11/2026");
+    expect(sumTab.dump().some((r) => r[0] === "VERA TTS.")).toBe(true);
+  });
 });

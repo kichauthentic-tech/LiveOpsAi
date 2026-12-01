@@ -33,7 +33,8 @@ ngay trong sheet; cần tra nhanh thì mở sheet.
 |---|---|
 | Đồng bộ ngay | Hỏi app "có gì đổi từ lần bấm trước" (~0,2 KB nếu không đổi) ⇒ chỉ tải ca vừa đổi, ghi đè đúng dòng. Bấm lúc cần (mỗi ngày / tuần). |
 | Đồng bộ lại cả tháng… | Nhập `2026-11` ⇒ ghi lại mọi ca của tháng đó (dùng cho tháng cũ hơn cửa sổ mặc định). |
-| Làm mới Tổng quan | Tính lại tab Tổng quan từ dữ liệu đang có trên sheet (kể cả dòng gõ tay) — không cần app. |
+| Làm mới Tổng quan + Chấm công | Tính lại Tổng quan, sổ công, bảng công từ dữ liệu đang có trên sheet (kể cả dòng gõ tay) — không cần app. |
+| Chốt / Mở chốt bảng công… | Khoá / mở bảng công một tháng (xem mục Chấm công). |
 | Làm đẹp lại các tab | Áp lại màu / độ rộng / luật tô màu (lỡ tay xoá định dạng, hoặc vừa dán bản sao file cũ). |
 | Dựng lại các tab từ đầu… | Xoá các tab ca do script tạo + Tổng quan rồi chép lại (sau khi dán bản script mới). Dòng gõ tay trong các tab đó mất. |
 
@@ -57,10 +58,30 @@ Tab **`_Đồng bộ`**: nhật ký mỗi lượt có thay đổi (số ca đọ
 theo ca — Ads xem theo ngày trong app); RESTART gộp vào "Ghi chú ca" ("Restart 2 lần", 22% ca TikTok có). Nhìn nhanh:
 kẻ sọc theo NGÀY, dòng "THÁNG n" nền đen, ca huỷ / đã xoá / gõ tay trùng app thì xám + gạch ngang.
 
-**Tab Tổng quan** (đầu tiên; chọn tháng ở ô B2): (1) theo kênh — biểu đồ cột GMV theo ngày, ca, giờ, GMV, GMV/giờ, ca chưa
+**Tab Tổng quan** (đầu tiên; chọn tháng ở ô B2 — ô ghi chữ "Tháng 11/2026": ghi "2026-11" thì Google tự đổi thành ngày và chọn tháng không ăn): (1) theo kênh — biểu đồ cột GMV theo ngày, ca, giờ, GMV, GMV/giờ, ca chưa
 có số, ca huỷ; mỗi sàn một khối, dòng cộng chỉ cộng ca + giờ (GMV/giờ trộn brand là số vô nghĩa); (2) host theo TỪNG KÊNH —
 thanh so với host cao nhất cùng kênh, số lần trễ; (3) giờ làm theo người (host + trợ, mọi kênh). Tính từ chính dữ liệu trên
 sheet, nên lúc app lỗi dòng gõ tay vẫn được cộng. Ca đổi người giữa ca: GMV chia theo giờ (≈) — số chính thức xem app.
+
+## Chấm công (cho kế toán)
+
+Khuôn "Bảng chấm công" (mẫu 01a-LĐTL) nhưng đơn vị là **giờ** (host/trợ ăn lương theo giờ):
+
+| Tab | Dùng để |
+|---|---|
+| **Công MM/YYYY** (mỗi tháng một tab) | Người × ngày 1…31 (ô xanh = ngày có công, T7/CN nền xám) · Số ca · Tổng giờ công · Giờ host / trợ · OT · Kết thúc sớm · Trễ (lần) · Đơn giá + Thành tiền (công thức) · **Xác nhận** (ô tick) · **Ghi chú kế toán** · dòng Tổng cộng · khung ký Người lập biểu / Kế toán / Giám đốc |
+| **Chấm công · chi tiết** | Sổ công: 1 dòng / người / vai / ca (ngày, kênh, ca theo lịch, phút, OT, sớm, trễ, giờ công, nguồn App / Gõ tay). Có bộ lọc — kế toán lọc theo tên để đối chiếu từng ca. |
+| **Đơn giá** | Kế toán nhập đơn giá host/giờ và trợ/giờ (ô vàng). Script chỉ thêm người mới, không sửa số đã nhập. Sửa đơn giá ⇒ Thành tiền đổi ngay. |
+
+- **Giờ công = giờ ca theo LỊCH + OT − kết thúc sớm − trễ**; ca đổi người: mỗi người theo đoạn giờ của mình, OT/sớm/trễ tính cho
+  người đứng tới cuối ca. Đúng luật tính lương của app (server chép `computeSessionPnl`) — đối chiếu T11: 401 ca, 38 người,
+  2.116,62 giờ, **khớp app tới từng phút**. Ca huỷ / chưa diễn ra / nạp bù không tính; ca bị loại khỏi báo cáo vẫn tính (như app).
+- App không gửi lương / rate ra sheet — đơn giá do kế toán nhập.
+- Ca **gõ tay** lúc app lỗi cũng vào sổ công (nguồn "Gõ tay", giờ = bắt đầu → kết thúc trên dòng) và bảng tháng ghi chú
+  "Có ca gõ tay — kiểm lại".
+- **LiveOps ▸ Chốt bảng công tháng…** (nhập `11/2026`): khoá tab tháng đó — không dựng lại nữa, bảo vệ tab; ca sửa trên app sau
+  chốt chỉ hiện "app hiện lệch ±x giờ" ở dòng 3. **Mở chốt bảng công…** để mở lại.
+- Ô Xác nhận / Ghi chú kế toán được giữ khi bảng tự dựng lại (theo người).
 
 ## Luật ghi
 

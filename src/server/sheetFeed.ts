@@ -47,6 +47,8 @@ export interface FeedSession {
   excluded_from_reports: boolean | null;
   live_room_ids: string[] | null;
   tiktok_room_id: string | null;
+  is_backfill: boolean | null;
+  live_duration_minutes: number | null;
   updated_at: string;
 }
 
@@ -57,6 +59,7 @@ export interface FeedReport {
   host_late: boolean | null;
   late_minutes: number | null;
   early_leave_minutes: number | null;
+  ot_minutes: number | null;
   status_note: string | null;
   gmv_total: number | null;
   dashboard_link_1: string | null;
@@ -88,6 +91,9 @@ export interface SheetRow {
   date: string; // YYYY-MM-DD (ngày của ca theo lịch, ca qua đêm giữ ngày bắt đầu)
   start: string; // HH:mm — giờ live thực nếu có, không thì giờ lịch
   end: string;
+  /** Giờ LỊCH của ca — giờ công tính theo lịch (pnl.ts), tab Chấm công hiện giờ này. */
+  planStart: string;
+  planEnd: string;
   host: string;
   tro: string;
   /** Có đổi người giữa ca — Apps Script gửi lại id này khi bảng đoạn giờ đổi. */
@@ -111,6 +117,22 @@ export interface SheetRow {
   link2: string;
   source: string;
   state: "active" | "cancelled" | "excluded";
+  /** Giờ công từng người (tab Chấm công). Rỗng = ca không tính công (huỷ / chưa diễn ra / nạp bù / chưa có bằng chứng live). */
+  pay: PayLine[];
+}
+
+/** Một dòng công: một người × một vai × một ca — đúng luật `computeSessionPnl().payouts` (src/lib/pnl.ts). */
+export interface PayLine {
+  pid: string; // talent id — gom người, không gom theo tên (hai người "Thảo")
+  name: string; // tên gọi
+  fullName: string;
+  role: "host" | "co_host";
+  /** Phút công = phút theo lịch/đoạn + OT − kết thúc sớm − trễ (OT/sớm/trễ chỉ gắn người đứng tới cuối ca của vai). */
+  minutes: number;
+  baseMinutes: number;
+  otMinutes: number;
+  earlyMinutes: number;
+  lateMinutes: number;
 }
 
 /** Giờ:phút theo giờ Việt Nam của một mốc timestamptz. */
@@ -163,6 +185,64 @@ const SOURCE_LABEL: Record<string, string> = {
 
 const tiktokLink = (roomId: string) => `https://shop.tiktok.com/workbench/live/overview?room_id=${roomId}&region=VN`;
 
+const clockMin = (t: string) => {
+  const [h, m] = t.slice(0, 5).split(":").map(Number);
+  return h * 60 + m;
+};
+/** Phút của ca theo LỊCH (giờ tính lương dựa trên lịch, không dựa giờ live thật — luật đã chốt ở pnl.ts). */
+export const planMinutes = (s: Pick<FeedSession, "start_time" | "end_time">) => {
+  const d = clockMin(s.end_time) - clockMin(s.start_time);
+  return d < 0 ? d + 1440 : d;
+};
+
+/** Ca có được tính công không — chép `isPnlSession(s, {includeBackfill:false})` + `hasLiveEvidence` (sessionStatus.ts). */
+export function isPayable(s: FeedSession, report: FeedReport | undefined): boolean {
+  if (s.status !== "Completed" || s.is_backfill) return false;
+  if (s.platform === "Website") return true; // sàn chỉ lịch: qua giờ là đã diễn ra
+  return pos(s.actual_gmv) !== null || pos(s.total_orders) !== null || pos(s.total_views) !== null || !!report || pos(s.live_duration_minutes) !== null;
+}
+
+/** Công từng người của một ca — CHÉP luật `computeSessionPnl` (pnl.ts): không đổi người ⇒ host + trợ cùng giờ lịch + OT − sớm − trễ;
+ *  đổi người ⇒ mỗi người theo đoạn giờ của mình, OT/sớm/trễ gắn người đứng tới cuối ca của vai đó. Đổi luật ở pnl.ts thì đổi ở đây. */
+export function payLines(s: FeedSession, report: FeedReport | undefined, segs: FeedSegment[], talents: Map<string, FeedTalent>): PayLine[] {
+  if (!isPayable(s, report)) return [];
+  const dur = planMinutes(s);
+  const ot = report?.ot_minutes ?? 0;
+  const early = report?.early_leave_minutes ?? 0;
+  const late = report?.late_minutes ?? 0;
+  const adj = ot - early - late;
+  const own = segs.filter((g) => g.session_id === s.id);
+  const out: PayLine[] = [];
+  const line = (pid: string, role: PayLine["role"], base: number, atEnd: boolean, fallback: string | null): PayLine => ({
+    pid,
+    name: nameOf(talents.get(pid), fallback),
+    fullName: (talents.get(pid)?.name ?? fallback ?? "").trim(),
+    role,
+    minutes: Math.max(0, base + (atEnd ? adj : 0)),
+    baseMinutes: base,
+    otMinutes: atEnd ? ot : 0,
+    earlyMinutes: atEnd ? early : 0,
+    lateMinutes: atEnd ? late : 0
+  });
+  for (const role of ["host", "co_host"] as const) {
+    const roleSegs = own.filter((g) => g.role === role);
+    if (roleSegs.length === 0) {
+      const id = role === "host" ? s.host_id : s.co_host_id;
+      if (id && dur > 0) out.push(line(id, role, dur, true, role === "host" ? s.host_name : s.co_host_name));
+      continue;
+    }
+    const byPerson = new Map<string, { minutes: number; atEnd: boolean }>();
+    for (const g of roleSegs) {
+      const cur = byPerson.get(g.talent_id) ?? { minutes: 0, atEnd: false };
+      cur.minutes += g.to_min - g.from_min;
+      if (g.to_min >= dur) cur.atEnd = true;
+      byPerson.set(g.talent_id, cur);
+    }
+    for (const [pid, v] of byPerson) out.push(line(pid, role, v.minutes, v.atEnd, null));
+  }
+  return out;
+}
+
 export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs: FeedSegment[], talents: Map<string, FeedTalent>): SheetRow {
   const platform = s.platform || "TikTok";
   const brand = (s.brand_name || "").trim();
@@ -211,6 +291,8 @@ export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs:
     date: s.date,
     start: s.actual_start_at ? vnClock(s.actual_start_at) : s.start_time.slice(0, 5),
     end: s.actual_end_at ? vnClock(s.actual_end_at) : s.end_time.slice(0, 5),
+    planStart: s.start_time.slice(0, 5),
+    planEnd: s.end_time.slice(0, 5),
     host: host.text,
     tro: tro.text,
     segmented: host.segmented || tro.segmented,
@@ -235,7 +317,8 @@ export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs:
     link1,
     link2,
     source,
-    state
+    state,
+    pay: payLines(s, report, segs, talents)
   };
 }
 
@@ -306,9 +389,9 @@ export function normalizeRequest(body: unknown, nowMs: number): FeedRequest | st
 }
 
 const SESSION_COLS =
-  "id,date,start_time,end_time,status,platform,brand_name,host_id,host_name,co_host_id,co_host_name,actual_gmv,total_orders,total_views,avg_watch_time_seconds,impressions,product_clicks,actual_start_at,actual_end_at,data_source,cancel_reason,excluded_from_reports,live_room_ids,tiktok_room_id,updated_at";
+  "id,date,start_time,end_time,status,platform,brand_name,host_id,host_name,co_host_id,co_host_name,actual_gmv,total_orders,total_views,avg_watch_time_seconds,impressions,product_clicks,actual_start_at,actual_end_at,data_source,cancel_reason,excluded_from_reports,live_room_ids,tiktok_room_id,is_backfill,live_duration_minutes,updated_at";
 const REPORT_COLS =
-  "session_id,restart_count,cross_live,host_late,late_minutes,early_leave_minutes,status_note,gmv_total,dashboard_link_1,dashboard_link_2,atc_count";
+  "session_id,restart_count,cross_live,host_late,late_minutes,early_leave_minutes,ot_minutes,status_note,gmv_total,dashboard_link_1,dashboard_link_2,atc_count";
 
 const chunks = <T>(arr: T[], n: number) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 

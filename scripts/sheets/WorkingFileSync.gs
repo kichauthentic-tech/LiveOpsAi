@@ -27,6 +27,8 @@ const CFG = {
   STATUS_TAB: '_Đồng bộ',
   SUMMARY_TAB: 'Tổng quan',
   DAYS_TAB: '_Ngày', // dữ liệu ẩn cho biểu đồ GMV theo ngày ở Tổng quan
+  LEDGER_TAB: 'Chấm công · chi tiết', // sổ công: 1 dòng / người / vai / ca — cũng là nơi lưu (tab Công MM/YYYY tính từ đây)
+  PRICE_TAB: 'Đơn giá', // kế toán nhập đơn giá giờ; script chỉ thêm người mới, không sửa số đã nhập
   GREY: '#9aa0a6'
 };
 
@@ -38,7 +40,10 @@ const THEME = {
   // nền nhạt cho từng nhóm cột ở dòng tiêu đề trên cùng
   band: { 'CA': '#f1f1ee', 'NGƯỜI': '#e8eefc', 'KẾT QUẢ': '#e3f2ea', 'TRAFFIC': '#eef0f4', 'VẬN HÀNH': '#fbefe3', 'THEO DÕI': '#f1f1ee' }
 };
-const BAD_TABS = function (name) { return name === CFG.STATUS_TAB || name === CFG.SUMMARY_TAB || name === CFG.DAYS_TAB; };
+const BAD_TABS = function (name) {
+  return name === CFG.STATUS_TAB || name === CFG.SUMMARY_TAB || name === CFG.DAYS_TAB || name === CFG.LEDGER_TAB || name === CFG.PRICE_TAB ||
+    /^Công \d{2}\/\d{4}$/.test(name);
+};
 
 // Cột khi script TỰ TẠO tab — đã gọn so với Working File cũ (bỏ cột T11 không ai điền / app không có số theo ca, xem README).
 // Mỗi nhóm = một dải màu ở dòng 1; dòng 2 là tên cột (script nhận cột theo tên này).
@@ -159,7 +164,7 @@ function ensureAppColumns_(sheet, hdr) {
 }
 
 function tabNameOf_(row) {
-  return CFG.TAB_NAMES[row.tabKey] || (row.brand.toUpperCase() + (row.platform === 'Shopee' ? ' SHOPEE.' : ' TTS.'));
+  return CFG.TAB_NAMES[row.tabKey] || (row.brand.toUpperCase() + (row.platform === 'Shopee' ? ' SHOPEE.' : row.platform === 'Website' ? ' WEB.' : ' TTS.'));
 }
 
 function getOrCreateTab_(ss, row) {
@@ -695,7 +700,7 @@ function addPeople_(map, people, shift, role) {
   });
 }
 
-function refreshSummary() { buildSummary_(); }
+function refreshSummary() { refreshAll_(SpreadsheetApp.getActive()); SpreadsheetApp.getActive().toast('Đã làm mới Tổng quan + Chấm công', 'LiveOps', 5); }
 
 function buildSummary_() {
   const ss = SpreadsheetApp.getActive();
@@ -710,7 +715,8 @@ function buildSummary_() {
   // Tháng: giữ lựa chọn ở B2; chưa chọn ⇒ tháng hiện tại (giờ VN) nếu có dữ liệu, không thì tháng mới nhất.
   const months = Object.keys(shifts.reduce(function (a, x) { a[x.date.slice(0, 7)] = true; return a; }, {})).sort().reverse();
   const nowMonth = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
-  let month = created ? '' : String(sh.getRange(2, 2).getValue() || '');
+  // Ô chọn tháng ghi CHỮ "Tháng 11/2026": ghi "2026-11" thì Google tự đổi thành NGÀY 01/11/2026 ⇒ chọn tháng không ăn (02/12).
+  let month = created ? '' : monthOfLabel_(sh.getRange(2, 2).getValue(), ss.getSpreadsheetTimeZone());
   if (months.indexOf(month) < 0) month = months.indexOf(nowMonth) >= 0 ? nowMonth : (months[0] || nowMonth);
 
   const maxR = Math.max(sh.getMaxRows(), 200);
@@ -721,8 +727,9 @@ function buildSummary_() {
 
   sh.getRange(1, 1).setValue('TỔNG QUAN LIVE').setFontSize(16).setFontWeight('bold');
   sh.getRange(2, 1).setValue('Tháng').setFontColor(THEME.faint);
-  const pick = sh.getRange(2, 2).setValue(month).setFontWeight('bold').setFontColor(THEME.accent).setBackground('#e8eefc').setHorizontalAlignment('center');
-  if (months.length) pick.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(months, true).build());
+  const pick = sh.getRange(2, 2).setNumberFormat('@').setValue(monthLabel_(month)).setFontWeight('bold').setFontColor(THEME.accent)
+    .setBackground('#e8eefc').setHorizontalAlignment('center');
+  if (months.length) pick.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(months.map(monthLabel_), true).build());
   sh.getRange(2, 3, 1, 4).merge().setValue('Cập nhật ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm dd/MM') + ' · đổi tháng ở ô B2')
     .setFontColor(THEME.faint).setFontSize(9);
 
@@ -841,8 +848,24 @@ function header_(sh, r, names) {
   sh.getRange(r, 1, 1, names.length).setValues([names]).setFontWeight('bold').setFontSize(9).setFontColor(THEME.faint).setBackground(THEME.surface);
   sh.getRange(r, 3, 1, names.length - 2).setHorizontalAlignment('right');
 }
+/** Sọc dòng — MỘT lệnh (setBackgrounds) thay vì từng dòng: onEdit chỉ có 30 giây. */
 function zebra_(sh, top, n, w) {
-  for (let i = 1; i < n; i += 2) sh.getRange(top + i, 1, 1, w).setBackground(THEME.zebra);
+  if (n <= 0) return;
+  const bg = [];
+  for (let i = 0; i < n; i++) { const line = []; for (let j = 0; j < w; j++) line.push(i % 2 ? THEME.zebra : null); bg.push(line); }
+  sh.getRange(top, 1, n, w).setBackgrounds(bg);
+}
+
+/** "2026-11" ⇒ "Tháng 11/2026". */
+function monthLabel_(ym) { return 'Tháng ' + Number(ym.slice(5, 7)) + '/' + ym.slice(0, 4); }
+/** Ô chọn tháng (chữ "Tháng 11/2026", "2026-11", hoặc NGÀY nếu Google đã tự đổi) ⇒ "2026-11"; không đọc được ⇒ "". */
+function monthOfLabel_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM');
+  const s = String(v || '');
+  let m = s.match(/(\d{1,2})\s*\/\s*(\d{4})/);
+  if (m) return m[2] + '-' + ('0' + m[1]).slice(-2);
+  m = s.match(/^(\d{4})-(\d{2})/);
+  return m ? m[1] + '-' + m[2] : '';
 }
 
 /** Đổi tháng ở ô B2 của Tổng quan ⇒ tính lại (simple trigger, không cần cài). */
@@ -852,6 +875,386 @@ function onEdit(e) {
     const sh = e.range.getSheet();
     if (sh.getName() === CFG.SUMMARY_TAB && e.range.getRow() === 2 && e.range.getColumn() === 2) buildSummary_();
   } catch (err) { /* không chặn người đang gõ */ }
+}
+
+// ───────────────────────────── CHẤM CÔNG (cho kế toán) ─────────────────────────────
+// Theo khuôn "Bảng chấm công" (mẫu 01a-LĐTL): người × ngày trong tháng, cộng công, ký duyệt — nhưng đơn vị là GIỜ vì host/trợ
+// ăn lương theo giờ (không có hoa hồng GMV). Giờ công lấy từ app: giờ ca theo LỊCH + OT − kết thúc sớm − trễ; ca đổi người thì
+// mỗi người theo đoạn giờ của mình (server chép đúng computeSessionPnl ở src/lib/pnl.ts — đối chiếu T11: 401 ca, 38 người,
+// 2.116,62 giờ, khớp app 100%). Đơn giá: KẾ TOÁN nhập ở tab "Đơn giá" (app không gửi lương/rate ra sheet).
+//
+// 3 tab: "Chấm công · chi tiết" (sổ công, mọi tháng, có bộ lọc) → "Công MM/YYYY" (bảng chấm công từng tháng, tự dựng lại) →
+// "Đơn giá". "Chốt bảng công…" khoá tháng: không dựng lại nữa, chỉ ghi "app hiện lệch bao nhiêu giờ" để kế toán biết.
+
+const LEDGER_HEAD = ['Ngày', 'Thứ', 'Kênh', 'Ca (lịch)', 'Tên gọi', 'Họ tên', 'Vai', 'Phút theo lịch', 'OT (phút)', 'Kết thúc sớm (phút)',
+  'Trễ (phút)', 'Giờ công', 'Nguồn', 'Ghi chú', 'ca_id', 'pid'];
+const LG = { date: 0, thu: 1, tab: 2, ca: 3, name: 4, full: 5, role: 6, base: 7, ot: 8, early: 9, late: 10, hours: 11, src: 12, note: 13, ca_id: 14, pid: 15 };
+const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const thuOf_ = function (iso) { const p = iso.split('-').map(Number); return THU[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()]; };
+
+function ledgerTab_(ss) {
+  let sh = ss.getSheetByName(CFG.LEDGER_TAB);
+  if (sh) return sh;
+  sh = ss.insertSheet(CFG.LEDGER_TAB);
+  sh.getRange(1, 1, 1, LEDGER_HEAD.length).setValues([LEDGER_HEAD]).setFontWeight('bold').setBackground(THEME.surface).setWrap(true)
+    .setVerticalAlignment('middle');
+  sh.setFrozenRows(1);
+  sh.setRowHeight(1, 34);
+  sh.setTabColor(THEME.success);
+  sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), LEDGER_HEAD.length).setFontFamily(THEME.font).setFontSize(10);
+  [84, 40, 110, 92, 110, 170, 56, 70, 60, 70, 60, 70, 70, 160, 60, 60].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.hideColumns(LG.ca_id + 1, 2);
+  return sh;
+}
+
+/** Dòng công cho các ca team GÕ TAY ở tab ca (lúc app lỗi) — giờ = giờ bắt đầu → kết thúc trên dòng đó (không có OT/trễ). */
+function manualLedgerLines_(ss, since) {
+  const tz = ss.getSpreadsheetTimeZone();
+  const out = [];
+  if (!since) return out;
+  ss.getSheets().forEach(function (sh) {
+    const name = sh.getName();
+    if (BAD_TABS(name)) return;
+    const platform = /SHOPEE|SPE\./i.test(name) ? 'Shopee' : 'TikTok';
+    const hdr = readHeader_(sh, platform);
+    if (!hdr || !hdr.cols.date || !hdr.cols.host || !hdr.cols.start || !hdr.cols.end) return;
+    const first = hdr.row + 1;
+    const n = sh.getLastRow() - first + 1;
+    if (n <= 0) return;
+    const c = hdr.cols;
+    const v = sh.getRange(first, 1, n, hdr.lastCol).getValues();
+    v.forEach(function (row, i) {
+      if (c.id && row[c.id - 1]) return; // dòng của app
+      const date = cellDateKey_(row[c.date - 1], tz);
+      if (!date || date < since) return;
+      const src = c.source ? String(row[c.source - 1] || '') : '';
+      const status = c.statusLive ? String(row[c.statusLive - 1] || '') : '';
+      if (src || /^HUỶ/.test(status)) return; // "Gõ tay · đã có trên app", xoá, huỷ ⇒ không tính
+      const s = cellMinutes_(row[c.start - 1], tz);
+      const e = cellMinutes_(row[c.end - 1], tz);
+      if (s < 0 || e < 0) return;
+      const dur = e > s ? e - s : e + 1440 - s;
+      const ca = ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2) + '–' + ('0' + Math.floor(e / 60)).slice(-2) + ':' + ('0' + (e % 60)).slice(-2);
+      [['host', 'Host'], ['tro', 'Trợ']].forEach(function (rl) {
+        if (!c[rl[0]]) return;
+        parsePeople_(row[c[rl[0]] - 1]).forEach(function (p) {
+          const min = p.min == null ? dur : p.min;
+          out.push([dateSerial_(date), thuOf_(date), name, ca, p.name, '', rl[1], min, 0, 0, 0, min / 60, 'Gõ tay',
+            'Dòng ' + (first + i) + ' tab ' + name, 'tay:' + name + ':' + (first + i), 'tay:' + p.name.toLowerCase()]);
+        });
+      });
+    });
+  });
+  return out;
+}
+
+/**
+ * Cập nhật sổ công: bỏ dòng của các ca vừa đổi (rows) + ca đã xoá trong cửa sổ, thêm dòng công mới, dựng lại dòng gõ tay.
+ * rows = SheetRow[] từ app (bản server cũ không có `pay` ⇒ bỏ qua phần app). window = {from,to,ids} | null.
+ */
+function updateLedger_(ss, rows, window) {
+  const sh = ledgerTab_(ss);
+  const tz = ss.getSpreadsheetTimeZone();
+  const last = sh.getLastRow();
+  let data = last > 1 ? sh.getRange(2, 1, last - 1, LEDGER_HEAD.length).getValues() : [];
+  const appRows = (rows || []).filter(function (r) { return Array.isArray(r.pay); });
+  const changed = {};
+  appRows.forEach(function (r) { changed[r.id] = true; });
+  const alive = window && window.ids ? window.ids.reduce(function (a, id) { a[id] = true; return a; }, {}) : null;
+  data = data.filter(function (line) {
+    if (line[LG.src] === 'Gõ tay') return false;
+    if (changed[line[LG.ca_id]]) return false;
+    if (alive) {
+      const d = cellDateKey_(line[LG.date], tz);
+      if (d >= window.from && d <= window.to && !alive[line[LG.ca_id]]) return false;
+    }
+    return true;
+  });
+  // Giờ công lưu CHÍNH XÁC (phút/60), chỉ làm tròn khi hiện — tổng bảng công khớp app tới từng phút.
+  appRows.forEach(function (r) {
+    r.pay.forEach(function (p) {
+      data.push([dateSerial_(r.date), thuOf_(r.date), tabNameOf_(r), (r.planStart || r.start) + '–' + (r.planEnd || r.end), p.name, p.fullName,
+        p.role === 'host' ? 'Host' : 'Trợ', p.baseMinutes, p.otMinutes || '', p.earlyMinutes || '', p.lateMinutes || '',
+        p.minutes / 60, 'App', r.state === 'excluded' ? 'Ca bị loại khỏi báo cáo (vẫn tính công như app)' : '', r.id, p.pid]);
+    });
+  });
+  // Dòng gõ tay: chỉ từ ngày đầu tiên app có dữ liệu trong sổ (bản sao file cũ có cả năm dòng tay — không kéo vào).
+  const firstApp = data.reduce(function (a, line) { const d = cellDateKey_(line[LG.date], tz); return d && (!a || d < a) ? d : a; }, '');
+  data = data.concat(manualLedgerLines_(ss, firstApp));
+  data.sort(function (a, b) {
+    const da = cellDateKey_(a[LG.date], tz), db = cellDateKey_(b[LG.date], tz);
+    return da < db ? -1 : da > db ? 1 : String(a[LG.tab]).localeCompare(String(b[LG.tab])) || String(a[LG.ca]).localeCompare(String(b[LG.ca])) ||
+      String(a[LG.role]).localeCompare(String(b[LG.role]));
+  });
+  if (last > 1) sh.getRange(2, 1, last - 1, LEDGER_HEAD.length).clearContent();
+  if (data.length) {
+    const rng = sh.getRange(2, 1, data.length, LEDGER_HEAD.length);
+    rng.setValues(data);
+    sh.getRange(2, 1, data.length, 1).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(2, LG.hours + 1, data.length, 1).setNumberFormat('0.00');
+  }
+  try { if (!sh.getFilter() && data.length) sh.getRange(1, 1, data.length + 1, LEDGER_HEAD.length).createFilter(); } catch (e) { /* đã có lọc */ }
+  return data;
+}
+
+/** Đọc sổ công ⇒ dòng theo tháng. */
+function ledgerByMonth_(ss) {
+  const tz = ss.getSpreadsheetTimeZone();
+  const sh = ss.getSheetByName(CFG.LEDGER_TAB);
+  const out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, LEDGER_HEAD.length).getValues().forEach(function (line) {
+    const d = cellDateKey_(line[LG.date], tz);
+    if (!d) return;
+    (out[d.slice(0, 7)] = out[d.slice(0, 7)] || []).push({ date: d, line: line });
+  });
+  return out;
+}
+
+const TS_TAIL = ['Tổng giờ công', 'Giờ host', 'Giờ trợ', 'OT (giờ)', 'KT sớm (giờ)', 'Trễ (lần)', 'Đơn giá host/giờ', 'Đơn giá trợ/giờ',
+  'Thành tiền', 'Xác nhận', 'Ghi chú kế toán', 'pid'];
+const tsName_ = function (ym) { return 'Công ' + ym.slice(5, 7) + '/' + ym.slice(0, 4); };
+const lockKey_ = function (ym) { return 'LOCK_' + ym; };
+
+/** Tab Đơn giá: thêm người mới (theo pid), KHÔNG đụng đơn giá đã nhập. */
+function ensurePrices_(ss, people) {
+  let sh = ss.getSheetByName(CFG.PRICE_TAB);
+  if (!sh) {
+    sh = ss.insertSheet(CFG.PRICE_TAB);
+    sh.getRange(1, 1, 1, 6).setValues([['pid', 'Họ tên', 'Tên gọi', 'Đơn giá host / giờ', 'Đơn giá trợ / giờ', 'Ghi chú']])
+      .setFontWeight('bold').setBackground(THEME.surface);
+    sh.setFrozenRows(1);
+    sh.hideColumns(1);
+    sh.setTabColor(THEME.warning);
+    [60, 190, 110, 130, 130, 240].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), 6).setFontFamily(THEME.font).setFontSize(10);
+  }
+  const have = {};
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { have[r[0]] = true; });
+  const add = people.filter(function (p) { return !have[p.pid]; }).map(function (p) { return [p.pid, p.full || '', p.name, '', '', '']; });
+  if (add.length) {
+    const start = sh.getLastRow() + 1;
+    sh.getRange(start, 1, add.length, 6).setValues(add);
+    sh.getRange(start, 4, add.length, 2).setBackground('#fff7d6').setNumberFormat('#,##0');
+  }
+}
+
+/** Dựng mọi bảng công tháng có trong sổ (tháng đã chốt: chỉ ghi độ lệch so với app). */
+function buildTimesheets_(ss) {
+  const byMonth = ledgerByMonth_(ss);
+  Object.keys(byMonth).sort().forEach(function (ym) {
+    if (props_().getProperty(lockKey_(ym))) noteDrift_(ss, ym, byMonth[ym]);
+    else renderTimesheet_(ss, ym, byMonth[ym]);
+  });
+}
+
+function sumHours_(items) { return Math.round(items.reduce(function (a, x) { return a + (Number(x.line[LG.hours]) || 0); }, 0) * 100) / 100; }
+
+function noteDrift_(ss, ym, items) {
+  const sh = ss.getSheetByName(tsName_(ym));
+  if (!sh) return;
+  const locked = Number(props_().getProperty(lockKey_(ym)).split('|')[1] || 0);
+  const now = sumHours_(items);
+  const d = Math.round((now - locked) * 100) / 100;
+  sh.getRange(3, 8).setValue(d === 0 ? 'App hiện khớp số đã chốt (' + now + ' giờ).' :
+    'App hiện ' + now + ' giờ — lệch ' + (d > 0 ? '+' : '') + d + ' giờ so với lúc chốt (ca sửa sau chốt). Xem tab Chấm công · chi tiết.')
+    .setFontColor(d === 0 ? THEME.success : THEME.danger).setFontWeight('bold');
+}
+
+function renderTimesheet_(ss, ym, items) {
+  const name = tsName_(ym);
+  let sh = ss.getSheetByName(name);
+  const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const FIX = 5; // STT, Họ tên, Tên gọi, Vai, Số ca
+  const W = FIX + days + TS_TAIL.length;
+  const col = function (label) { return FIX + days + TS_TAIL.indexOf(label) + 1; };
+  const HEAD = 6; // dòng tiêu đề thứ 2 (thứ trong tuần)
+
+  // Giữ ô kế toán đã nhập (Xác nhận, Ghi chú) theo pid trước khi vẽ lại.
+  const kept = {};
+  if (sh && sh.getLastRow() > HEAD && sh.getLastColumn() >= W) {
+    sh.getRange(HEAD + 1, 1, sh.getLastRow() - HEAD, W).getValues().forEach(function (r) {
+      const pid = r[col('pid') - 1];
+      if (pid) kept[pid] = { ok: r[col('Xác nhận') - 1] === true, note: r[col('Ghi chú kế toán') - 1] };
+    });
+  }
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.setTabColor(THEME.success);
+    sh.setHiddenGridlines(true);
+  }
+  if (sh.getMaxColumns() < W) sh.insertColumnsAfter(sh.getMaxColumns(), W - sh.getMaxColumns());
+  const maxR = Math.max(sh.getMaxRows(), 120);
+  sh.getRange(1, 1, maxR, W).breakApart().clear();
+  sh.getRange(1, 1, maxR, W).clearDataValidations();
+  sh.getRange(1, 1, maxR, W).setFontFamily(THEME.font).setFontSize(10).setVerticalAlignment('middle');
+
+  // Gom theo người.
+  const P = {};
+  items.forEach(function (x) {
+    const l = x.line;
+    const pid = l[LG.pid];
+    const o = P[pid] || (P[pid] = { pid: pid, name: l[LG.name], full: l[LG.full], roles: {}, ca: {}, day: {}, host: 0, tro: 0, ot: 0, early: 0, late: 0, manual: false });
+    const h = Number(l[LG.hours]) || 0;
+    const d = Number(x.date.slice(8, 10));
+    o.roles[l[LG.role]] = true;
+    o.ca[l[LG.ca_id]] = true;
+    o.day[d] = (o.day[d] || 0) + h;
+    if (l[LG.role] === 'Host') o.host += h; else o.tro += h;
+    o.ot += (Number(l[LG.ot]) || 0) / 60;
+    o.early += (Number(l[LG.early]) || 0) / 60;
+    if (Number(l[LG.late]) > 0) o.late += 1;
+    if (l[LG.src] === 'Gõ tay') o.manual = true;
+    if (!o.full && l[LG.full]) o.full = l[LG.full];
+  });
+  const people = Object.keys(P).map(function (k) { return P[k]; }).sort(function (a, b) {
+    const ra = a.roles.Host ? 0 : 1, rb = b.roles.Host ? 0 : 1;
+    return ra - rb || String(a.full || a.name).localeCompare(String(b.full || b.name), 'vi');
+  });
+  ensurePrices_(ss, people);
+
+  const r2 = function (v) { return Math.round(v * 100) / 100; };
+  const tz = ss.getSpreadsheetTimeZone();
+  // Tiêu đề
+  sh.getRange(1, 1).setValue('BẢNG CHẤM CÔNG LIVESTREAM — ' + monthLabel_(ym).toLocaleUpperCase()).setFontSize(15).setFontWeight('bold');
+  sh.getRange(2, 1).setValue('Kỳ công: 01/' + ('0' + m).slice(-2) + '/' + y + ' – ' + days + '/' + ('0' + m).slice(-2) + '/' + y +
+    ' · Đơn vị: giờ · Giờ công = giờ ca theo lịch + OT − kết thúc sớm − trễ (luật tính lương trên app; ca đổi người: mỗi người theo đoạn giờ của mình).')
+    .setFontColor(THEME.faint).setFontSize(9);
+  sh.getRange(3, 1).setValue('Trạng thái: ĐANG MỞ — tự cập nhật mỗi lần đồng bộ · cập nhật ' + Utilities.formatDate(new Date(), tz, 'HH:mm dd/MM/yyyy') +
+    ' · Chốt: LiveOps ▸ Chốt bảng công tháng…').setFontColor(THEME.warning).setFontWeight('bold').setFontSize(9);
+
+  // Hai dòng tiêu đề: ngày (dòng 5) + thứ (dòng 6); cột cố định gộp dọc.
+  const h5 = [], h6 = [];
+  ['STT', 'Họ tên', 'Tên gọi', 'Vai', 'Số ca'].forEach(function (t) { h5.push(t); h6.push(''); });
+  for (let d = 1; d <= days; d++) { h5.push(d); h6.push(thuOf_(ym + '-' + ('0' + d).slice(-2))); }
+  TS_TAIL.forEach(function (t) { h5.push(t); h6.push(''); });
+  sh.getRange(5, 1, 2, W).setValues([h5, h6]).setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setWrap(true)
+    .setBackground(THEME.surface).setBorder(true, true, true, true, true, true, THEME.border, SpreadsheetApp.BorderStyle.SOLID);
+  for (let c = 1; c <= W; c++) if (c <= FIX || c > FIX + days) sh.getRange(5, c, 2, 1).merge();
+
+  // Dữ liệu
+  const top = HEAD + 1;
+  const n = people.length;
+  if (n) {
+    const vals = people.map(function (o, i) {
+      const line = [i + 1, o.full || o.name, o.name, o.roles.Host && o.roles['Trợ'] ? 'Host + Trợ' : o.roles.Host ? 'Host' : 'Trợ', Object.keys(o.ca).length];
+      for (let d = 1; d <= days; d++) line.push(o.day[d] ? r2(o.day[d]) : '');
+      line.push(r2(o.host + o.tro), r2(o.host), r2(o.tro), o.ot ? r2(o.ot) : '', o.early ? r2(o.early) : '', o.late || '', '', '', '', false,
+        kept[o.pid] && kept[o.pid].note ? kept[o.pid].note : (o.manual ? 'Có ca gõ tay (lúc app lỗi) — kiểm lại' : ''), o.pid);
+      return line;
+    });
+    sh.getRange(top, 1, n, W).setValues(vals);
+    // Đơn giá + thành tiền = CÔNG THỨC (kế toán sửa Đơn giá là tiền tự đổi, không cần đồng bộ).
+    const pidL = colLetter_(col('pid')), hostL = colLetter_(col('Giờ host')), troL = colLetter_(col('Giờ trợ'));
+    const rhL = colLetter_(col('Đơn giá host/giờ')), rtL = colLetter_(col('Đơn giá trợ/giờ'));
+    const price = "'" + CFG.PRICE_TAB + "'!$A:$E";
+    sh.getRange(top, col('Đơn giá host/giờ'), n, 3).setFormulas(people.map(function (_o, i) {
+      const r = top + i;
+      return [
+        fx_('=IFERROR(VLOOKUP($' + pidL + r + ',' + price + ',4,0),"")'),
+        fx_('=IFERROR(VLOOKUP($' + pidL + r + ',' + price + ',5,0),"")'),
+        fx_('=IF(COUNT(' + rhL + r + ',' + rtL + r + ')=0,"",N(' + rhL + r + ')*' + hostL + r + '+N(' + rtL + r + ')*' + troL + r + ')')
+      ];
+    }));
+    const okRange = sh.getRange(top, col('Xác nhận'), n, 1);
+    okRange.insertCheckboxes();
+    okRange.setValues(people.map(function (o) { return [!!(kept[o.pid] && kept[o.pid].ok)]; }));
+    // Nền: cuối tuần xám, ngày có công xanh nhạt, dòng gõ tay vàng ở cột tên.
+    const bg = vals.map(function (line, i) {
+      const out = [];
+      for (let c = 1; c <= W; c++) {
+        let b = i % 2 ? THEME.zebra : null;
+        if (c > FIX && c <= FIX + days) {
+          const wk = h6[c - 1];
+          if (wk === 'T7' || wk === 'CN') b = THEME.surface;
+          if (line[c - 1] !== '') b = '#e3f2ea';
+        }
+        if (c === col('Tổng giờ công')) b = '#e8eefc';
+        if (c === col('Ghi chú kế toán') || c === col('Xác nhận')) b = '#fff7d6';
+        out.push(b);
+      }
+      return out;
+    });
+    sh.getRange(top, 1, n, W).setBackgrounds(bg).setBorder(true, true, true, true, true, true, THEME.border, SpreadsheetApp.BorderStyle.SOLID);
+    sh.getRange(top, FIX + 1, n, days).setNumberFormat('0.0#').setHorizontalAlignment('center').setFontSize(9);
+    sh.getRange(top, col('Tổng giờ công'), n, 6).setNumberFormat('#,##0.0#').setHorizontalAlignment('right');
+    sh.getRange(top, col('Tổng giờ công'), n, 1).setFontWeight('bold');
+    sh.getRange(top, col('Đơn giá host/giờ'), n, 3).setNumberFormat('#,##0').setHorizontalAlignment('right');
+    sh.getRange(top, col('Thành tiền'), n, 1).setFontWeight('bold');
+    sh.getRange(top, 1, n, 1).setHorizontalAlignment('center');
+    sh.getRange(top, 4, n, 2).setHorizontalAlignment('center');
+  }
+  // Dòng cộng
+  const tr = top + n;
+  const totals = ['', 'TỔNG CỘNG', '', '', ''];
+  for (let d = 1; d <= days; d++) totals.push(r2(people.reduce(function (a, o) { return a + (o.day[d] || 0); }, 0)) || '');
+  // Cộng số CHƯA làm tròn rồi mới làm tròn (làm tròn từng phần rồi cộng lệch 0,01 giờ so với app).
+  const tH = people.reduce(function (a, o) { return a + o.host; }, 0), tT = people.reduce(function (a, o) { return a + o.tro; }, 0);
+  totals.push(r2(tH + tT), r2(tH), r2(tT), '', '', '', '', '', '', '', '', '');
+  sh.getRange(tr, 1, 1, W).setValues([totals]).setFontWeight('bold').setBackground('#e8eefc')
+    .setBorder(true, null, true, null, null, null, THEME.text, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  sh.getRange(tr, FIX + 1, 1, days).setNumberFormat('0.#').setHorizontalAlignment('center').setFontSize(8);
+  sh.getRange(tr, col('Tổng giờ công'), 1, 3).setNumberFormat('#,##0.0#');
+  if (n) sh.getRange(tr, col('Thành tiền')).setFormula(fx_('=SUM(' + colLetter_(col('Thành tiền')) + top + ':' + colLetter_(col('Thành tiền')) + (tr - 1) + ')')).setNumberFormat('#,##0');
+
+  // Ghi chú + ký duyệt
+  sh.getRange(tr + 2, 1).setValue('Ghi chú: ô xanh = ngày có công (giờ). Ô vàng = kế toán nhập (đơn giá ở tab "' + CFG.PRICE_TAB + '", Xác nhận, Ghi chú). ' +
+    'Chi tiết từng ca: tab "' + CFG.LEDGER_TAB + '" (lọc theo tên / ngày).').setFontColor(THEME.faint).setFontSize(9);
+  const sign = [['NGƯỜI LẬP BIỂU', 2], ['KẾ TOÁN', FIX + Math.floor(days / 2) - 2], ['GIÁM ĐỐC DUYỆT', col('Đơn giá host/giờ')]];
+  sign.forEach(function (x) {
+    sh.getRange(tr + 4, x[1]).setValue(x[0]).setFontWeight('bold').setHorizontalAlignment('left');
+    sh.getRange(tr + 5, x[1]).setValue('(Ký, ghi rõ họ tên)').setFontColor(THEME.faint).setFontSize(9);
+  });
+
+  // Khung + cố định
+  sh.setColumnWidth(1, 40); sh.setColumnWidth(2, 180); sh.setColumnWidth(3, 90); sh.setColumnWidth(4, 78); sh.setColumnWidth(5, 50);
+  for (let d = 1; d <= days; d++) sh.setColumnWidth(FIX + d, 34);
+  [74, 62, 62, 58, 64, 54, 96, 96, 120, 70, 220, 40].forEach(function (w, i) { sh.setColumnWidth(FIX + days + 1 + i, w); });
+  sh.setRowHeight(5, 22); sh.setRowHeight(6, 20);
+  sh.setFrozenRows(HEAD);
+  sh.setFrozenColumns(3);
+  sh.hideColumns(col('pid'));
+}
+
+/** Menu: khoá bảng công một tháng (không dựng lại; bảo vệ tab — sửa vẫn được nhưng Google hỏi lại). */
+function lockMonth() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Chốt bảng công', 'Tháng cần chốt, ví dụ 11/2026', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const ym = monthOfLabel_(r.getResponseText(), 'Asia/Ho_Chi_Minh');
+  const ss = SpreadsheetApp.getActive();
+  const sh = ym && ss.getSheetByName(tsName_(ym));
+  if (!sh) { ui.alert('Không có tab ' + (ym ? tsName_(ym) : r.getResponseText())); return; }
+  const items = ledgerByMonth_(ss)[ym] || [];
+  const total = sumHours_(items);
+  let who = '';
+  try { who = Session.getActiveUser().getEmail(); } catch (e) { /* không có quyền đọc email */ }
+  props_().setProperty(lockKey_(ym), new Date().toISOString() + '|' + total);
+  sh.getRange(3, 1).setValue('Trạng thái: ĐÃ CHỐT ' + Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'HH:mm dd/MM/yyyy') +
+    (who ? ' bởi ' + who : '') + ' · ' + total + ' giờ — không tự cập nhật nữa').setFontColor(THEME.success);
+  try { sh.protect().setDescription('Bảng công ' + ym + ' đã chốt').setWarningOnly(true); } catch (e) { /* bỏ qua */ }
+  ui.alert('Đã chốt ' + tsName_(ym) + ' (' + total + ' giờ). Ca sửa sau chốt sẽ hiện "lệch" ở dòng 3, không đổi bảng.');
+}
+
+function unlockMonth() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Mở chốt bảng công', 'Tháng cần mở, ví dụ 11/2026', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const ym = monthOfLabel_(r.getResponseText(), 'Asia/Ho_Chi_Minh');
+  if (!ym) return;
+  props_().deleteProperty(lockKey_(ym));
+  const sh = SpreadsheetApp.getActive().getSheetByName(tsName_(ym));
+  if (sh) sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (p) { p.remove(); });
+  buildTimesheets_(SpreadsheetApp.getActive());
+  ui.alert('Đã mở chốt và dựng lại ' + tsName_(ym) + '.');
+}
+
+/** Làm mới Tổng quan + Chấm công từ dữ liệu đang có trên sheet (không gọi app — dùng được lúc app lỗi). */
+function refreshAll_(ss) {
+  updateLedger_(ss, [], null);
+  buildTimesheets_(ss);
+  buildSummary_();
 }
 
 // ───────────────────────────── gọi app ─────────────────────────────
@@ -925,7 +1328,9 @@ function runSync_(mode, from, to) {
     if (!res.unchanged) {
       const groups = {};
       (res.rows || []).forEach(function (r) { (groups[tabNameOf_(r)] = groups[tabNameOf_(r)] || []).push(r); });
-      const window = res.windowIds ? { from: res.from, to: res.to, ids: res.windowIds } : null;
+      // Đọc cả cửa sổ (full) ⇒ mọi ca của cửa sổ đều có trong rows ⇒ ca không có trong rows là đã bị XOÁ trên app.
+      const window = res.windowIds ? { from: res.from, to: res.to, ids: res.windowIds }
+        : res.full ? { from: res.from, to: res.to, ids: (res.rows || []).map(function (r) { return r.id; }) } : null;
       const names = Object.keys(groups);
       // Có danh sách id cửa sổ (app xoá ca) ⇒ duyệt cả các tab không có dòng đổi.
       if (window) ss.getSheets().forEach(function (sh) { if (!BAD_TABS(sh.getName()) && names.indexOf(sh.getName()) < 0) names.push(sh.getName()); });
@@ -939,6 +1344,8 @@ function runSync_(mode, from, to) {
         sum.updated += r.updated; sum.added += r.added; sum.removed += r.removed;
       });
       sum.rows = (res.rows || []).length;
+      updateLedger_(ss, res.rows || [], window);
+      buildTimesheets_(ss);
     }
     // Lưu mốc SAU KHI ghi xong: lượt lỗi giữa chừng sẽ làm lại từ mốc cũ.
     if (mode === 'delta' || !to) {
@@ -951,8 +1358,8 @@ function runSync_(mode, from, to) {
     return sum;
   } catch (e) {
     writeStatus_(SpreadsheetApp.getActive(), mode, null, String(e && e.message || e));
-    // App lỗi vẫn làm mới Tổng quan từ dữ liệu đang có trên sheet (gồm cả dòng team gõ tay).
-    try { buildSummary_(); } catch (e2) { /* bỏ qua */ }
+    // App lỗi vẫn làm mới Tổng quan + Chấm công từ dữ liệu đang có trên sheet (gồm cả dòng team gõ tay).
+    try { refreshAll_(SpreadsheetApp.getActive()); } catch (e2) { /* bỏ qua */ }
     throw e;
   } finally {
     lock.releaseLock();
@@ -992,7 +1399,11 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('LiveOps')
     .addItem('Đồng bộ ngay', 'syncNow')
     .addItem('Đồng bộ lại cả tháng…', 'resyncMonth')
-    .addItem('Làm mới Tổng quan', 'refreshSummary')
+    .addItem('Làm mới Tổng quan + Chấm công', 'refreshSummary')
+    .addSeparator()
+    .addItem('Chốt bảng công tháng…', 'lockMonth')
+    .addItem('Mở chốt bảng công…', 'unlockMonth')
+    .addSeparator()
     .addItem('Làm đẹp lại các tab', 'restyleAll')
     .addItem('Dựng lại các tab từ đầu…', 'rebuildAll')
     .addSeparator()
