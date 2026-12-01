@@ -194,6 +194,8 @@ function codeWithoutComments(file: string): string[] {
 test("tiền không có đơn vị đ / ₫ / VNĐ, không tự ghép tr / triệu / tỷ / k", () => {
   const hits: string[] = [];
   for (const file of sourceFiles(SRC)) {
+    // lib/dataraw: tên cột nguyên văn của file sàn ("Doanh số (VND)") — bộ đọc phải khớp đúng chữ, không phải chữ trên màn.
+    if (file.includes("/src/lib/dataraw/")) continue;
     codeWithoutComments(file).forEach((line, i) => {
       // Bỏ qua bộ đọc file TikTok (gỡ ₫ khỏi số trong file gốc) và hàm bỏ dấu (đ → d).
       if (/\.replace\(/.test(line)) return;

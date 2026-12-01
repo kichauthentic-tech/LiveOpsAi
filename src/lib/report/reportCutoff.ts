@@ -118,7 +118,7 @@ export function cutoffGapText(gaps: CutoffFileGap[], cutoff: string): string | n
   const over = gaps.filter((g) => g.kind === "over"), short = gaps.filter((g) => g.kind === "short");
   const list = (gs: CutoffFileGap[]) => gs.map((g) => `${g.label} (${dm(g.periodStart)}–${dm(g.periodEnd)})`).join(", ");
   return [
-    over.length ? `File chỉ có số tổng cả kỳ đang phủ quá mốc ${dm(cutoff)}: ${list(over)} — xuất lại bản 01–${dm(cutoff)} rồi tải lên thay, sau đó bấm Cập nhật số liệu.` : null,
+    over.length ? `File chỉ có số tổng cả kỳ đang phủ quá mốc ${dm(cutoff)}: ${list(over)} — xuất lại bản 01–${dm(cutoff)}, tải lên thay rồi bấm Cập nhật số liệu.` : null,
     short.length ? `File chưa phủ tới mốc ${dm(cutoff)}: ${list(short)}.` : null
   ].filter(Boolean).join(" ");
 }

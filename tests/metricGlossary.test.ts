@@ -35,6 +35,8 @@ function* sourceFiles(dir: string): Generator<string> {
 test("không còn tên chỉ số cũ trong chữ hiển thị của src/", () => {
   const hits: string[] = [];
   for (const file of sourceFiles(join(__dirname, "..", "src"))) {
+    // lib/dataraw: tên cột / khối nguyên văn của file sàn ("Thẻ sản phẩm") — bộ đọc phải khớp đúng chữ, không phải chữ trên màn.
+    if (file.includes("/src/lib/dataraw/")) continue;
     readFileSync(file, "utf8")
       .split("\n")
       .forEach((line, i) => {

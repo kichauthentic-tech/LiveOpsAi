@@ -613,7 +613,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       if (shift.kind === "open") {
         if (shift.planId) {
           // Ca của Kế Hoạch Tháng: huỷ KHÔNG xoá — ca ở lại lưới dạng gạch ngang (như ca đã chốt bị huỷ), mở lại được ngay tại đó.
-          if (!(await confirm(`Huỷ ca mở ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}? Ca hiện gạch ngang trên lịch (cả file gửi brand), mở lại được bằng cách bấm vào thẻ gạch ngang. Dòng kế hoạch + target ở Kế Hoạch Tháng vẫn giữ; Chốt lại ở đó không tự mở lại ca này.`, { danger: true, confirmLabel: "Huỷ ca" }))) return;
+          if (!(await confirm(`Huỷ ca mở ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}? Ca hiện gạch ngang trên lịch (cả file gửi brand), bấm thẻ để mở lại. ${shift.date > today ? "Target dồn sang ca sau, mở lại thì lấy lại." : "Huỷ trong ngày: ca giữ target."}`, { danger: true, confirmLabel: "Huỷ ca" }))) return;
           await cancelOpenSlot(shift.slotId!);
           await p.onScheduleChanged();
           setSelectedKey(null);
