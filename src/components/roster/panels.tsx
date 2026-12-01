@@ -50,7 +50,7 @@ export const WeekGrid: React.FC<{
   /** Bản gọn 25/10: giờ tháng + một kết luận dưới tên kênh (thay chế độ "Tháng này"). */
   channelMeta?: (channel: ChannelRow) => React.ReactNode;
   /** "Xếp theo người": người đang chọn — ca họ đã xếp tô viền xanh lá, ca mở họ đã đăng ký viền xanh dương, ca còn lại mờ đi. */
-  focus?: { talentId: string; name: string; only?: boolean } | null;
+  focus?: { talentId: string; name: string } | null;
   /** Ca đã huỷ: vẫn hiện gạch ngang để trainer thấy đúng cái sẽ gửi brand. */
   cancelled?: RosterShift[];
   /** Có ⇒ ca huỷ từ hôm nay trở đi bấm được để mở lại (0233). Ca huỷ ngày đã qua vẫn chỉ xem. */
@@ -81,7 +81,7 @@ export const WeekGrid: React.FC<{
               </div>
               {days.map((d) => {
                 if (outside(d)) return <div key={d} aria-hidden className="border-b border-r border-[var(--border)] bg-[var(--surface-elevated)]/40" />;
-                const list = shifts.filter((s) => s.channelKey === ch.key && s.date === d && (!focus?.only || s.hostId === focus.talentId || s.coHostId === focus.talentId || (s.kind === "open" && s.registrants.includes(focus.talentId))));
+                const list = shifts.filter((s) => s.channelKey === ch.key && s.date === d);
                 return (
                   <div key={d} className="p-1.5 border-b border-r border-[var(--border)] space-y-2 min-w-0">
                     {list.map((s) => {
@@ -89,7 +89,10 @@ export const WeekGrid: React.FC<{
                       const mine = !!focus && (s.hostId === focus.talentId || s.coHostId === focus.talentId);
                       // Ca mở chưa ai xếp (chưa nháp, chưa host, chưa trợ): chưa tới lượt xếp, không phải "thiếu".
                       const unplanned = s.kind === "open" && !s.drafted && !s.hostId && !s.coHostId;
-                      const asked = !!focus && !mine && s.kind === "open" && s.registrants.includes(focus.talentId);
+                      // Ca đã chốt còn thiếu host/trợ vẫn nhận đăng ký (0237) ⇒ cũng hiện số người báo rảnh như ca mở.
+                      const vacant = s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant));
+                      const showReg = s.kind === "open" || vacant;
+                      const asked = !!focus && !mine && showReg && s.registrants.includes(focus.talentId);
                       const focusCls = !focus ? "" : mine ? "ring-2 ring-emerald-400" : asked ? "ring-2 ring-sky-400" : "opacity-40";
                       return (
                         <button
@@ -104,10 +107,10 @@ export const WeekGrid: React.FC<{
                           <span className="mb-1 flex items-center gap-1 whitespace-nowrap border-b border-[var(--border)] px-0.5 pb-1 font-mono text-xs font-bold text-[var(--text)]">
                             {s.startTime}–{s.endTime}
                             {SEV_DOT[sev] && <i className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[sev]}`} aria-label="có cảnh báo" />}
-                            {s.kind === "open" && (() => {
+                            {showReg && (() => {
                               const nCo = s.registrants.filter((id) => roleOf?.(id) === "Assistant").length;
                               const nHost = s.registrants.length - nCo;
-                              return <span title={`${s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} className={`ml-auto font-sans ${s.registrants.length > 0 ? "text-emerald-300" : "text-[var(--text-faint)]"}`}>ĐK {nHost}·{nCo}</span>;
+                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} className={`ml-auto font-sans ${s.registrants.length > 0 ? "text-emerald-300" : "text-[var(--text-faint)]"}`}>ĐK {nHost}·{nCo}</span>;
                             })()}
                           </span>
                           <span className="grid grid-cols-2 items-center gap-1">

@@ -54,6 +54,7 @@ import { PersonRulesGrid } from "./roster/PersonRulesGrid";
 import { hasContent, plannerInputsFromRules } from "../lib/roster/monthRules";
 import { schedulePlatformsOfBrand } from "../lib/channels";
 import { inferAutoCaps } from "../lib/roster/autoCaps";
+import SearchSelect from "./ui/SearchSelect";
 import { PersonBar } from "./roster/PersonBar";
 import { MoreMenu } from "./ui/MoreMenu";
 import { buildPersonRows, defaultRole, personLoad, planPersonBulk, registrationCounts, type BulkPlan } from "../lib/roster/byPerson";
@@ -349,7 +350,12 @@ export const RosterBoard: React.FC<Props> = (p) => {
     return [...rows.values()].sort((a, b) => a.brandName.localeCompare(b.brandName) || (a.platform === b.platform ? 0 : a.platform.toLowerCase() === "tiktok" ? -1 : b.platform.toLowerCase() === "tiktok" ? 1 : a.platform.localeCompare(b.platform)));
   }, [p.brandChannels, brandNameById, wk, cancelledWk]);
 
-  const gridChannels = useMemo(() => (brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)), [channels, brandView]);
+  // Lọc theo người (1/12): ca họ đã xếp (host/trợ) hoặc ca mở họ đã đăng ký. Chung state với "Xếp theo người", AND với lọc brand.
+  const filterPid = personId && personOnly ? personId : "";
+  const mineOf = useCallback((s: RosterShift) => s.hostId === filterPid || s.coHostId === filterPid || (s.kind === "open" && s.registrants.includes(filterPid)), [filterPid]);
+  const wkGrid = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
+  const cancelledGrid = useMemo(() => (filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf]);
+  const gridChannels = useMemo(() => ((brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)).filter((c) => !filterPid || wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key))), [channels, brandView, filterPid, wkGrid, cancelledGrid]);
   const gridBrands = useMemo(() => {
     const seen = new Map<string, string>();
     for (const c of channels) if (c.brandName) seen.set(c.brandId, c.brandName);
@@ -1129,6 +1135,20 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 </div>
               </div>
             )}
+            <div className="flex items-center gap-2" aria-label="Lọc theo người">
+              <span className="font-black text-[var(--text)]">Người</span>
+              <div className="w-44">
+              <SearchSelect
+                ariaLabel="Lọc lịch theo người"
+                value={personOnly ? personId : ""}
+                onChange={(id) => { setPersonId(id); setPersonOnly(!!id); setSelectedKey(null); }}
+                emptyLabel="Mọi người"
+                searchPlaceholder="Gõ tên talent…"
+                options={p.talents.filter((t) => t.role === "Host" || t.role === "Assistant").map((t) => ({ value: t.id, label: talentShortName(t) })).sort((a, b) => a.label.localeCompare(b.label, "vi"))}
+                className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-bold"
+              />
+              </div>
+            </div>
             {!monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
           </div>
           {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
@@ -1231,7 +1251,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </>
             )}
           </div>
-          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wk} cancelled={cancelledWk} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id), only: personOnly } : null} />
+          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} />
         </div>
         <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
           {/* Gập mặc định (trainer: Điều Phối rối mắt) — chỉ mở khi cần cân giờ. */}
