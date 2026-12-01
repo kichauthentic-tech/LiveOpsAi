@@ -50,7 +50,7 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
   const [part, setPart] = useState<DayPart | "all">("all");
   const [brandFilter, setBrandFilter] = useState("all");
   const [need, setNeed] = useState<NeedFilter>("all");
-  const [includeUnplanned, setIncludeUnplanned] = useState(false);
+  const [includeUnplanned, setIncludeUnplanned] = useState(true);
   const [busy, setBusy] = useState(false);
   const shotRef = useRef<HTMLDivElement>(null);
 
