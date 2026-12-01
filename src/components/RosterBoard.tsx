@@ -22,6 +22,7 @@ import {
   publishRosterRange,
   rosterMoveSession,
   rosterReassign,
+  rosterReleaseRole,
   rosterReopenCancelled,
   rosterSetSegments,
   saveRosterDraft,
@@ -555,6 +556,19 @@ export const RosterBoard: React.FC<Props> = (p) => {
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
       showToast(`Đã đổi người ca ${shift.brandName} ${shift.startTime} — đã báo người liên quan`);
+    });
+
+  /** 0237: host (hoặc trợ) rút khỏi ca đã chốt ⇒ bỏ trống vai, ca hiện lại ở Đăng Ký Ca của talent kèm nhãn "Cần host/trợ". */
+  const releaseRole = (shift: RosterShift, role: RosterRole) =>
+    run(async () => {
+      if (!shift.sessionId) return;
+      const who = role === "host" ? "host" : "trợ live";
+      const reason = await prompt(`Lý do bỏ trống ${who} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}`);
+      if (!reason?.trim()) return;
+      const saved = await rosterReleaseRole(shift.sessionId, role, reason.trim());
+      p.onSessionUpdated(saved);
+      setChangesNonce((n) => n + 1);
+      showToast(`Đã bỏ trống ${who} ca ${shift.brandName} ${shift.startTime}`);
     });
 
   /** Thẻ "No Asst" (0207): ca nháp lưu vào nháp (cần host trước); ca đã công bố đổi cột trên ca chờ đăng ký đã chốt. */
@@ -1415,6 +1429,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onClose={() => { setSelectedKey(null); setSegFor(null); }}
           onAssign={(s, r, t, reason) => void assign(s, r, t, reason)}
           onNoAssistant={(s, v) => void setNoAssistant(s, v)}
+          onRelease={readOnly ? undefined : (s, r) => void releaseRole(s, r)}
           onReopenSignup={(s, d) => void reopenSignup(s, d)}
           onMove={(s, v) => void move(s, v)}
           onRemove={(s) => void remove(s)}

@@ -301,6 +301,16 @@ export async function rosterReassign(sessionId: string, hostId: string, coHostId
   return fetchSessionById(sessionId);
 }
 
+/** Bỏ trống một vai của ca đã chốt để talent đăng ký thêm (0237). Bắt buộc lý do; người bị gỡ nhận thông báo. */
+export async function rosterReleaseRole(sessionId: string, role: "host" | "co_host", reason: string): Promise<LiveSession> {
+  const { error } = await supabase.rpc("roster_release_role", { p_session_id: sessionId, p_role: role, p_reason: reason });
+  if (error) {
+    if (error.code === "PGRST202") throw featureOffError("bỏ trống vai ca đã chốt", "migration 0237 — rpc roster_release_role");
+    throw error;
+  }
+  return fetchSessionById(sessionId);
+}
+
 /** Mở lại ca đã huỷ (0233). Có host ⇒ khôi phục chính ca (giữ / đổi người), không host ⇒ thành ca mở để xếp người. Bắt buộc lý do. */
 export async function rosterReopenCancelled(sessionId: string, reason: string, hostId?: string, coHostId?: string): Promise<{ mode: "session" | "open"; sessionId: string; slotId?: string }> {
   const { data, error } = await supabase.rpc("roster_reopen_cancelled", { p_session_id: sessionId, p_reason: reason, p_host_id: hostId ?? null, p_co_host_id: coHostId ?? null });

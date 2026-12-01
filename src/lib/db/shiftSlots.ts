@@ -136,7 +136,8 @@ export async function fetchTalentShiftSlots(today: string, talentId?: string): P
       supabase
         .from("shift_slots")
         .select(SHIFT_SLOT_SELECT)
-        .eq("status", "open")
+        // 0237: ca đã chốt còn thiếu host/trợ (open_need) cũng nhận đăng ký.
+        .or("status.eq.open,and(status.eq.finalized,open_need.not.is.null)")
         .gte("date", today)
         .order("date", { ascending: true })
         .order("start_time", { ascending: true })

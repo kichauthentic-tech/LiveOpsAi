@@ -4,7 +4,7 @@ import type { Brand, LiveSession, ShiftRegistration, ShiftSlot } from "../types"
 import { addDays, getTodayDate, isoWeekStart } from "../lib/dateUtils";
 import { fetchRosterMonths, fetchRosterWeeks, signupDeadlineOf, type RosterMonth, type RosterWeek } from "../lib/db/roster";
 import { fmtDateVn, fmtNum } from "../lib/format";
-import { DAY_PART_LABEL, dayPartOf, openSlotsFrom, slotHours, type DayPart } from "../lib/talent/myShifts";
+import { DAY_PART_LABEL, dayPartOf, openSlotsFrom, slotHours, slotTakesSignup, type DayPart } from "../lib/talent/myShifts";
 import { BrandLogo } from "./ui/BrandLogo";
 import { getBrandTheme } from "../lib/brandTheme";
 import { PlatformLogo } from "./ui/PlatformLogo";
@@ -81,14 +81,15 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
   // 25/11: ca đã chốt / đã huỷ / đã qua ngày cũng khoá (chỉ để xem lại).
   const closed = (slot: ShiftSlot) => {
     if (!mineBySlot.has(slot.id)) return false;
-    if (slot.status !== "open" || slot.date < today) return true;
+    if (!slotTakesSignup(slot, today)) return true;
     const d = deadlineOf(slot);
     return !!d && new Date(d) <= new Date();
   };
   const allOpen = useMemo(() => openSlotsFrom(shiftSlots, today), [shiftSlots, today]);
   // "Đã đăng ký" = MỌI ca mình đăng ký từ đầu tháng này (kể cả đã chốt/huỷ) để xem lại; "Đang mở" = ca còn mở chưa đăng ký.
   const openSlots = useMemo(() => {
-    if (mode === "open") return allOpen.filter((s) => !mineBySlot.has(s.id));
+    // Ca đã chốt mà mình đang đứng (host/trợ) thì không hiện lại như chỗ trống để mình tự đăng ký vai còn lại.
+    if (mode === "open") return allOpen.filter((s) => !mineBySlot.has(s.id) && !(s.status === "finalized" && s.sessionId && myShifts.some((m) => m.id === s.sessionId)));
     const from = `${today.slice(0, 7)}-01`;
     return shiftSlots
       .filter((s) => mineBySlot.has(s.id) && s.date >= from)
@@ -98,6 +99,8 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
   // Kết quả của ca đã khoá: chờ chốt (qua hạn) / đã xếp cho mình / chốt không có tên mình / huỷ.
   const outcomeOf = (slot: ShiftSlot): string => {
     if (slot.status === "cancelled") return "Ca đã huỷ";
+    // 0237: ca đã chốt còn thiếu đúng vai này — đăng ký của mình vẫn chờ ops chọn.
+    if (slot.status === "finalized" && slot.openNeed && slot.date >= today) return "✓ Bạn đã đăng ký · chờ ops chọn";
     if (slot.status === "finalized") {
       const sess = slot.sessionId ? sessionById.get(slot.sessionId) : undefined;
       return sess && sess.status !== "Cancelled" ? "✓ Đã xếp cho bạn" : "Đã chốt, không có tên bạn";

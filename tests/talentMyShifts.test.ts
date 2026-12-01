@@ -123,6 +123,19 @@ describe("đăng ký ca", () => {
     const got = M.openSlotsFrom([slot("b", { startTime: "21:00" }), slot("a"), slot("qua", { date: "2026-10-01" }), slot("chot", { status: "finalized" })], "2026-10-11");
     expect(got.map((s) => s.id)).toEqual(["a", "b"]);
   });
+  test("0237: ca đã chốt còn thiếu vai (openNeed) vẫn nhận đăng ký; chốt đủ người hoặc qua ngày thì không", () => {
+    const got = M.openSlotsFrom(
+      [
+        slot("thieu-tro", { status: "finalized", openNeed: "co_host" }),
+        slot("thieu-host", { status: "finalized", openNeed: "host", startTime: "21:00" }),
+        slot("du-nguoi", { status: "finalized" }),
+        slot("qua-ngay", { status: "finalized", openNeed: "co_host", date: "2026-10-01" }),
+        slot("huy", { status: "cancelled", openNeed: "host" })
+      ],
+      "2026-10-11"
+    );
+    expect(got.map((s) => s.id)).toEqual(["thieu-tro", "thieu-host"]);
+  });
   test("giờ của ca mở, kể cả ca qua nửa đêm", () => {
     expect(M.slotHours(slot("a", { startTime: "22:00", endTime: "00:30" }))).toBe(2.5);
   });

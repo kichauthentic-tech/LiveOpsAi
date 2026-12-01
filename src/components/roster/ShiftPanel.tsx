@@ -38,6 +38,8 @@ interface Props {
   onAssign: (shift: RosterShift, role: RosterRole, talentId: string | undefined, reason?: string) => void;
   /** Thẻ "No Asst" (0207): ca chủ ý không có trợ live. */
   onNoAssistant?: (shift: RosterShift, value: boolean) => void;
+  /** 0237: ca đã chốt — người rút thì bỏ trống vai, ca hiện lại ở Đăng Ký Ca cho talent đăng ký thêm. */
+  onRelease?: (shift: RosterShift, role: RosterRole) => void;
   /** Mở lại đăng ký cho ca còn thiếu người sau khi hạn tháng/đợt đã qua (0207). */
   onReopenSignup?: (shift: RosterShift, deadline: Date) => void;
   onMove: (shift: RosterShift, v: { date: string; startTime: string; endTime: string }) => void;
@@ -61,7 +63,7 @@ const MODES: { key: RankMode; label: string; hint: string }[] = [
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
 ];
 
-export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, readOnly, busy, onClose, onAssign, onNoAssistant, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
+export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
   const nm = (id: string | undefined) => (id ? talentShortName(talentById.get(id)) || "?" : "");
   const issues = analysis.byShift.get(shift.key) ?? [];
@@ -114,6 +116,11 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                   className={`text-xs font-bold px-2 py-1 rounded-lg border ${absent === role ? "border-[var(--accent)] text-[var(--text)] bg-[var(--accent)]/10" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
                 >
                   Người này báo nghỉ
+                </button>
+              )}
+              {shift.kind === "session" && role === "host" && !!shift.finalSlotId && onRelease && (
+                <button type="button" disabled={busy} onClick={() => onRelease(shift, "host")} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-1 rounded-lg border border-[var(--border)]">
+                  Host rút · mở tìm người
                 </button>
               )}
               {(shift.kind === "open" || role === "co_host") && (

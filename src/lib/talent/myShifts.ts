@@ -173,10 +173,14 @@ export function dayPartOf(startTime: string): DayPart {
   return h < 12 ? "morning" : h < 18 ? "afternoon" : "evening";
 }
 
-/** Ca đang mở đăng ký từ hôm nay, theo ngày rồi giờ (talent chỉ đăng ký được ca còn mở chưa qua ngày — RLS 0133). */
+/** Ca còn nhận đăng ký (0133 + 0237): ca mở, hoặc ca ĐÃ CHỐT còn thiếu host/trợ (`openNeed`) — chưa qua ngày. */
+export const slotTakesSignup = (s: ShiftSlot, today: string): boolean =>
+  s.date >= today && (s.status === "open" || (s.status === "finalized" && !!s.openNeed));
+
+/** Ca đang mở đăng ký từ hôm nay, theo ngày rồi giờ (talent chỉ đăng ký được ca còn nhận đăng ký, chưa qua ngày — RLS 0133/0237). */
 export function openSlotsFrom(slots: ShiftSlot[], today: string): ShiftSlot[] {
   return slots
-    .filter((s) => s.status === "open" && s.date >= today)
+    .filter((s) => slotTakesSignup(s, today))
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 }
 

@@ -99,7 +99,8 @@ test("talent chỉ tải ca mở từ hôm nay + cặp slot → ca; target gắn
   expect(hook).toMatch(/for \(const \[slotId, sessionId\] of sessionBySlot\)/);
   expect(hook).not.toMatch(/for \(const sl of shiftSlots\) \{\s*if \(sl\.sessionId && (plan|boost)TargetsBySlotId/);
   const fn = db.slice(db.indexOf("export async function fetchTalentShiftSlots("), db.indexOf("export async function refreshShiftSlots("));
-  expect(fn).toContain('.eq("status", "open")');
+  // 0237: ca mở + ca đã chốt còn thiếu host/trợ (open_need) — vẫn lọc trong DB, không đọc trọn bảng.
+  expect(fn).toContain('.or("status.eq.open,and(status.eq.finalized,open_need.not.is.null)")');
   expect(fn).toContain('.gte("date", today)');
   expect(fn).toContain('.not("session_id", "is", null)');
   // 25/11: ca MÌNH đã đăng ký mà không còn mở (chốt/huỷ) vẫn tải để "Ca đã đăng ký" xem lại được — lọc qua embed theo talent.

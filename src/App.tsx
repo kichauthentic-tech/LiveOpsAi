@@ -679,8 +679,10 @@ export default function App() {
   const talentOpenCount = useMemo(() => {
     if (!myTalentIdForApp) return 0;
     const mine = new Set(shiftRegistrations.filter((r) => r.talentId === myTalentIdForApp).map((r) => r.slotId));
-    return openSlotsFrom(shiftSlots, getTodayDate()).filter((sl) => !mine.has(sl.id)).length;
-  }, [shiftSlots, shiftRegistrations, myTalentIdForApp]);
+    // 0237: ca đã chốt còn thiếu vai tính vào số ca mở, trừ ca mình đang đứng.
+    const mySessionIds = new Set(talentMyShifts.map((m) => m.id));
+    return openSlotsFrom(shiftSlots, getTodayDate()).filter((sl) => !mine.has(sl.id) && !(sl.sessionId && mySessionIds.has(sl.sessionId))).length;
+  }, [shiftSlots, shiftRegistrations, myTalentIdForApp, talentMyShifts]);
   // T2 (0169): ca mới xếp / đổi giờ chưa bấm "Đã nhận".
   const { acks: talentAcks, loadedAt: talentAcksAt, ack: handleAckShifts } = useShiftAcks(!!myTalentIdForApp);
   const talentAckCount = useMemo(
