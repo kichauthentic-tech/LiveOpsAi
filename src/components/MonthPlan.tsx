@@ -15,7 +15,7 @@ import { buildCalibration, evaluatePlan } from "../lib/scheduling/planEvaluation
 import { computeCommitmentProgress, contractCovering, monthCommitmentOf, todayVn } from "../lib/performance/brandCommitment";
 import { useDefaultBrand } from "../hooks/useDefaultBrand";
 import { resolveCampBucketType } from "../lib/campaignDays";
-import { allocatorWeights, applyCampFloor, buildAllocator } from "../lib/performance/allocationModel";
+import { allocatorWeights, applyCampFloor, buildAccountAllocator } from "../lib/performance/allocationModel";
 import {
   PlanDraftSlot,
   GROUP_BUCKETS,
@@ -453,7 +453,7 @@ export default function MonthPlan({
     // Lịch sử xếp loại ngày theo lịch cố định, KHÔNG theo khung camp tháng đang lập: khung nhập tay là ngày của THÁNG NÀY,
     // áp lên T6–T9 nó xoá D-Day/Mid-Month/Pay Day cũ khỏi lịch sử (07/10: nhập D-Day 8–11 ⇒ GMV/giờ D-Day = ngày thường ⇒ target ca
     // D-Day bằng ca thường, thấp hơn dự báo cả chục triệu). Khung nhập tay chỉ dùng để xếp loại cho CA CỦA THÁNG (allocationWeights).
-    () => buildAllocator(platformSessions.filter((s) => s.brandId === brandId), month, engineParams),
+    () => buildAccountAllocator(platformSessions.filter((s) => s.brandId === brandId), month, engineParams),
     [platformSessions, brandId, month, engineParams]
   );
   // Kênh chưa đủ lịch sử cho v2 chia theo dự báo engine — sàn ngày Campaign vẫn phải áp, nếu không FUJIWA/Franklin Shopee

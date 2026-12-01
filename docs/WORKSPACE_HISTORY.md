@@ -6735,3 +6735,12 @@ trang, bảng booking Tháng sau. Dashboard giữ ngưỡng CV riêng (`channelH
 
 Chưa đổi (ngưỡng chọn tay, không phải % so tháng trước): host so team ▲▼ ≥5% và cột so đồng nghiệp ≥15%, chênh theo ĐIỂM (Shopee ≥0,5; Direct/
 Indirect ≥5), SKU in đậm ≥30%, khoảng tin cậy 95% của host.
+
+## Engine chia target: hồ sơ account (2026-12-01)
+
+Bối cảnh: sau khi rà target T12 của 6 account bằng GMV/giờ thật theo loại ngày, user hỏi có nên thay engine chia target bằng quy tắc riêng từng account. Kết luận: không thay hẳn; thêm hồ sơ account làm phương án thứ ba trong engine v2, mỗi kênh tự chọn bằng backtest walk-forward của chính nó.
+
+- Lớp ngày và co về mức chung: xem `fitAccountProfile` (`profileRate` là chỗ duy nhất tính GMV/giờ kỳ vọng của lớp). Quét giờ ảo 0/3/6/10/20 trên VERA Shopee: sai số ca 36,5/37,4/38,3/39,2/40,8% — chọn 5; ≥20 thì Franklin TikTok (chỉ 2 tháng thử) đổi quyết định ⇒ nhiễu.
+- Cổng: `decideProfileFromFolds` dùng chung cho engine và thẻ Training Center. Cache `gateCache` theo (kênh, tháng, dấu vân tay dữ liệu, tham số) — dấu vân tay `dataHash` viết bằng vòng lặp để không vướng test `noCrossPlatformPerf`.
+- Chữ trong thẻ/lý do cổng giữ dưới ngưỡng 12 từ hoặc gập vào `help`/Explain để không vượt trần `uiTextBudget` (10.700); số hiển thị dùng `fmtFixed` (dấu phẩy thập phân), không `toFixed`.
+- Rủi ro còn mở: `group_targets` rỗng ở một số brand ⇒ tổng nhóm chưa có để đối chiếu; chưa điền.

@@ -6,11 +6,17 @@ import {
   ALLOC_METHODS,
   allocBand,
   allocatorWeights,
+  buildAccountAllocator,
   buildAllocator,
+  decideProfileFromFolds,
+  fitAccountProfile,
   fitAllocationModel,
   glmWeights,
   prepareBacktest,
-  scoreBacktest
+  profileRate,
+  profileWeights,
+  scoreBacktest,
+  type BacktestFold
 } from "../src/lib/performance/allocationModel";
 import { DEFAULT_ENGINE_PARAMS, diffFromDefaults, mergeEngineParams } from "../src/lib/scheduling/engineParams";
 import { resolveCampBucketType } from "../src/lib/campaignDays";
@@ -281,5 +287,95 @@ describe("applyCampFloor", () => {
     const w = applyCampFloor(flat, slots, bucketOf, { dday: 50, midmonth: 50, payday: 50 });
     const daily = w[0] + w[1] + w[2];
     expect(daily).toBeGreaterThan((3 / 6) * 0.5 - 1e-9);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Hồ sơ account (01/12/2026) — GMV/giờ thật theo từng ngày trong đợt + cổng chọn theo kênh
+// ---------------------------------------------------------------------------
+describe("hồ sơ account", () => {
+  // Thế giới giả: ngày đôi (ngày 3 của D-Day) bán ×3,5 ngày thường, hai ngày trước ×1,2 — v2 chỉ có hệ số D-Day chung nên không thấy.
+  function dworld(months: string[]): LiveSession[] {
+    const out: LiveSession[] = [];
+    let i = 0;
+    for (const m of months) {
+      for (const d of eachDay(`${m}-01`, `${m}-28`)) {
+        const info = resolveCampBucketType(d) === "dday" ? Number(d.slice(8)) - (Number(m.slice(5)) - 2) : -1;
+        const mult = info === 2 ? 3.5 : info >= 0 ? 1.2 : 1;
+        i++;
+        out.push(ca(d, "20:00", 3, 20e6 * mult * wob(i)));
+      }
+    }
+    return out;
+  }
+  const hist = dworld(["2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]);
+  const noFloor = { ...P, allocFloorDday: 0, allocFloorMidmonth: 0, allocFloorPayday: 0 };
+
+  test("lớp ngày đôi có GMV/giờ cao hơn hẳn hai ngày trước, ngày thường ở mức nền", () => {
+    const m = fitAccountProfile(hist, "2026-10", { ...P, allocProfileShrinkH: 0 })!;
+    expect(m).not.toBeNull();
+    const daily = profileRate(m, "daily", 0);
+    expect(profileRate(m, "dday", 2) / daily).toBeGreaterThan(3);
+    expect(profileRate(m, "dday", 2) / daily).toBeLessThan(4);
+    expect(profileRate(m, "dday", 1) / daily).toBeGreaterThan(1.1);
+    expect(profileRate(m, "dday", 1) / daily).toBeLessThan(1.3);
+  });
+  test("ít lịch sử thì không lập hồ sơ; chỉ dùng tháng TRƯỚC tháng lập kế hoạch", () => {
+    expect(fitAccountProfile(dworld(["2026-08"]), "2026-09", P)).toBeNull();
+    const m = fitAccountProfile(hist, "2026-07", P)!;
+    expect(m.months).toEqual(["2026-05", "2026-06"]);
+  });
+  test("trọng số ca: ngày đôi nặng gấp ~3 ngày liền trước; ngày camp ngoài lịch cố định xếp theo thứ tự ngày", () => {
+    const m = fitAccountProfile(hist, "2026-10", { ...P, allocProfileShrinkH: 0 })!;
+    const slots = ["2026-10-08", "2026-10-09", "2026-10-10"].map((date) => ({ date, startTime: "20:00", endTime: "23:00" }));
+    const w = profileWeights(slots, m, bucketOf);
+    expect(w[2] / w[1]).toBeGreaterThan(2.5);
+    expect(w[2] / w[1]).toBeLessThan(3.5);
+    // Khung D-Day nhập tay 20–22/10: ngày thứ ba của khung vẫn là "ngày đôi".
+    const manual = ["2026-10-20", "2026-10-21", "2026-10-22"].map((date) => ({ date, startTime: "20:00", endTime: "23:00" }));
+    const wm = profileWeights(manual, m, () => "dday");
+    expect(wm[2] / wm[1]).toBeGreaterThan(2.5);
+  });
+  test("cổng: tắt / ép bật / thiếu tháng thử / thắng ít tháng / thắng nhưng chưa đủ biên / thắng đủ", () => {
+    const fold = (month: string, v2: number, profile: number): BacktestFold => ({ month, sessions: 50, historyMonths: 3, partial: false, slot: { hours: null, old: null, glm: null, v2, profile }, day: { hours: null, old: null, glm: null, v2, profile } });
+    const win4 = [fold("2026-06", 0.45, 0.38), fold("2026-07", 0.5, 0.4), fold("2026-08", 0.4, 0.37), fold("2026-09", 0.42, 0.35)];
+    expect(decideProfileFromFolds(win4, { ...P, allocProfileMode: 0 }).use).toBe(false);
+    expect(decideProfileFromFolds([], { ...P, allocProfileMode: 2 }).use).toBe(true);
+    expect(decideProfileFromFolds([fold("2026-06", 0.5, 0.3)], P).use).toBe(false); // 1 tháng < 2 tháng thử tối thiểu
+    const g = decideProfileFromFolds(win4, P);
+    expect(g.use).toBe(true);
+    expect(g.wins).toBe(4);
+    expect(decideProfileFromFolds([fold("a", 0.4, 0.3), fold("b", 0.4, 0.45), fold("c", 0.4, 0.45)], P).use).toBe(false); // thắng 1/3
+    expect(decideProfileFromFolds([fold("a", 0.4, 0.39), fold("b", 0.4, 0.39)], P).use).toBe(false); // thắng 2/2 nhưng chỉ ~1 điểm %
+    expect(decideProfileFromFolds([fold("a", 0.4, 0.39), fold("b", 0.4, 0.39)], { ...P, allocProfileMargin: 0.005 }).use).toBe(true);
+  });
+  test("buildAccountAllocator: chế độ tự chọn dùng hồ sơ ở thế giới có ngày đôi; chế độ 0 giữ v2; ép bật luôn dùng", () => {
+    const slots = ["2026-10-08", "2026-10-09", "2026-10-10"].map((date) => ({ date, startTime: "20:00", endTime: "23:00" }));
+    const auto = buildAccountAllocator(hist, "2026-10", noFloor)!;
+    expect(auto.useProfile).toBe(true);
+    const wa = allocatorWeights(auto, slots, bucketOf);
+    expect(wa.source).toBe("profile");
+    expect(wa.blended[2]).toBeGreaterThan(wa.blended[1] * 1.5); // co giờ ảo làm yếu tín hiệu khi mỗi lớp mới có ~15 giờ
+    expect(wa.blended.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    const off = buildAccountAllocator(hist, "2026-10", { ...noFloor, allocProfileMode: 0 })!;
+    expect(off.useProfile).toBe(false);
+    expect(allocatorWeights(off, slots, bucketOf).source).toBe("v2");
+    const forced = buildAccountAllocator(world(["2026-08", "2026-09"]), "2026-10", { ...noFloor, allocProfileMode: 2 })!;
+    expect(forced.useProfile).toBe(true);
+  });
+  test("kênh chưa đủ tháng thử: dùng v2 và nói rõ lý do", () => {
+    const a = buildAccountAllocator(dworld(["2026-08", "2026-09"]), "2026-10", { ...noFloor, allocMinMonths: 1 })!;
+    expect(a.useProfile).toBe(false);
+    expect(a.gate?.reason).toMatch(/Chưa đủ tháng/);
+  });
+  test("backtest có cột hồ sơ; sàn camp vẫn áp lên hồ sơ", () => {
+    const r = scoreBacktest(prepareBacktest(hist, 2), noFloor, "2026-12-31");
+    expect(r.pooled.profile!.slot).toBeLessThan(r.pooled.v2!.slot);
+  });
+  test("tham số hồ sơ có mặc định, đi qua diff/merge", () => {
+    expect(P.allocProfileMode).toBe(1);
+    expect(diffFromDefaults({ ...P, allocProfileMode: 2, allocProfileShrinkH: 8 })).toEqual({ allocProfileMode: 2, allocProfileShrinkH: 8 });
+    expect(mergeEngineParams({ allocProfileMargin: 0.05, allocProfileMinFolds: "x" }).allocProfileMargin).toBe(0.05);
+    expect(mergeEngineParams({ allocProfileMinFolds: "x" }).allocProfileMinFolds).toBe(P.allocProfileMinFolds);
   });
 });

@@ -61,6 +61,11 @@ export interface EngineParams {
   allocFloorDday: number;
   allocFloorMidmonth: number;
   allocFloorPayday: number;
+  // Hồ sơ account (01/12): chia target theo GMV/giờ thật của từng ngày trong đợt của CHÍNH kênh (lib/performance/allocationModel.ts).
+  allocProfileMode: number; // 0 = tắt · 1 = tự chọn theo kênh bằng backtest walk-forward · 2 = ép dùng cho mọi kênh có đủ lịch sử
+  allocProfileShrinkH: number; // giờ "ảo" kéo lớp ngày ít giờ về mức chung của loại ngày
+  allocProfileMargin: number; // chế độ 1: hồ sơ phải hơn v2 ít nhất chừng này (tỷ lệ sai số ca, 0,02 = 2 điểm %)
+  allocProfileMinFolds: number; // chế độ 1: số tháng thử tối thiểu
   // --- Dự báo GMV tháng (engine target v3, lib/performance/monthForecast.ts) ---
   fcRecentDays: number; // mức "gần đây" = GMV ÷ trọng số của N ngày cuối lịch sử
   fcCredibility: number; // trong tháng: số đã có kéo về mức lập kế hoạch bao nhiêu (0 = tin hẳn số đã có)
@@ -138,6 +143,10 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   allocFloorDday: 1.5,
   allocFloorMidmonth: 1.2,
   allocFloorPayday: 1.2,
+  allocProfileMode: 1,
+  allocProfileShrinkH: 5,
+  allocProfileMargin: 0.02,
+  allocProfileMinFolds: 2,
   fcRecentDays: 28,
   fcCredibility: 0.1,
   fcBandBig: 0.22,
@@ -233,6 +242,10 @@ export const ENGINE_PARAM_META: EngineParamMeta[] = [
   { key: "allocFloorDday", group: "target", label: "Sàn target ngày D-Day (lần ngày thường)", help: "Target là CAM KẾT, không phải dự báo: ngày D-Day phải nhận target mỗi giờ ít nhất X lần ngày thường, kể cả khi lịch sử kênh nói nó không mạnh hơn. Phần nâng lên lấy từ ngày thường, tổng target tháng không đổi. 0 = tắt, chia đúng theo lịch sử. Dự báo và run-rate KHÔNG dùng sàn này.", kind: "number", min: 0, max: 5, step: 0.05 },
   { key: "allocFloorMidmonth", group: "target", label: "Sàn target ngày Mid-Month (lần ngày thường)", help: "Như trên cho Mid-Month. Lịch sử nhiều kênh TikTok cho Mid-Month ngang hoặc thấp hơn ngày thường — đặt sàn để ngày Campaign trên kế hoạch luôn cao hơn ngày thường.", kind: "number", min: 0, max: 5, step: 0.05 },
   { key: "allocFloorPayday", group: "target", label: "Sàn target ngày Pay Day (lần ngày thường)", help: "Như trên cho Pay Day.", kind: "number", min: 0, max: 5, step: 0.05 },
+  { key: "allocProfileMode", group: "target", label: "Chia target ca: hồ sơ account", help: "0 = tắt · 1 = tự chọn từng kênh theo backtest · 2 = ép dùng.", kind: "number", min: 0, max: 2, step: 1 },
+  { key: "allocProfileShrinkH", group: "target", label: "Hồ sơ: giờ ảo kéo về mức chung", help: "Giờ ảo kéo lớp ngày ít dữ liệu về mức chung.", kind: "number", min: 0, max: 60, step: 1 },
+  { key: "allocProfileMargin", group: "target", label: "Hồ sơ: phải hơn v2 bao nhiêu", help: "Hồ sơ phải hơn v2 chừng này (0,02 = 2 điểm %).", kind: "number", min: 0, max: 0.2, step: 0.005 },
+  { key: "allocProfileMinFolds", group: "target", label: "Hồ sơ: số tháng thử tối thiểu", help: "Kênh chưa đủ tháng thử thì dùng v2.", kind: "number", min: 1, max: 6, step: 1 },
   { key: "fcRecentDays", group: "target", label: "Dự báo tháng: số ngày của mức gần đây", help: "Mức GMV tháng tới = trung bình nhân của (mức N ngày gần nhất) và (mức 3 tháng gần nhất), mỗi mức đã chia theo hình dạng tháng (loại ngày, khung giờ). Backtest 10/10: 28 ngày; 14–56 chênh ≤1,5 điểm %.", kind: "number", min: 7, max: 90, step: 1 },
   { key: "fcCredibility", group: "target", label: "Dự báo trong tháng: kéo về mức lập kế hoạch", help: "Số đã có của tháng được tin bao nhiêu so với mức lúc lập. 0 = tin hẳn số đã có; 0.1 là mức backtest tốt nhất (sai số tổng tháng CROCS+VERA ngày 8: 8%, ngày 15: 5%, ngày 18: 3%; Dashboard cũ 12% / 8% / 6%). Tăng khi đầu tháng hay có ngày đột biến.", kind: "number", min: 0, max: 1, step: 0.05 },
   { key: "fcBandBig", group: "target", label: "Dải 80% lúc lập — kênh đủ lịch sử", help: "Nửa dải ±X × dự báo cho kênh có ≥ 3 tháng, mỗi tháng ≥ 40 ca. Backtest walk-forward: 80% tháng lệch ≤ 22%. Trong tháng dải thu lại theo phần còn lại (X × phần chưa về).", kind: "number", min: 0.05, max: 1, step: 0.01 },

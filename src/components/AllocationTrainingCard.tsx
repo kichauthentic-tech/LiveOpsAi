@@ -2,7 +2,7 @@ import { platformText } from "../lib/metricGlossary";
 import React, { useMemo, useState } from "react";
 import { LiveSession } from "../types";
 import { Target } from "lucide-react";
-import { ALLOC_BAND_LABEL, ALLOC_METHODS, ALLOC_METHOD_LABEL, AllocMethod, AllocParams, fitAllocationModel, prepareBacktest, scoreBacktest } from "../lib/performance/allocationModel";
+import { ALLOC_BAND_LABEL, ALLOC_METHODS, ALLOC_METHOD_LABEL, AllocMethod, AllocParams, decideProfileFromFolds, fitAccountProfile, fitAllocationModel, prepareBacktest, profileRate, scoreBacktest } from "../lib/performance/allocationModel";
 import { nextMonthOf } from "../lib/performance/ceoBrief";
 import { REPORT_PLATFORMS, platformOf, type ReportPlatform } from "../lib/reportPlatform";
 import { fmtFixed } from "../lib/format";
@@ -41,6 +41,10 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
     () => (params.allocUseWeekend ? model : fitAllocationModel(channel, nextMonthOf(today.slice(0, 7)), { ...params, allocUseWeekend: true })),
     [channel, params, today, model]
   );
+
+  // Hồ sơ account: quyết định của kênh này (cùng luật với engine — decideProfileFromFolds) + GMV/giờ từng ngày trong đợt so với ngày thường.
+  const gate = useMemo(() => decideProfileFromFolds(result.folds, params), [result.folds, params]);
+  const profile = useMemo(() => fitAccountProfile(channel, nextMonthOf(today.slice(0, 7)), params), [channel, params, today]);
 
   const best = ALLOC_METHODS.filter((k) => result.pooled[k]).sort((a, b) => result.pooled[a]!.slot - result.pooled[b]!.slot)[0];
 
@@ -108,6 +112,27 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
             )}
           </div>
 
+          <div className="text-xs space-y-1" data-section="Hồ sơ account">
+            <p className="font-bold text-[var(--text-muted)]">Hồ sơ account <span className={gate.use ? "text-emerald-400" : "text-[var(--text-faint)]"}>· {gate.use ? "ĐANG DÙNG để chia target" : "chưa dùng"}</span></p>
+            <p className="text-[var(--text-muted)]">{gate.reason}</p>
+            {profile && (() => {
+              const daily = profileRate(profile, "daily", 0) || 1;
+              const cell = (label: string, bucket: "dday" | "midmonth" | "payday", pos: number) => (
+                <React.Fragment key={label}>
+                  <span className="text-[var(--text-muted)]">{label}</span>
+                  <b className="text-[var(--text)] text-right">{mult(profileRate(profile, bucket, pos) / daily)}</b>
+                </React.Fragment>
+              );
+              return (
+                <div className="grid grid-cols-6 gap-x-2 gap-y-0.5">
+                  {cell("D-Day −2", "dday", 0)}{cell("D-Day −1", "dday", 1)}{cell("Ngày đôi", "dday", 2)}
+                  {cell("Mid 13", "midmonth", 0)}{cell("Mid 14", "midmonth", 1)}{cell("Mid 15", "midmonth", 2)}
+                  {cell("Pay 23", "payday", 0)}{cell("Pay 24", "payday", 1)}{cell("Pay 25", "payday", 2)}
+                </div>
+              );
+            })()}
+          </div>
+
           <div className="text-xs">
             <p className="font-bold text-[var(--text-muted)] mb-1">Backtest: dùng tháng trước đoán tháng sau</p>
             {result.folds.length === 0 ? (
@@ -135,7 +160,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
                   </table>
                 </div>
                 <Explain summary="Cách đọc bảng" className="mt-1">
-                  <p>Mỗi tháng engine chỉ được xem các tháng TRƯỚC nó, rồi chia đúng tổng {platformText("GMV", platform)} đã đối soát của tháng đó xuống ca; sai số = Σ|target ca − {platformText("GMV", platform)} ca đã đối soát| ÷ Σ {platformText("GMV", platform)} đã đối soát (thấp hơn là tốt). Bảng chỉ đo việc CHIA, không đo việc đặt tổng target. Gộp theo ngày: {ALLOC_METHODS.filter((k) => result.pooled[k]).map((k) => `${{ hours: "theo giờ", old: "cũ", glm: "v2 riêng", v2: "v2 trộn" }[k]} ${pct(result.pooled[k]!.day)}`).join(" · ")}. {result.folds.some((f) => f.partial) ? "* = tháng chưa trọn, chỉ để tham khảo. " : ""}Sai số quanh 22% là mức nhiễu từng ca — hệ số đúng mấy cũng không xuống dưới ~18%; chênh dưới ~1 điểm % giữa hai cách chưa đủ để kết luận.</p>
+                  <p>Mỗi tháng chỉ xem các tháng TRƯỚC nó, chia đúng tổng {platformText("GMV", platform)} đã đối soát xuống ca; sai số = Σ|target ca − {platformText("GMV", platform)} ca| ÷ Σ {platformText("GMV", platform)} (thấp hơn là tốt). Chỉ đo việc CHIA, không đo tổng target. Gộp theo ngày: {ALLOC_METHODS.filter((k) => result.pooled[k]).map((k) => `${{ hours: "theo giờ", old: "cũ", glm: "v2 riêng", v2: "v2 trộn", profile: "hồ sơ" }[k]} ${pct(result.pooled[k]!.day)}`).join(" · ")}. {result.folds.some((f) => f.partial) ? "* = tháng chưa trọn, chỉ để tham khảo. " : ""}Sai số quanh 22% là nhiễu từng ca; chênh dưới ~1 điểm % chưa đủ kết luận.</p>
                 </Explain>
               </>
             )}
@@ -147,7 +172,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
               <li>Thêm tham số tương ứng vào <code>EngineParams</code> (<code>engineParams.ts</code>, nhóm Target) — nó tự hiện ở cột Tham số.</li>
               <li>Mở lại bảng này cho CẢ HAI sàn và các brand: chỉ nâng khi sai số gộp thấp hơn ở ≥ 2 tháng và không kém đi ở brand khác.</li>
               <li>Chạy <code>npx vitest run tests/allocationModel.test.ts</code>, rồi ghi số đo vào <code>docs/WORKSPACE_HISTORY.md</code>.</li>
-              <li>Đã thử và KHÔNG giúp (khỏi thử lại): thứ trong tuần, tuần trong tháng, tương tác loại ngày × khung, ô trực tiếp n ≥ 5, vị trí ngày trong D-Day, trọng số tháng gần, cắt ngoại lệ, học chung nhiều brand. Còn thiếu dữ liệu để thử: Ads theo ca, nội dung/gift của ca.</li>
+              <li>Đã thử và KHÔNG giúp (khỏi thử lại): thứ trong tuần, tuần trong tháng, tương tác loại ngày × khung, ô trực tiếp n ≥ 5, vị trí ngày trong D-Day cho MỌI kênh, trọng số tháng gần, cắt ngoại lệ, học chung nhiều brand. Chưa đủ dữ liệu thử: Ads theo ca, nội dung ca.</li>
             </ol>
           </Explain>
         </>

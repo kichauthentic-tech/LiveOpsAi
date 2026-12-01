@@ -2,6 +2,7 @@ import { LiveSession } from "../../types";
 import { CampDayBucket, getCampaignDayInfo } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
 import { assertOnePlatform } from "../platforms/perf";
+import { fmtFixed } from "../format";
 import type { EngineParams } from "../scheduling/engineParams";
 import { isCountable, sessionHours } from "./hostPerformance";
 import { TargetWeightModel, targetWeightModel, targetWeights } from "./slotInsights";
@@ -30,7 +31,7 @@ import { TargetWeightModel, targetWeightModel, targetWeights } from "./slotInsig
 type BucketOf = (date: string) => CampDayBucket;
 export type SlotLike = { date: string; startTime: string; endTime: string };
 export type AllocParams = Pick<EngineParams, "allocEnsembleShare" | "allocRidge" | "allocMinMonths" | "allocUseBand" | "allocUseCampPos"> &
-  Partial<Pick<EngineParams, "allocUseWeekend" | "allocWeekendRidge" | "allocFloorDday" | "allocFloorMidmonth" | "allocFloorPayday">>;
+  Partial<Pick<EngineParams, "allocUseWeekend" | "allocWeekendRidge" | "allocFloorDday" | "allocFloorMidmonth" | "allocFloorPayday" | "allocProfileMode" | "allocProfileShrinkH" | "allocProfileMargin" | "allocProfileMinFolds">>;
 
 /** T7–CN của NGÀY DAILY (ngày Campaign rơi vào cuối tuần không tính — hệ số loại ngày đã lo). */
 const WEEKEND_DOW = new Set([0, 6]);
@@ -212,6 +213,156 @@ export function glmWeights(slots: SlotLike[], model: AllocationModel, bucketOf: 
 }
 
 // ---------------------------------------------------------------------------
+// HỒ SƠ ACCOUNT (01/12/2026) — GMV/giờ thật theo "lớp ngày" của CHÍNH kênh (brand × sàn)
+// ---------------------------------------------------------------------------
+// Lớp ngày = Daily · D-Day vị trí 0/1/2 (2 = ngày đôi) · Mid-Month 13/14/15 · Pay Day 23/24/25. Trọng số ca = giờ × GMV/giờ của lớp
+// (co về GMV/giờ chung của loại ngày khi lớp có ít giờ). Khác v2: không có hệ số khung giờ, nhưng mỗi ngày trong đợt có mức riêng
+// (VERA Shopee: ngày đôi gấp 2–3 lần ngày liền trước, GLM v2 gộp cả đợt nên không thấy).
+// Backtest walk-forward 01/12 (docs/TARGET_RULES_PER_ACCOUNT.md §7): gộp 4 kênh KHÔNG hơn v2, nhưng hơn rõ ở VERA Shopee / VERA TikTok /
+// Franklin TikTok và kém ở CROCS TikTok ⇒ không thay v2, mà để cổng `profileGate` chọn hồ sơ theo từng kênh bằng chính lịch sử của kênh.
+// Cổng chạy thật trên 6 kênh (01/12, có áp sàn camp cho cả hai bên): chỉ VERA Shopee qua cổng (4/4 tháng thử, sai số ca 44,6% → 36–40% tuỳ giờ ảo);
+// VERA TikTok hơn có 0,9 điểm %, Franklin TikTok thắng 1/2, CROCS 0/4 ⇒ v2; Franklin Shopee và FUJIWA chưa đủ tháng thử ⇒ v2.
+// Quét giờ ảo (0/3/6/10/20): VERA Shopee 36,5/37,4/38,3/39,2/40,8% — chọn 5; ≥ 20 thì Franklin TikTok (chỉ 2 tháng thử) đổi quyết định ⇒ nhiễu.
+
+export interface AccountProfile {
+  /** Tổng GMV (đồng) và giờ của từng lớp ngày trong lịch sử. */
+  cls: Record<string, { g: number; h: number }>;
+  bucket: Partial<Record<CampDayBucket, { g: number; h: number }>>;
+  /** GMV/giờ chung của kênh (đồng). */
+  overall: number;
+  months: string[];
+  sessions: number;
+  /** Số giờ "ảo" kéo lớp ít giờ về mức chung của loại ngày. */
+  shrinkH: number;
+}
+
+const campClassKey = (bucket: CampDayBucket, pos: number): string => (bucket === "daily" ? "daily" : `${bucket}${Math.min(POS - 1, Math.max(0, pos))}`);
+const spanPos = (date: string, bucket: CampDayBucket): number => {
+  const info = getCampaignDayInfo(date);
+  return info && info.type === bucket ? info.spanIndex : -1;
+};
+
+export function fitAccountProfile(history: LiveSession[], month: string, params: AllocParams): AccountProfile | null {
+  const rows = history
+    .filter((s) => s.date < `${month}-01` && validHistory(s))
+    .map((s) => ({ month: s.date.slice(0, 7), bucket: bucketOfFixed(s.date), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), g: s.actualGmv }))
+    .filter((r) => r.hours > 0);
+  const months = [...new Set(rows.map((r) => r.month))].sort();
+  if (months.length < Math.max(1, params.allocMinMonths) || rows.length < MIN_ROWS) return null;
+  const cls: AccountProfile["cls"] = {};
+  const bucket: AccountProfile["bucket"] = {};
+  let G = 0;
+  let H = 0;
+  for (const r of rows) {
+    const key = campClassKey(r.bucket, spanPos(r.date, r.bucket));
+    const c = (cls[key] ??= { g: 0, h: 0 });
+    c.g += r.g; c.h += r.hours;
+    const b = (bucket[r.bucket] ??= { g: 0, h: 0 });
+    b.g += r.g; b.h += r.hours;
+    G += r.g; H += r.hours;
+  }
+  if (!(H > 0) || !(G > 0)) return null;
+  return { cls, bucket, overall: G / H, months, sessions: rows.length, shrinkH: Math.max(0, params.allocProfileShrinkH ?? 5) };
+}
+
+/** GMV/giờ (đồng) kỳ vọng của lớp ngày — chỗ duy nhất tính, dùng cho cả trọng số và bảng hiển thị. */
+export function profileRate(profile: AccountProfile, bucket: CampDayBucket, pos: number): number {
+  const b = profile.bucket[bucket];
+  const prior = b && b.h > 0 ? b.g / b.h : profile.overall;
+  const c = profile.cls[campClassKey(bucket, pos)];
+  const m = profile.shrinkH;
+  return ((c?.g ?? 0) + m * prior) / ((c?.h ?? 0) + m || 1);
+}
+
+/** Trọng số chia target của từng ca theo hồ sơ (chưa áp sàn camp). Ngày camp ngoài lịch cố định (khung nhập tay): vị trí = thứ tự ngày trong lưới. */
+export function profileWeights(slots: SlotLike[], profile: AccountProfile, bucketOf: BucketOf): number[] {
+  const campDays = new Map<string, string[]>();
+  for (const s of slots) {
+    const b = bucketOf(s.date);
+    if (b === "daily" || spanPos(s.date, b) >= 0) continue;
+    const l = campDays.get(b) ?? [];
+    if (!l.includes(s.date)) l.push(s.date);
+    campDays.set(b, l.sort());
+  }
+  return slots.map((s) => {
+    const b = bucketOf(s.date);
+    const cal = b === "daily" ? 0 : spanPos(s.date, b);
+    const pos = b === "daily" ? 0 : cal >= 0 ? cal : (campDays.get(b) ?? []).indexOf(s.date);
+    return sessionDurationHours(s.startTime, s.endTime) * profileRate(profile, b, pos);
+  });
+}
+
+// --- Cổng chọn hồ sơ theo kênh ---------------------------------------------
+
+export interface ProfileGate {
+  use: boolean;
+  /** Số tháng thử đủ điều kiện (cả v2 và hồ sơ đều chia được). */
+  folds: number;
+  /** Số tháng hồ sơ có sai số ca thấp hơn v2. */
+  wins: number;
+  /** Sai số ca trung bình các tháng thử (đơn vị tỷ lệ, 0,3 = 30%). */
+  v2: number | null;
+  profile: number | null;
+  reason: string;
+}
+
+const GATE_WIN_SHARE = 0.6;
+
+/** Luật cổng — một chỗ, cho cả engine lẫn thẻ AI Training Center: hồ sơ thắng ≥ 60% số tháng thử VÀ sai số ca trung bình thấp hơn v2 ≥ margin. */
+export function decideProfileFromFolds(folds: BacktestFold[], params: AllocParams): ProfileGate {
+  const mode = params.allocProfileMode ?? 1;
+  const minFolds = Math.max(1, params.allocProfileMinFolds ?? 2);
+  const margin = params.allocProfileMargin ?? 0.02;
+  const pairs = folds.filter((f) => f.slot.v2 != null && f.slot.profile != null);
+  const n = pairs.length;
+  const v2 = n ? pairs.reduce((a, f) => a + f.slot.v2!, 0) / n : null;
+  const profile = n ? pairs.reduce((a, f) => a + f.slot.profile!, 0) / n : null;
+  const wins = pairs.filter((f) => f.slot.profile! < f.slot.v2!).length;
+  const base = { folds: n, wins, v2, profile };
+  if (mode === 0) return { ...base, use: false, reason: "Đã tắt hồ sơ account" };
+  if (mode >= 2) return { ...base, use: true, reason: "Ép dùng hồ sơ account" };
+  if (n < minFolds) return { ...base, use: false, reason: `Chưa đủ tháng để thử (${n}/${minFolds}) — dùng v2` };
+  if (wins < Math.ceil(GATE_WIN_SHARE * n)) return { ...base, use: false, reason: `Hồ sơ chỉ thắng v2 ${wins}/${n} tháng thử — dùng v2` };
+  if (v2! - profile! < margin) return { ...base, use: false, reason: `Chỉ hơn v2 ${fmtFixed((v2! - profile!) * 100, 1)} điểm % (cần ≥ ${fmtFixed(margin * 100, 0)})` };
+  return { ...base, use: true, reason: `Thắng v2 ${wins}/${n} tháng, sai số ${fmtFixed(profile! * 100, 1)}% so với ${fmtFixed(v2! * 100, 1)}%` };
+}
+
+const gateCache = new Map<string, ProfileGate>();
+
+/** Dấu vân tay nhẹ của dữ liệu quá khứ (để nhớ tạm cổng quyết định) — không phải số liệu hiệu suất để hiển thị. */
+function dataHash(rows: LiveSession[]): number {
+  let h = 0;
+  for (const s of rows) h = (Math.imul(h, 31) ^ Math.round(s.actualGmv / 1000)) | 0;
+  return h;
+}
+
+/** Chạy backtest walk-forward của chính kênh rồi áp `decideProfileFromFolds`. Có nhớ tạm theo (kênh, tháng, lượng dữ liệu, tham số). */
+export function profileGate(history: LiveSession[], month: string, params: AllocParams): ProfileGate {
+  const mode = params.allocProfileMode ?? 1;
+  if (mode !== 1) return decideProfileFromFolds([], params);
+  const past = history.filter((s) => s.date < `${month}-01` && validHistory(s));
+  const key = [past[0]?.brandId, past[0]?.platform, month, past.length, dataHash(past), params.allocMinMonths, params.allocEnsembleShare, params.allocRidge, params.allocUseBand, params.allocUseCampPos, params.allocFloorDday, params.allocFloorMidmonth, params.allocFloorPayday, params.allocProfileShrinkH, params.allocProfileMargin, params.allocProfileMinFolds].join("|");
+  const hit = gateCache.get(key);
+  if (hit) return hit;
+  const prepared = prepareBacktest(past, Math.max(1, params.allocMinMonths));
+  const res = scoreBacktest(prepared, { ...params, allocProfileMode: 0 }, "9999-12-31");
+  const g = decideProfileFromFolds(res.folds, params);
+  if (gateCache.size > 40) gateCache.clear();
+  gateCache.set(key, g);
+  return g;
+}
+
+/** Bộ chia đang dùng thật: v2 trộn cách cũ, hoặc hồ sơ account nếu cổng cho qua. */
+export function buildAccountAllocator(history: LiveSession[], month: string, params: AllocParams, old?: TargetWeightModel | null): Allocator | null {
+  const a = buildAllocator(history, month, params, old);
+  if (!a) return null;
+  const profile = fitAccountProfile(history, month, params);
+  if (!profile) return { ...a, gate: { use: false, folds: 0, wins: 0, v2: null, profile: null, reason: "Chưa đủ lịch sử để lập hồ sơ — dùng v2" } };
+  const gate = profileGate(history, month, params);
+  return { ...a, profile, useProfile: gate.use, gate };
+}
+
+// ---------------------------------------------------------------------------
 // Bộ chia: mô hình v2 trộn với cách cũ
 // ---------------------------------------------------------------------------
 
@@ -222,6 +373,11 @@ export interface Allocator {
   share: number;
   /** Sàn target/giờ ngày camp so với ngày thường (luật vận hành — xem applyCampFloor). */
   floors: Partial<Record<CampDayBucket, number>>;
+  /** Hồ sơ account (xem fitAccountProfile). Chỉ có khi dựng bằng buildAccountAllocator. */
+  profile: AccountProfile | null;
+  /** Kênh này đang chia theo hồ sơ account (cổng walk-forward cho qua hoặc ép bật). */
+  useProfile: boolean;
+  gate: ProfileGate | null;
 }
 
 /** `old` truyền vào (kể cả null) để backtest không dựng lại mô hình cũ mỗi lần vặn tham số. Không có gì để chia ⇒ null. */
@@ -234,7 +390,10 @@ export function buildAllocator(history: LiveSession[], month: string, params: Al
     glm,
     old: oldModel,
     share: Math.min(1, Math.max(0, params.allocEnsembleShare)),
-    floors: { dday: params.allocFloorDday ?? 0, midmonth: params.allocFloorMidmonth ?? 0, payday: params.allocFloorPayday ?? 0 }
+    floors: { dday: params.allocFloorDday ?? 0, midmonth: params.allocFloorMidmonth ?? 0, payday: params.allocFloorPayday ?? 0 },
+    profile: null,
+    useProfile: false,
+    gate: null
   };
 }
 
@@ -299,33 +458,43 @@ export function applyCampFloor(w: number[], slots: SlotLike[], bucketOf: BucketO
 export interface AllocatorWeights {
   glm: number[] | null;
   old: number[] | null;
+  /** Trọng số theo hồ sơ account (chưa áp sàn camp); null khi kênh không dùng hồ sơ. */
+  profile: number[] | null;
+  /** Nguồn của `blended`: hồ sơ account hay v2 trộn cách cũ. */
+  source: "v2" | "profile";
   /** Trọng số dùng thật (đã chuẩn hoá tổng 1). Thiếu một nguồn thì dùng nguồn còn lại. */
   blended: number[];
 }
 
 export function allocatorWeights(a: Allocator, slots: SlotLike[], bucketOf: BucketOf): AllocatorWeights {
   const glm = a.glm ? normalize(glmWeights(slots, a.glm, bucketOf)) : null;
+  if (a.useProfile && a.profile) {
+    const profile = normalize(profileWeights(slots, a.profile, bucketOf));
+    const oldRaw = a.old ? targetWeights(slots, a.old, bucketOf) : null;
+    return { glm, old: oldRaw ? normalize(oldRaw) : null, profile, source: "profile", blended: applyCampFloor(profile, slots, bucketOf, a.floors) };
+  }
   // Cách cũ không biết thứ trong tuần ⇒ nhân hệ số T7–CN của v2 vào nó luôn, để phần trộn mang đủ hệ số (không bị chia đôi).
   const wk = a.glm?.coef.weekend ? Math.exp(a.glm.coef.weekend) : 1;
   const oldRaw = a.old ? targetWeights(slots, a.old, bucketOf) : null;
   const old = oldRaw ? normalize(wk === 1 ? oldRaw : oldRaw.map((v, i) => (bucketOf(slots[i].date) === "daily" && isWeekendDate(slots[i].date) ? v * wk : v))) : null;
   const mixed = glm && old ? glm.map((v, i) => a.share * v + (1 - a.share) * old[i]) : glm ?? old ?? slots.map(() => 0);
   const blended = applyCampFloor(mixed, slots, bucketOf, a.floors);
-  return { glm, old, blended };
+  return { glm, old, profile: null, source: "v2", blended };
 }
 
 // ---------------------------------------------------------------------------
 // Backtest walk-forward (cùng phương pháp đã dùng để chọn v2) — chạy ngay trong AI Training Center
 // ---------------------------------------------------------------------------
 
-export type AllocMethod = "hours" | "old" | "glm" | "v2";
+export type AllocMethod = "hours" | "old" | "glm" | "v2" | "profile";
 export const ALLOC_METHOD_LABEL: Record<AllocMethod, string> = {
   hours: "Chia đều theo giờ",
   old: "Cách cũ (loại ngày + khung Daily + vị trí ngày)",
   glm: "Mô hình v2 riêng",
-  v2: "v2 trộn với cách cũ (đang dùng)"
+  v2: "v2 trộn với cách cũ (mặc định)",
+  profile: "Hồ sơ account (GMV/giờ từng ngày)"
 };
-export const ALLOC_METHODS: AllocMethod[] = ["hours", "old", "glm", "v2"];
+export const ALLOC_METHODS: AllocMethod[] = ["hours", "old", "glm", "v2", "profile"];
 
 export interface PreparedFold {
   month: string;
@@ -368,7 +537,7 @@ export function prepareBacktest(channelSessions: LiveSession[], minMonths: numbe
 }
 
 export function scoreBacktest(prepared: PreparedFold[], params: AllocParams, today: string): BacktestResult {
-  const sumAbs: Record<AllocMethod, { slot: number; day: number; y: number } | null> = { hours: null, old: null, glm: null, v2: null };
+  const sumAbs: Record<AllocMethod, { slot: number; day: number; y: number } | null> = { hours: null, old: null, glm: null, v2: null, profile: null };
   const folds: BacktestFold[] = [];
   for (const f of prepared) {
     const slots = f.test.map((s) => ({ date: s.date, startTime: s.startTime, endTime: s.endTime }));
@@ -377,14 +546,17 @@ export function scoreBacktest(prepared: PreparedFold[], params: AllocParams, tod
     const hours = normalize(slots.map((s) => sessionDurationHours(s.startTime, s.endTime)));
     const a = buildAllocator(f.hist, f.month, params, f.old);
     const parts = a ? allocatorWeights(a, slots, bucketOfFixed) : null;
-    const weights: Record<AllocMethod, number[] | null> = { hours, old: parts?.old ?? null, glm: parts?.glm ?? null, v2: parts?.blended ?? null };
+    const pm = fitAccountProfile(f.hist, f.month, params);
+    const floors = { dday: params.allocFloorDday ?? 0, midmonth: params.allocFloorMidmonth ?? 0, payday: params.allocFloorPayday ?? 0 };
+    const profileW = pm ? applyCampFloor(normalize(profileWeights(slots, pm, bucketOfFixed)), slots, bucketOfFixed, floors) : null;
+    const weights: Record<AllocMethod, number[] | null> = { hours, old: parts?.old ?? null, glm: parts?.glm ?? null, v2: parts?.blended ?? null, profile: profileW };
     const fold: BacktestFold = {
       month: f.month,
       sessions: f.test.length,
       historyMonths: new Set(f.hist.map((s) => s.date.slice(0, 7))).size,
       partial: f.test.some((s) => s.date > today) || today.slice(0, 7) === f.month,
-      slot: { hours: null, old: null, glm: null, v2: null },
-      day: { hours: null, old: null, glm: null, v2: null }
+      slot: { hours: null, old: null, glm: null, v2: null, profile: null },
+      day: { hours: null, old: null, glm: null, v2: null, profile: null }
     };
     for (const k of ALLOC_METHODS) {
       const w = weights[k];
