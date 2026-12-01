@@ -18,6 +18,7 @@ import {
   SESSION_TONE,
   buildSessionMeta,
   buildDurationBadge,
+  buildLateBadge,
   buildPctBadge,
   buildSlotMeta
 } from "./ui/SessionEventCard";
@@ -30,6 +31,7 @@ import { Calendar as CalendarIcon, Building2, User, Plus, AlertTriangle, CheckCi
 import { fmtDateVn, fmtVndShort } from "../lib/format";
 import { PageHeader } from "./common/PageHeader";
 import { useConfirm, usePrompt } from "../hooks/useConfirm";
+import { useLateStarts } from "../hooks/useLateStarts";
 import { SessionActionsContext } from "../lib/sessionActionsContext";
 import { planScheduledChange } from "../lib/scheduling/scheduledChange";
 import { talentRoleLabel } from "../lib/talentName";
@@ -114,6 +116,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   useEffect(() => {
     setSessions(propSessions);
   }, [propSessions]);
+  // Huy hiệu "Trễ" trên thẻ ca (01/12): phút room bật trễ của ca đầu chuỗi.
+  const lateStarts = useLateStarts(true, propSessions);
 
   // View Mode: Month, Week, Day Matrix, Talent Workload, List
   // App talent (T1, 11/10): cùng lịch, cùng thẻ ca, chỉ đọc — không kéo-thả, không mở ca, không Tải Lịch Host; mở sẵn Lịch Tuần
@@ -667,7 +671,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               startTime={cardTime(ds).startTime}
               endTime={cardTime(ds).endTime}
               title={ds.title}
-              meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+              meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
               targetGmv={ds.targetGmv}
               tone={cardTime(ds).tone}
               tooltip={clashTip(ds.id, `${ds.studioName} · Host ${ds.hostName}`)}
@@ -1099,7 +1103,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                         brandName={ds.brandName} platform={ds.platform}
                         startTime={cardTime(ds).startTime}
                         endTime={cardTime(ds).endTime}
-                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
                         targetGmv={ds.targetGmv}
                         tone={cardTime(ds).tone}
                         dragging={draggedSessionId === ds.id}
@@ -1326,7 +1330,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                         startTime={cardTime(ds).startTime}
                         endTime={cardTime(ds).endTime}
                         title={ds.title}
-                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
                         targetGmv={ds.targetGmv}
                         tone={cardTime(ds).tone}
                         dragging={draggedSessionId === ds.id}
@@ -1433,6 +1437,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                   title={it.session!.title}
                   meta={buildSessionMeta(it.session!, talentLookup, undefined, talentView ? myTalentId : undefined)}
                   durationBadge={buildDurationBadge(it.session!, "agency")}
+                  lateBadge={buildLateBadge(it.session!, lateStarts.get(it.session!.id), "agency")}
                   pctBadge={buildPctBadge(it.session!, "agency")}
                   className={clashRing(it.session!.id)}
                   targetGmv={it.session!.targetGmv}

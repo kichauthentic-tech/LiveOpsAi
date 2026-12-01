@@ -33,7 +33,7 @@ export interface TimeSuggestion {
   otMinutes?: number;
   /** Live ngắn hơn (ca cuối / ca đơn) ⇒ gợi ý kết thúc sớm. */
   earlyMinutes?: number;
-  /** Ca đầu chuỗi room bật trễ quá ngưỡng: chỉ báo, KHÔNG chọn sẵn — dữ liệu T11: 3/3 ca trễ 7–9' đều live bù đủ giờ. */
+  /** Ca đầu chuỗi room bật trễ quá ngưỡng (chỉ để hiện số; trễ không bù chỉ hỏi ở ca có ca nối sau — `lateQuestionMinutes`). */
   lateMinutes?: number;
 }
 
@@ -49,7 +49,18 @@ export function timeSuggestion(c: SessionTimeCheck | null | undefined): TimeSugg
   return out;
 }
 
-export type TimeIssueKind = "late" | "gap";
+/**
+ * Luật trễ (user 01/12): trợ không nhập số phút trễ. Chỉ hỏi "Ca sau lùi X'" / "Giao đúng giờ, mất X'" khi room bật trễ > 5' VÀ có ca
+ * nối sau: DB đã thấy chuỗi (`!isLast`), hoặc room còn live lúc xuất file mà lịch có ca liền sau (chưa đủ file để thấy chuỗi). Ca không
+ * có ca nối sau / room đã tắt: file tự cho biết — đủ giờ = đã bù, thiếu = gợi ý Kết thúc sớm. Trả số phút để hỏi, không hỏi thì undefined.
+ */
+export function lateQuestionMinutes(c: SessionTimeCheck | null | undefined, hasNextShift: boolean): number | undefined {
+  const late = c?.fileLateMinutes ?? 0;
+  if (!c || late <= TIME_TOLERANCE_MIN) return undefined;
+  return !c.isLast || (c.endPending && hasNextShift) ? late : undefined;
+}
+
+export type TimeIssueKind = "late" | "gap" | "pending";
 export interface TimeIssue {
   session: LiveSession;
   kind: TimeIssueKind;
@@ -58,9 +69,10 @@ export interface TimeIssue {
 
 /**
  * Cần xử lý: (1) ca đầu chuỗi room bật trễ ≥ 30' — kiểm lý do thật (team trễ / sự cố / lịch đổi); (2) ca cuối chuỗi đã giao ca mà
- * giờ live thật lệch giờ đã khai quá 5' — có ca trong chuỗi khai thiếu/thừa. Ghi lý do vào ghi chú giao ca thì tắt cảnh báo.
+ * giờ live thật lệch giờ đã khai quá 5' — có ca trong chuỗi khai thiếu/thừa; (3) ca cuối chuỗi qua ngày (`today`) mà room vẫn "còn
+ * live lúc xuất file" — chưa có file sau giờ tắt nên chưa biết giờ kết thúc (01/12). Ghi lý do vào ghi chú giao ca thì tắt cảnh báo.
  */
-export function timeIssues(checks: SessionTimeCheck[], sessions: LiveSession[]): TimeIssue[] {
+export function timeIssues(checks: SessionTimeCheck[], sessions: LiveSession[], today?: string): TimeIssue[] {
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const out: TimeIssue[] = [];
   for (const c of checks) {
@@ -71,6 +83,7 @@ export function timeIssues(checks: SessionTimeCheck[], sessions: LiveSession[]):
     if (c.isLast && !c.endPending && s.report?.handoverAt && Math.abs(c.endGapMinutes ?? 0) > TIME_TOLERANCE_MIN) {
       out.push({ session: s, kind: "gap", minutes: c.endGapMinutes! });
     }
+    if (today && c.isLast && c.endPending && s.date < today) out.push({ session: s, kind: "pending", minutes: 0 });
   }
   return out.sort((a, b) => a.session.date.localeCompare(b.session.date) || a.session.startTime.localeCompare(b.session.startTime));
 }

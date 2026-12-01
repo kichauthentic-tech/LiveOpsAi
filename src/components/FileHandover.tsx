@@ -8,11 +8,11 @@ import { SessionLiveSnapshotUpload } from "./SessionLiveSnapshotUpload";
 import { SessionRoomCase } from "./SessionRoomCase";
 import { HandoverIncidents, incidentsFromReport, incidentValues } from "./HandoverIncidents";
 import { fetchSnapshotParts } from "../lib/db/sessionRoomLinks";
-import { suggestedRestartCount } from "../lib/liveSnapshot/roomCases";
+import { adjacentShiftChain, suggestedRestartCount } from "../lib/liveSnapshot/roomCases";
 import { profileOf } from "../lib/platforms/profiles";
 import { durationDeviationInfo } from "../lib/sessionStatus";
 import { fetchSessionTimeCheck } from "../lib/db/sessionTimeChecks";
-import { timeSuggestion, type SessionTimeCheck } from "../lib/shiftTime";
+import { lateQuestionMinutes, timeSuggestion, TIME_TOLERANCE_MIN, type SessionTimeCheck } from "../lib/shiftTime";
 import { vnClock } from "../lib/liveSnapshot/timeline";
 
 // Giao ca, MỘT luồng cho cả hai sàn (TikTok user chốt 06/10 tối; Shopee chuyển sang file 08/10, migration 0154): (1) up file số liệu
@@ -63,11 +63,14 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
     return () => { alive = false; };
   }, [s.id, s.actualStartAt, s.actualEndAt, s.liveDurationMinutes, s.report?.handoverAt]);
   const sug = timeSuggestion(check);
+  // Trễ (user 01/12): chỉ hỏi ở ca có ca nối sau — "Ca sau lùi X'" (chọn sẵn, không trừ giờ) hay "Giao đúng giờ, mất X'".
+  const chain = allSessions ? adjacentShiftChain(s, allSessions, 5) : [s];
+  const askLate = lateQuestionMinutes(check, chain[chain.length - 1].id !== s.id);
+  const [lateLost, setLateLost] = useState(() => (s.report?.lateMinutes ?? 0) > 0);
 
   // Gợi ý sẵn khi ca chưa giao và trợ chưa đụng ô nào (trợ đổi bất kỳ ô nào thì giữ đúng thứ trợ chọn):
   //   * có giờ ca 0213: chỉ CA CUỐI chuỗi / ca đơn — room tắt thật muộn hơn ⇒ OT, sớm hơn ⇒ Kết thúc sớm (ca giữa chuỗi luôn đủ giờ).
   //   * DB chưa chạy 0213: như cũ, file ngắn hơn lịch ≥ 10' ⇒ Kết thúc sớm (0180).
-  // "Trễ" KHÔNG chọn sẵn — chỉ điền sẵn số phút room bật trễ để trợ chạm là đúng số (T11: 3/3 ca trễ 7–9' đều live bù đủ giờ).
   const [touched, setTouched] = useState(false);
   const early = durationDeviationInfo(s);
   const earlyMin = early?.kind === "early" ? early.minutes : 0;
@@ -80,7 +83,8 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
       shown = { ...shown, on: [...shown.on, "early" as const], earlyMinutes: earlyMin };
     }
   }
-  if (sug.lateMinutes && !shown.on.includes("late") && !s.report?.lateMinutes) shown = { ...shown, lateMinutes: sug.lateMinutes };
+  // Ca không có câu hỏi trễ (không có ca nối sau) luôn gửi 0 — kể cả report cũ đã khai: file tự cho biết bù đủ hay thiếu.
+  shown = { ...shown, lateMinutes: askLate != null && lateLost ? s.report?.lateMinutes || askLate : 0 };
   const changeIncidents = (v: typeof incidents) => {
     setTouched(true);
     setIncidents(v);
@@ -109,7 +113,8 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
           <SessionRoomCase key={s.id} session={s} canEdit isOps={isOps} allSessions={allSessions} onSessionsUpdated={onSaved} embedded restartFlagged={shown.on.includes("restart")} />
         </Step>
         <Step no={3} state={stepState(false, fileDone)} title="Ca có gì khác?" hint="bỏ qua nếu không" last>
-          {check && <ShiftTimeLine check={check} lateMinutes={sug.lateMinutes} />}
+          {check && <ShiftTimeLine check={check} lateMinutes={askLate == null ? sug.lateMinutes : undefined} />}
+          {askLate != null && <LateQuestion minutes={askLate} lost={lateLost} onChange={setLateLost} />}
           <HandoverIncidents value={shown} onChange={changeIncidents} />
         </Step>
       </ol>
@@ -170,11 +175,30 @@ function Step({ no, state, title, hint, last = false, children }: { no: number; 
 /** Một dòng: giờ ca app tính từ file (không theo giờ tải file) + nhắc khi room bật trễ / còn live lúc xuất file. */
 function ShiftTimeLine({ check: c, lateMinutes }: { check: SessionTimeCheck; lateMinutes?: number }) {
   const t = (iso: string) => vnClock(Date.parse(iso));
+  const made = c.isLast && !c.endPending && c.endGapMinutes != null && c.endGapMinutes >= -TIME_TOLERANCE_MIN;
   return (
     <p className="text-xs text-[var(--text-faint)] tabular-nums">
       Giờ ca theo file: {t(c.startAt)}–{c.endPending ? "?" : t(c.endAt)} · {Math.round(c.liveMinutes)}&apos;
       {c.endPending && " · room còn live lúc xuất file, giờ kết thúc tính lại khi có file sau giờ tắt"}
-      {lateMinutes != null && ` · room bật trễ ${lateMinutes}' so với lịch, live bù đủ giờ thì không chọn "Trễ"`}
+      {lateMinutes != null && ` · room bật trễ ${lateMinutes}'${made ? ", đã live bù đủ giờ" : ""}`}
     </p>
+  );
+}
+
+/** Ca có ca nối sau mà room bật trễ: một câu, hai nút. Chọn sẵn "Ca sau lùi" (0213: ca sau bắt đầu lúc ca này đủ giờ). */
+function LateQuestion({ minutes, lost, onChange }: { minutes: number; lost: boolean; onChange: (lost: boolean) => void }) {
+  const btn = (on: boolean) => `min-h-9 px-3 rounded-full text-xs font-bold border ${on ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`;
+  return (
+    <div className="space-y-1.5" role="group" aria-label="Room bật trễ, ca sau thì sao">
+      <p className="text-xs font-bold text-[var(--text-muted)]">Room bật trễ {minutes}&apos;. Ca sau thì sao?</p>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" aria-pressed={!lost} onClick={() => onChange(false)} className={btn(!lost)}>
+          Ca sau lùi {minutes}&apos;
+        </button>
+        <button type="button" aria-pressed={lost} onClick={() => onChange(true)} className={btn(lost)}>
+          Giao đúng giờ, mất {minutes}&apos;
+        </button>
+      </div>
+    </div>
   );
 }

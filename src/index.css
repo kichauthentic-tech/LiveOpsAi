@@ -824,6 +824,12 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 .sc-dur[data-kind="early"] { background: transparent; color: #be123c; box-shadow: inset 0 0 0 1.5px #e11d48; }
 .dark .sc-dur[data-kind="early"] { color: #fda4af; }
 .sc-dur-pre { display: none; }
+.sc-dur[data-kind="late"] { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent); }
+.sc-dur[data-kind="late-lost"] { background: #b45309; color: #fff; }
+/* Hai huy hiệu (Trễ + OT/Off) ở thẻ hẹp < 200px: cho cụm huy hiệu xuống dòng thay vì tràn mép thẻ. */
+@container (max-width: 199px) {
+  .sc-badges:has(.sc-dur + .sc-dur) { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+}
 .sc-st { width: 16px; height: 16px; flex: none; }
 .sc-who { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .sc-chip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.2; padding: 2px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); }
@@ -888,6 +894,10 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 @container (min-width: 260px) {
   .sc-head:has(.sc-dur) { flex-wrap: nowrap; }
 }
+/* 260–459px có hai huy hiệu: bỏ tên brand (đã có logo) thay vì bóp còn vài px. */
+@container (min-width: 260px) and (max-width: 459px) {
+  .sc-head:has(.sc-dur + .sc-dur) .sc-bname { display: none; }
+}
 @container (min-width: 460px) {
   .sc { display: flex; align-items: center; gap: 12px; padding: 7px 10px; }
   .sc-head { display: contents; }
@@ -910,4 +920,5 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
   .sc-time { font-size: 11px; }
   .sc-te, .sc-who, .sc-foot { display: none; }
   .sc-badges { margin: 0; flex-wrap: wrap; justify-content: center; }
+  .sc-late-pre { display: none; }
 }

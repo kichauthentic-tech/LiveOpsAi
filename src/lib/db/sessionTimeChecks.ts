@@ -52,3 +52,17 @@ export async function fetchSessionTimeChecksSince(sinceIso: string): Promise<Ses
   }
   return (data as Row[]).map(fromRow);
 }
+
+/** Ca đầu chuỗi room bật trễ quá `minMinutes` (huy hiệu "Trễ" trên thẻ ca, user 01/12): session_id → phút trễ theo file. Chỉ 2 cột ⇒ nhẹ. */
+export async function fetchLateStarts(minMinutes: number): Promise<Map<string, number>> {
+  const { data, error } = await supabase
+    .from("session_time_checks")
+    .select("session_id, file_late_minutes")
+    .gt("file_late_minutes", minMinutes)
+    .limit(5000);
+  if (error) {
+    if (missingTable(error.code)) return new Map();
+    throw error;
+  }
+  return new Map((data as { session_id: string; file_late_minutes: number }[]).map((r) => [r.session_id, r.file_late_minutes]));
+}

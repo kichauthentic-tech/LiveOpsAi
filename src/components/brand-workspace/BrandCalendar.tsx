@@ -23,6 +23,7 @@ import {
   SESSION_TONE,
   buildSessionMeta,
   buildDurationBadge,
+  buildLateBadge,
   buildPctBadge,
   buildSlotMeta
 } from "../ui/SessionEventCard";
@@ -32,6 +33,7 @@ import { MonthPicker } from "../common/MonthPicker";
 import { StatTile } from "../common/StatTile";
 import { commitmentsRead, contractsRead } from "../../lib/db/brandContracts";
 import { monthCommitmentOf } from "../../lib/performance/brandCommitment";
+import { useLateStarts } from "../../hooks/useLateStarts";
 import { monthProgress, nowMinutesVn } from "../../lib/calendar/monthProgress";
 import type { BrandContract, BrandMonthlyCommitment } from "../../types";
 
@@ -195,6 +197,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
   // không vẽ ra nên lỗi vô hình. Nó sẽ lộ ngay lần đầu ops chốt một Kế Hoạch Tháng có target.
   const brandViewer = currentRole === "brand";
   const metaViewer = brandViewer ? ("brand" as const) : ("agency" as const);
+  const lateStarts = useLateStarts(!brandViewer, sessions);
   const [y, m] = month.split("-").map(Number);
   const firstDay = new Date(y, m - 1, 1);
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -296,6 +299,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
             meta={buildSessionMeta({ ...s, hostName: talentById[s.hostId]?.name ?? s.hostName, studioName: studioById[s.studioId]?.name ?? s.studioName }, talentLookup, metaViewer)}
             targetGmv={brandViewer ? undefined : s.targetGmv}
             durationBadge={buildDurationBadge(s, metaViewer)}
+            lateBadge={buildLateBadge(s, lateStarts.get(s.id), metaViewer)}
             pctBadge={buildPctBadge(s, metaViewer)}
             tone={SESSION_TONE[s.status]}
             tooltip={
@@ -564,6 +568,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
                         meta={meta}
                         targetGmv={brandViewer ? undefined : s.targetGmv}
             durationBadge={buildDurationBadge(s, metaViewer)}
+            lateBadge={buildLateBadge(s, lateStarts.get(s.id), metaViewer)}
             pctBadge={buildPctBadge(s, metaViewer)}
                         tone={SESSION_TONE[s.status]}
                         onClick={() => setOpenSessionId(s.id)}
@@ -624,6 +629,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
                         }, talentLookup, metaViewer)}
                         targetGmv={brandViewer ? undefined : s.targetGmv}
             durationBadge={buildDurationBadge(s, metaViewer)}
+            lateBadge={buildLateBadge(s, lateStarts.get(s.id), metaViewer)}
             pctBadge={buildPctBadge(s, metaViewer)}
                         tone={SESSION_TONE[s.status]}
                         tooltip={

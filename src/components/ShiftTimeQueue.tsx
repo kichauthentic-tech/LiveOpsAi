@@ -6,7 +6,8 @@ import { addDays } from "../lib/dateUtils";
 import { fmtDateVn } from "../lib/format";
 
 // Cần xử lý — giờ ca (0213, user 10/11): room bật trễ ≥ 30' (kiểm lý do: team trễ, sự cố hay lịch đổi — không mặc định lỗi team) và
-// ca cuối chuỗi giờ live thật lệch giờ đã khai > 5'. Ghi lý do vào ghi chú giao ca của ca đó thì dòng tự tắt. 14 ngày gần nhất.
+// ca cuối chuỗi giờ live thật lệch giờ đã khai > 5', và (01/12) ca cuối chuỗi qua ngày mà room vẫn "còn live lúc xuất file" (chưa có
+// file sau giờ tắt ⇒ chưa biết giờ kết thúc). Ghi lý do vào ghi chú giao ca của ca đó thì dòng tự tắt. 14 ngày gần nhất.
 
 const DAYS = 14;
 
@@ -24,7 +25,7 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
       .catch(() => undefined);
     return () => { alive = false; };
   }, [today, sessions]);
-  const issues = useMemo(() => timeIssues(checks, sessions), [checks, sessions]);
+  const issues = useMemo(() => timeIssues(checks, sessions, today), [checks, sessions, today]);
   if (issues.length === 0) return null;
 
   return (
@@ -42,9 +43,11 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
                 <span>
                   {x.kind === "late"
                     ? `room bật trễ ${x.minutes}' so với lịch: team trễ, sự cố hay lịch đã đổi?`
-                    : x.minutes > 0
-                      ? `file live dài hơn giờ đã khai ${x.minutes}': thiếu OT ở một ca trong chuỗi?`
-                      : `file live ngắn hơn giờ đã khai ${-x.minutes}': thiếu Trễ / Kết thúc sớm ở một ca trong chuỗi?`}
+                    : x.kind === "pending"
+                      ? "file tải lúc room còn live, chưa có file sau giờ tắt: tải lại file để chốt giờ ca"
+                      : x.minutes > 0
+                        ? `file live dài hơn giờ đã khai ${x.minutes}': thiếu OT ở một ca trong chuỗi?`
+                        : `file live ngắn hơn giờ đã khai ${-x.minutes}': thiếu Kết thúc sớm, hoặc ca trễ mà ca sau không lùi?`}
                 </span>
               </button>
             </li>

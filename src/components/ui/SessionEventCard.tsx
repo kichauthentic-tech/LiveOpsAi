@@ -55,6 +55,8 @@ interface SessionEventCardProps {
   pending?: boolean;
   /** Thời lượng live lệch kế hoạch (từ durationDeviationInfo): OT (tím đặc) / off sớm (viền đỏ rỗng) ở hàng đầu thẻ. `prefix` ("OT ", "Off ") ẩn ở thẻ hẹp. */
   durationBadge?: { kind: "ot" | "early"; prefix: string; value: string; title: string };
+  /** Room bật trễ (chỉ ca đầu chuỗi, user 01/12): `lost` = trễ không bù (mất giờ) — khi đó thay luôn huy hiệu Off. */
+  lateBadge?: { value: string; lost: boolean; title: string };
   /** % Target của ca đã xong: nửa trái viên Target (màu theo `level`). Chỉ có hiệu lực khi có `targetGmv`. */
   pctBadge?: { label: string; level: "hit" | "mid" | "low"; title: string };
   /** Đang bị kéo (drag) — làm mờ card gốc. */
@@ -113,6 +115,7 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
   className = "",
   fill,
   durationBadge,
+  lateBadge,
   pctBadge
 }) => {
   const logo = getBrandLogoAsset(brand ?? { name: brandName });
@@ -154,7 +157,13 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </span>
           <span className="sc-bname">{brandName}</span>
           <span className="sc-badges">
-            {durationBadge && (
+            {lateBadge && (
+              <span className="sc-dur sc-late" data-kind={lateBadge.lost ? "late-lost" : "late"} title={lateBadge.title}>
+                <span className="sc-late-pre">Trễ </span>
+                {lateBadge.value}
+              </span>
+            )}
+            {durationBadge && !(lateBadge?.lost && durationBadge.kind === "early") && (
               <span className="sc-dur" data-kind={durationBadge.kind} title={durationBadge.title}>
                 <span className="sc-dur-pre">{durationBadge.prefix}</span>
                 {durationBadge.value}
@@ -227,6 +236,20 @@ export const buildDurationBadge = (s: LiveSession, viewerRole?: "agency" | "bran
     value: `${ot ? "+" : "−"}${minutesLabel(dev.minutes)}`,
     title: `${ot ? "Live quá giờ" : "Live thiếu giờ"} ${dev.minutes} phút: ${minutesLabel(dev.liveMinutes)} thật / ${minutesLabel(dev.plannedMinutes)} kế hoạch. ${window}(${dev.declared ? "theo Report ca" : "theo file số liệu"})`
   };
+};
+
+/**
+ * Huy hiệu "Trễ" (user 01/12) — chỉ agency, chỉ ca bật room trễ (ca đầu chuỗi, `lateStart` từ useLateStarts; ca nối sau lùi theo
+ * không có). Trễ mà giao đúng giờ (report.lateMinutes > 0, trừ giờ) ⇒ cam "Trễ −X" và thay huy hiệu Off; còn lại xám "Trễ X" chỉ để biết.
+ */
+export const buildLateBadge = (s: LiveSession, lateStart: number | undefined, viewerRole?: "agency" | "brand"): SessionEventCardProps["lateBadge"] => {
+  if (viewerRole === "brand" || s.status === "Cancelled" || s.isBackfill) return undefined;
+  const lost = s.report?.lateMinutes ?? 0;
+  if (lost > 0) {
+    return { value: `−${minutesLabel(lost)}`, lost: true, title: `Trễ không bù: trừ ${lost} phút giờ ca` };
+  }
+  if (!lateStart || lateStart <= 0) return undefined;
+  return { value: minutesLabel(lateStart), lost: false, title: `Room bật trễ ${lateStart} phút so với lịch` };
 };
 
 /** Nửa % Target của viên Target — chỉ agency, ca đã xong có số liệu và có target (xem targetPct). */

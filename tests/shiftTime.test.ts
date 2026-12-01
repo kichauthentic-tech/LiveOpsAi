@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { timeIssues, timeSuggestion, type SessionTimeCheck } from "../src/lib/shiftTime";
+import { lateQuestionMinutes, timeIssues, timeSuggestion, type SessionTimeCheck } from "../src/lib/shiftTime";
 import type { LiveSession } from "../src/types";
 
 // Luật giờ ca 0213 (user 10/11) — phần app đọc: gợi ý ở "Ca có gì khác?" và cảnh báo ở Cần xử lý. Số lấy từ ca thật T11.
@@ -65,22 +65,78 @@ describe("timeIssues", () => {
   });
 });
 
-describe("Ca có gì khác? — chip Trễ (0213)", async () => {
+describe("lateQuestionMinutes — luật trễ 01/12", () => {
+  it("ca không có ca nối sau, room đã tắt ⇒ không hỏi (FUJIWA 01/12: trễ 37', live bù đủ)", () => {
+    expect(lateQuestionMinutes(check({ fileLateMinutes: 37, endGapMinutes: 0 }), false)).toBeUndefined();
+    expect(lateQuestionMinutes(check({ fileLateMinutes: 37, endGapMinutes: 0 }), true)).toBeUndefined();
+  });
+  it("ca có ca nối sau (DB thấy chuỗi) ⇒ hỏi đúng số phút trễ", () => {
+    expect(lateQuestionMinutes(check({ isLast: false, fileLateMinutes: 15 }), true)).toBe(15);
+  });
+  it("room còn live lúc xuất file: chỉ hỏi khi lịch có ca liền sau", () => {
+    expect(lateQuestionMinutes(check({ endPending: true, fileLateMinutes: 15 }), true)).toBe(15);
+    expect(lateQuestionMinutes(check({ endPending: true, fileLateMinutes: 15 }), false)).toBeUndefined();
+  });
+  it("trễ ≤ 5' hoặc chưa có giờ ca ⇒ không hỏi", () => {
+    expect(lateQuestionMinutes(check({ isLast: false, fileLateMinutes: 5 }), true)).toBeUndefined();
+    expect(lateQuestionMinutes(null, true)).toBeUndefined();
+  });
+});
+
+describe("timeIssues — ca chờ file sau giờ tắt", () => {
+  it("ca cuối qua ngày mà room vẫn còn live lúc xuất file ⇒ báo; trong ngày thì chưa", () => {
+    const c = check({ endPending: true });
+    expect(timeIssues([c], [ca()], "2026-11-06").map((x) => x.kind)).toEqual(["pending"]);
+    expect(timeIssues([c], [ca()], "2026-11-05")).toEqual([]);
+    expect(timeIssues([check({ endPending: true, isLast: false })], [ca()], "2026-11-06")).toEqual([]);
+  });
+});
+
+describe("Ca có gì khác? — không còn chip Trễ (01/12)", async () => {
   const React = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { HandoverIncidents, incidentsFromReport, incidentValues } = await import("../src/components/HandoverIncidents");
-  it("chip ghi 'Trễ', không gán cho host; chọn thì có ô phút và gửi đúng số phút", () => {
-    const v = { ...incidentsFromReport(undefined), on: ["late" as const], lateMinutes: 7 };
+  it("không có chip/ô Trễ; số phút trễ đi theo lateMinutes do câu hỏi ca nối đặt", () => {
+    const v = incidentsFromReport(undefined);
     const html = renderToStaticMarkup(React.createElement(HandoverIncidents, { value: v, onChange: () => {} }));
-    expect(html).not.toContain("Host trễ");
-    expect(html).toContain(">Trễ<");
-    expect(html).toContain('aria-label="Trễ (phút)"');
-    expect(incidentValues(v)).toMatchObject({ lateMinutes: 7, hostLate: true });
-    expect(incidentValues({ ...v, on: [] })).toMatchObject({ lateMinutes: 0, hostLate: false });
+    expect(html).not.toContain(">Trễ<");
+    expect(html).not.toContain("Trễ (phút)");
+    expect(incidentValues(v)).toMatchObject({ lateMinutes: 0, hostLate: false });
+    expect(incidentValues({ ...v, lateMinutes: 15 })).toMatchObject({ lateMinutes: 15, hostLate: true });
   });
-  it("report cũ chỉ có cờ trễ (không số phút) vẫn bật chip, số phút mặc định 15", () => {
-    const st = incidentsFromReport({ hostLate: true, lateMinutes: 0 } as never);
-    expect(st.on).toContain("late");
-    expect(st.lateMinutes).toBe(15);
+  it("report cũ đã khai trễ giữ số phút (không mặc định 15)", () => {
+    expect(incidentsFromReport({ hostLate: true, lateMinutes: 34 } as never).lateMinutes).toBe(34);
+    expect(incidentsFromReport({ hostLate: true, lateMinutes: 0 } as never).lateMinutes).toBe(0);
+  });
+});
+
+describe("Huy hiệu Trễ trên thẻ ca (01/12)", async () => {
+  const React = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { SessionEventCard, buildLateBadge } = await import("../src/components/ui/SessionEventCard");
+  const { getBrandTheme } = await import("../src/lib/brandTheme");
+  const done = ca({ report: { lateMinutes: 0 } as never });
+  it("trễ đã bù ⇒ xám 'Trễ 37p'; ca không trễ / ca nối sau (không có trong Map) ⇒ không có", () => {
+    expect(buildLateBadge(done, 37, "agency")).toMatchObject({ value: "37p", lost: false });
+    expect(buildLateBadge(done, undefined, "agency")).toBeUndefined();
+  });
+  it("giao đúng giờ, mất giờ ⇒ cam 'Trễ −15p' (kể cả không có số file)", () => {
+    const lost = ca({ report: { lateMinutes: 15 } as never });
+    expect(buildLateBadge(lost, 15, "agency")).toMatchObject({ value: "−15p", lost: true });
+    expect(buildLateBadge(lost, undefined, "agency")).toMatchObject({ lost: true });
+  });
+  it("brand / ca huỷ ⇒ không hiện", () => {
+    expect(buildLateBadge(done, 37, "brand")).toBeUndefined();
+    expect(buildLateBadge(ca({ status: "Cancelled" }), 37, "agency")).toBeUndefined();
+  });
+  it("mất giờ thì thay huy hiệu Off (không hai huy hiệu cùng nói thiếu giờ); OT vẫn giữ", () => {
+    const base = { theme: getBrandTheme("FUJIWA"), brandName: "FUJIWA", startTime: "10:00", endTime: "13:00" };
+    const off = { kind: "early" as const, prefix: "Off ", value: "−15p", title: "" };
+    const lostHtml = renderToStaticMarkup(React.createElement(SessionEventCard, { ...base, lateBadge: { value: "−15p", lost: true, title: "" }, durationBadge: off }));
+    expect(lostHtml).toContain('data-kind="late-lost"');
+    expect(lostHtml).not.toContain('data-kind="early"');
+    const otHtml = renderToStaticMarkup(React.createElement(SessionEventCard, { ...base, lateBadge: { value: "10p", lost: false, title: "" }, durationBadge: { ...off, kind: "ot" as const } }));
+    expect(otHtml).toContain('data-kind="late"');
+    expect(otHtml).toContain('data-kind="ot"');
   });
 });
