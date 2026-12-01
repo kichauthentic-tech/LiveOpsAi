@@ -36,7 +36,7 @@ function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByD
     o += `<rect x="${X(r.from)}" y="${m.t}" width="${slot * (r.to - r.from + 1)}" height="${ph}" style="fill:#8a8a94;fill-opacity:.12"/>`;
     if (r.to - r.from >= 1) o += TX(X(r.from) + (slot * (r.to - r.from + 1)) / 2, m.t - 8, t("chưa có số", "no data"), { s: 11 });
   });
-  for (let v = 0; v <= ymax; v += step) o += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/>` + TX(m.l - 6, Y(v) + 4, `${v}M`, { a: "end", s: 10 });
+  for (let v = 0; v <= ymax; v += step) o += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line);stroke-opacity:.4"/>` + TX(m.l - 6, Y(v) + 4, `${v}M`, { a: "end", s: 10 });
   points.forEach((p) => {
     const x = X(p.day) + (slot - bw) / 2;
     const target = mil(p.target);

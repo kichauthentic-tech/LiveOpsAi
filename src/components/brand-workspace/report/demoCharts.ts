@@ -114,8 +114,8 @@ export function scatter(
   const X = (v: number) => m.l + ((v - o.x0) / (o.x1 - o.x0)) * pw, Y = (v: number) => m.t + ((o.y1 - v) / (o.y1 - o.y0)) * ph;
   let out = "";
   const ticks = (a: number, b: number, k: number) => Array.from({ length: k + 1 }, (_, i) => a + ((b - a) * i) / k);
-  ticks(o.y0, o.y1, o.ky || 4).forEach((v: number) => { out += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line)"/>` + TX(m.l - 6, Y(v) + 4, o.yf(v), { a: "end", s: 10 }); });
-  ticks(o.x0, o.x1, o.kx || 4).forEach((v: number) => { out += `<line y1="${m.t}" y2="${H - m.b}" x1="${X(v)}" x2="${X(v)}" style="stroke:var(--line)"/>` + TX(X(v), H - m.b + 15, o.xf(v), { s: 10 }); });
+  ticks(o.y0, o.y1, o.ky || 4).forEach((v: number) => { out += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line);stroke-opacity:.35;stroke-dasharray:2 4"/>` + TX(m.l - 6, Y(v) + 4, o.yf(v), { a: "end", s: 10 }); });
+  ticks(o.x0, o.x1, o.kx || 4).forEach((v: number) => { out += `<line y1="${m.t}" y2="${H - m.b}" x1="${X(v)}" x2="${X(v)}" style="stroke:var(--line);stroke-opacity:.35;stroke-dasharray:2 4"/>` + TX(X(v), H - m.b + 15, o.xf(v), { s: 10 }); });
   out += TX(m.l + pw / 2, H - 4, o.xl, { s: 11 }) + `<text transform="translate(11 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle" style="fill:var(--muted);font-size:11px">${o.yl}</text>`;
   if (o.vx != null) out += `<line x1="${X(o.vx)}" x2="${X(o.vx)}" y1="${m.t}" y2="${H - m.b}" style="stroke:var(--cream);stroke-dasharray:4 4;opacity:.6"/>`;
   if (o.vy != null) out += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(o.vy)}" y2="${Y(o.vy)}" style="stroke:var(--cream);stroke-dasharray:4 4;opacity:.6"/>`;

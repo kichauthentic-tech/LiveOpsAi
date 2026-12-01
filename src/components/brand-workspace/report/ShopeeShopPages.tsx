@@ -46,7 +46,7 @@ function dayChart(days: ShopeeShopDay[], monthDays: number): string {
   const bw = (W - l - r) / monthDays;
   const Y = (v: number) => t + (1 - v / max) * (H - t - b);
   let out = "";
-  for (const f of [0, 0.5, 1]) out += `<line x1="${l}" x2="${W - r}" y1="${Y(max * f)}" y2="${Y(max * f)}" style="stroke:var(--line)"/>` + TX(l - 5, Y(max * f) + 4, fmtM(max * f), { a: "end", s: 10 });
+  for (const f of [0, 0.5, 1]) out += `<line x1="${l}" x2="${W - r}" y1="${Y(max * f)}" y2="${Y(max * f)}" style="stroke:var(--line);stroke-opacity:.4"/>` + TX(l - 5, Y(max * f) + 4, fmtM(max * f), { a: "end", s: 10 });
   for (const d of days) {
     const x = l + (d.d - 1) * bw + 1.5;
     const w = Math.max(2, bw - 3);
