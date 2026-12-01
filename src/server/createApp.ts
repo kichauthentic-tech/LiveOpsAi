@@ -6,6 +6,7 @@ import dotenv from "dotenv";
 import { isAliasEmail, isLoginName, loginLabel } from "../lib/loginName.js";
 import { registerAskRoute } from "./askData.js";
 import { registerCalendarFeedRoutes } from "./calendarFeed.js";
+import { registerSheetFeedRoutes } from "./sheetFeed.js";
 import * as Sentry from "@sentry/node";
 
 dotenv.config();
@@ -528,6 +529,9 @@ export function createApp() {
 
   // Link lịch riêng của host/trợ (.ics, migration 0177) — xem calendarFeed.ts.
   registerCalendarFeedRoutes(app, { supabaseAdmin, authUserOf, rateLimit });
+
+  // Bản sao Working File trên Google Sheet (01/12/2026) — sheet tự kéo, mã SHEET_FEED_TOKEN. Xem sheetFeed.ts.
+  registerSheetFeedRoutes(app, { supabaseAdmin, rateLimit });
 
   // API Route: returns a one-time-use TikTok authorization URL. The client redirects the
   // browser to it (window.location = url); TikTok then redirects the seller back to
