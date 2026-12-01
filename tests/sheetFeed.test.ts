@@ -189,12 +189,18 @@ class FakeSheet {
       setValues: (vals: unknown[][]) => {
         cells().forEach((row, i) => row.forEach((x, j) => {
           const v = vals[i][j];
-          if (typeof v === "string" && v.startsWith("=")) { x.f = v; x.v = ""; } else { x.v = v; x.f = ""; }
+          // Công thức qua setValues ⇒ coi là LỖI như Google vùng VN (#ERROR!) để test bắt được.
+          if (typeof v === "string" && v.startsWith("=")) { x.v = "#ERROR! " + v; x.f = ""; } else { x.v = v; x.f = ""; }
         }));
         return range;
       },
       setValue: (v: unknown) => range.setValues([[v]]),
-      setFormula: (f: string) => range.setValues([[f]]),
+      setFormula: (f: string) => { const x = this.cell(r, c); x.f = f; x.v = ""; return proxy; },
+      // Giống Google: setValues KHÔNG được dùng cho công thức (vùng VN đọc sai) — test bắt lỗi đó bằng cách ghi chuỗi thô.
+      setFormulas: (fs: string[][]) => {
+        cells().forEach((row, i) => row.forEach((x, j) => { x.f = fs[i][j]; x.v = ""; }));
+        return proxy;
+      },
       setNumberFormat: (fmt: string) => { cells().forEach((row) => row.forEach((x) => (x.fmt = fmt))); return range; },
       setFontColor: (col: string | null) => { cells().forEach((row) => row.forEach((x) => (x.color = col ?? "#000000"))); return range; },
       setFontWeight: (w: string) => { cells().forEach((row) => row.forEach((x) => (x.bold = w === "bold"))); return proxy; },

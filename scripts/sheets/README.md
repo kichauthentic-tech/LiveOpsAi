@@ -37,6 +37,7 @@ ngay trong sheet; cần tra nhanh thì mở sheet.
 | Đồng bộ lại cả tháng… | Nhập `2026-11` ⇒ ghi lại mọi ca của tháng đó (dùng cho tháng cũ hơn cửa sổ tự động). |
 | Làm mới Tổng quan | Tính lại tab Tổng quan từ dữ liệu đang có trên sheet (kể cả dòng gõ tay) — không cần app. |
 | Làm đẹp lại các tab | Áp lại màu / độ rộng / luật tô màu (lỡ tay xoá định dạng, hoặc vừa dán bản sao file cũ). |
+| Dựng lại các tab từ đầu… | Xoá các tab ca do script tạo + Tổng quan rồi chép lại (sau khi dán bản script mới). Dòng gõ tay trong các tab đó mất. |
 | Tắt đồng bộ tự động | Gỡ hẹn giờ. Bấm Cài đặt… để bật lại. |
 
 Tab **`_Đồng bộ`**: nhật ký mỗi lượt có thay đổi (số ca đọc / cập nhật / thêm / đánh dấu xoá / lỗi) và ô "Hỏi app lần cuối".
@@ -89,6 +90,11 @@ sheet, nên lúc app lỗi dòng gõ tay vẫn được cộng. Ca đổi ngư�
 - Ca **hôm nay chưa live** cũng có dòng (giờ lịch, Nguồn số "Chưa live") — app lỗi thì team điền số vào chính dòng đó.
 - Link dashboard: TikTok dựng từ room id. Shopee: app không có mã phiên Shopee ⇒ trống, trừ khi người giao ca đã dán link.
 
+## Cập nhật script
+
+Apps Script trong sheet là BẢN DÁN — sửa `WorkingFileSync.gs` trong repo thì phải dán lại: Extensions ▸ Apps Script ▸ chọn
+hết ▸ dán bản mới ▸ Lưu ▸ tải lại sheet. Đổi bố cục / định dạng thì bấm thêm LiveOps ▸ Dựng lại các tab từ đầu….
+
 ## Kỹ thuật
 
 - Server: `POST /api/sheet-feed` ([src/server/sheetFeed.ts](../../src/server/sheetFeed.ts)), header
@@ -96,4 +102,6 @@ sheet, nên lúc app lỗi dòng gõ tay vẫn được cộng. Ca đổi ngư�
 - Egress Supabase đo 01/12 trên DB thật: hỏi khi không đổi 0,2 KB; ca tương lai thay đổi (ngoài cửa sổ) 0,2 KB; mỗi ca đổi
   ~1 KB; cả cửa sổ 1/11→1/12 (506 ca) 494 KB. Ước ~10–15 MB/tháng ≈ 0,2–0,3% hạn mức Free 5 GB (bằng ~2–3 lần admin mở app).
 - Test: [tests/sheetFeed.test.ts](../../tests/sheetFeed.test.ts) chạy chính file `.gs` trong vm với Google Sheet giả.
+- Công thức (Thứ, Giờ live, GMV/giờ, SPARKLINE) luôn ghi bằng `setFormula(s)` — cú pháp en-US, Google tự đổi theo vùng.
+  Ghi công thức qua `setValues` ⇒ sheet vùng Việt Nam báo #ERROR! (gặp 02/12). Test giả lập đúng lỗi này.
 - Lộ mã ⇒ đổi `SHEET_FEED_TOKEN` trên Vercel + Redeploy, rồi LiveOps ▸ Cài đặt… dán mã mới.

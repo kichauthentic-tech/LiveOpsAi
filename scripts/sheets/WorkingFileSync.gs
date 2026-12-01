@@ -207,7 +207,8 @@ function styleTab_(sheet, platform, full) {
     sheet.setRowHeight(1, 20);
     sheet.setRowHeight(2, 36);
     sheet.setFrozenRows(2);
-    sheet.setFrozenColumns(cols.host || 6); // Thứ → Host luôn thấy khi kéo ngang
+    // Cố định tới HẾT nhóm NGƯỜI (Host + Trợ): ô dải nhóm gộp F:G — cố định giữa ô gộp thì Google báo lỗi (02/12).
+    sheet.setFrozenColumns(Math.max(cols.tro || 0, cols.host || 0) || 7);
     sheet.setHiddenGridlines(true);
     sheet.setTabColor(platform === 'Shopee' ? THEME.warning : THEME.text);
     Object.keys(cols).forEach(function (f) { if (WIDTHS[f]) sheet.setColumnWidth(cols[f], WIDTHS[f]); });
@@ -363,18 +364,44 @@ function sortKey_(date, minutes) {
   return date + ' ' + ('0000' + Math.max(Math.round(minutes || 0), 0)).slice(-4);
 }
 
-/** Mảng giá trị cả dòng cho một ca MỚI ở dòng r (công thức cho Thứ / Thời lượng / AVG/hour). */
-function newRowValues_(row, r, cols, width) {
+/** Mảng GIÁ TRỊ cả dòng cho một ca mới (ô công thức để trống — công thức ghi riêng, xem writeNewRows_). */
+function newRowValues_(row, cols, width) {
   const out = [];
   for (let i = 0; i < width; i++) out.push('');
   Object.keys(cols).forEach(function (f) {
     const c = cols[f];
-    if (c > width) return;
-    if (FORMULA_FIELDS[f]) { out[c - 1] = formulaFor_(f, r, cols); return; }
+    if (c > width || FORMULA_FIELDS[f]) return;
     const v = cellValue_(row, f);
     if (v !== undefined) out[c - 1] = v;
   });
   return out;
+}
+
+/**
+ * Ghi các dòng MỚI đã chèn (từ dòng `start`). lines: [{row} | {sep: 'THÁNG n'}].
+ * • Công thức ghi bằng setFormulas (cú pháp en-US, Google tự đổi theo vùng). Ghi công thức qua setValues ⇒ sheet vùng
+ *   Việt Nam (dấu ; và dấu phẩy thập phân) đọc sai ⇒ #ERROR! (02/12).
+ * • Dòng chèn ngay dưới tiêu đề KẾ THỪA định dạng tiêu đề (đậm, nền nhóm, xuống dòng, cao 36) ⇒ đặt lại định dạng dữ liệu.
+ */
+function writeNewRows_(sheet, start, lines, cols, width) {
+  const n = lines.length;
+  const block = sheet.getRange(start, 1, n, width);
+  block.setValues(lines.map(function (l) {
+    if (l.sep) { const sep = []; for (let i = 0; i < width; i++) sep.push(''); sep[0] = l.sep; return sep; }
+    return newRowValues_(l.row, cols, width);
+  }));
+  Object.keys(FORMULA_FIELDS).forEach(function (f) {
+    if (!cols[f] || cols[f] > width) return;
+    sheet.getRange(start, cols[f], n, 1).setFormulas(lines.map(function (l, i) { return [l.sep ? '' : formulaFor_(f, start + i, cols)]; }));
+  });
+  block.setFontWeight('normal').setFontStyle('normal').setFontSize(10).setFontColor(null).setBackground(null).setWrap(false)
+    .setHorizontalAlignment(null).setVerticalAlignment('middle').setBorder(false, false, false, false, false, false);
+  ['weekday', 'date', 'start', 'end', 'duration', 'late'].forEach(function (f) {
+    if (cols[f]) sheet.getRange(start, cols[f], n, 1).setHorizontalAlignment('center');
+  });
+  sheet.setRowHeights(start, n, 24);
+  // Dòng "THÁNG n" nằm ở cột 1 = cột công thức Thứ ⇒ ghi lại chữ SAU setFormulas.
+  lines.forEach(function (l, i) { if (l.sep) sheet.getRange(start + i, 1).setValue(l.sep).setFontWeight('bold'); });
 }
 
 /**
@@ -424,7 +451,12 @@ function applyToSheet_(ss, sheet, rows, platform, window) {
       });
       if (dirty) {
         const rng = sheet.getRange(lo, c + 1, hi - lo + 1, 1);
-        rng.setValues(colVals);
+        if (fx.some(function (line) { return line[c]; })) {
+          // Cột có ô công thức (người tự gõ) ⇒ chỉ ghi từng ô đổi, không ghi đè công thức bằng setValues (lỗi vùng VN).
+          colVals.forEach(function (v, i) { if (!fx[i][c] && v[0] !== vals[i][c]) sheet.getRange(lo + i, c + 1).setValue(v[0]); });
+        } else {
+          rng.setValues(colVals);
+        }
         if (FORMATS[f]) rng.setNumberFormat(FORMATS[f]);
       }
     });
@@ -464,7 +496,7 @@ function applyToSheet_(ss, sheet, rows, platform, window) {
       if (idx < 0 || idx > lastData - first + 1) idx = lastData - first + 1;
       const at = first + idx;
       sheet.insertRowBefore(at);
-      sheet.getRange(at, 1, 1, width).setValues([newRowValues_(r, at, cols, width)]);
+      writeNewRows_(sheet, at, [{ row: r }], cols, width);
       keys.splice(idx, 0, key);
       lastData += 1;
       added++;
@@ -474,21 +506,13 @@ function applyToSheet_(ss, sheet, rows, platform, window) {
     if (tail.length) {
       let month = lastData >= first ? (cellDateKey_(sheet.getRange(lastData, cols.date).getValue(), tz) || '').slice(0, 7) : '';
       const lines = [];
-      const separators = [];
       tail.forEach(function (r) {
-        if (month && r.date.slice(0, 7) !== month) {
-          const sep = [];
-          for (let i = 0; i < width; i++) sep.push('');
-          sep[0] = 'THÁNG ' + Number(r.date.slice(5, 7));
-          separators.push(lastData + 1 + lines.length);
-          lines.push(sep);
-        }
+        if (month && r.date.slice(0, 7) !== month) lines.push({ sep: 'THÁNG ' + Number(r.date.slice(5, 7)) });
         month = r.date.slice(0, 7);
-        lines.push(newRowValues_(r, lastData + 1 + lines.length, cols, width));
+        lines.push({ row: r });
       });
       sheet.insertRowsAfter(Math.max(lastData, hdr.row), lines.length);
-      sheet.getRange(lastData + 1, 1, lines.length, width).setValues(lines).setFontColor(null);
-      separators.forEach(function (r) { sheet.getRange(r, 1).setFontWeight('bold'); });
+      writeNewRows_(sheet, lastData + 1, lines, cols, width);
       added += tail.length;
     }
 
@@ -694,8 +718,9 @@ function buildSummary_() {
       daysTab.getRange(1, dayCol, days, 1).setValues(daily);
       const ref = "'" + CFG.DAYS_TAB + "'!" + colLetter_(dayCol) + '1:' + colLetter_(dayCol) + days;
       dayCol++;
-      sh.getRange(r, 1, 1, 8).setValues([[tab, '=SPARKLINE(' + ref + ',{"charttype","column";"color","' + THEME.accent + '"})', o.ca, fmtH(o.min), o.gmv,
-        o.min ? o.gmv / (o.min / 60) : '', o.nodata || '', o.cancelled || '']]);
+      sh.getRange(r, 1, 1, 8).setValues([[tab, '', o.ca, fmtH(o.min), o.gmv, o.min ? o.gmv / (o.min / 60) : '', o.nodata || '', o.cancelled || '']]);
+      // Công thức luôn ghi bằng setFormula (cú pháp en-US) — setValues bị đọc theo vùng VN ⇒ #ERROR!.
+      sh.getRange(r, 2).setFormula('=SPARKLINE(' + ref + ',{"charttype","column";"color","' + THEME.accent + '"})');
       r++;
     });
     if (tabs.length > 1) {
@@ -723,10 +748,12 @@ function buildSummary_() {
     header_(sh, r++, ['Host', '', 'Ca', 'Giờ live', 'GMV ≈', 'GMV/giờ', 'So với host cao nhất kênh', 'Đi trễ']);
     const top = r;
     const best = list.reduce(function (a, o) { return Math.max(a, o.min ? o.gmv / (o.min / 60) : 0); }, 0) || 1;
-    sh.getRange(r, 1, list.length, 8).setValues(list.map(function (o, i) {
+    sh.getRange(r, 1, list.length, 8).setValues(list.map(function (o) {
       const ph = o.min ? o.gmv / (o.min / 60) : 0;
-      return [o.name, '', o.ca, fmtH(o.min), o.gmv, ph || '',
-        '=SPARKLINE(F' + (r + i) + ',{"charttype","bar";"max",' + Math.round(best) + ';"color1","' + THEME.success + '"})', o.late || ''];
+      return [o.name, '', o.ca, fmtH(o.min), o.gmv, ph || '', '', o.late || ''];
+    }));
+    sh.getRange(r, 7, list.length, 1).setFormulas(list.map(function (_o, i) {
+      return ['=SPARKLINE(F' + (r + i) + ',{"charttype","bar";"max",' + Math.round(best) + ';"color1","' + THEME.success + '"})'];
     }));
     r += list.length;
     sh.getRange(top, 5, r - top, 2).setNumberFormat('#,##0');
@@ -920,6 +947,7 @@ function onOpen() {
     .addItem('Đồng bộ lại cả tháng…', 'resyncMonth')
     .addItem('Làm mới Tổng quan', 'refreshSummary')
     .addItem('Làm đẹp lại các tab', 'restyleAll')
+    .addItem('Dựng lại các tab từ đầu…', 'rebuildAll')
     .addSeparator()
     .addItem('Cài đặt…', 'setup')
     .addItem('Tắt đồng bộ tự động', 'stopAuto')
@@ -949,6 +977,28 @@ function resyncMonth() {
   const to = new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10);
   const s = runSync_('full', from, to);
   SpreadsheetApp.getActive().toast('Tháng ' + mo + ': cập nhật ' + s.updated + ' · thêm ' + s.added, 'LiveOps', 6);
+}
+
+/** Menu: xoá các tab DO SCRIPT TẠO (ô A1 = "CA") + Tổng quan, rồi chép lại cả cửa sổ. Tab bản sao file cũ không bị xoá. */
+function rebuildAll() {
+  const ui = SpreadsheetApp.getUi();
+  const ok = ui.alert('Dựng lại các tab từ đầu',
+    'Xoá các tab ca do script tạo + Tổng quan rồi chép lại từ app (tháng trước + tháng này). Dòng gõ tay và "Ghi chú tay" trong các tab đó sẽ MẤT. Tiếp tục?',
+    ui.ButtonSet.OK_CANCEL);
+  if (ok !== ui.Button.OK) return;
+  const ss = SpreadsheetApp.getActive();
+  if (ss.getSheets().length === 0) return;
+  // Google không cho xoá tab cuối cùng ⇒ giữ tab _Đồng bộ (tạo nếu chưa có).
+  writeStatus_(ss, 'full', { rows: '', updated: '', added: '', removed: '' }, 'Dựng lại từ đầu');
+  ss.getSheets().forEach(function (sh) {
+    const name = sh.getName();
+    if (name === CFG.STATUS_TAB) return;
+    const mine = name === CFG.SUMMARY_TAB || name === CFG.DAYS_TAB || normHeader_(sh.getRange(1, 1).getValue()) === 'ca';
+    if (mine) ss.deleteSheet(sh);
+  });
+  ['STAMP', 'SINCE', 'WIN_COUNT', 'WIN_FROM'].forEach(function (k) { props_().deleteProperty(k); });
+  const s = runSync_('full');
+  ui.alert('Xong: ' + s.added + ' dòng.');
 }
 
 function setup() {
