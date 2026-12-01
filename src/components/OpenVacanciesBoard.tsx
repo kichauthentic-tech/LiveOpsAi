@@ -146,14 +146,14 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
             <p className="font-mono text-base font-black leading-tight text-[var(--text)] whitespace-nowrap">
               {v.startTime.slice(0, 5)}–{v.endTime.slice(0, 5)}
             </p>
-            <p className="flex flex-wrap items-center gap-1.5 min-w-0 text-xs leading-tight">
-              <span className="shrink-0 font-bold text-[var(--text-muted)]">{v.brandName}</span>
+            <p className="truncate text-xs font-bold leading-tight text-[var(--text-muted)]">{v.brandName}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
               {v.needs.map((n) => (
-                <span key={n} className="shrink-0 text-2xs font-bold px-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300">
+                <span key={n} className="whitespace-nowrap text-2xs font-bold px-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 text-amber-300">
                   {n === "co_host" ? "Cần trợ live" : "Cần host"}
                 </span>
               ))}
-            </p>
+            </div>
           </div>
           <PlatformLogo platform={v.platform as never} size="sm" className="shrink-0" />
         </div>
