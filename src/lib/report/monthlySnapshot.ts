@@ -427,11 +427,22 @@ const SESSION_SIG_FIELDS: (keyof LiveSession)[] = [
   "impressions", "productImpressions", "productClicks", "newFollowers", "commentsCount", "sharesCount", "likesCount",
   "liveRoomIds", "coHostId", "coHostName", "staffSegments"
 ];
+// Đoạn người theo giờ: so người + vai + phút, không so nguyên object. Bản chụp nằm trong cột jsonb nên Postgres xếp lại khoá
+// (role, toMin, fromMin, talentId…) ⇒ JSON.stringify của bản chụp ≠ của ca đang sống dù không đổi gì — 01/12: CROCS T11 báo
+// "Có thay đổi từ lần chốt: 15 ca" ngay sau khi chốt, cả 15 đều là ca chia đoạn. Tên người (talentName) không vào chữ ký.
+function segmentsSig(segs: unknown): string | null {
+  if (!Array.isArray(segs) || segs.length === 0) return null;
+  return segs
+    .map((x: { talentId?: string; role?: string; fromMin?: number; toMin?: number }) => `${x.talentId ?? ""}|${x.role ?? ""}|${x.fromMin ?? ""}|${x.toMin ?? ""}`)
+    .sort()
+    .join(";");
+}
+
 function sessionSig(s: SnapshotSession | LiveSession): string {
   // "" / undefined / null coi như nhau — bản chụp đã bỏ trường trống (trimSession).
   return JSON.stringify(SESSION_SIG_FIELDS.map((f) => {
     // Bản chụp lưu target KẾ HOẠCH (ca tăng cường = 0, trimSession) ⇒ so cùng cách, không thì ca tăng cường luôn bị báo "đổi".
-    const v = f === "targetGmv" ? planTargetOf(s as LiveSession) : (s as unknown as Record<string, unknown>)[f];
+    const v = f === "targetGmv" ? planTargetOf(s as LiveSession) : f === "staffSegments" ? segmentsSig(s.staffSegments) : (s as unknown as Record<string, unknown>)[f];
     return v === undefined || v === "" ? null : v;
   }));
 }

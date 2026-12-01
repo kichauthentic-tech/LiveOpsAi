@@ -246,3 +246,19 @@ test("v3: bản chụp giữ trợ live của ca (bảng Host Theo Loại Ngày 
   expect(f.configChanged).toBe(true);
   expect(f.changedSessions).toBe(1);
 });
+
+test("ca chia đoạn người: bản chụp qua jsonb (khoá bị xếp lại) không bị báo đổi; đổi người/giờ đoạn thì báo (01/12)", async () => {
+  const segs = [
+    { talentId: "t1", talentName: "Toàn", role: "host" as const, fromMin: 0, toMin: 60 },
+    { talentId: "t2", talentName: "Bin", role: "co_host" as const, fromMin: 0, toMin: 180 }
+  ];
+  const withSegs = sessions.map((s) => (s.id === "sep2" ? { ...s, staffSegments: segs } : s));
+  const first = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions: withSegs, brandPlatformRates: [] });
+  // Giả lập cột jsonb: khoá xếp theo độ dài rồi a-b, đoạn đảo thứ tự.
+  const reorder = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.length - b.length || a.localeCompare(b)));
+  const stored = JSON.parse(JSON.stringify(first.snapshot));
+  for (const s of stored.sessions) if (s.staffSegments) s.staffSegments = [...s.staffSegments].reverse().map(reorder);
+  expect(snapshotFreshness(stored, live({ sessions: withSegs })).upToDate).toBe(true);
+  const moved = withSegs.map((s) => (s.id === "sep2" ? { ...s, staffSegments: [{ ...segs[0], toMin: 90 }, segs[1]] } : s));
+  expect(snapshotFreshness(stored, live({ sessions: moved })).changedSessions).toBe(1);
+});
