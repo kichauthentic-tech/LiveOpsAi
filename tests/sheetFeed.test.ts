@@ -160,6 +160,8 @@ function permissive<T extends object>(obj: T, fallback: (self: any) => any): any
 const blank = (): Cell => ({ v: "", f: "", color: "#000000", bold: false, fmt: "" });
 
 class FakeSheet {
+  /** Vùng của bảng tính giả — mặc định Việt Nam như sheet thật của team (công thức dùng ";"). */
+  static locale = "vi_VN";
   grid: Cell[][] = [];
   hidden = new Set<number>();
   constructor(public name: string) {}
@@ -195,7 +197,13 @@ class FakeSheet {
         return range;
       },
       setValue: (v: unknown) => range.setValues([[v]]),
-      setFormula: (f: string) => { const x = this.cell(r, c); x.f = f; x.v = ""; return proxy; },
+      // Phép thử kiểu công thức của script: sheet giả mặc định vùng VN ⇒ "=SUM(1,2)" lỗi, "=SUM(1;2)" = 3.
+      setFormula: (f: string) => {
+        const x = this.cell(r, c);
+        x.f = f;
+        x.v = f === "=SUM(1,2)" ? (FakeSheet.locale === "en_US" ? 3 : "#ERROR!") : "";
+        return proxy;
+      },
       // Giống Google: setValues KHÔNG được dùng cho công thức (vùng VN đọc sai) — test bắt lỗi đó bằng cách ghi chuỗi thô.
       setFormulas: (fs: string[][]) => {
         cells().forEach((row, i) => row.forEach((x, j) => { x.f = fs[i][j]; x.v = ""; }));
@@ -243,6 +251,7 @@ function makeGas(responses: unknown[]) {
     setActiveSheet: () => {},
     moveActiveSheet: () => {},
     getSpreadsheetTimeZone: () => "Asia/Ho_Chi_Minh",
+    getSpreadsheetLocale: () => FakeSheet.locale,
     toast: () => {}
   };
   const ctx = vm.createContext({
@@ -307,9 +316,10 @@ describe("Apps Script: luật ghi vào sheet", () => {
     expect(d[0].slice(0, 8)).toEqual(["CA", "", "", "", "", "NGƯỜI", "", "KẾT QUẢ"]);
     expect(d[1]).toEqual(["Thứ", "Ngày", "Bắt đầu", "Kết thúc", "Giờ live", "Host", "Trợ", "GMV Live", "GMV/giờ", "Giá TB/đơn", "View", "Impression", "ERR",
       "CTR LIVE", "CTOR", "Xem TB", "Trễ", "Ghi chú ca", "Link 1", "Link 2", "Nguồn số", "Ghi chú tay", "app_id"]);
-    expect(String(d[2][0])).toMatch(/^=IF\(B3="","",CHOOSE\(WEEKDAY\(B3,2\),"T2"/);
+    // Vùng VN: đối số ngăn bằng ";" (ghi "," ⇒ #ERROR! — lỗi thật 02/12).
+    expect(String(d[2][0])).toMatch(/^=IF\(B3="";"";CHOOSE\(WEEKDAY\(B3;2\);"T2"/);
     expect(d[2][5]).toBe("Thy");
-    expect(String(d[2][8])).toBe('=IFERROR(IF(H3="","",H3/E3),"")');
+    expect(String(d[2][8])).toBe('=IFERROR(IF(H3="";"";H3/E3);"")');
     expect(d[3][0]).toBe("THÁNG 12");
     expect(d[4][d[1].indexOf("app_id")]).toBe(B);
     expect(String(d[4][4])).toContain("D5<C5");
@@ -429,7 +439,8 @@ describe("Apps Script: tab Tổng quan (tính từ dữ liệu trên sheet)", ()
     expect(shopeeAt).toBeGreaterThan(tiktokAt);
     // VERA TTS.: 3 ca (2 ca app + 1 ca gõ tay), huỷ 1; GMV 9 + 3 + 1 triệu.
     expect(line("VERA TTS.").slice(2, 8)).toEqual([3, 8, 13_000_000, 13_000_000 / 8, "", 1]);
-    expect(String(line("VERA TTS.")[1])).toMatch(/^=SPARKLINE\('_Ngày'!A1:A30/);
+    // Mảng trong vùng VN: cột ngăn bằng "\\", dòng bằng ";".
+    expect(String(line("VERA TTS.")[1])).toBe(`=SPARKLINE('_Ngày'!A1:A30;{"charttype"\\"column";"color"\\"#1f4fd1"})`);
     expect(line("VERA SHOPEE.")[4]).toBe(6_000_000);
     expect(d.some((r) => String(r[0]).startsWith("Cộng"))).toBe(false); // mỗi sàn chỉ 1 kênh ⇒ không có dòng cộng
     // Dòng cộng của sàn (chỉ khi ≥ 2 kênh) không có GMV / GMV/giờ — xem test riêng bên dưới.
@@ -460,4 +471,16 @@ test("Tổng quan: sàn có ≥ 2 kênh ⇒ dòng Cộng chỉ có ca + giờ, k
   g.run("buildSummary_()");
   const total = sumTab.dump().find((r) => r[0] === "Cộng TikTok")!;
   expect(total.slice(2, 6)).toEqual([2, 5, "", ""]);
+});
+
+test("sheet vùng en_US ⇒ công thức giữ dấu phẩy", () => {
+  FakeSheet.locale = "en_US";
+  try {
+    const g = makeGas([resp([row({ id: "00000000-0000-0000-0000-000000000301", date: "2026-11-20" })])]);
+    g.run("runSync_('full')");
+    const d = g.ss.getSheetByName("VERA TTS.")!.dump();
+    expect(String(d[2][0])).toMatch(/^=IF\(B3="","",CHOOSE\(WEEKDAY\(B3,2\),"T2"/);
+  } finally {
+    FakeSheet.locale = "vi_VN";
+  }
 });

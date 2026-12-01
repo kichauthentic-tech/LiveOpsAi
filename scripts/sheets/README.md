@@ -99,6 +99,7 @@ hết ▸ dán bản mới ▸ Lưu ▸ tải lại sheet. Đổi bố cục / �
 - Egress Supabase đo 01/12 trên DB thật: hỏi khi không đổi 0,2 KB; ca tương lai thay đổi (ngoài cửa sổ) 0,2 KB; mỗi ca đổi
   ~1 KB; cả cửa sổ 1/11→1/12 (506 ca) 494 KB. Ước ~10–15 MB/tháng ≈ 0,2–0,3% hạn mức Free 5 GB (bằng ~2–3 lần admin mở app).
 - Test: [tests/sheetFeed.test.ts](../../tests/sheetFeed.test.ts) chạy chính file `.gs` trong vm với Google Sheet giả.
-- Công thức (Thứ, Giờ live, GMV/giờ, SPARKLINE) luôn ghi bằng `setFormula(s)` — cú pháp en-US, Google tự đổi theo vùng.
-  Ghi công thức qua `setValues` ⇒ sheet vùng Việt Nam báo #ERROR! (gặp 02/12). Test giả lập đúng lỗi này.
+- Công thức (Thứ, Giờ live, GMV/giờ, SPARKLINE) viết theo vùng của sheet: Google KHÔNG tự đổi dấu khi script ghi
+  (02/12: sheet vùng Việt Nam ra toàn #ERROR!). Lần chạy đầu script thử `=SUM(1,2)` để biết sheet dùng "," hay ";"
+  (vùng VN: đối số ";", mảng `{a\b;c\d}`), nhớ theo vùng, rồi đổi mọi công thức (`fx_`). Đổi vùng sheet ⇒ tự thử lại.
 - Lộ mã ⇒ đổi `SHEET_FEED_TOKEN` trên Vercel + Redeploy, rồi LiveOps ▸ Cài đặt… dán mã mới.

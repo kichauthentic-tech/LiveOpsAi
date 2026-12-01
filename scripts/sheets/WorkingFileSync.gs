@@ -341,7 +341,49 @@ function colLetter_(c) {
 }
 
 /** Công thức cho cột Thứ / Thời lượng / AVG/hour của dòng r (chỉ điền khi ô đang trống). */
+/**
+ * Kiểu viết công thức của sheet này: 'en' (=WEEKDAY(B3,2), mảng {a,b;c,d}) hay 'semi' — vùng dùng dấu phẩy thập phân
+ * như Việt Nam (=WEEKDAY(B3;2), mảng {a\b;c\d}). Google KHÔNG tự đổi khi ghi bằng setFormula (02/12: cả sheet #ERROR!),
+ * nên thử một công thức nhỏ một lần rồi nhớ theo vùng.
+ */
+let FX_STYLE_ = null;
+function fxStyle_() {
+  if (FX_STYLE_) return FX_STYLE_;
+  const ss = SpreadsheetApp.getActive();
+  const locale = String(ss.getSpreadsheetLocale ? ss.getSpreadsheetLocale() : '');
+  const saved = props_().getProperty('FX_STYLE') || '';
+  if (saved.indexOf(locale + '|') === 0) return (FX_STYLE_ = saved.split('|')[1]);
+  const probe = statusTab_(ss).getRange(1, 26);
+  probe.setFormula('=SUM(1,2)');
+  SpreadsheetApp.flush();
+  FX_STYLE_ = probe.getValue() === 3 ? 'en' : 'semi';
+  probe.setValue('');
+  props_().setProperty('FX_STYLE', locale + '|' + FX_STYLE_);
+  return FX_STYLE_;
+}
+
+/** Đổi công thức viết kiểu en-US sang kiểu của sheet: ngoài {} dấu "," ⇒ ";"; trong {} dấu "," ⇒ "\". Bỏ qua chữ trong "…". */
+function fx_(formula) {
+  if (fxStyle_() === 'en') return formula;
+  let out = '';
+  let depth = 0;
+  let inStr = false;
+  for (let i = 0; i < formula.length; i++) {
+    const ch = formula[i];
+    if (ch === '"') inStr = !inStr;
+    if (inStr || ch === '"') { out += ch; continue; }
+    if (ch === '{') depth++;
+    if (ch === '}') depth--;
+    out += ch === ',' ? (depth > 0 ? '\\' : ';') : ch;
+  }
+  return out;
+}
+
 function formulaFor_(field, r, cols) {
+  return fx_(formulaEn_(field, r, cols));
+}
+
+function formulaEn_(field, r, cols) {
   const B = cols.date && colLetter_(cols.date) + r;
   const C = cols.start && colLetter_(cols.start) + r;
   const D = cols.end && colLetter_(cols.end) + r;
@@ -720,7 +762,7 @@ function buildSummary_() {
       dayCol++;
       sh.getRange(r, 1, 1, 8).setValues([[tab, '', o.ca, fmtH(o.min), o.gmv, o.min ? o.gmv / (o.min / 60) : '', o.nodata || '', o.cancelled || '']]);
       // Công thức luôn ghi bằng setFormula (cú pháp en-US) — setValues bị đọc theo vùng VN ⇒ #ERROR!.
-      sh.getRange(r, 2).setFormula('=SPARKLINE(' + ref + ',{"charttype","column";"color","' + THEME.accent + '"})');
+      sh.getRange(r, 2).setFormula(fx_('=SPARKLINE(' + ref + ',{"charttype","column";"color","' + THEME.accent + '"})'));
       r++;
     });
     if (tabs.length > 1) {
@@ -753,7 +795,7 @@ function buildSummary_() {
       return [o.name, '', o.ca, fmtH(o.min), o.gmv, ph || '', '', o.late || ''];
     }));
     sh.getRange(r, 7, list.length, 1).setFormulas(list.map(function (_o, i) {
-      return ['=SPARKLINE(F' + (r + i) + ',{"charttype","bar";"max",' + Math.round(best) + ';"color1","' + THEME.success + '"})'];
+      return [fx_('=SPARKLINE(F' + (r + i) + ',{"charttype","bar";"max",' + Math.round(best) + ';"color1","' + THEME.success + '"})')];
     }));
     r += list.length;
     sh.getRange(top, 5, r - top, 2).setNumberFormat('#,##0');
@@ -917,13 +959,18 @@ function runSync_(mode, from, to) {
   }
 }
 
-function writeStatus_(ss, mode, sum, err) {
+function statusTab_(ss) {
   let sh = ss.getSheetByName(CFG.STATUS_TAB);
   if (!sh) {
     sh = ss.insertSheet(CFG.STATUS_TAB);
     sh.getRange(1, 1, 1, 7).setValues([['Lúc', 'Kiểu', 'Ca đọc từ app', 'Dòng cập nhật', 'Dòng thêm', 'Đánh dấu đã xoá', 'Lỗi']]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
+  return sh;
+}
+
+function writeStatus_(ss, mode, sum, err) {
+  const sh = statusTab_(ss);
   if (sum && sum.unchanged && !err) {
     // Lượt "không đổi" chỉ cập nhật ô giờ ở dòng 2 cột I, không thêm dòng nhật ký (96 lượt/ngày).
     sh.getRange(1, 9).setValue('Hỏi app lần cuối');
@@ -931,7 +978,7 @@ function writeStatus_(ss, mode, sum, err) {
     return;
   }
   sh.insertRowAfter(1);
-  sh.getRange(2, 1, 1, 7).setValues([[new Date(), mode === 'full' ? 'Cả tháng' : 'Tự động / bấm', sum ? sum.rows : '', sum ? sum.updated : '',
+  sh.getRange(2, 1, 1, 7).setValues([[new Date(), mode === 'full' ? 'Cả tháng' : 'Bấm đồng bộ', sum ? sum.rows : '', sum ? sum.updated : '',
     sum ? sum.added : '', sum ? sum.removed : '', err]]);
   sh.getRange(1, 9).setValue('Hỏi app lần cuối');
   sh.getRange(2, 9).setValue(new Date());
@@ -995,7 +1042,8 @@ function rebuildAll() {
     const mine = name === CFG.SUMMARY_TAB || name === CFG.DAYS_TAB || normHeader_(sh.getRange(1, 1).getValue()) === 'ca';
     if (mine) ss.deleteSheet(sh);
   });
-  ['STAMP', 'SINCE', 'WIN_COUNT', 'WIN_FROM'].forEach(function (k) { props_().deleteProperty(k); });
+  ['STAMP', 'SINCE', 'WIN_COUNT', 'WIN_FROM', 'FX_STYLE'].forEach(function (k) { props_().deleteProperty(k); });
+  FX_STYLE_ = null;
   const s = runSync_('full');
   ui.alert('Xong: ' + s.added + ' dòng.');
 }
