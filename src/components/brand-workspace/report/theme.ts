@@ -53,7 +53,7 @@ export const alpha = (color: string, pct: number) => `color-mix(in srgb, ${color
 /** "yfb" khi đang dựng bản xuất gửi brand: usePal() trả đúng mã đen-vàng dù người xuất đang dùng theme nào. */
 export const RtSkinContext = createContext<"theme" | "yfb">("theme");
 
-const resolvePal = (): Pal => {
+export const resolvePal = (): Pal => {
   if (typeof document === "undefined") return PAL_HEX;
   // Biến có color-mix nên đọc thẳng getPropertyValue chỉ ra chuỗi chưa tính — tô vào một phần tử thử rồi chuẩn hoá qua canvas.
   const probe = document.createElement("span");
@@ -73,6 +73,28 @@ const resolvePal = (): Pal => {
   probe.remove();
   return out;
 };
+
+/** Mã màu thật của mọi biến --rt-* theo theme đang chọn (đã tính color-mix) — để file PDF mang theme của app mà không cần token của app. */
+export function resolveRtVars(): { pal: Pal; vars: Record<string, string>; dark: boolean } {
+  const pal = resolvePal();
+  const probe = document.createElement("span");
+  probe.style.display = "none";
+  document.body.appendChild(probe);
+  const ctx = document.createElement("canvas").getContext("2d");
+  const px = (v: string) => {
+    probe.style.color = `var(${v})`;
+    const c = getComputedStyle(probe).color;
+    if (!ctx) return c;
+    ctx.fillStyle = "#000";
+    ctx.fillStyle = c;
+    return String(ctx.fillStyle);
+  };
+  const vars: Record<string, string> = {};
+  for (const n of ["bg", "panel", "panel2", "line", "gold", "gold-dim", "cream", "muted", "green", "red", "blue", "on-gold", "gc-daily", "gc-pd"]) vars[`--rt-${n}`] = px(`--rt-${n}`);
+  const scheme = getComputedStyle(document.documentElement).getPropertyValue("--rt-scheme").trim();
+  probe.remove();
+  return { pal, vars, dark: scheme !== "light" };
+}
 
 /** Mã màu thật của report theo theme đang chọn (đổi theme là vẽ lại) — cho fill/stroke của biểu đồ SVG. */
 export function usePal(): Pal {

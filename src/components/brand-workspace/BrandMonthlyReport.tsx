@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { RtSkinContext } from "./report/theme";
+import { RtSkinContext, resolveRtVars } from "./report/theme";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { StaleInsightContext, staleInsightBlocker } from "./report/staleInsights";
 import { defaultReportMonth } from "../../lib/defaultMonth";
@@ -403,7 +403,8 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     host.setAttribute("aria-hidden", "true");
     host.style.cssText = "position:fixed;left:-10000px;top:0;width:1180px;pointer-events:none";
     // File gửi brand giữ skin đen-vàng YFB dù người xuất đang dùng theme nào (06/11: report trong app đã theo theme).
-    host.className = "rt-skin-yfb";
+    // Riêng PDF (user 01/12): theo theme đang chọn trong app — bỏ skin YFB, chụp sẵn giá trị --rt-* đưa vào file.
+    if (kind === "html") host.className = "rt-skin-yfb";
     document.body.appendChild(host);
     setExportKind(kind);
     setExportHost(host);
@@ -415,7 +416,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       const tips = await captureChartTooltips(host);
       const variants = await captureTabVariants(host);
       if (kind === "pdf") {
-        await printStandaloneHtml(buildStandaloneHtml(host, title, variants, tips, true, t(`Report YFB x ${brandName} · Tháng ${Number(monthM)}/${monthY}`, `YFB x ${brandName} Report · ${monthLong(Number(monthM))} ${monthY}`)), base);
+        await printStandaloneHtml(buildStandaloneHtml(host, title, variants, tips, true, t(`Report YFB x ${brandName} · Tháng ${Number(monthM)}/${monthY}`, `YFB x ${brandName} Report · ${monthLong(Number(monthM))} ${monthY}`), resolveRtVars()), base);
       } else {
         downloadHtml(`${base}.html`, buildStandaloneHtml(host, title, variants, tips));
         showToast("Đã tải file HTML gửi brand.", "success");
@@ -752,7 +753,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       )}
       {exportHost && stored &&
         createPortal(
-          <RtSkinContext.Provider value="yfb">
+          <RtSkinContext.Provider value={exportKind === "pdf" ? "theme" : "yfb"}>
           <Suspense fallback={null}>
             <View.Render key={shownLang} brandId={brandId} brandName={brandName} month={month} snapshot={stored.snapshot as AnySnapshot} report={report} canManage={false} forBrand onReportChange={setReport} liveSessions={sessions} shiftSlots={shiftSlots} scope={reportScope} />
           </Suspense>

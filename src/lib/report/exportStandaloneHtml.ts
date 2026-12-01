@@ -1,4 +1,11 @@
-import { PAL_HEX as PAL } from "../../components/brand-workspace/report/theme";
+import { PAL_HEX, type Pal } from "../../components/brand-workspace/report/theme";
+
+/** Bảng màu của file xuất: mặc định đen-vàng YFB; PDF có thể mang theme đang chọn trong app (vars = giá trị --rt-* đã tính sẵn). */
+export interface ExportSkin {
+  pal: Pal;
+  vars: Record<string, string>;
+  dark: boolean;
+}
 import { displayLang, t } from "../displayLang";
 
 // Xuất Report Tháng ra MỘT file .html độc lập để gửi brand: giữ nguyên bố cục/biểu đồ của màn report, không còn tham chiếu
@@ -204,7 +211,8 @@ export async function printStandaloneHtml(html: string, fileBase: string): Promi
   setTimeout(cleanup, 60_000);
 }
 
-export function buildStandaloneHtml(root: HTMLElement, title: string, tabVariants: Map<string, string[]> = new Map(), chartTips: Map<string, ChartTip> = new Map(), pdf = false, heading = ""): string {
+export function buildStandaloneHtml(root: HTMLElement, title: string, tabVariants: Map<string, string[]> = new Map(), chartTips: Map<string, ChartTip> = new Map(), pdf = false, heading = "", skin?: ExportSkin): string {
+  const PAL = skin?.pal ?? PAL_HEX;
   const clone = root.cloneNode(true) as HTMLElement;
   // Khung ẩn ngoài màn hình (fixed, left −10000px) không được theo vào file.
   clone.removeAttribute("style");
@@ -299,6 +307,7 @@ st.remove();var p=document.createElement('style');p.textContent=css;document.hea
 <title>${escapeHtml(title)}</title>
 <style>
 ${pdf ? flattenWidthMedia(collectCss(), PDF_PAGE_WIDTH) : collectCss()}
+${skin ? `:root{${Object.entries(skin.vars).map(([k, v]) => `${k}:${v}`).join(";")};color-scheme:${skin.dark ? "dark" : "light"}}` : ""}
 html,body{margin:0;background:${PAL.bg};color:${PAL.cream};font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 #report-root{max-width:1180px;margin:0 auto;padding:12px}
 nav[data-report-rail]{top:0!important}
