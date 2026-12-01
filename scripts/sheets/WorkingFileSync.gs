@@ -66,7 +66,7 @@ function headersOf_(platform) {
 
 // Độ rộng cột (px) theo trường.
 const WIDTHS = {
-  weekday: 44, date: 84, start: 64, end: 64, duration: 64, host: 150, tro: 130, gmvLive: 104, perHour: 96, aov: 90, atc: 64,
+  weekday: 44, date: 84, start: 64, end: 64, duration: 64, host: 220, tro: 150, gmvLive: 104, perHour: 96, aov: 90, atc: 64,
   views: 70, impressions: 90, err: 60, ctrLive: 72, ctor: 60, avgView: 64, gpm: 80, late: 70, statusLive: 220, link1: 90, link2: 90,
   source: 150, note: 200
 };
