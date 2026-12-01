@@ -1209,7 +1209,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               people={personPeople}
               personId={personId}
               role={roleNow}
-              onPerson={setPersonId}
+              onPerson={(id) => { setPersonId(id); setPersonOnly(!!id); }}
               onRole={setPersonRole}
               hours={personHours}
               bulkCount={personBulk?.placed.length ?? 0}
