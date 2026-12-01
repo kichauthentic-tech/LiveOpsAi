@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Xem app cỡ điện thoại</title>
+<style>
+  body{margin:0;background:#1d1d22;font-family:system-ui,-apple-system,sans-serif;color:#f4f1e8;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+  .bar button{font:inherit;font-size:13px;font-weight:700;padding:8px 12px;border-radius:999px;border:1px solid #3a3a42;background:#17171b;color:#a3a3ab;cursor:pointer}
+  .bar button[aria-pressed="true"]{background:#3a3220;border-color:#f2c94c;color:#f4f1e8}
+  .phone{border:8px solid #000;border-radius:28px;overflow:hidden;background:#fff;box-shadow:0 8px 30px rgb(0 0 0/.4)}
+  iframe{display:block;border:0}
+  p{margin:0;font-size:12px;color:#8a8a93}
+</style>
+</head>
+<body>
+  <div class="bar" id="bar"></div>
+  <div class="phone" id="phone"><iframe id="f" src="/ca-cua-toi" title="App cỡ điện thoại"></iframe></div>
+  <p>Trang xem tạm (không thuộc app) — app thật chạy bên trong khung, bấm được như bình thường.</p>
+<script>
+  const SIZES = [["Điện thoại nhỏ", 360, 740], ["Điện thoại", 375, 812], ["Điện thoại lớn", 430, 932], ["Tablet", 768, 1024]];
+  let cur = 1;
+  try { const v = localStorage.getItem("xemDienThoaiSize"); if (v !== null) cur = +v; } catch (e) {}
+  const f = document.getElementById("f"), bar = document.getElementById("bar");
+  function apply() {
+    const [, w, h] = SIZES[cur];
+    const maxH = window.innerHeight - 110;
+    f.style.width = w + "px"; f.style.height = Math.min(h, Math.max(500, maxH)) + "px";
+    [...bar.children].forEach((b, i) => b.setAttribute("aria-pressed", i === cur));
+    try { localStorage.setItem("xemDienThoaiSize", cur); } catch (e) {}
+  }
+  SIZES.forEach(([n, w], i) => { const b = document.createElement("button"); b.textContent = `${n} ${w}`; b.onclick = () => { cur = i; apply(); }; bar.appendChild(b); });
+  addEventListener("resize", apply); apply();
+</script>
+</body>
+</html>
