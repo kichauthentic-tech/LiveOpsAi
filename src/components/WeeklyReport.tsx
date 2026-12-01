@@ -102,7 +102,7 @@ const DailyChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
       <div className="h-64">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: dense ? 8 : 18 }}>
-            <CartesianGrid stroke={C.grid} vertical={false} />
+            <CartesianGrid stroke={C.grid} strokeOpacity={0.5} vertical={false} />
             <XAxis dataKey="date" tickLine={false} axisLine={{ stroke: C.grid }} interval={0} height={dense ? 28 : 44} tick={<DayTick days={map} dense={dense} />} />
             <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: "var(--text-muted)" }} tickFormatter={(v: number) => fmtVndShort(v)} />
             <Tooltip
@@ -155,7 +155,7 @@ const CumChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
       <div className="h-56">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke={C.grid} vertical={false} />
+            <CartesianGrid stroke={C.grid} strokeOpacity={0.5} vertical={false} />
             <ReferenceArea x1={w.from} x2={w.to} fill="var(--accent)" fillOpacity={0.08} ifOverflow="hidden" />
             <XAxis dataKey="date" tickLine={false} axisLine={{ stroke: C.grid }} tick={{ fontSize: 11, fill: "var(--text-muted)" }} tickFormatter={(d: string) => Number(d.slice(8, 10)).toString()} interval={Math.max(0, Math.floor(data.length / 10) - 1)} />
             <YAxis tickLine={false} axisLine={false} width={44} tick={{ fontSize: 11, fill: "var(--text-muted)" }} tickFormatter={(v: number) => fmtVndShort(v)} />
@@ -189,7 +189,7 @@ const EventsChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
       <div style={{ height: Math.max(150, rows.length * 52 + 24) }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 60, left: 8, bottom: 0 }} barCategoryGap={10}>
-            <CartesianGrid stroke={C.grid} horizontal={false} />
+            <CartesianGrid stroke={C.grid} strokeOpacity={0.5} horizontal={false} />
             <XAxis type="number" tickLine={false} axisLine={{ stroke: C.grid }} tick={{ fontSize: 11, fill: "var(--text-muted)" }} tickFormatter={(v: number) => fmtVndShort(v)} />
             <YAxis type="category" dataKey="name" width={118} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--text)" }} />
             <Tooltip
@@ -358,7 +358,7 @@ export const OverviewBlock: React.FC<{ list: WeeklyChannel[] }> = ({ list }) => 
           <div style={{ height: Math.max(140, rows.length * 44 + 20) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }} barCategoryGap={8}>
-                <CartesianGrid stroke={C.grid} horizontal={false} />
+                <CartesianGrid stroke={C.grid} strokeOpacity={0.5} horizontal={false} />
                 <XAxis type="number" tickLine={false} axisLine={{ stroke: C.grid }} tick={{ fontSize: 11, fill: "var(--text-muted)" }} tickFormatter={(v: number) => fmtVndShort(v)} />
                 <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--text)" }} />
                 <Tooltip

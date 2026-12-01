@@ -1701,7 +1701,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                   <div style={{ height: 220 }} className="mt-4">
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={chartData} margin={{ left: 4, right: 4 }}>
-                        <CartesianGrid stroke={P.line} vertical={false} />
+                        <CartesianGrid stroke={P.line} strokeOpacity={0.4} vertical={false} />
                         <XAxis dataKey="day" stroke={P.muted} fontSize={11} />
                         <YAxis yAxisId="cost" stroke={P.muted} fontSize={11} tickFormatter={(v) => fmtVndShort(v)} width={52} />
                         <YAxis yAxisId="roi" orientation="right" stroke={P.muted} fontSize={11} tickFormatter={(v) => `${v}x`} width={40} />

@@ -27,7 +27,7 @@ export const BridgePanel: React.FC<{ title: string; sub: string; points: BridgeP
     <div style={{ height: 260 }} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${fmtVndShort(p.display)}`).join(", ")}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={points.map((p) => (axisMin != null && p.kind === "total" ? { ...p, base: axisMin, value: Math.max(p.value - axisMin, 0) } : p))} margin={{ top: 18, right: 8 }}>
-          <CartesianGrid stroke={P.line} vertical={false} />
+          <CartesianGrid stroke={P.line} strokeOpacity={0.4} vertical={false} />
           <XAxis dataKey="label" stroke={P.muted} fontSize={11} interval={0} />
           <YAxis stroke={P.muted} fontSize={11} width={64} domain={axisMin != null ? [axisMin, "auto"] : [0, "auto"]} allowDataOverflow tickFormatter={(v) => fmtVndShort(v)} />
           <Tooltip cursor={false} contentStyle={chartTooltipStyle} itemStyle={{ color: P.cream }} labelStyle={{ color: P.cream, fontWeight: 700 }} formatter={(_v, _n, item) => fmtVndShort(chartNum((item as { payload?: { display?: number } }).payload?.display))} />
@@ -178,7 +178,7 @@ const ScatterBody: React.FC<{ points: ScatterPoint[]; x: ScatterAxis; y: Scatter
     <div style={{ height: 340 }}>
       <ResponsiveContainer width="100%" height="100%">
         <ScatterChart margin={{ top: 14, right: 22, bottom: 24, left: 4 }}>
-          <CartesianGrid stroke={P.line} />
+          <CartesianGrid stroke={P.line} strokeOpacity={0.3} strokeDasharray="3 4" />
           <XAxis type="number" dataKey="x" name={x.title} domain={pad(xs)} stroke={P.muted} fontSize={11} tickFormatter={x.fmt} label={{ value: x.title, position: "insideBottom", offset: -14, fill: P.muted, fontSize: 11 }} />
           <YAxis type="number" dataKey="y" name={y.title} domain={pad(ys)} stroke={P.muted} fontSize={11} width={56} tickFormatter={y.fmt} label={{ value: y.title, angle: -90, position: "insideLeft", fill: P.muted, fontSize: 11 }} />
           <ZAxis type="number" dataKey="size" range={[70, 520]} name={sizeLabel} />

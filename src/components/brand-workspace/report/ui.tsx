@@ -99,7 +99,7 @@ export const WaterfallPanel: React.FC<{ title: string; sub: string; data: Waterf
     <div style={{ height: 240 }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 18, right: 8 }}>
-          <CartesianGrid stroke={P.line} vertical={false} />
+          <CartesianGrid stroke={P.line} strokeOpacity={0.4} vertical={false} />
           <XAxis dataKey="label" stroke={P.muted} fontSize={11} interval={0} />
           <YAxis stroke={P.muted} fontSize={11} tickFormatter={(v) => fmtVndShort(v)} width={70} />
           <Tooltip contentStyle={chartTooltipStyle} formatter={(_v, _n, item) => fmtVndShort(chartNum((item as { payload?: { display?: number } }).payload?.display))} />
