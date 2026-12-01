@@ -50,7 +50,7 @@ export const WeekGrid: React.FC<{
   /** Bản gọn 25/10: giờ tháng + một kết luận dưới tên kênh (thay chế độ "Tháng này"). */
   channelMeta?: (channel: ChannelRow) => React.ReactNode;
   /** "Xếp theo người": người đang chọn — ca họ đã xếp tô viền xanh lá, ca mở họ đã đăng ký viền xanh dương, ca còn lại mờ đi. */
-  focus?: { talentId: string; name: string } | null;
+  focus?: { talentId: string; name: string; only?: boolean } | null;
   /** Ca đã huỷ: vẫn hiện gạch ngang để trainer thấy đúng cái sẽ gửi brand. */
   cancelled?: RosterShift[];
   /** Có ⇒ ca huỷ từ hôm nay trở đi bấm được để mở lại (0233). Ca huỷ ngày đã qua vẫn chỉ xem. */
@@ -81,7 +81,7 @@ export const WeekGrid: React.FC<{
               </div>
               {days.map((d) => {
                 if (outside(d)) return <div key={d} aria-hidden className="border-b border-r border-[var(--border)] bg-[var(--surface-elevated)]/40" />;
-                const list = shifts.filter((s) => s.channelKey === ch.key && s.date === d);
+                const list = shifts.filter((s) => s.channelKey === ch.key && s.date === d && (!focus?.only || s.hostId === focus.talentId || s.coHostId === focus.talentId || (s.kind === "open" && s.registrants.includes(focus.talentId))));
                 return (
                   <div key={d} className="p-1.5 border-b border-r border-[var(--border)] space-y-2 min-w-0">
                     {list.map((s) => {

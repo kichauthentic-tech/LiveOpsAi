@@ -214,6 +214,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const [moreStats, setMoreStats] = useState(false);
   const [personOn, setPersonOn] = useState(false);
   const [personId, setPersonId] = useState("");
+  const [personOnly, setPersonOnly] = useState(false);
   const [personRole, setPersonRole] = useState<RosterRole | null>(null);
   // Lọc lưới theo brand (mặc định Tất cả). Chỉ ảnh hưởng cách hiển thị lưới, giờ/luật vẫn tính mọi brand.
   const [brandView, setBrandView] = useState<string>("all");
@@ -1195,6 +1196,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
               busy={busy}
               onBulk={() => void bulkPerson()}
               onClose={() => setPersonOn(false)}
+              only={personOnly}
+              onOnly={setPersonOnly}
             />
           )}
           <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs tabular-nums" aria-label="Chỉ số tuần">
@@ -1228,7 +1231,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </>
             )}
           </div>
-          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wk} cancelled={cancelledWk} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} />
+          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wk} cancelled={cancelledWk} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id), only: personOnly } : null} />
         </div>
         <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
           {/* Gập mặc định (trainer: Điều Phối rối mắt) — chỉ mở khi cần cân giờ. */}
