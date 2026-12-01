@@ -135,6 +135,8 @@ describe("server: kế hoạch đọc (egress)", () => {
     expect(tokenOk(`Bearer ${tok}x`, tok)).toBe(false);
     expect(tokenOk(`Bearer ${tok}`, undefined)).toBe(false);
     expect(tokenOk("Bearer short", "short")).toBe(false);
+    // Giá trị env dán dính xuống dòng / khoảng trắng / ngoặc kép vẫn khớp.
+    expect(tokenOk(`Bearer ${tok}`, ` "${tok}"\n`)).toBe(true);
   });
 });
 

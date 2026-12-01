@@ -6,7 +6,7 @@ import dotenv from "dotenv";
 import { isAliasEmail, isLoginName, loginLabel } from "../lib/loginName.js";
 import { registerAskRoute } from "./askData.js";
 import { registerCalendarFeedRoutes } from "./calendarFeed.js";
-import { registerSheetFeedRoutes } from "./sheetFeed.js";
+import { cleanToken, registerSheetFeedRoutes } from "./sheetFeed.js";
 import * as Sentry from "@sentry/node";
 
 dotenv.config();
@@ -760,6 +760,8 @@ export function createApp() {
         anthropicConfigured: Boolean(process.env.ANTHROPIC_API_KEY),
         tiktokConfigured: Boolean(process.env.TIKTOK_APP_KEY && process.env.TIKTOK_APP_SECRET),
         sentryConfigured: Boolean(process.env.SENTRY_DSN),
+        // Bản sao Working File (sheetFeed.ts) — chỉ báo CÓ/KHÔNG, không lộ giá trị.
+        sheetFeedConfigured: cleanToken(process.env.SHEET_FEED_TOKEN).length >= 20,
       },
     });
   });

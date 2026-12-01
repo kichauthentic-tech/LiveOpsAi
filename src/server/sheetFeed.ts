@@ -312,8 +312,13 @@ const REPORT_COLS =
 
 const chunks = <T>(arr: T[], n: number) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
+/** Mã trong env sau khi bỏ khoảng trắng + ngoặc bao ngoài. */
+export const cleanToken = (v: string | undefined) => (v ?? "").trim().replace(/^["']+|["']+$/g, "").trim();
+
 /** So mã bí mật không lộ thời gian. Chưa cấu hình env ⇒ luôn từ chối. */
-export function tokenOk(header: string | undefined, expected: string | undefined): boolean {
+export function tokenOk(header: string | undefined, rawExpected: string | undefined): boolean {
+  // Dán mã vào Vercel hay dính khoảng trắng / xuống dòng / ngoặc kép (02/12: 401 dù đã đặt biến) ⇒ bỏ trước khi so.
+  const expected = cleanToken(rawExpected);
   if (!expected || expected.length < 20) return false;
   const got = (header ?? "").replace(/^Bearer\s+/i, "").trim();
   const a = Buffer.from(got);
