@@ -34,7 +34,9 @@ export const registeredShifts = (shifts: readonly RosterShift[], talentId: strin
 export function registrationCounts(shifts: readonly RosterShift[], month: string): Map<string, { registered: number; placed: number }> {
   const out = new Map<string, { registered: number; placed: number }>();
   for (const s of shifts) {
-    if (s.kind !== "open" || !s.date.startsWith(month)) continue;
+    // Ca mở + ca đã chốt còn thiếu host/trợ (0237) đều nhận đăng ký; chỉ ca mở mới xếp hàng loạt được (cần slot nháp).
+    const vacant = s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant));
+    if ((s.kind !== "open" && !vacant) || !s.date.startsWith(month)) continue;
     for (const id of s.registrants) {
       const c = out.get(id) ?? { registered: 0, placed: 0 };
       c.registered += 1;

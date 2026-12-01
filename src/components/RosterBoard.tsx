@@ -721,8 +721,9 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const personPeople = useMemo(
     () =>
       p.talents
-        .filter((t) => personCounts.has(t.id))
-        .map((t) => ({ talent: t, registered: personCounts.get(t.id)!.registered }))
+        // Mọi host/trợ đều chọn được (người mới chưa đăng ký ca nào vẫn tìm thấy để xếp tay); người đăng ký nhiều lên trước.
+        .filter((t) => personCounts.has(t.id) || t.role === "Host" || t.role === "Assistant")
+        .map((t) => ({ talent: t, registered: personCounts.get(t.id)?.registered ?? 0 }))
         .sort((a, b) => b.registered - a.registered || talentShortName(a.talent).localeCompare(talentShortName(b.talent), "vi")),
     [p.talents, personCounts]
   );
