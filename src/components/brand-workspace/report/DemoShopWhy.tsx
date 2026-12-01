@@ -276,7 +276,10 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
       {inhouseLive ? null : attribution.some(Boolean) ? (
         <div className="pn">
           <div className="pnh">{t("Direct GMV và Indirect GMV qua các tháng", "Direct GMV and Indirect GMV by month")}</div>
-          <div className="pns">{t("Direct = đơn chốt ngay trong phiên; Indirect = đơn về sau từ người đã xem phiên. Số của mọi phiên trên tài khoản shop, cùng số ngày mỗi tháng. Tô màu khi Indirect đổi từ 5 điểm trở lên so với tháng trước.", "Direct = orders placed during the session; Indirect = later orders from people who watched. Covers every session on the shop account, same days each month. Highlighted when Indirect moves 5 pts or more vs last month.")}</div>
+          <details className="pns">
+            <summary style={{ cursor: "pointer", width: "fit-content" }}>{t("Cách đọc bảng (bấm để mở)", "How to read this table (click to expand)")}</summary>
+            {t("Direct = đơn chốt ngay trong phiên; Indirect = đơn về sau từ người đã xem phiên. Số của mọi phiên trên tài khoản shop, cùng số ngày mỗi tháng. Tô màu khi Indirect đổi từ 5 điểm trở lên so với tháng trước.", "Direct = orders placed during the session; Indirect = later orders from people who watched. Covers every session on the shop account, same days each month. Highlighted when Indirect moves 5 pts or more vs last month.")}
+          </details>
           <Tbl html={tbl(attrHead, attrRows)} />
         </div>
       ) : (
@@ -287,14 +290,15 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
       )}
       <div className="pn">
         <div className="pnh">{t("So sánh livestream YFB với các kênh còn lại", "YFB livestream vs other channels")}</div>
-        <div className="pns">
-          {curLbl} {t("so với", "vs")} {prevLbl}.{" "}
+        <div className="pns" style={{ marginBottom: 4 }}>{curLbl} {t("so với", "vs")} {prevLbl}.</div>
+        <details className="pns">
+          <summary style={{ cursor: "pointer", width: "fit-content" }}>{t("Cách đọc bảng (bấm để mở)", "How to read this table (click to expand)")}</summary>
           {liveOnly
             ? t("Các kênh còn lại (Affiliate LIVE, Video, Product card) là nhóm đối chứng: YFB chỉ vận hành livestream, không tác động các kênh này.", "The other channels (Affiliate LIVE, Video, Product card) are the control group: YFB runs livestream only and does not influence them.")
             : t("Các kênh còn lại (Affiliate LIVE, Video, Product card) là nhóm đối chứng gần đúng: YFB không vận hành trực tiếp nhưng có đặt lịch creator và chạy Ads cho Product, Creator.", "The other channels (Affiliate LIVE, Video, Product card) are an approximate control group: YFB does not run them directly but books creators and runs Product and Creator Ads.")}
           {inhouseLive ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : ""}{" "}
           {t("Chênh lệch từ 10 điểm phần trăm trở lên mới xem là khác xu hướng chung của shop (15 điểm khi nhóm 4–6 ngày, 20 điểm khi dưới 4 ngày).", "Only a gap of 10 percentage points or more counts as differing from the shop's overall trend (15 pts for groups of 4–6 days, 20 pts under 4 days).")}
-        </div>
+        </details>
         <Tbl html={tbl(mktHead, mktRows, [5])} />
       </div>
       {insight}
