@@ -352,7 +352,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
 
   // Lọc theo người (1/12): ca họ đã xếp (host/trợ) hoặc ca mở họ đã đăng ký. Chung state với "Xếp theo người", AND với lọc brand.
   const filterPid = personId && personOnly ? personId : "";
-  const mineOf = useCallback((s: RosterShift) => s.hostId === filterPid || s.coHostId === filterPid || (s.kind === "open" && s.registrants.includes(filterPid)), [filterPid]);
+  const mineOf = useCallback((s: RosterShift) => s.hostId === filterPid || s.coHostId === filterPid || ((s.kind === "open" || (s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant)))) && s.registrants.includes(filterPid)), [filterPid]);
   const wkGrid = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
   const cancelledGrid = useMemo(() => (filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf]);
   const gridChannels = useMemo(() => ((brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)).filter((c) => !filterPid || wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key))), [channels, brandView, filterPid, wkGrid, cancelledGrid]);
