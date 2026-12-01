@@ -4,7 +4,7 @@ Lưới an toàn 1–2 tháng đầu dùng app: số ca trong app tự chép san
 (tab theo brand × sàn: VERA TTS., VERA SHOPEE., FUJIWA TTS., CROCS., FRANKLIN, FRANKLIN SPE.). App lỗi thì team gõ tiếp
 ngay trong sheet; cần tra nhanh thì mở sheet.
 
-**Chỉ một chiều app → sheet.** Sheet tự kéo số mỗi 15 phút (và khi bấm). Gõ trên sheet KHÔNG chảy ngược vào app.
+**Chỉ một chiều app → sheet, và chỉ chạy khi bấm** (LiveOps ▸ Đồng bộ ngay) — không có hẹn giờ tự chạy (chốt 02/12). Gõ trên sheet KHÔNG chảy ngược vào app.
 
 ## Cài đặt (một lần, ~5 phút)
 
@@ -31,14 +31,11 @@ ngay trong sheet; cần tra nhanh thì mở sheet.
 
 | Menu LiveOps | Làm gì |
 |---|---|
-| (tự động 15 phút) | Hỏi app "có gì đổi không" (~0,2 KB). Có ⇒ chỉ tải ca vừa đổi và ghi đè đúng dòng. |
-| (tự động thứ Hai 3h sáng) | Đọc lại cả cửa sổ — lưới an toàn. |
-| Đồng bộ ngay | Như lượt tự động, chạy luôn. |
-| Đồng bộ lại cả tháng… | Nhập `2026-11` ⇒ ghi lại mọi ca của tháng đó (dùng cho tháng cũ hơn cửa sổ tự động). |
+| Đồng bộ ngay | Hỏi app "có gì đổi từ lần bấm trước" (~0,2 KB nếu không đổi) ⇒ chỉ tải ca vừa đổi, ghi đè đúng dòng. Bấm lúc cần (mỗi ngày / tuần). |
+| Đồng bộ lại cả tháng… | Nhập `2026-11` ⇒ ghi lại mọi ca của tháng đó (dùng cho tháng cũ hơn cửa sổ mặc định). |
 | Làm mới Tổng quan | Tính lại tab Tổng quan từ dữ liệu đang có trên sheet (kể cả dòng gõ tay) — không cần app. |
 | Làm đẹp lại các tab | Áp lại màu / độ rộng / luật tô màu (lỡ tay xoá định dạng, hoặc vừa dán bản sao file cũ). |
 | Dựng lại các tab từ đầu… | Xoá các tab ca do script tạo + Tổng quan rồi chép lại (sau khi dán bản script mới). Dòng gõ tay trong các tab đó mất. |
-| Tắt đồng bộ tự động | Gỡ hẹn giờ. Bấm Cài đặt… để bật lại. |
 
 Tab **`_Đồng bộ`**: nhật ký mỗi lượt có thay đổi (số ca đọc / cập nhật / thêm / đánh dấu xoá / lỗi) và ô "Hỏi app lần cuối".
 Ô này đứng yên lâu ⇒ app hoặc server có vấn đề.

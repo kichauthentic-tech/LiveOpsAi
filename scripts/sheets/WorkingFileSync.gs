@@ -2,7 +2,8 @@
  * Working File — BẢN SAO TỪ APP LiveOps AI (một chiều app → sheet). 01/12/2026.
  *
  * Dán file này vào Extensions ▸ Apps Script của Google Sheet, lưu, tải lại sheet ⇒ có menu "LiveOps".
- * Lần đầu: LiveOps ▸ Cài đặt… (dán địa chỉ app + mã đồng bộ) — tự bật đồng bộ 15 phút/lần.
+ * Lần đầu: LiveOps ▸ Cài đặt… (dán địa chỉ app + mã đồng bộ). Sau đó cần số mới thì bấm LiveOps ▸ Đồng bộ ngay —
+ * KHÔNG có hẹn giờ tự chạy (user chốt 02/12: chỉ chạy khi bấm).
  * Hướng dẫn đầy đủ: scripts/sheets/README.md trong repo.
  *
  * Luật ghi (đừng đổi nếu chưa đọc README):
@@ -26,7 +27,6 @@ const CFG = {
   STATUS_TAB: '_Đồng bộ',
   SUMMARY_TAB: 'Tổng quan',
   DAYS_TAB: '_Ngày', // dữ liệu ẩn cho biểu đồ GMV theo ngày ở Tổng quan
-  AUTO_MINUTES: 15,
   GREY: '#9aa0a6'
 };
 
@@ -816,7 +816,7 @@ function onEdit(e) {
 
 function props_() { return PropertiesService.getScriptProperties(); }
 
-/** Ngày đầu tháng trước (giờ VN) — cửa sổ tự động = tháng trước + tháng này, tới hết hôm nay. */
+/** Ngày đầu tháng trước (giờ VN) — cửa sổ mặc định = tháng trước + tháng này, tới hết hôm nay. */
 function defaultFrom_() {
   const vn = new Date(Date.now() + 7 * 3600000);
   return new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
@@ -950,7 +950,6 @@ function onOpen() {
     .addItem('Dựng lại các tab từ đầu…', 'rebuildAll')
     .addSeparator()
     .addItem('Cài đặt…', 'setup')
-    .addItem('Tắt đồng bộ tự động', 'stopAuto')
     .addToUi();
 }
 
@@ -960,11 +959,11 @@ function syncNow() {
     'Cập nhật ' + s.updated + ' · thêm ' + s.added + (s.removed ? ' · đánh dấu xoá ' + s.removed : ''), 'LiveOps', 6);
 }
 
-/** Trigger 15 phút. */
-function autoSync() { runSync_('delta'); }
+/** Bản cũ cài hẹn giờ 15 phút / thứ Hai gọi 2 hàm này. Giữ tên để hẹn giờ cũ không báo lỗi "không tìm thấy hàm":
+ *  lần chạy kế tiếp tự gỡ hẹn giờ và không làm gì thêm (02/12: chuyển sang chỉ chạy khi bấm). */
+function autoSync() { stopAuto(true); }
 
-/** Trigger thứ Hai 3h sáng: đọc lại cả cửa sổ — lưới an toàn nếu có lần sửa nào không cập nhật mốc thời gian. */
-function weeklyFull() { runSync_('full'); }
+function weeklyFull() { stopAuto(true); }
 
 function resyncMonth() {
   const ui = SpreadsheetApp.getUi();
@@ -1012,11 +1011,9 @@ function setup() {
   p.setProperty('FEED_URL', base + '/api/sheet-feed');
   p.setProperty('FEED_TOKEN', t.getResponseText().trim());
   ['STAMP', 'SINCE', 'WIN_COUNT', 'WIN_FROM'].forEach(function (k) { p.deleteProperty(k); });
-  stopAuto(true);
-  ScriptApp.newTrigger('autoSync').timeBased().everyMinutes(CFG.AUTO_MINUTES).create();
-  ScriptApp.newTrigger('weeklyFull').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(3).create();
+  stopAuto(true); // gỡ hẹn giờ của bản cũ nếu còn
   const s = runSync_('full');
-  ui.alert('Đã cài. Lần đầu: ' + s.added + ' dòng mới, ' + s.updated + ' dòng cập nhật. Tự đồng bộ mỗi ' + CFG.AUTO_MINUTES + ' phút.');
+  ui.alert('Đã cài. Lần đầu: ' + s.added + ' dòng mới, ' + s.updated + ' dòng cập nhật. Cần số mới thì bấm LiveOps ▸ Đồng bộ ngay.');
 }
 
 function stopAuto(silent) {
@@ -1024,5 +1021,5 @@ function stopAuto(silent) {
     const f = tr.getHandlerFunction();
     if (f === 'autoSync' || f === 'weeklyFull') ScriptApp.deleteTrigger(tr);
   });
-  if (silent !== true) SpreadsheetApp.getActive().toast('Đã tắt đồng bộ tự động (bấm Cài đặt… để bật lại)', 'LiveOps', 6);
+  if (silent !== true) SpreadsheetApp.getActive().toast('Đã gỡ hẹn giờ tự chạy', 'LiveOps', 6);
 }
