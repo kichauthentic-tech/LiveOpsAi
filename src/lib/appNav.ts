@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, LayoutGrid, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, LayoutGrid, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -134,7 +134,9 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
               { id: "month_plan", label: "Kế Hoạch Tháng", icon: CalendarRange, perm: "manage_month_plan" as PermissionKey },
               // Điều Phối Lịch Live (0176, 13/10): người quản lý nhân sự live xếp lịch TUẦN — hạn đăng ký, nháp người cho ca mở, kiểm luật
               // giờ làm, công bố tuần (mỗi người một tin), đổi người/dời ca sau công bố có lý do. Role trainer mở vào đây.
-              { id: "roster", label: "Điều Phối Lịch Live", icon: ClipboardList, perm: "manage_roster" as PermissionKey }
+              { id: "roster", label: "Điều Phối Lịch Live", icon: ClipboardList, perm: "manage_roster" as PermissionKey },
+              // Ca thiếu người (01/12): mọi ca còn thiếu Host/Trợ — cap ảnh gửi nhóm Zalo kêu gọi đăng ký; bấm ca là tới Điều Phối.
+              { id: "open_vacancies", label: "Ca thiếu người", icon: UserPlus, perm: "manage_roster" as PermissionKey }
             ]
           },
           {

@@ -128,6 +128,7 @@ const MonthPlan = lazyNamed(() => import("./components/MonthPlan"), "default");
 const OpsSupport = lazyNamed(() => import("./components/OpsSupport"), "default");
 const OpsMonthView = lazyNamed(() => import("./components/OpsMonthView"), "default");
 const RosterBoard = lazyNamed(() => import("./components/RosterBoard"), "RosterBoard");
+const OpenVacanciesBoard = lazyNamed(() => import("./components/OpenVacanciesBoard"), "default");
 const AgencyDashboard = lazyNamed(() => import("./components/AgencyDashboard"), "AgencyDashboard");
 
 // Tab đã gộp (08/10: Hỗ Trợ Vận Hành → Bảng Vận Hành) — activeTab đã lưu ở localStorage không được rơi vào màn "Quyền Truy Cập Bị Hạn Chế".
@@ -143,6 +144,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   studio_calendar: [LiveCalendar],
   sessions: [SessionLedger],
   roster: [RosterBoard],
+  open_vacancies: [OpenVacanciesBoard],
   my_shifts: [TalentToday],
   shift_scheduling: [TalentShiftSignup],
   shift_registered: [TalentShiftSignup],
@@ -2191,6 +2193,16 @@ export default function App() {
                     onOpenMonthPlan={(brandId, platform) => { if (platform !== "Website") openMonthPlanFor(brandId, platform); }}
                     onOpenCrm={checkPermission("manage_crm_projects") ? (brandId, platform) => { requestCrmFocus(brandId, platform); navigateTo("crm"); } : undefined}
                     canOpenMonthPlan={checkPermission("manage_month_plan")}
+                  />
+                )}
+
+                {activeTab === "open_vacancies" && (
+                  <OpenVacanciesBoard
+                    sessions={visibleRawSessions}
+                    shiftSlots={shiftSlots}
+                    shiftRegistrations={shiftRegistrations}
+                    brands={visibleBrands}
+                    onOpenRoster={rosterDoor}
                   />
                 )}
 
