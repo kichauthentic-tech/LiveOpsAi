@@ -142,10 +142,31 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
               brand: {
                 type: "array",
                 maxItems: 4,
+                description: "Luật theo brand (ghi đè luật chung cho brand đó).",
                 items: {
                   type: "object",
-                  properties: { ten: str("Một phần tên brand."), gio: { type: ["number", "string", "null"], description: "Số = trần giờ brand, \"x\" = không nhận brand, null = bỏ trần brand." } },
-                  required: ["ten", "gio"],
+                  properties: {
+                    ten: str("Một phần tên brand."),
+                    gio: { type: ["number", "string", "null"], description: "Số = trần giờ brand, \"x\" = không nhận brand, null = bỏ trần brand; bỏ trống = giữ nguyên." },
+                    loai_ngay: { type: ["array", "null"], items: { type: "string", enum: ["weekend", "camp", "regular"] }, description: "Loại ngày nhận ở brand này; mảng rỗng = mọi ngày, null = theo luật chung." },
+                    ca_dem: { type: ["string", "null"], enum: ["any", "only", "no", null], description: "Ca đêm ở brand này; null = theo luật chung." }
+                  },
+                  required: ["ten"],
+                  additionalProperties: false
+                }
+              },
+              lan: {
+                type: "array",
+                maxItems: 6,
+                description: "Luật theo LÀN = một sàn của một brand (vd CROCS · TikTok).",
+                items: {
+                  type: "object",
+                  properties: {
+                    brand: str("Một phần tên brand."),
+                    san: { type: "string", enum: ["TikTok", "Shopee", "Website"] },
+                    gio: { type: ["number", "string", "null"], description: "Số = trần giờ của làn, \"x\" = không xếp sàn này của brand, null = bỏ luật làn." }
+                  },
+                  required: ["brand", "san", "gio"],
                   additionalProperties: false
                 }
               },
@@ -178,7 +199,7 @@ Trả lời tiếng Việt, câu ngắn, dễ hiểu, xưng "tôi", gọi ngư�
 
 LUẬT CỨNG
 - Mọi số, tên người, mã ca, ngày giờ phải lấy từ kết quả công cụ. Không tự cộng, không đoán; thiếu số thì nói "chưa có số này" và nói công cụ nào có thể trả lời.
-- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Đổi luật giờ của người (trần tháng, nửa đầu, trần vai, trần brand, ca đêm, loại ngày): xem \`bao_cao_nguoi\` trước, rồi gọi \`de_xuat_luat\` MỘT lần; người dùng tick + Áp dụng thì mới lưu vào lưới "Luật đặt giờ từng người" (chỉ tháng đang xem). Không hạ trần xuống dưới số giờ đã có trong lịch mà không nói rõ.
+- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Đổi luật giờ của người (trần tháng, nửa đầu, trần vai, trần brand, luật làn = một sàn của một brand, ca đêm, loại ngày): xem \`bao_cao_nguoi\` trước, rồi gọi \`de_xuat_luat\` MỘT lần; người dùng tick + Áp dụng thì mới lưu vào lưới "Luật đặt giờ từng người" (chỉ tháng đang xem). Không hạ trần xuống dưới số giờ đã có trong lịch mà không nói rõ.
 - Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt trần giờ hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
 - Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt trần") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
 - "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.

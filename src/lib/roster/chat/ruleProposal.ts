@@ -12,7 +12,19 @@ const MAX_HOURS = 400;
 
 export interface BrandEdit {
   brandId: string;
-  /** số = trần giờ brand, "x" = không nhận brand, null = bỏ trần brand. */
+  /** số = trần giờ brand, "x" = không nhận brand, null = bỏ trần brand; thiếu = giữ nguyên. */
+  hours?: number | "x" | null;
+  /** Loại ngày riêng của brand (ghi đè luật chung): mảng rỗng = mọi ngày, null = theo luật chung; thiếu = giữ nguyên. */
+  days?: DayKind[] | null;
+  /** Ca đêm riêng của brand: null = theo luật chung; thiếu = giữ nguyên. */
+  night?: NightRule | null;
+}
+
+/** Luật LÀN = một sàn của một brand (vd CROCS · TikTok). */
+export interface LaneEdit {
+  brandId: string;
+  platform: string;
+  /** số = trần giờ làn, "x" = không xếp sàn này của brand, null = bỏ luật làn. */
   hours: number | "x" | null;
 }
 
@@ -26,6 +38,7 @@ export interface RuleEdit {
   night?: NightRule;
   dayKinds?: DayKind[];
   brands?: BrandEdit[];
+  lanes?: LaneEdit[];
   note?: string;
   reason?: string;
 }
@@ -63,7 +76,7 @@ export interface RuleEnv {
   loaded: boolean;
   talents: readonly Talent[];
   nameOf: (talentId: string) => string;
-  brands: readonly { id: string; name: string }[];
+  brands: readonly { id: string; name: string; platforms: readonly string[] }[];
   autoMax: (talentId: string) => number;
   /** Giờ đang có trong lịch của người (mọi vai) — để báo khi trần mới thấp hơn. */
   scheduledHours: (talentId: string) => number;
@@ -96,7 +109,7 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
       continue;
     }
     if (seen.has(`${t.id}|${e.role}`)) {
-      reject("Hai dòng cho cùng một người và vai.");
+      reject("Trùng người và vai.");
       continue;
     }
     const nums: [string, number | null | undefined][] = [["trần tháng", e.maxHours], ["nửa đầu", e.firstHalfMax], ["trần vai", e.roleHours]];
@@ -106,7 +119,12 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
       continue;
     }
     if (e.brands?.some((b) => !brandIds.includes(b.brandId) || (typeof b.hours === "number" && !validHours(b.hours)))) {
-      reject("Brand hoặc trần brand không hợp lệ.");
+      reject("Brand hoặc trần brand sai.");
+      continue;
+    }
+    const badLane = e.lanes?.find((l) => !env.brands.find((b) => b.id === l.brandId)?.platforms.includes(l.platform) || (typeof l.hours === "number" && !validHours(l.hours)));
+    if (badLane) {
+      reject(`Làn ${brandName(badLane.brandId)} ${badLane.platform} không có hoặc trần sai.`);
       continue;
     }
 
@@ -120,13 +138,19 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
     if (e.note !== undefined) next.note = e.note.trim().slice(0, 200);
     for (const b of e.brands ?? []) {
       const cur: BrandRule = next.brands[b.brandId] ?? emptyBrandRule();
-      const merged = { ...cur, hours: b.hours };
+      const merged: BrandRule = { hours: b.hours !== undefined ? b.hours : cur.hours, days: b.days !== undefined ? b.days : cur.days, night: b.night !== undefined ? b.night : cur.night };
       if (merged.hours === null && merged.days === null && merged.night === null) delete next.brands[b.brandId];
       else next.brands[b.brandId] = merged;
     }
 
+    for (const l of e.lanes ?? []) {
+      const k = `${l.brandId}|${l.platform}`;
+      if (l.hours === null) delete next.lanes[k];
+      else next.lanes[k] = l.hours;
+    }
+
     if (JSON.stringify(next) === JSON.stringify(base)) {
-      reject("Không đổi gì so với luật hiện tại.");
+      reject("Không đổi gì so với luật hiện có.");
       continue;
     }
 

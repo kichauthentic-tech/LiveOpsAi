@@ -1,10 +1,12 @@
 import type { Talent } from "../../../types";
+import type { DayKind } from "../placementRules";
+import type { NightRule } from "../monthRules";
 import { addDays, isoWeekStart } from "../../dateUtils";
 import { rankCandidates, type RankContext } from "../candidates";
 import { describeMonthRule, type MonthRule } from "../monthRules";
 import type { PersonLoad } from "../monthPlanner";
 import { personLoad } from "../byPerson";
-import { checkRuleProposal, type BrandEdit, type RuleEdit, type RuleEnv, type RuleProposalRow } from "./ruleProposal";
+import { checkRuleProposal, type BrandEdit, type LaneEdit, type RuleEdit, type RuleEnv, type RuleProposalRow } from "./ruleProposal";
 import { checkProposal, type ProposalInput, type ProposalRow } from "./proposal";
 import { analyzeRoster, shiftHours, type RosterAnalysis, type RosterIssue, type RosterRole, type RosterShift } from "../rules";
 
@@ -30,7 +32,7 @@ export interface RosterChatData {
   workload: readonly PersonLoad[];
   monthRules: readonly MonthRule[];
   /** Brand có lưới luật (id + tên) — để đổi luật theo tên brand. */
-  brands: readonly { id: string; name: string }[];
+  brands: readonly { id: string; name: string; platforms: readonly string[] }[];
   /** Luật tháng đã nạp xong từ DB/trình duyệt chưa. */
   rulesLoaded: boolean;
   /** Trần tháng tự suy từ 3 tháng đã qua (0 = chưa đủ lịch sử). */
@@ -419,12 +421,28 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
         continue;
       }
       const brands: BrandEdit[] = [];
+      const lanes: LaneEdit[] = [];
       let brandErr = "";
-      for (const b of (Array.isArray(r.brand) ? r.brand : []) as Json[]) {
-        const q = fold(String(b.ten ?? ""));
+      const brandOf = (name: unknown) => {
+        const q = fold(String(name ?? ""));
         const hit = data.brands.filter((x) => q && fold(x.name).includes(q));
-        if (hit.length !== 1) brandErr = `Brand "${String(b.ten)}" ${hit.length ? "khớp nhiều brand" : "không có"}`;
-        else brands.push({ brandId: hit[0].id, hours: b.gio === "x" ? "x" : b.gio === null ? null : Number(b.gio) });
+        if (hit.length !== 1) brandErr = `Brand "${String(name)}" ${hit.length ? "khớp nhiều brand" : "không có"}`;
+        return hit.length === 1 ? hit[0] : null;
+      };
+      const hoursOf = (v: unknown) => (v === "x" ? "x" : v === null ? null : Number(v));
+      for (const b of (Array.isArray(r.brand) ? r.brand : []) as Json[]) {
+        const hit = brandOf(b.ten);
+        if (!hit) continue;
+        brands.push({
+          brandId: hit.id,
+          ...(b.gio !== undefined ? { hours: hoursOf(b.gio) } : {}),
+          ...(b.loai_ngay !== undefined ? { days: b.loai_ngay === null ? null : ((b.loai_ngay as unknown[]).filter((d) => DAYS.includes(String(d))) as DayKind[]) } : {}),
+          ...(b.ca_dem !== undefined ? { night: b.ca_dem === null ? null : NIGHTS.includes(String(b.ca_dem)) ? (b.ca_dem as NightRule) : undefined } : {})
+        });
+      }
+      for (const l of (Array.isArray(r.lan) ? r.lan : []) as Json[]) {
+        const hit = brandOf(l.brand);
+        if (hit) lanes.push({ brandId: hit.id, platform: String(l.san), hours: hoursOf(l.gio) });
       }
       if (brandErr) {
         unknown.push({ nguoi: r.nguoi, ly_do_loai: brandErr });
@@ -440,6 +458,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
         ...(NIGHTS.includes(String(r.ca_dem)) ? { night: r.ca_dem as RuleEdit["night"] } : {}),
         ...(Array.isArray(r.loai_ngay) ? { dayKinds: (r.loai_ngay as unknown[]).filter((d) => DAYS.includes(String(d))) as RuleEdit["dayKinds"] } : {}),
         ...(brands.length ? { brands } : {}),
+        ...(lanes.length ? { lanes } : {}),
         ...(typeof r.ghi_chu === "string" ? { note: r.ghi_chu } : {}),
         reason: typeof r.ly_do === "string" ? r.ly_do : ""
       });

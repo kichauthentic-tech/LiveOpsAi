@@ -85,7 +85,7 @@ function data() {
     brandName: (id: string) => id.toUpperCase(),
     workload,
     monthRules: [] as import("../src/lib/roster/monthRules").MonthRule[],
-    brands: [{ id: "crocs", name: "CROCS" }, { id: "jockey", name: "JOCKEY" }],
+    brands: [{ id: "crocs", name: "CROCS", platforms: ["TikTok", "Shopee"] }, { id: "jockey", name: "JOCKEY", platforms: ["TikTok"] }],
     rulesLoaded: true,
     autoMax: () => 0
   };
@@ -347,5 +347,34 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
     const applied = RuleProposal.checkRuleProposal({ ...env, current: [row.rule] }, [row.edit]);
     expect(applied.ok).toHaveLength(0);
     expect(applied.rejected[0].why).toContain("Không đổi gì");
+  });
+
+  test("luật làn (brand × sàn): đặt trần làn / không xếp sàn, ngày + đêm riêng theo brand; làn không tồn tại hoặc vượt trần brand bị loại", () => {
+    const { res, rt } = runWith({}, {
+      dong: [
+        { nguoi: "Toàn", vai: "host", tran_thang: 60, brand: [{ ten: "croc", gio: 30, loai_ngay: ["weekend"], ca_dem: "no" }], lan: [{ brand: "croc", san: "TikTok", gio: 20 }, { brand: "croc", san: "Shopee", gio: "x" }] },
+        { nguoi: "Huệ", vai: "host", tran_thang: 60, lan: [{ brand: "jock", san: "Shopee", gio: 10 }] },
+        { nguoi: "Bình", vai: "host", tran_thang: 60, brand: [{ ten: "croc", gio: 10 }], lan: [{ brand: "croc", san: "TikTok", gio: 25 }] },
+        { nguoi: "Giang", vai: "host", lan: [{ brand: "croc", san: "TikTok", gio: 30 }] }
+      ]
+    });
+    expect(res.hop_le.map((x: any) => x.nguoi)).toEqual(["Toàn", "Giang"]);
+    const rule = rt.ruleProposal()[0].rule;
+    expect(rule.lanes).toEqual({ "crocs|TikTok": 20, "crocs|Shopee": "x" });
+    expect(rule.brands.crocs).toEqual({ hours: 30, days: ["weekend"], night: "no" });
+    expect(res.hop_le[0].sau).toContain("TikTok ≤20h");
+    expect(res.hop_le[0].sau).toContain("không Shopee");
+    const why = res.bi_loai.map((x: any) => `${x.nguoi}: ${x.ly_do_loai}`).join(" | ");
+    expect(why).toContain("Huệ: Làn JOCKEY Shopee không có");
+    expect(why).toContain("trần làn lớn hơn trần brand");
+  });
+
+  test("bỏ luật làn bằng null; luật làn có sẵn được giữ khi chỉ đổi trần tháng", async () => {
+    const emptyMonthRule = await MR();
+    const existing = { ...emptyMonthRule(MONTH, "toan", "host"), maxHours: 60, lanes: { "crocs|TikTok": 20 } as Record<string, number | "x"> };
+    const clear = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", lan: [{ brand: "croc", san: "TikTok", gio: null }] }] });
+    expect(clear.rt.ruleProposal()[0].rule.lanes).toEqual({});
+    const keep = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 70 }] });
+    expect(keep.rt.ruleProposal()[0].rule.lanes).toEqual({ "crocs|TikTok": 20 });
   });
 });

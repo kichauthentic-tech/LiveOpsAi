@@ -1069,7 +1069,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       brandName: (id) => brandNameById.get(id) ?? "brand",
       workload: workload.load,
       monthRules: monthRules.rules,
-      brands: ruleBrands.map((b) => ({ id: b.id, name: b.name })),
+      brands: ruleBrands.map((b) => ({ id: b.id, name: b.name, platforms: b.platforms })),
       rulesLoaded: monthRules.backend !== "loading",
       autoMax: (id) => autoCaps[id]?.monthMax ?? 0
     };
