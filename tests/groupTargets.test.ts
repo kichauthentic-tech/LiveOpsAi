@@ -97,6 +97,35 @@ describe("% cố định theo nhóm ngày (01/12)", () => {
   });
 });
 
+describe("sàn ngày camp khi chia % cố định (02/12)", () => {
+  const hoursOf = (b: string) => grid.filter((d) => bucketOf(d.date) === b).reduce((a, d) => a + (Number(d.endTime.slice(0, 2)) - Number(d.startTime.slice(0, 2))), 0);
+  const perHour = (out: PlanDraftSlot[], b: string) => bySum(out, b) / hoursOf(b);
+  const floors = { midmonth: 1.2, payday: 1.2 };
+  test("không có sàn: Mid-Month ra thấp hơn ngày thường mỗi giờ (lỗi cũ — 16% chia cho nhiều giờ hơn)", () => {
+    const out = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, spec({}));
+    expect(perHour(out, "midmonth")).toBeLessThan(perHour(out, "daily") * 1.2);
+  });
+  test("có sàn: Mid-Month và Pay Day ≥ 1,2× ngày thường mỗi giờ, tổng khớp từng đồng", () => {
+    const out = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, { ...spec({}), floors });
+    expect(perHour(out, "midmonth") / perHour(out, "daily")).toBeGreaterThanOrEqual(1.2 - 1e-6);
+    expect(perHour(out, "payday") / perHour(out, "daily")).toBeGreaterThanOrEqual(1.2 - 1e-6);
+    expect(bySum(out, "dday")).toBe(210_000_000); // D-Day không có sàn ⇒ giữ nguyên phần %
+    expect(out.reduce((a, d) => a + d.targetGmv, 0)).toBe(1_000_000_000);
+  });
+  test("nhóm ops đã nhập tay thì không bị đụng; ngày thường nhập tay thì sàn không áp (không có hồ lấy phần bù)", () => {
+    const a = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, { ...spec({ midmonth: 100_000_000 }), floors });
+    expect(bySum(a, "midmonth")).toBe(100_000_000);
+    const b = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, { ...spec({ daily: 450_000_000 }), floors });
+    const c = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, spec({ daily: 450_000_000 }));
+    expect(b.map((d) => d.targetGmv)).toEqual(c.map((d) => d.targetGmv));
+  });
+  test("sàn tắt (0) = y hệt không truyền", () => {
+    const a = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, { ...spec({}), floors: { midmonth: 0, payday: 0, dday: 0 } });
+    const b = allocateDraftTargets(grid, 1_000_000_000, hoursW, hoursW, spec({}));
+    expect(a.map((d) => d.targetGmv)).toEqual(b.map((d) => d.targetGmv));
+  });
+});
+
 describe("groupBreakdown + khối nhập", () => {
   test("đếm ca, giờ, Σ target từng nhóm", () => {
     const out = allocateDraftTargets(grid, 900, hoursW, hoursW, spec({ dday: 100 }));

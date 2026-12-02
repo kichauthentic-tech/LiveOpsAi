@@ -2,6 +2,7 @@
 import { BrandMonthPlan, BrandMonthPlanSlot, LiveSession, PlanGroupTargets, ShiftSlot } from "../../types";
 import type { CampDayBucket } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
+import { floorGroupAmounts, type CampFloors, type GroupAmounts } from "./campFloor";
 import { dateTimeRangesOverlap } from "../dateUtils";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
 
@@ -169,6 +170,8 @@ export interface GroupTargetSpec {
   /** Loại ngày của ca — nhớ truyền khung camp nhập tay của tháng (resolveCampBucketType(d, campRanges)). */
   bucketOf: (date: string) => CampDayBucket;
   targets: PlanGroupTargets;
+  /** Sàn target/giờ ngày camp (lần ngày thường), áp cho các nhóm KHÔNG nhập tay khi chia phần còn lại (floorGroupAmounts). */
+  floors?: CampFloors;
 }
 
 export const sumGroupTargets = (g: PlanGroupTargets | undefined): number => GROUP_BUCKETS.reduce((a, b) => a + Math.max(0, g?.[b] ?? 0), 0);
@@ -246,11 +249,21 @@ function allocateByGroup(drafts: PlanDraftSlot[], targetTotal: number, w: number
   const remain = Math.max(0, targetTotal - sumGroupTargets(groups.targets));
   const shares = groupShares(drafts[0].date, groups.bucketOf, new Set(rest));
   const shareSum = rest.reduce((a, b) => a + (shares[b] ?? 0), 0);
+  // Chia % cố định không nhìn giờ nên camp có thể ra thấp hơn ngày thường mỗi giờ ⇒ nâng lên sàn (02/12). Chỉ các nhóm đang chia
+  // chung phần còn lại và chỉ khi Daily cũng nằm trong đó: nhóm ops đã nhập tay là con số họ chốt, không đụng; Daily nhập tay
+  // thì không có hồ để lấy phần bù.
+  let amounts: GroupAmounts = {};
+  for (const b of rest) amounts[b] = shareSum > 0 ? Math.round((remain * (shares[b] ?? 0)) / shareSum) : 0;
+  if (groups.floors) {
+    const hours: GroupAmounts = {};
+    for (const b of rest) hours[b] = (pools.get(b) ?? []).reduce((a, i) => a + hoursOf(i), 0);
+    amounts = floorGroupAmounts(amounts, hours, groups.floors);
+  }
   let assigned = 0;
   let lastIdx: number[] = [];
   for (const b of rest) {
     const idx = pools.get(b) ?? [];
-    const amount = shareSum > 0 ? Math.round((remain * (shares[b] ?? 0)) / shareSum) : 0;
+    const amount = Math.round(amounts[b] ?? 0);
     assigned += amount;
     lastIdx = idx;
     for (const [i, v] of splitPool(amount, idx, w, hoursOf)) out[i] = v;
