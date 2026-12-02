@@ -4,6 +4,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Send, X } from "
 import type { Brand, BrandChannel, BrandStudio, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, TalentRateHistoryEntry, UserRole } from "../types";
 import { PageHeader } from "./common/PageHeader";
 import { RosterChat } from "./roster/RosterChat";
+import { checkProposal, type ProposalRow } from "../lib/roster/chat/proposal";
 import type { RosterChatData } from "../lib/roster/chat/tools";
 import { useToast } from "../hooks/useToast";
 import { useConfirm, usePrompt } from "../hooks/useConfirm";
@@ -1070,6 +1071,28 @@ export const RosterBoard: React.FC<Props> = (p) => {
       autoMax: (id) => autoCaps[id]?.monthMax ?? 0
     };
   };
+  // Đợt 2: người dùng tick + Áp dụng ⇒ kiểm LẠI bằng luật hiện tại (lịch có thể đã đổi) rồi ghi NHÁP (không báo ai, không công bố).
+  const applyChatProposal = async (rows: ProposalRow[]) => {
+    const d = chatData();
+    const res = checkProposal({ shifts: d.shifts, ctx: d.ctx, talents: d.talents, nameOf, today }, rows.map((r) => ({ key: r.key, role: r.role, talentId: r.talentId, reason: r.reason })));
+    const bySlot = new Map<string, RosterDraft>();
+    for (const r of res.ok) {
+      const s = d.shifts.find((x) => x.key === r.key)!;
+      const row = bySlot.get(r.slotId) ?? { slotId: r.slotId, hostId: s.hostId, coHostId: s.coHostId, noAssistant: s.noAssistant };
+      if (r.role === "host") row.hostId = r.talentId;
+      else {
+        row.coHostId = r.talentId;
+        row.noAssistant = undefined;
+      }
+      bySlot.set(r.slotId, row);
+    }
+    if (bySlot.size > 0) {
+      await saveRosterDrafts([...bySlot.values()], p.currentUserId);
+      setDrafts((prev) => [...prev.filter((x) => !bySlot.has(x.slotId)), ...bySlot.values()]);
+      showToast(`Đã ghi ${res.ok.length} nháp từ trợ lý lịch`);
+    }
+    return { applied: res.ok.length, rejected: res.rejected.map((r) => `${r.label} ${r.talentName}: ${r.why}`) };
+  };
   const openChatShift = (key: string, date: string) => {
     goWeekOf(date);
     setSelectedKey(key);
@@ -1503,7 +1526,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onReopenOpen={(s) => void reopenCancelled(s)}
         />
       )}
-      <RosterChat getData={chatData} onOpenShift={openChatShift} />
+      <RosterChat getData={chatData} onOpenShift={openChatShift} onApply={readOnly ? undefined : applyChatProposal} />
     </div>
   );
 };

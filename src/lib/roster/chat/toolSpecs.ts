@@ -93,6 +93,33 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
     }
   },
   {
+    name: "de_xuat_xep",
+    description:
+      "Gửi bảng ĐỀ XUẤT xếp nháp cho người dùng duyệt (tối đa 12 dòng, chỉ ca MỞ chưa công bố). Công cụ kiểm lại luật từng dòng theo thứ tự (trùng giờ, nghỉ giữa ca, giờ tuần, luật brand) và loại dòng sai — dòng hợp lệ hiện thành bảng có ô tick, người dùng bấm Áp dụng mới ghi NHÁP (chưa báo ai). Gọi MỘT lần với toàn bộ dòng. Chỉ dùng người nằm trong `de_xuat` của `ung_vien` cho đúng ca đó.",
+    input_schema: {
+      type: "object",
+      properties: {
+        dong: {
+          type: "array",
+          maxItems: 12,
+          items: {
+            type: "object",
+            properties: {
+              ma_ca: str("Mã ca (`ma` từ tim_ca)."),
+              vai: { type: "string", enum: ["host", "tro"] },
+              nguoi: str("Tên người đúng như trong kết quả công cụ."),
+              ly_do: str("Một câu ngắn vì sao chọn người này (dùng số từ công cụ).")
+            },
+            required: ["ma_ca", "vai", "nguoi"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["dong"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "hien_ca",
     description: "Cho người dùng bấm mở thẳng các ca bạn vừa nhắc (tối đa 8 mã). Gọi một lần cuối câu trả lời khi có nêu ca cụ thể.",
     input_schema: {
@@ -109,7 +136,7 @@ Trả lời tiếng Việt, câu ngắn, dễ hiểu, xưng "tôi", gọi ngư�
 
 LUẬT CỨNG
 - Mọi số, tên người, mã ca, ngày giờ phải lấy từ kết quả công cụ. Không tự cộng, không đoán; thiếu số thì nói "chưa có số này" và nói công cụ nào có thể trả lời.
-- Chỉ đọc: bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp / sửa, đưa bảng đề xuất (ca → người, lý do) để người dùng tự xếp ở lưới; không nói "đã xếp".
+- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Không đề xuất đổi luật giờ.
 - Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt trần giờ hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
 - Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt trần") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
 - "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.

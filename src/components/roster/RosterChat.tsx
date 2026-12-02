@@ -4,6 +4,7 @@ import { Answer } from "../control-room/AskPanel";
 import { askRosterChat, RosterChatError, type ChatTurn } from "../../lib/roster/chat/client";
 import type { RosterChatData } from "../../lib/roster/chat/tools";
 import type { RosterChatModel } from "../../lib/roster/chat/toolSpecs";
+import type { ProposalRow } from "../../lib/roster/chat/proposal";
 
 // Bong bóng trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026): chỉ ĐỌC + phân tích + đề xuất; không ghi nháp, không ghi luật.
 // Dữ liệu lấy lười (`getData`) đúng lúc bấm gửi — không dựng gì khi chưa ai hỏi. Vòng lặp công cụ ở lib/roster/chat/client.ts.
@@ -14,7 +15,13 @@ interface Msg {
   error?: boolean;
   meta?: string;
   shown?: { key: string; date: string; label: string }[];
+  proposal?: ProposalRow[];
+  /** Dòng đề xuất đang tick (theo `key|role`) và kết quả sau khi bấm Áp dụng. */
+  ticked?: string[];
+  applied?: string;
 }
+
+const rowId = (r: ProposalRow) => `${r.key}|${r.role}`;
 
 const MODEL_KEY = "roster-chat-model";
 const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Sonnet (nhanh, rẻ)", opus: "Opus (kỹ, đắt gấp đôi)" };
@@ -30,7 +37,12 @@ function readModel(): RosterChatModel {
 
 const usdLabel = (n: number) => `≈ $${n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void }> = ({ getData, onOpenShift }) => {
+export interface ApplyResult {
+  applied: number;
+  rejected: string[];
+}
+
+export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult> }> = ({ getData, onOpenShift, onApply }) => {
   const [open, setOpen] = useState(false);
   const [model, setModel] = useState<RosterChatModel>(readModel);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -81,7 +93,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
         return s ? [{ key, date: s.date, label: `${s.brandName} ${s.date.slice(8)}/${s.date.slice(5, 7)} ${s.startTime}` }] : [];
       });
       const meta = [usdLabel(a.usd), `${a.rounds} lượt`, a.model, ...a.notes].filter(Boolean).join(" · ");
-      setMsgs((m) => [...m, { role: "assistant", text: a.text, meta, shown }]);
+      setMsgs((m) => [...m, { role: "assistant", text: a.text, meta, shown, proposal: a.proposal, ticked: a.proposal.filter((r) => r.warnings.length === 0).map(rowId) }]);
     } catch (e) {
       if (ac.signal.aborted) return;
       const why = e instanceof RosterChatError ? e.message : "Không gọi được server — tải lại trang rồi hỏi lại.";
@@ -91,6 +103,24 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
         setBusy(false);
         setStep("");
       }
+    }
+  };
+
+  const toggle = (i: number, id: string) => setMsgs((all) => all.map((m, k) => (k === i && m.ticked ? { ...m, ticked: m.ticked.includes(id) ? m.ticked.filter((x) => x !== id) : [...m.ticked, id] } : m)));
+  const apply = async (i: number) => {
+    const m = msgs[i];
+    if (!onApply || !m.proposal || m.applied || busy) return;
+    const rows = m.proposal.filter((r) => m.ticked?.includes(rowId(r)));
+    if (rows.length === 0) return;
+    setBusy(true);
+    try {
+      const res = await onApply(rows);
+      const note = `Đã ghi ${res.applied} nháp${res.rejected.length ? `; bỏ ${res.rejected.length} dòng: ${res.rejected.join("; ")}` : ""}.`;
+      setMsgs((all) => all.map((x, k) => (k === i ? { ...x, applied: note } : x)));
+    } catch (e) {
+      setMsgs((all) => all.map((x, k) => (k === i ? { ...x, applied: `Chưa ghi được: ${e instanceof Error ? e.message : "lỗi"}` } : x)));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -142,6 +172,26 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
                     {m.shown.map((s) => (
                       <button key={s.key} type="button" onClick={() => { onOpenShift(s.key, s.date); setOpen(false); }} className="px-2 py-1 rounded-lg text-xs font-bold border border-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent)]/15 min-h-[28px]">Mở ca {s.label}</button>
                     ))}
+                  </div>
+                )}
+                {m.proposal && m.proposal.length > 0 && (
+                  <div className="mt-2 rounded-xl border border-[var(--border)] p-2 space-y-1.5">
+                    {m.proposal.map((r) => (
+                      <label key={rowId(r)} className="flex items-start gap-2 text-xs">
+                        <input type="checkbox" className="mt-0.5 accent-[var(--accent)]" disabled={!!m.applied || !onApply} checked={!!m.ticked?.includes(rowId(r))} onChange={() => toggle(i, rowId(r))} />
+                        <span>
+                          <b>{r.label}</b> · {r.role === "host" ? "host" : "trợ"} <b>{r.talentName}</b>
+                          {r.replaces ? ` (thay ${r.replaces})` : ""} · tuần {r.weekHoursAfter}h
+                          {r.reason && <span className="block text-[var(--text-muted)]">{r.reason}</span>}
+                          {r.warnings.length > 0 && <span className="block text-amber-300">{r.warnings.join("; ")}</span>}
+                        </span>
+                      </label>
+                    ))}
+                    {m.applied ? (
+                      <div className="text-xs text-[var(--text-muted)]">{m.applied}</div>
+                    ) : onApply ? (
+                      <button type="button" disabled={busy || !m.ticked?.length} onClick={() => void apply(i)} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-40 min-h-[32px]">Áp dụng {m.ticked?.length ?? 0} nháp</button>
+                    ) : null}
                   </div>
                 )}
                 {m.meta && <div className="mt-1 text-2xs text-[var(--text-faint)]">{m.meta}</div>}

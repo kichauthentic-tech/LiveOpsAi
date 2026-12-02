@@ -6,6 +6,7 @@ vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const R = await import("../src/lib/roster/rules");
 const C = await import("../src/lib/roster/candidates");
+const Proposal = await import("../src/lib/roster/chat/proposal");
 const Tools = await import("../src/lib/roster/chat/tools");
 const Specs = await import("../src/lib/roster/chat/toolSpecs");
 const Server = await import("../src/server/rosterChat");
@@ -109,7 +110,7 @@ describe("đặc tả công cụ dùng chung với server", () => {
   });
 
   test("đặc tả không có công cụ ghi và lời dặn cấm nói đã xếp", () => {
-    expect(Specs.ROSTER_TOOL_SPECS.map((s) => s.name).sort()).toEqual(["bao_cao_nguoi", "cong_bang_gio", "hien_ca", "tim_ca", "tong_quan", "ung_vien"]);
+    expect(Specs.ROSTER_TOOL_SPECS.map((s) => s.name).sort()).toEqual(["bao_cao_nguoi", "cong_bang_gio", "de_xuat_xep", "hien_ca", "tim_ca", "tong_quan", "ung_vien"]);
     expect(Specs.ROSTER_CHAT_RULES).toContain("KHÔNG ghi được");
   });
 });
@@ -202,5 +203,75 @@ describe("ung_vien / hien_ca", () => {
     const code = (rt.run("tim_ca", {}).ca as any[])[0].ma;
     expect(rt.run("hien_ca", { ma_ca: [code, "xxx"] })).toEqual({ da_hien: 1, ma_sai: ["xxx"] });
     expect(rt.shownKeys()).toHaveLength(1);
+  });
+});
+
+describe("de_xuat_xep (Đợt 2): chỉ kiểm + gửi bảng, không ghi", () => {
+  const rt = () => Tools.createRosterToolRuntime(data());
+  const codes = (r: ReturnType<typeof rt>) => ({
+    o1: (r.run("tim_ca", { trang_thai: "mo_chua_xep" }).ca as any[])[0].ma as string,
+    o2: (r.run("tim_ca", { trang_thai: "nhap" }).ca as any[])[0].ma as string,
+    s1: (r.run("tim_ca", { nguoi: "toan", tu_ngay: "2026-10-13", den_ngay: "2026-10-13" }).ca as any[])[0].ma as string
+  });
+
+  test("dòng hợp lệ vào bảng; người trùng giờ, ca đã công bố, hai người một chỗ bị loại kèm lý do", () => {
+    const r = rt();
+    const c = codes(r);
+    const res = r.run("de_xuat_xep", {
+      dong: [
+        { ma_ca: c.o1, vai: "host", nguoi: "Toàn", ly_do: "đã báo rảnh" },
+        { ma_ca: c.o1, vai: "host", nguoi: "Huệ" },
+        { ma_ca: c.o1, vai: "host", nguoi: "Bình" },
+        { ma_ca: c.s1, vai: "host", nguoi: "Huệ" },
+        { ma_ca: "zzz", vai: "host", nguoi: "Huệ" },
+        { ma_ca: c.o1, vai: "host", nguoi: "Không ai" }
+      ]
+    }) as any;
+    expect(res.hop_le.map((x: any) => x.nguoi)).toEqual(["Toàn"]);
+    expect(res.hop_le[0].gio_tuan_sau_ca).toBeGreaterThan(0);
+    const why = res.bi_loai.map((x: any) => x.ly_do_loai).join(" | ");
+    expect(why).toContain("cùng một chỗ");
+    expect(why).toContain("đã công bố");
+    expect(why).toContain("Mã ca sai");
+    expect(why).toContain("Không thấy người");
+    expect(res.bi_loai.some((x: any) => x.nguoi === "Bình")).toBe(true); // trùng giờ ca s3
+    expect(r.proposal().map((x) => `${x.talentName}:${x.role}`)).toEqual(["Toàn:host"]);
+  });
+
+  test("trợ chỉ nhận khi ca đã có host (kể cả host vừa đề xuất trong cùng bảng); thay nháp có ghi người bị thay", () => {
+    const r = rt();
+    const c = codes(r);
+    const a = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }] }) as any;
+    expect(a.bi_loai[0].ly_do_loai).toContain("chưa có host");
+    expect(r.proposal()).toHaveLength(0);
+    const b = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "host", nguoi: "Toàn" }, { ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }, { ma_ca: c.o2, vai: "host", nguoi: "Huệ" }] }) as any;
+    expect(b.hop_le).toHaveLength(3);
+    expect(b.hop_le.find((x: any) => x.ma === c.o2).thay_nhap_cua).toBe("Giang");
+  });
+
+  test("lần gọi sau thay hẳn bảng cũ; không có dòng nào ⇒ báo lỗi, không gửi bảng", () => {
+    const r = rt();
+    const c = codes(r);
+    r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "host", nguoi: "Toàn" }] });
+    r.run("de_xuat_xep", { dong: [{ ma_ca: c.o2, vai: "host", nguoi: "Huệ" }] });
+    expect(r.proposal().map((x) => x.talentName)).toEqual(["Huệ"]);
+    expect(r.run("de_xuat_xep", { dong: [] }).loi).toBeTruthy();
+  });
+
+  test("checkProposal chạy lại lúc Áp dụng: lịch đã đổi (ca có người đứng trùng) thì dòng bị loại, không ghi sai", () => {
+    const d = data();
+    const rt0 = Tools.createRosterToolRuntime(d);
+    const c = codes(rt0);
+    rt0.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "host", nguoi: "Toàn" }] });
+    const row = rt0.proposal()[0];
+    const env = { shifts: d.shifts, ctx: d.ctx, talents, nameOf, today: TODAY };
+    expect(Proposal.checkProposal(env, [{ key: row.key, role: "host", talentId: "toan" }]).ok).toHaveLength(1);
+    // Người khác đã được xếp host vào ca đó trong lúc đọc.
+    const changed = d.shifts.map((s) => (s.key === row.key ? { ...s, hostId: "hue", hostName: "Huệ" } : s));
+    const again = Proposal.checkProposal({ ...env, shifts: changed, ctx: { ...d.ctx, shifts: changed } }, [{ key: row.key, role: "host", talentId: "toan" }]);
+    expect(again.ok).toHaveLength(1); // thay nháp: vẫn hợp lệ, nhưng ghi rõ người bị thay
+    expect(again.ok[0].replaces).toBe("Huệ");
+    // Ca đã qua thì loại.
+    expect(Proposal.checkProposal({ ...env, today: "2026-10-30" }, [{ key: row.key, role: "host", talentId: "toan" }]).rejected[0].why).toContain("đã qua");
   });
 });

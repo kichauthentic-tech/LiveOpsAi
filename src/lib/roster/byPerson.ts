@@ -57,7 +57,7 @@ export function defaultRole(t: Talent, shift: RosterShift): RosterRole {
   return "host";
 }
 
-const withAssignment = (shifts: readonly RosterShift[], key: string, role: RosterRole, talentId: string | undefined): RosterShift[] =>
+export const withAssignment = (shifts: readonly RosterShift[], key: string, role: RosterRole, talentId: string | undefined): RosterShift[] =>
   shifts.map((s) => (s.key === key ? { ...s, [role === "host" ? "hostId" : "coHostId"]: talentId, drafted: s.kind === "open" ? true : s.drafted } : s));
 
 /** Đánh giá một ô: người này vào vai `role` của ca thì sao. `shifts` = toàn bộ ca (kể cả ca khác của họ) để bắt trùng / giờ tuần. */

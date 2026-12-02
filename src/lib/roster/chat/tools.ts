@@ -4,11 +4,12 @@ import { rankCandidates, type RankContext } from "../candidates";
 import { describeMonthRule, type MonthRule } from "../monthRules";
 import type { PersonLoad } from "../monthPlanner";
 import { personLoad } from "../byPerson";
+import { checkProposal, type ProposalInput, type ProposalRow } from "./proposal";
 import { analyzeRoster, shiftHours, type RosterAnalysis, type RosterIssue, type RosterRole, type RosterShift } from "../rules";
 
 // Công cụ của trợ lý lịch Điều Phối (Đợt 1, 02/12/2026). Hàm thuần, chạy Ở TRÌNH DUYỆT trên đúng dữ liệu đang hiện trên màn:
 // model chỉ chọn công cụ + giải thích, KHÔNG tự tính. Đặc tả công cụ (tên, tham số) ở `toolSpecs.ts` dùng chung với server.
-// Đợt 1 chỉ đọc — không có công cụ nào ghi nháp / luật / DB. Không đưa rate, lương, chi phí, SĐT, ngày sinh vào kết quả.
+// Không có công cụ nào ghi: `de_xuat_xep` (Đợt 2) chỉ KIỂM + gửi bảng đề xuất; người dùng bấm Áp dụng ở UI thì mới ghi nháp. Không đưa rate, lương, chi phí, SĐT, ngày sinh vào kết quả.
 
 export interface RosterChatData {
   today: string;
@@ -56,6 +57,8 @@ export interface RosterToolRuntime {
   run(name: string, input: unknown): Json;
   /** Khoá ca (`RosterShift.key`) mà model đã chỉ qua `hien_ca`, theo thứ tự. */
   shownKeys(): string[];
+  /** Bảng đề xuất xếp nháp (lần gọi `de_xuat_xep` cuối) — UI hiện ô tick, chưa ghi gì. */
+  proposal(): ProposalRow[];
 }
 
 export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime {
@@ -349,12 +352,36 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     return { da_hien: ok.length, ...(ok.length < codes.length ? { ma_sai: codes.filter((c) => !byCode.has(c)) } : {}) };
   };
 
+  let proposal: ProposalRow[] = [];
+  const deXuatXep = (input: Json): Json => {
+    const raw = (Array.isArray(input.dong) ? input.dong : []).slice(0, 12) as Json[];
+    if (raw.length === 0) return { loi: "Thiếu dòng đề xuất" };
+    const rows: ProposalInput[] = [];
+    const unknown: Json[] = [];
+    for (const r of raw) {
+      const s = byCode.get(String(r.ma_ca));
+      const who = findPerson(r.nguoi);
+      if (!s) unknown.push({ ma_ca: r.ma_ca, nguoi: r.nguoi, ly_do_loai: "Mã ca sai hoặc ngoài phạm vi dữ liệu" });
+      else if ("many" in who) unknown.push({ ma_ca: r.ma_ca, nguoi: r.nguoi, ly_do_loai: "Tên khớp nhiều người", khop: who.many });
+      else if ("none" in who) unknown.push({ ma_ca: r.ma_ca, nguoi: r.nguoi, ly_do_loai: "Không thấy người này" });
+      else rows.push({ key: s.key, role: roleOfInput(r.vai), talentId: who.talent.id, reason: typeof r.ly_do === "string" ? r.ly_do : "" });
+    }
+    const res = checkProposal({ shifts: data.shifts, ctx: data.ctx, talents: data.talents, nameOf: data.nameOf, today: data.today }, rows);
+    proposal = res.ok;
+    return {
+      hop_le: res.ok.map((r) => ({ ma: codeOfKey.get(r.key), ca: r.label, vai: roleLabel(r.role), nguoi: r.talentName, ...(r.replaces ? { thay_nhap_cua: r.replaces } : {}), gio_tuan_sau_ca: r.weekHoursAfter, ...(r.warnings.length ? { canh_bao: r.warnings } : {}) })),
+      bi_loai: [...unknown, ...res.rejected.map((r) => ({ ma: codeOfKey.get(r.key), ca: r.label, nguoi: r.talentName, vai: roleLabel(r.role), ly_do_loai: r.why }))],
+      ghi_chu: res.ok.length ? "Đã gửi bảng cho người dùng tick và bấm Áp dụng — CHƯA ghi gì vào lịch. Nói rõ dòng nào bị loại và vì sao." : "Không dòng nào hợp lệ — không có bảng nào được gửi."
+    };
+  };
+
   const TOOLS: Record<string, (input: Json) => Json> = {
     tong_quan: () => tongQuan(),
     tim_ca: timCa,
     bao_cao_nguoi: baoCaoNguoi,
     cong_bang_gio: congBangGio,
     ung_vien: ungVien,
+    de_xuat_xep: deXuatXep,
     hien_ca: hienCa
   };
 
@@ -373,6 +400,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
       }
       return { ...slim, ghi_chu_cat_bot: "Kết quả dài nên đã cắt bớt; thu hẹp điều kiện nếu cần thấy đủ." };
     },
-    shownKeys: () => [...shown]
+    shownKeys: () => [...shown],
+    proposal: () => proposal
   };
 }
