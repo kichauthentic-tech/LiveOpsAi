@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
+import { setRawRowsOwner } from "../lib/dataraw/rawRowsStore";
 import { UserRole } from "../types";
 
 export interface Profile {
@@ -71,6 +72,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // `profileNonce` là đường ép nạp lại (cùng kiểu `permissionsNonce` ở App.tsx) cho `USER_UPDATED`.
   const [profileNonce, setProfileNonce] = useState(0);
   const authUserId = session?.user?.id ?? null;
+  // Dòng thô lưu trên máy (rawRowsStore) gắn với người đang đăng nhập: đăng xuất ⇒ xoá sạch, đổi người ⇒ xoá bản người trước.
+  useEffect(() => setRawRowsOwner(authUserId), [authUserId]);
   useEffect(() => {
     if (!authUserId) return;
     void loadProfile(authUserId);

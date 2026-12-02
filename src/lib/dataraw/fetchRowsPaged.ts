@@ -1,4 +1,5 @@
 import { supabase } from "../supabaseClient";
+import { deleteStoredRows, readStoredRows, writeStoredRows } from "./rawRowsStore";
 
 /** PostgREST trả tối đa 1000 dòng/truy vấn và KHÔNG báo lỗi khi cắt — product_list một tháng đã
  *  1.164-1.181 dòng nên không phân trang là mất dữ liệu âm thầm (đã dính đúng lỗi này 2026-09-23:
@@ -13,6 +14,8 @@ const PAGE = 1000;
 // lo trường hợp máy KHÁC ghi đè đợt. Hai lời gọi chồng nhau dùng chung request đang bay.
 // Hết hạn KHÔNG tải lại ngay: hỏi "dấu" của đợt (imported_at + row_count, ~100 byte/đợt) — đợt chưa bị ghi đè thì dùng tiếp
 // bản trong bộ nhớ. Máy mở cả ngày vì thế chỉ tải dòng của mỗi đợt một lần, mà vẫn thấy bản ghi đè từ máy khác sau ≤ 10 phút.
+// 02/12: thêm tầng TRÊN MÁY (rawRowsStore.ts, IndexedDB) cho lần tải lại trang — đợt chưa có trong bộ nhớ thì xem bản trên
+// máy; dấu (vốn đã hỏi cho mọi đợt "fresh") trùng + đủ row_count ⇒ dùng luôn, không kéo dòng qua mạng.
 const TTL_MS = 10 * 60_000;
 const MAX_CACHED_ROWS = 12_000; // ~25 MB JS heap; vượt thì bỏ đợt cũ nhất
 type Rows = Record<string, unknown>[];
@@ -33,10 +36,12 @@ export function invalidateRawRowsCache(importId?: string): void {
     cache.clear();
     pending.clear();
     cachedRows = 0;
+    void deleteStoredRows();
     return;
   }
   evict(importId);
   pending.delete(importId);
+  void deleteStoredRows(importId);
 }
 
 async function fetchStamps(ids: string[]): Promise<Map<string, { stamp: string; rowCount: number | null }> | null> {
@@ -85,25 +90,48 @@ function store(got: Map<string, Rows>, stamps: Map<string, { stamp: string; rowC
   }
 }
 
-/** ids chưa có trong cache (fresh) hoặc đã hết hạn (stale): xác nhận dấu cho stale, tải dòng cho phần còn lại. */
+/** Dấu khớp với đợt đang có trên DB? (cùng imported_at + đủ row_count) */
+function stampOk(stamps: Map<string, { stamp: string; rowCount: number | null }> | null, id: string, stamp: string | undefined, n: number): boolean {
+  const s = stamps?.get(id);
+  return !!s && stamp !== undefined && s.stamp === stamp && s.rowCount === n;
+}
+
+/** ids chưa có trong cache (fresh) hoặc đã hết hạn (stale): xác nhận dấu cho stale, xem bản trên máy cho fresh,
+ *  tải dòng cho phần còn lại. */
 async function loadOrRevalidate(fresh: string[], stale: string[]): Promise<void> {
   // Dấu đọc TRƯỚC/song song với dòng: có ghi đè chen giữa thì dấu cũ hơn dòng ⇒ lần sau tải thừa, không giữ bản cũ.
   const stampsP = fetchStamps([...fresh, ...stale]);
-  let toLoad = fresh;
-  if (stale.length > 0) {
+  // Bản trên máy (IndexedDB, vài ms). Đợt không có bản trên máy thì tải mạng NGAY, không chờ dấu — lần đầu không chậm hơn trước.
+  const stored = fresh.length > 0 ? await readStoredRows(fresh) : new Map<string, { stamp: string; rows: Rows }>();
+  const noDisk = fresh.filter((id) => !stored.has(id));
+  const firstP = noDisk.length > 0 ? readRows(noDisk) : Promise.resolve(new Map<string, Rows>());
+  firstP.catch(() => {}); // lỗi vẫn ném ra ở Promise.all dưới; dòng này chỉ để không thành "unhandled" lúc đang chờ dấu
+  const later: string[] = [];
+  if (stale.length > 0 || stored.size > 0) {
     const stamps = await stampsP;
     const now = Date.now();
-    const changed: string[] = [];
     for (const id of stale) {
       const e = cache.get(id);
       if (e && e.stamp !== undefined && stamps?.get(id)?.stamp === e.stamp) e.at = now;
-      else changed.push(id);
+      else later.push(id);
     }
-    toLoad = [...fresh, ...changed];
+    const fromDisk = new Map<string, Rows>();
+    for (const [id, d] of stored) {
+      if (stampOk(stamps, id, d.stamp, d.rows.length)) fromDisk.set(id, d.rows);
+      else later.push(id);
+    }
+    if (fromDisk.size > 0) store(fromDisk, stamps);
   }
-  if (toLoad.length === 0) return;
-  const [got, st] = await Promise.all([readRows(toLoad), stampsP]);
+  const [first, second, st] = await Promise.all([firstP, later.length > 0 ? readRows(later) : Promise.resolve(new Map<string, Rows>()), stampsP]);
+  const got = new Map([...first, ...second]);
+  if (got.size === 0) return;
   store(got, st);
+  const toWrite: { importId: string; stamp: string; rows: Rows }[] = [];
+  for (const [id, rows] of got) {
+    const s = st?.get(id);
+    if (s && stampOk(st, id, s.stamp, rows.length)) toWrite.push({ importId: id, stamp: s.stamp, rows });
+  }
+  void writeStoredRows(toWrite);
 }
 
 export async function fetchRowsPaged(importIds: string[]): Promise<Map<string, Rows>> {

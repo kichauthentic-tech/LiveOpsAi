@@ -762,7 +762,17 @@ Chữ brand thấy trong Report Tháng (component `report/*`, `*MonthlyReportTab
     không gì đổi chỉ còn `complete_past_sessions` + dấu 0,16 KB; 11 màn agency mở không lỗi. **Chưa kiểm:** ghi thật rồi xem máy khác (không
     ghi thử lên DB công ty), role brand/talent (nhánh "số dòng lệch ⇒ tải trọn" chỉ có unit test).
   - **Không làm (có chủ ý):** chỉ đọc cột `raw->…` theo lát cắt (Report/Dashboard brand không đọc dòng thô lúc mở — report đọc bản chụp; lợi ích
-    nhỏ, rủi ro report ra 0 âm thầm); thu hẹp ca talent đọc (user chốt 05/11); cache xuống IndexedDB (dữ liệu brand nằm lại trên máy).
+    nhỏ, rủi ro report ra 0 âm thầm); thu hẹp ca talent đọc (user chốt 05/11). (Cache IndexedDB cho DÒNG THÔ: làm 02/12, xem dưới.)
+- **Egress đợt 3 (02/12; 0,77/5 GB sau 6 ngày chu kỳ 27/11).** Biểu đồ Supabase: PostgREST 99,9% (backup pg_dump không hiện). Egress/ngày bám
+  lượt admin mở Report Tháng + Dữ Liệu Gốc (`ui_tab_views`): 27/11 ~180 MB (111 lượt), 28/11 ~30 MB (1 lượt, 225 lượt talent), 01/12 ~205 MB.
+  Dòng thô T11: CROCS 6,6 MB JSON (product_list 6,5), VERA 3,1. Cache bộ nhớ mất khi F5 ⇒ mỗi lần tải lại trang kéo lại trọn.
+  **Sửa (user duyệt 02/12):** tầng trên máy [src/lib/dataraw/rawRowsStore.ts](src/lib/dataraw/rawRowsStore.ts) (IndexedDB `liveops-raw-rows`,
+  trần 60.000 dòng, bỏ đợt lâu không dùng). `fetchRowsPaged`: đợt chưa có trong bộ nhớ ⇒ xem bản trên máy; DẤU (vốn đã hỏi) trùng
+  `imported_at` + `row_count` ⇒ dùng, không kéo dòng; không có bản trên máy ⇒ tải mạng ngay (không chờ dấu). Hỏi dấu lỗi/đợt đã xoá ⇒ không
+  tin bản trên máy. **Gắn tài khoản:** `setRawRowsOwner` (useAuth theo `authUserId`): đăng xuất ⇒ xoá sạch; người khác đăng nhập ⇒ xoá bản
+  người trước. `invalidateRawRowsCache` xoá cả bản trên máy. Dữ Liệu Gốc XEM dòng qua `fetchDataRawRowsForView` (cache); gộp/ghi đè/đối soát
+  sau lưu vẫn `fetchDataRawRows` (đọc thẳng DB). Test `tests/rawRowsDisk.test.ts`; IndexedDB thật kiểm trên trình duyệt (ghi/đọc 1.107 dòng
+  ~1 ms, đổi user, đăng xuất, trần). **Chưa đo** byte thực một lần F5 Report Tháng (không có đăng nhập admin) — xem lại biểu đồ ~10/12.
 - **Egress đợt 2 (22/11; 4,38/5 GB, chu kỳ hết 27/11).** Từ 09/11 talent dùng thật (15–28 người/ngày) ⇒ MỌI lần mở app (kể cả điện thoại
   talent) tải trọn đợt nạp đầu. Đo bằng chính hàm db (service role, JSON giải nén; `scratchpad/meas/`): 4,2 MB/lần mở →
   `brand_month_plan_slots` 1,29 MB (embed `plan(*)` chép nguyên dòng kế hoạch vào từng ca), `brand_skus` 0,8 MB, `shift_slots` 0,82,

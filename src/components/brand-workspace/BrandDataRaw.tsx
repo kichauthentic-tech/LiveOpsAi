@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { fmtPeriodLabel } from "../../lib/format";
 import { BrandDataRawImport, BrandDataRawRow, DataRawReportType, UserRole, LiveSession, Talent } from "../../types";
 import { parseDataRawExcel, preloadSpreadsheetReader, ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
-import { dataRawImportsRead, fetchDataRawRows, createOrReplaceDataRawImport, findExistingImportForMonth, deleteDataRawImport } from "../../lib/db/brandDataRaw";
+import { dataRawImportsRead, fetchDataRawRows, fetchDataRawRowsForView, createOrReplaceDataRawImport, findExistingImportForMonth, deleteDataRawImport } from "../../lib/db/brandDataRaw";
 import type { TabPrefetchCtx } from "../../lib/db/prefetch";
 import { Database, Upload, FileSpreadsheet, AlertTriangle, Trash2, Search, ChevronDown, ChevronRight } from "lucide-react";
 import { BackfillFromRooms } from "./BackfillFromRooms";
@@ -179,7 +179,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   useEffect(() => {
     if (!expandedId) { setRows([]); return; }
     setLoading(true);
-    fetchDataRawRows(expandedId).then(setRows).catch((e) => setError(errorMessage(e))).finally(() => setLoading(false));
+    fetchDataRawRowsForView(expandedId).then(setRows).catch((e) => setError(errorMessage(e))).finally(() => setLoading(false));
   }, [expandedId]);
 
   const handleFile = async (file: File) => {

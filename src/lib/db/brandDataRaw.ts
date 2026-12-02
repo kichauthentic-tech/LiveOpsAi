@@ -4,7 +4,7 @@ import { assertAffected } from "./assertAffected";
 import { BrandDataRawImport, BrandDataRawRow, DataRawReportType } from "../../types";
 import { ParsedDataRawImport } from "../dataraw/parseDataRawExcel";
 import { prefetchable } from "./prefetch";
-import { invalidateRawRowsCache } from "../dataraw/fetchRowsPaged";
+import { fetchRowsPaged, invalidateRawRowsCache } from "../dataraw/fetchRowsPaged";
 import { featureOffError } from "../featureOff";
 
 // Module Dataraw Brand Workspace (migration 0052) — xem lib/dataraw/parseDataRawExcel.ts cho
@@ -83,6 +83,14 @@ export async function fetchDataRawRows(importId: string): Promise<BrandDataRawRo
       .range(from, to)
   );
   return rows.map((r) => ({ id: r.id, importId: r.import_id, rowIndex: r.row_index, raw: r.raw ?? {} }));
+}
+
+/** Bảng xem dòng ở Dữ Liệu Gốc (02/12): đi qua cache dòng thô (bộ nhớ + bản trên máy, có hỏi dấu đợt) thay vì kéo lại
+ *  trọn đợt mỗi lần mở (CROCS product_list T11 ≈ 6,5 MB). CHỈ để XEM — lúc ghi đè/gộp/đối soát sau khi lưu vẫn dùng
+ *  fetchDataRawRows (đọc thẳng DB) vì cần đúng bản đang có ngay lúc đó. id dòng = "<import>:<thứ tự>" (chỉ làm key React). */
+export async function fetchDataRawRowsForView(importId: string): Promise<BrandDataRawRow[]> {
+  const rows = (await fetchRowsPaged([importId])).get(importId) ?? [];
+  return rows.map((raw, i) => ({ id: `${importId}:${i}`, importId, rowIndex: i, raw }));
 }
 
 const ROW_INSERT_CHUNK = 500;
