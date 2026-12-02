@@ -60,65 +60,79 @@ export const SwapApprovalQueue: React.FC<{ sessions: LiveSession[] }> = ({ sessi
     return `Giờ tuần ${one(r.fromTalent, r.fromName)} · ${one(r.toTalent, r.toName)}`;
   };
 
+  // Layout chịu được hàng chục yêu cầu: mỗi yêu cầu là MỘT hàng gọn (người · loại · ca ở dòng trên, giờ tuần/lý do ở dòng dưới, nút bên phải),
+  // danh sách cuộn trong khung cao tối đa ~45% màn hình (không đẩy lịch xuống), phần "chờ người nhận" chỉ là danh sách xem — gập sẵn.
+  const kindWord = (r: ShiftSwapRequest) => (r.kind === "swap" ? "đổi ca" : "nhường ca");
+  const arrow = (r: ShiftSwapRequest) => (r.kind === "swap" ? "⇄" : "→");
   return (
-    <section className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-3 sm:p-4 space-y-3" aria-label="Chờ duyệt đổi ca">
+    <section className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-3 space-y-2" aria-label="Chờ duyệt đổi ca">
       <h3 className="text-sm font-black text-[var(--text)] flex items-center gap-2">
         <ArrowLeftRight className="w-4 h-4 text-amber-300" /> Chờ duyệt đổi / nhường ca <b className="tabular-nums text-amber-300">{waiting.length}</b>
       </h3>
       {waiting.length === 0 && <p className="text-xs text-[var(--text-muted)]">Chưa có yêu cầu nào người kia đã đồng ý.</p>}
-      {waiting.map((r) => {
-        const give = sessions.find((s) => s.id === r.give.sessionId);
-        const take = r.take ? sessions.find((s) => s.id === r.take!.sessionId) : undefined;
-        const problems = swapProblems(sessions, r, { nowMs, nameOf });
-        const hours = hoursLine(r);
-        return (
-          <div key={r.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2">
-            <p className="text-sm text-[var(--text)]">
-              <b>{r.fromName}</b> {r.kind === "swap" ? "⇄" : "→"} <b>{r.toName}</b> · {r.kind === "swap" ? "đổi ca" : "nhường ca"}
-            </p>
-            <p className="text-xs text-[var(--text-muted)]">
-              {give ? partLabel(give, r.give) : "ca"}
-              {r.kind === "swap" && r.take ? ` ⇄ ${take ? partLabel(take, r.take) : "ca khác"}` : ""}
-              {r.reason ? ` — lý do: ${r.reason}` : ""}
-            </p>
-            {hours && <p className="text-2xs text-[var(--text-faint)]">{hours}</p>}
-            {problems.length > 0 && <p className="text-xs text-red-300">{problems[0]} Không duyệt được — từ chối kèm lý do.</p>}
-            {rejecting === r.id ? (
-              <div className="space-y-2">
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Lý do từ chối (bắt buộc)" className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2 text-[var(--text)] text-xs" />
-                <div className="flex gap-2 justify-end">
-                  <button type="button" onClick={() => { setRejecting(null); setNote(""); }} className="px-3 py-1.5 min-h-8 rounded-lg text-2xs font-bold text-[var(--text-muted)]">Thôi</button>
-                  <button type="button" disabled={!note.trim() || busyId === r.id} onClick={() => void run(r.id, () => swap.decide(r.id, false, note.trim()))} className="px-3 py-1.5 min-h-8 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-2xs font-bold">
-                    Từ chối
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex gap-2 justify-end">
-                <button type="button" onClick={() => setRejecting(r.id)} className="px-3 py-1.5 min-h-8 rounded-lg border border-[var(--border)] text-2xs font-bold text-[var(--text)] hover:border-[var(--accent)]">
-                  Từ chối
-                </button>
-                <button type="button" disabled={problems.length > 0 || busyId === r.id} onClick={() => void run(r.id, () => swap.decide(r.id, true, ""))} className="px-3 py-1.5 min-h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-50 text-2xs font-bold">
-                  {busyId === r.id ? "Đang duyệt..." : "Duyệt"}
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {awaitingPeer.length > 0 && (
-        <div className="space-y-1 pt-1">
-          <p className="text-2xs font-bold text-[var(--text-faint)]">Đang chờ người nhận trả lời ({awaitingPeer.length}) — chưa duyệt được</p>
-          {awaitingPeer.map((r) => {
+      {waiting.length > 0 && (
+        <ul className="max-h-[min(45vh,24rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]">
+          {waiting.map((r) => {
             const give = sessions.find((s) => s.id === r.give.sessionId);
+            const take = r.take ? sessions.find((s) => s.id === r.take!.sessionId) : undefined;
+            const problems = swapProblems(sessions, r, { nowMs, nameOf });
+            const hours = hoursLine(r);
+            const shiftText = `${give ? partLabel(give, r.give) : "ca"}${r.kind === "swap" && r.take ? ` ⇄ ${take ? partLabel(take, r.take) : "ca khác"}` : ""}`;
             return (
-              <p key={r.id} className="text-xs text-[var(--text-muted)]">
-                <b>{r.fromName}</b> {r.kind === "swap" ? "⇄" : "→"} <b>{r.toName}</b> · {r.kind === "swap" ? "đổi ca" : "nhường ca"}
-                {give ? ` · ${partLabel(give, r.give)}` : ""}
-              </p>
+              <li key={r.id} className="px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="text-xs text-[var(--text)] sm:truncate" title={`${r.fromName} ${arrow(r)} ${r.toName} · ${kindWord(r)} · ${shiftText}`}>
+                    <b>{r.fromName}</b> {arrow(r)} <b>{r.toName}</b> <span className="text-[var(--text-muted)]">· {kindWord(r)} ·</span> {shiftText}
+                  </p>
+                  {(hours || r.reason) && (
+                    <p className="text-2xs text-[var(--text-faint)] sm:truncate" title={[hours, r.reason && `lý do: ${r.reason}`].filter(Boolean).join(" — ")}>
+                      {hours}
+                      {hours && r.reason ? " — " : ""}
+                      {r.reason ? `lý do: ${r.reason}` : ""}
+                    </p>
+                  )}
+                  {problems.length > 0 && <p className="text-2xs text-red-300">{problems[0]} Không duyệt được — từ chối kèm lý do.</p>}
+                </div>
+                {rejecting === r.id ? (
+                  <div className="flex items-center gap-2 basis-full sm:basis-auto sm:w-80 shrink-0">
+                    <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="Lý do từ chối (bắt buộc)" className="min-w-0 flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-[var(--text)] text-xs" />
+                    <button type="button" onClick={() => { setRejecting(null); setNote(""); }} className="px-2 py-1.5 min-h-8 rounded-lg text-2xs font-bold text-[var(--text-muted)]">Thôi</button>
+                    <button type="button" disabled={!note.trim() || busyId === r.id} onClick={() => void run(r.id, () => swap.decide(r.id, false, note.trim()))} className="px-3 py-1.5 min-h-8 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-2xs font-bold">
+                      Từ chối
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2 shrink-0">
+                    <button type="button" onClick={() => setRejecting(r.id)} className="px-3 py-1.5 min-h-8 rounded-lg border border-[var(--border)] text-2xs font-bold text-[var(--text)] hover:border-[var(--accent)]">
+                      Từ chối
+                    </button>
+                    <button type="button" disabled={problems.length > 0 || busyId === r.id} onClick={() => void run(r.id, () => swap.decide(r.id, true, ""))} className="px-3 py-1.5 min-h-8 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-50 text-2xs font-bold">
+                      {busyId === r.id ? "Đang duyệt..." : "Duyệt"}
+                    </button>
+                  </div>
+                )}
+              </li>
             );
           })}
-        </div>
+        </ul>
+      )}
+      {awaitingPeer.length > 0 && (
+        <details className="group" open={awaitingPeer.length <= 2}>
+          <summary className="cursor-pointer select-none text-2xs font-bold text-[var(--text-faint)]">
+            Đang chờ người nhận trả lời ({awaitingPeer.length}) — chưa duyệt được
+          </summary>
+          <ul className="mt-1 max-h-32 overflow-y-auto space-y-0.5">
+            {awaitingPeer.map((r) => {
+              const give = sessions.find((s) => s.id === r.give.sessionId);
+              return (
+                <li key={r.id} className="text-xs text-[var(--text-muted)] sm:truncate">
+                  <b>{r.fromName}</b> {arrow(r)} <b>{r.toName}</b> · {kindWord(r)}
+                  {give ? ` · ${partLabel(give, r.give)}` : ""}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
     </section>
   );
