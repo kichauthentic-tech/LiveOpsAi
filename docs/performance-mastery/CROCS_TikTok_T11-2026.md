@@ -2,6 +2,12 @@
 
 > Nguồn: `~/Downloads/CROCS_TikTok_Report-Thang_11-2026.pdf` (xuất từ app 01/12/2026 12:07, 9 trang). **Kỳ số: 1–25/11** (chốt số tới 25/11).
 > Mọi so sánh "T10" là **1–25/10** (cùng kỳ). Định nghĩa chỉ số: [SO_TAY_CHI_SO.md](SO_TAY_CHI_SO.md).
+> ⚠️ **Đính chính 02/12/2026 (đọc trước):** file Sản Phẩm + Promotion T11 đã được thay bằng bản **cả tháng 1–30/11** sau khi xuất PDF này. Report hiện tại (trang 5):
+> Top 1 Baya Platform Winter White 701,0M · Platform Classic Bone hạng **4 → 8**, CTOR **0,94%**, 80% doanh thu từ live · Classic Atmosphere 5 → 3 · Classic White 7 → 4 · Bayaband Winter White 3 → 5 ·
+> 37/366 SKU tạo 80% · tiền giảm giá **1,61B** (MD price 3.11 794,7M ≈ 49%) · quà mỗi đơn **0,46**, UPT không quà 1,06.
+> **MD price 3.11 chạy 4–30/11** (không kết thúc sau 12/11) ⇒ giả thuyết Mid-Month đổi thành: 13–15/11 chỉ có voucher 10% + 20% (+ quà Jibbitz chain), D-Day có thêm voucher 5% và 8%.
+> **Pay Day 23–27/11 = đợt Black Friday của shop** ("Giá Black Friday 20–27.11" giảm 39%, "[Black Friday 23-27.11] VC 10%") — nói được với brand.
+> Insight 9 trang đã sửa theo bài học, lưu trong app (section_notes) 02/12.
 > Ký hiệu: **📌 Câu nói** = câu có thể nói nguyên văn với brand · **🔎 Dữ liệu cho thấy** · **💭 Giả thuyết** (phải nói là giả thuyết + cách kiểm) · **❓ Brand có thể hỏi**.
 
 ---
@@ -191,11 +197,12 @@ Quà mỗi đơn 0,13 → 0,00 → 0,13 → **0,48**; UPT không quà 1,11 → 1
 | Voucher | 16 | 473,9M (32%) | 6–24% | 1–56% | −65…+12% |
 | Quà tặng | 22 | — | — | 1–78% | **+9…+26%** |
 - **MD price 3.11** một mình 750,8M tiền giảm (43%) = **50%** tổng tiền giảm tháng.
-- **Voucher [Double day 9–12.11] VC 10%:** 48% đơn của shop dùng, nhưng giỏ thấp hơn đơn trung bình 8% → ngưỡng đơn tối thiểu đang quá thấp (khách nào cũng đạt) → đề xuất nâng ngưỡng.
+- **Voucher [Double day 9–12.11] VC 10%:** 48% đơn của shop dùng, giỏ thấp hơn đơn trung bình 8%. **Chỉ trình bày số, không khuyến nghị** — voucher/khuyến mãi là quyền của brand, YFB không tham gia (user chốt 02/12/2026). Số lấy từ Seller Center.
+  ⚠️ PDF trang 5 có dòng insight tự sinh "Cân nhắc nâng ngưỡng đơn tối thiểu…" — nếu brand hỏi: *"Đây là ghi chú tự động từ số liệu, phần chương trình khuyến mãi bên anh/chị quyết."*
 - Quà tặng: đơn dùng quà có giỏ lớn hơn 9–26%. 💭 Có thể vì quà đặt ngưỡng tối thiểu (tương quan, chưa chắc là quà làm tăng giỏ).
 - ⚠️ "ROI khuyến mãi" và "% đơn dùng" **không phải doanh thu tăng thêm nhờ chương trình** (report đã ghi).
 
-❓ **"Mình giảm 1,49B có lỗ không?"** → Tiền giảm là chi phí brand quyết; YFB chỉ đo giỏ hàng/đơn dùng. Không nói lời/lỗ khi chưa có giá vốn.
+❓ **"Mình giảm 1,49B có lỗ không?"** → Tiền giảm là chi phí brand quyết; YFB chỉ trình bày giỏ hàng/đơn dùng (số Seller Center). Không nói lời/lỗ khi chưa có giá vốn.
 
 ---
 
@@ -316,7 +323,7 @@ Quà mỗi đơn 0,13 → 0,00 → 0,13 → **0,48**; UPT không quà 1,11 → 1
 
 ## Ba quyết định cần brand chốt (kết buổi)
 1. **Mid-Month T12 (13–15/12):** có deal riêng / dời target sang Daily–Pay Day / giảm target 3 ngày này?
-2. **Khuyến mãi T12:** nâng ngưỡng voucher kiểu Double day (48% đơn dùng nhưng giỏ −8%); giữ quà tặng có ngưỡng; độ sâu giảm giá 12.12 có bằng MD price 3.11 (~43%) không — vì D-Day T12 cần +13% năng suất.
+2. **Khuyến mãi T12 (brand quyết, YFB không đề xuất):** chỉ hỏi để lập kế hoạch live — 12.12 có chương trình giảm sâu như MD price 3.11 (~43%) không, Mid-Month 13–15/12 có deal riêng không. YFB cần biết để đặt target/kịch bản, không khuyên mức voucher.
 3. **Affiliate T12:** giữ Mạnh Ka với target 80M (cần gấp ~8 lần) hay giảm target / thay bằng phiên Khói?
 
 ## Hành động YFB tự cam kết (mỗi việc có chỉ số đo)

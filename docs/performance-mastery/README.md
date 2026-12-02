@@ -72,22 +72,30 @@ Mỗi cấp có "dấu hiệu đã đạt" — tự kiểm bằng bài tập cu�
 | Buổi | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Trang 1 (Tổng quan) + Trang 2 (Key Metrics) | ✅ xong 01/12 tối |
-| 2 | Trang 3 (Toàn shop) + Trang 4 (Nguyên nhân) | ⏭ **bắt đầu từ đây** — đã giảng xong, 3 câu đã hỏi nhưng user chưa trả lời |
-| 3 | Trang 5–8 (Sản phẩm, Host, Ads, Affiliate) | chưa |
-| 4 | Trang 9 + chạy thử cả buổi (3 thông điệp + 3 quyết định) | chưa |
+| 2 | Trang 3 (Toàn shop) + Trang 4 (Nguyên nhân) | ✅ xong 02/12 — khởi động 8 · C1 6 · C2 4 · C3 4 /10; nói lại C2: **7/10** (đúng 7% · 325M · 346M; ý Black Friday đúng — em chấm nhầm) |
+| 3 | Trang 5 (Sản phẩm & KM) + Trang 6 (Host & khung giờ) | ✅ xong 02/12 — C1 Classic Bone 6 · C2 Thiện 6 /10 (C3 voucher bỏ: ngoài phạm vi YFB) |
+| 4 | Trang 7 (Ads) + Trang 8 (Affiliate) | ⏭ **bắt đầu từ đây** |
+| 5 | Trang 9 + chạy thử cả buổi (3 thông điệp + 3 quyết định) | chưa |
 
-**3 câu đang chờ user trả lời (Buổi 2):**
-1. Brand: "Daily tháng này GMV/giờ giảm 15%, team live làm kém đi phải không?" (đáp: nhóm đối chứng — live −2%, kênh khác −1%, truy cập −2% ⇒ nhu cầu chung; thêm 16% giờ chỉ chia mỏng traffic ⇒ đề xuất không tăng giờ Daily)
-2. Trong 2 câu: tháng này +671M nhờ đâu? (đáp: ~325M nhờ thêm giờ/lịch, ~346M nhờ hiệu suất — chủ yếu thêm người vào phòng + bấm sản phẩm; chốt đơn và giá trị đơn gần như giữ nguyên)
-3. Brand khen "host ngày Pay Day giỏi quá" (GMV/giờ +68%) — trả lời trung thực mà vẫn ghi điểm? (đáp: chủ yếu nhờ traffic — Views/giờ +64%, Ads chi vượt 17% target; CTOR lại −7% ⇒ khâu chốt là việc cần cải thiện)
+**Buổi 2 (02/12) — kết quả:** LIVE CTR đã định nghĩa đúng (còn nói "người" thay "lượt"); ERR = Enter Room Rate ✔.
+C1 Daily −15%: đúng cơ chế "thêm 16% giờ (~110h) ⇒ mỗi giờ loãng" nhưng thiếu số nhóm đối chứng (−2/−1/−2) và khẳng định "khung thấp điểm" chưa kiểm.
+C2 +671M: lấy số của từng loại ngày nói cho cả tháng (giờ +16% là Daily, cả tháng +7%; Views/giờ +64% là Pay Day, cả tháng +5%), gọi LIVE CTR là "chuyển đổi"; thiếu tách 325M lịch / 346M hiệu suất.
+C3 Pay Day: nói GMV/giờ +9% (đúng là +68%); "mọi chỉ số đều tốt" sai (CTOR −7%); bỏ sót Ads chi +16,9%. (Ý Black Friday là ĐÚNG — xem điểm (8).)
 
-**Điểm mạnh của user:** trực giác ngành tốt (scheme D-Day, creator Khói, quà Jibbitz, giao diện flash sale), tự đọc ra bẫy quà tặng.
+**Điểm mạnh của user:** trực giác ngành tốt; tự nhận ra câu trả lời rối (02/12) và có bản năng quy cho traffic thay vì khen host (scheme D-Day, creator Khói, quà Jibbitz, giao diện flash sale), tự đọc ra bẫy quà tặng.
 **Cần luyện:** (1) thuộc chính xác số trên slide (đã nhầm ERR 2,24/2,25 · LIVE CTR 55,1/55,0 · CTOR 1,35/1,33 · Orders +19/+17%);
 (2) dùng số thay cho ý kiến, mở đầu không phòng thủ ("chắc chắn không", "lịch tối ưu nhất"); (3) trả lời ngắn ~30 giây;
 (4) không khẳng định nhân quả chưa chứng minh ("quà tặng làm tăng đơn"); (5) phân biệt ERR (ngoài phòng, 1–2 giây lướt) với giữ chân (Avg. view);
-(6) đã từng định nghĩa sai LIVE CTR thành "vào phòng" — đã sửa, kiểm tra lại đầu buổi sau.
-**Quyết định đã chốt cho buổi họp:** brand biết target 6,51B; giữ PDF, nói miệng 95,1% (bỏ target 4 phiên hủy); lý do nâng target là nội bộ, không nhắc. Còn thiếu: lý do hủy 4 phiên (user tự điền).
+(6) LIVE CTR đã nói đúng 02/12 ✔; (7) **mới 02/12:** lấy số của một dòng (một loại ngày) nói cho cả tháng — trước khi đọc số phải hỏi "số này của dòng nào?";
+(9) **mới 02/12 buổi 3:** đọc tỷ lệ như số lượng — "Product CTR cao ⇒ host vẫn ghim nhiều" là sai (tỷ lệ không nói được ghim bao lâu); nhầm CTR↔CTOR khi nói; sai số lẻ (Classic Bone CTOR 0,80% chứ không 0,94%);
+(10) bẫy cơ cấu nhận ra đúng nhưng kết luận lại ngược ("Thiện vẫn top") — so cùng loại ngày Thiện −3% = trung bình; host duy nhất có bằng chứng là Hùng +17%.
+(8) ~~gán cho Black Friday ngoài kỳ số~~ — **EM CHẤM SAI, đã rút lại 02/12**: file Promotion có "Giá Black Friday 20–27.11" (giảm 39%) và "[Black Friday 23-27.11] VC 10%" ⇒ Pay Day 23–27/11 của CROCS chính là đợt Black Friday, user nói đúng. Bài học cho người dạy: tra file Promotion trước khi bắt lỗi.
+**Phạm vi YFB (user chốt 02/12):** voucher/khuyến mãi/quà tặng là **quyền brand** — YFB chỉ trình bày số (kéo từ Seller Center), **không khuyến nghị, không hỏi user câu đóng vai kiểu "có nên tăng voucher"**. Chỉ hỏi brand lịch chương trình để lập kế hoạch live.
+**Quyết định đã chốt cho buổi họp:** brand biết target 6,51B; giữ số KPI trên PDF; **câu 95,1% (bỏ target 3 phiên Daily hủy) đã ghi thành chữ trong insight trang 1 — user chốt GIỮ 02/12**; lý do nâng target là nội bộ, không nhắc. Còn thiếu: lý do hủy 4 phiên (user tự điền).
 
 ## Nhật ký cập nhật
 - 2026-12-01: tạo thư mục; sổ tay v1; bài đọc CROCS TikTok T11/2026 (report PDF xuất 01/12 12:07, kỳ 1–25/11).
 - 2026-12-02: Buổi 1 CROCS xong (trang 1–2); thêm cách dạy + tiến độ học; skill `.claude/skills/report-coach`; dẫn trong CLAUDE.md.
+- 2026-12-02: Buổi 2 CROCS xong (trang 3–4), chấm 3 câu + câu nói lại 7/10; điểm cần luyện mới (7)(8). Tách lộ trình: Buổi 3 = trang 5–6, Buổi 4 = trang 7–8, Buổi 5 = trang 9 + chạy thử.
+- 2026-12-02: Buổi 3 CROCS (trang 5–6) đã hỏi + chấm; thêm điểm cần luyện (9)(10)(11). C3 voucher bỏ — user: khuyến mãi là quyền brand, YFB chỉ show số.
+- 2026-12-02: user yêu cầu sửa insight report CROCS T11 theo bài học ⇒ ghi 9 trang vào `brand_monthly_reports.section_notes` (pg_*, tiếng Việt). Phát hiện: file Sản Phẩm + Promotion T11 đã thay bằng bản **cả tháng 1–30/11** (tải 01/12 13:15) — số trang 5 trong bài đọc (642,6M, Classic Bone 0,80%, 1,49B) là của bản 25 ngày cũ; MD price 3.11 chạy 4–30/11 (không kết thúc 12/11). Bài đọc CROCS đã ghi chú.
