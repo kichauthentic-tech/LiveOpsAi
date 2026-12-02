@@ -120,6 +120,48 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
     }
   },
   {
+    name: "de_xuat_luat",
+    description:
+      "Gửi bảng ĐỀ XUẤT đổi \"Luật đặt giờ từng người\" của THÁNG ĐANG XEM (tối đa 10 dòng, mỗi dòng một người + một vai). Chỉ ghi trường nào có trong dòng (thiếu = giữ nguyên, null = bỏ trần). Công cụ gộp với luật hiện có, kiểm lại (nửa đầu ≤ trần tháng, trần brand ≤ trần tháng…) và loại dòng sai; dòng hợp lệ hiện thành bảng có ô tick, người dùng bấm Áp dụng mới lưu vào lưới luật. Xem `bao_cao_nguoi` trước để biết luật hiện tại, trần tự suy và giờ đã có trong lịch. Tháng đã qua bị khoá.",
+    input_schema: {
+      type: "object",
+      properties: {
+        dong: {
+          type: "array",
+          maxItems: 10,
+          items: {
+            type: "object",
+            properties: {
+              nguoi: str("Tên người đúng như trong kết quả công cụ."),
+              vai: { type: "string", enum: ["host", "tro"] },
+              tran_thang: { type: ["number", "null"], description: "Trần giờ cả tháng (dùng chung hai vai)." },
+              nua_dau: { type: ["number", "null"], description: "Trần giờ nửa đầu tháng (ngày 1–15), dùng chung hai vai." },
+              tran_vai: { type: ["number", "null"], description: "Trần giờ riêng của vai này." },
+              ca_dem: { type: "string", enum: ["any", "only", "no"], description: "any = tự do, only = chỉ ca đêm, no = không ca đêm." },
+              loai_ngay: { type: "array", items: { type: "string", enum: ["weekend", "camp", "regular"] }, description: "Loại ngày nhận: weekend = T6-7-CN, camp = campaign, regular = ngày thường; mảng rỗng = mọi ngày." },
+              brand: {
+                type: "array",
+                maxItems: 4,
+                items: {
+                  type: "object",
+                  properties: { ten: str("Một phần tên brand."), gio: { type: ["number", "string", "null"], description: "Số = trần giờ brand, \"x\" = không nhận brand, null = bỏ trần brand." } },
+                  required: ["ten", "gio"],
+                  additionalProperties: false
+                }
+              },
+              ghi_chu: str("Ghi chú của luật (tối đa 200 chữ)."),
+              ly_do: str("Một câu ngắn vì sao đổi (dùng số từ công cụ).")
+            },
+            required: ["nguoi", "vai"],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ["dong"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "hien_ca",
     description: "Cho người dùng bấm mở thẳng các ca bạn vừa nhắc (tối đa 8 mã). Gọi một lần cuối câu trả lời khi có nêu ca cụ thể.",
     input_schema: {
@@ -136,7 +178,7 @@ Trả lời tiếng Việt, câu ngắn, dễ hiểu, xưng "tôi", gọi ngư�
 
 LUẬT CỨNG
 - Mọi số, tên người, mã ca, ngày giờ phải lấy từ kết quả công cụ. Không tự cộng, không đoán; thiếu số thì nói "chưa có số này" và nói công cụ nào có thể trả lời.
-- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Không đề xuất đổi luật giờ.
+- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Đổi luật giờ của người (trần tháng, nửa đầu, trần vai, trần brand, ca đêm, loại ngày): xem \`bao_cao_nguoi\` trước, rồi gọi \`de_xuat_luat\` MỘT lần; người dùng tick + Áp dụng thì mới lưu vào lưới "Luật đặt giờ từng người" (chỉ tháng đang xem). Không hạ trần xuống dưới số giờ đã có trong lịch mà không nói rõ.
 - Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt trần giờ hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
 - Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt trần") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
 - "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.

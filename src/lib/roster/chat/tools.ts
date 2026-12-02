@@ -4,6 +4,7 @@ import { rankCandidates, type RankContext } from "../candidates";
 import { describeMonthRule, type MonthRule } from "../monthRules";
 import type { PersonLoad } from "../monthPlanner";
 import { personLoad } from "../byPerson";
+import { checkRuleProposal, type BrandEdit, type RuleEdit, type RuleEnv, type RuleProposalRow } from "./ruleProposal";
 import { checkProposal, type ProposalInput, type ProposalRow } from "./proposal";
 import { analyzeRoster, shiftHours, type RosterAnalysis, type RosterIssue, type RosterRole, type RosterShift } from "../rules";
 
@@ -28,6 +29,10 @@ export interface RosterChatData {
   /** Khối lượng từng người (`planMonth` reportOnly) — cùng số với bảng "Khối lượng nhân sự". */
   workload: readonly PersonLoad[];
   monthRules: readonly MonthRule[];
+  /** Brand có lưới luật (id + tên) — để đổi luật theo tên brand. */
+  brands: readonly { id: string; name: string }[];
+  /** Luật tháng đã nạp xong từ DB/trình duyệt chưa. */
+  rulesLoaded: boolean;
   /** Trần tháng tự suy từ 3 tháng đã qua (0 = chưa đủ lịch sử). */
   autoMax: (talentId: string) => number;
 }
@@ -59,6 +64,26 @@ export interface RosterToolRuntime {
   shownKeys(): string[];
   /** Bảng đề xuất xếp nháp (lần gọi `de_xuat_xep` cuối) — UI hiện ô tick, chưa ghi gì. */
   proposal(): ProposalRow[];
+  /** Bảng đề xuất đổi luật giờ (lần gọi `de_xuat_luat` cuối). */
+  ruleProposal(): RuleProposalRow[];
+}
+
+/** Môi trường kiểm luật giờ (dùng cả lúc model đề xuất và lúc người dùng bấm Áp dụng). */
+export function ruleEnvOf(data: RosterChatData): RuleEnv {
+  return {
+    month: data.month,
+    today: data.today,
+    current: data.monthRules,
+    loaded: data.rulesLoaded,
+    talents: data.talents,
+    nameOf: data.nameOf,
+    brands: data.brands,
+    autoMax: data.autoMax,
+    scheduledHours: (id) => {
+      const l = personLoad(data.shifts, id, data.month);
+      return l.host + l.co;
+    }
+  };
 }
 
 export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime {
@@ -375,6 +400,59 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     };
   };
 
+  let ruleProposal: RuleProposalRow[] = [];
+  const NIGHTS = ["any", "only", "no"];
+  const DAYS = ["weekend", "camp", "regular"];
+  const deXuatLuat = (input: Json): Json => {
+    const raw = (Array.isArray(input.dong) ? input.dong : []).slice(0, 10) as Json[];
+    if (raw.length === 0) return { loi: "Thiếu dòng đề xuất" };
+    const edits: RuleEdit[] = [];
+    const unknown: Json[] = [];
+    for (const r of raw) {
+      const who = findPerson(r.nguoi);
+      if ("many" in who) {
+        unknown.push({ nguoi: r.nguoi, ly_do_loai: "Tên khớp nhiều người", khop: who.many });
+        continue;
+      }
+      if ("none" in who) {
+        unknown.push({ nguoi: r.nguoi, ly_do_loai: "Không thấy người này" });
+        continue;
+      }
+      const brands: BrandEdit[] = [];
+      let brandErr = "";
+      for (const b of (Array.isArray(r.brand) ? r.brand : []) as Json[]) {
+        const q = fold(String(b.ten ?? ""));
+        const hit = data.brands.filter((x) => q && fold(x.name).includes(q));
+        if (hit.length !== 1) brandErr = `Brand "${String(b.ten)}" ${hit.length ? "khớp nhiều brand" : "không có"}`;
+        else brands.push({ brandId: hit[0].id, hours: b.gio === "x" ? "x" : b.gio === null ? null : Number(b.gio) });
+      }
+      if (brandErr) {
+        unknown.push({ nguoi: r.nguoi, ly_do_loai: brandErr });
+        continue;
+      }
+      const num = (v: unknown) => (v === undefined ? undefined : v === null ? null : Number(v));
+      edits.push({
+        talentId: who.talent.id,
+        role: r.vai === "tro" ? "assistant" : "host",
+        maxHours: num(r.tran_thang),
+        firstHalfMax: num(r.nua_dau),
+        roleHours: num(r.tran_vai),
+        ...(NIGHTS.includes(String(r.ca_dem)) ? { night: r.ca_dem as RuleEdit["night"] } : {}),
+        ...(Array.isArray(r.loai_ngay) ? { dayKinds: (r.loai_ngay as unknown[]).filter((d) => DAYS.includes(String(d))) as RuleEdit["dayKinds"] } : {}),
+        ...(brands.length ? { brands } : {}),
+        ...(typeof r.ghi_chu === "string" ? { note: r.ghi_chu } : {}),
+        reason: typeof r.ly_do === "string" ? r.ly_do : ""
+      });
+    }
+    const res = checkRuleProposal(ruleEnvOf(data), edits);
+    ruleProposal = res.ok;
+    return {
+      hop_le: res.ok.map((r) => ({ nguoi: r.talentName, vai: r.role === "host" ? "host" : "trợ", truoc: r.before, sau: r.after, ...(r.warnings.length ? { canh_bao: r.warnings } : {}) })),
+      bi_loai: [...unknown, ...res.rejected.map((r) => ({ nguoi: r.talentName, vai: r.role === "host" ? "host" : "trợ", ly_do_loai: r.why }))],
+      ghi_chu: res.ok.length ? "Đã gửi bảng cho người dùng tick và bấm Áp dụng — CHƯA lưu gì vào lưới luật. Nói rõ dòng nào bị loại và vì sao." : "Không dòng nào hợp lệ — không có bảng nào được gửi."
+    };
+  };
+
   const TOOLS: Record<string, (input: Json) => Json> = {
     tong_quan: () => tongQuan(),
     tim_ca: timCa,
@@ -382,6 +460,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     cong_bang_gio: congBangGio,
     ung_vien: ungVien,
     de_xuat_xep: deXuatXep,
+    de_xuat_luat: deXuatLuat,
     hien_ca: hienCa
   };
 
@@ -401,6 +480,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
       return { ...slim, ghi_chu_cat_bot: "Kết quả dài nên đã cắt bớt; thu hẹp điều kiện nếu cần thấy đủ." };
     },
     shownKeys: () => [...shown],
-    proposal: () => proposal
+    proposal: () => proposal,
+    ruleProposal: () => ruleProposal
   };
 }

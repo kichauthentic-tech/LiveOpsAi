@@ -7,6 +7,7 @@ vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 const R = await import("../src/lib/roster/rules");
 const C = await import("../src/lib/roster/candidates");
 const Proposal = await import("../src/lib/roster/chat/proposal");
+const RuleProposal = await import("../src/lib/roster/chat/ruleProposal");
 const Tools = await import("../src/lib/roster/chat/tools");
 const Specs = await import("../src/lib/roster/chat/toolSpecs");
 const Server = await import("../src/server/rosterChat");
@@ -83,7 +84,9 @@ function data() {
     nameOf,
     brandName: (id: string) => id.toUpperCase(),
     workload,
-    monthRules: [],
+    monthRules: [] as import("../src/lib/roster/monthRules").MonthRule[],
+    brands: [{ id: "crocs", name: "CROCS" }, { id: "jockey", name: "JOCKEY" }],
+    rulesLoaded: true,
     autoMax: () => 0
   };
 }
@@ -110,7 +113,7 @@ describe("đặc tả công cụ dùng chung với server", () => {
   });
 
   test("đặc tả không có công cụ ghi và lời dặn cấm nói đã xếp", () => {
-    expect(Specs.ROSTER_TOOL_SPECS.map((s) => s.name).sort()).toEqual(["bao_cao_nguoi", "cong_bang_gio", "de_xuat_xep", "hien_ca", "tim_ca", "tong_quan", "ung_vien"]);
+    expect(Specs.ROSTER_TOOL_SPECS.map((s) => s.name).sort()).toEqual(["bao_cao_nguoi", "cong_bang_gio", "de_xuat_luat", "de_xuat_xep", "hien_ca", "tim_ca", "tong_quan", "ung_vien"]);
     expect(Specs.ROSTER_CHAT_RULES).toContain("KHÔNG ghi được");
   });
 });
@@ -273,5 +276,76 @@ describe("de_xuat_xep (Đợt 2): chỉ kiểm + gửi bảng, không ghi", () =
     expect(again.ok[0].replaces).toBe("Huệ");
     // Ca đã qua thì loại.
     expect(Proposal.checkProposal({ ...env, today: "2026-10-30" }, [{ key: row.key, role: "host", talentId: "toan" }]).rejected[0].why).toContain("đã qua");
+  });
+});
+
+describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người dùng duyệt mới lưu", () => {
+  const MR = async () => (await import("../src/lib/roster/monthRules")).emptyMonthRule;
+  const runWith = (over: Record<string, unknown>, input: unknown) => {
+    const rt = Tools.createRosterToolRuntime({ ...data(), ...over });
+    return { res: rt.run("de_xuat_luat", input) as any, rt };
+  };
+
+  test("dòng hợp lệ gộp thành luật mới (before/after đọc được), vai trợ ⇒ assistant, ghi nhận vào ruleProposal()", () => {
+    const { res, rt } = runWith({}, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 60, nua_dau: 30, ca_dem: "no", brand: [{ ten: "croc", gio: 20 }], ly_do: "bận tháng này" }, { nguoi: "Giang", vai: "tro", tran_thang: 40 }] });
+    expect(res.hop_le).toHaveLength(2);
+    expect(res.hop_le[0].sau).toContain("≤60h/tháng");
+    expect(res.hop_le[0].sau).toContain("không ca đêm");
+    expect(res.hop_le[0].sau).toContain("CROCS");
+    expect(res.hop_le[0].truoc).toBe("chưa đặt luật");
+    expect(rt.ruleProposal().map((r) => r.role)).toEqual(["host", "assistant"]);
+    expect(rt.ruleProposal()[0].rule.month).toBe(MONTH);
+    expect(rt.ruleProposal()[0].rule.brands.crocs.hours).toBe(20);
+  });
+
+  test("loại: nửa đầu > trần tháng, trần brand > trần tháng, số vô lý, brand/người không rõ", () => {
+    const { res, rt } = runWith({}, {
+      dong: [
+        { nguoi: "Toàn", vai: "host", tran_thang: 30, nua_dau: 50 },
+        { nguoi: "Huệ", vai: "host", tran_thang: 30, brand: [{ ten: "croc", gio: 80 }] },
+        { nguoi: "Bình", vai: "host", tran_thang: -5 },
+        { nguoi: "Giang", vai: "host", brand: [{ ten: "không có", gio: 5 }] },
+        { nguoi: "thao", vai: "host", tran_thang: 20 }
+      ]
+    });
+    expect(res.hop_le).toHaveLength(0);
+    const why = res.bi_loai.map((x: any) => x.ly_do_loai).join(" | ");
+    expect(why).toContain("Nửa đầu lớn hơn trần tháng");
+    expect(why).toContain("trần brand lớn hơn trần tháng");
+    expect(why).toContain("không hợp lệ");
+    expect(why).toContain("không có");
+    expect(why).toContain("khớp nhiều người");
+    expect(rt.ruleProposal()).toHaveLength(0);
+  });
+
+  test("giữ nguyên trường không nhắc tới; không đổi gì thì loại; trần thấp hơn giờ đã có ⇒ cảnh báo", async () => {
+    const emptyMonthRule = await MR();
+    const existing = { ...emptyMonthRule(MONTH, "toan", "host"), maxHours: 50, night: "no" as const };
+    const same = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 50 }] }).res;
+    expect(same.bi_loai[0].ly_do_loai).toContain("Không đổi gì");
+    const keep = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] });
+    expect(keep.rt.ruleProposal()[0].rule.night).toBe("no");
+    expect(keep.res.hop_le[0].truoc).toContain("≤50h/tháng");
+    const low = runWith({}, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 2 }] }).res;
+    expect(low.hop_le[0].canh_bao.join(" ")).toContain("Lịch đã có");
+  });
+
+  test("tháng đã qua bị khoá, luật chưa nạp xong thì không đề xuất; bỏ trần bằng null", async () => {
+    expect(runWith({ today: "2026-11-15" }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] }).res.bi_loai[0].ly_do_loai).toContain("khoá");
+    expect(runWith({ rulesLoaded: false }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] }).res.bi_loai[0].ly_do_loai).toContain("chưa nạp");
+    const emptyMonthRule = await MR();
+    const existing = { ...emptyMonthRule(MONTH, "toan", "host"), maxHours: 50 };
+    const clear = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: null }] });
+    expect(clear.rt.ruleProposal()[0].rule.maxHours).toBeNull();
+  });
+
+  test("checkRuleProposal chạy lại lúc Áp dụng: luật hiện hành đã đổi thành đúng đề xuất ⇒ không ghi lại", () => {
+    const { rt } = runWith({}, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 60 }] });
+    const row = rt.ruleProposal()[0];
+    const env = Tools.ruleEnvOf(data());
+    expect(RuleProposal.checkRuleProposal(env, [row.edit]).ok).toHaveLength(1);
+    const applied = RuleProposal.checkRuleProposal({ ...env, current: [row.rule] }, [row.edit]);
+    expect(applied.ok).toHaveLength(0);
+    expect(applied.rejected[0].why).toContain("Không đổi gì");
   });
 });

@@ -5,7 +5,8 @@ import type { Brand, BrandChannel, BrandStudio, LiveSession, ShiftRegistration, 
 import { PageHeader } from "./common/PageHeader";
 import { RosterChat } from "./roster/RosterChat";
 import { checkProposal, type ProposalRow } from "../lib/roster/chat/proposal";
-import type { RosterChatData } from "../lib/roster/chat/tools";
+import { ruleEnvOf, type RosterChatData } from "../lib/roster/chat/tools";
+import { checkRuleProposal, type RuleProposalRow } from "../lib/roster/chat/ruleProposal";
 import { useToast } from "../hooks/useToast";
 import { useConfirm, usePrompt } from "../hooks/useConfirm";
 import { errorMessage } from "../lib/errorMessage";
@@ -1068,6 +1069,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
       brandName: (id) => brandNameById.get(id) ?? "brand",
       workload: workload.load,
       monthRules: monthRules.rules,
+      brands: ruleBrands.map((b) => ({ id: b.id, name: b.name })),
+      rulesLoaded: monthRules.backend !== "loading",
       autoMax: (id) => autoCaps[id]?.monthMax ?? 0
     };
   };
@@ -1092,6 +1095,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
       showToast(`Đã ghi ${res.ok.length} nháp từ trợ lý lịch`);
     }
     return { applied: res.ok.length, rejected: res.rejected.map((r) => `${r.label} ${r.talentName}: ${r.why}`) };
+  };
+  // Đợt 3: Áp dụng luật giờ = kiểm lại trên luật hiện hành rồi lưu qua đúng đường của lưới (`monthRules.save`).
+  const applyChatRules = async (rows: RuleProposalRow[]) => {
+    const stale = rows.filter((r) => r.rule.month !== viewMonth);
+    const res = checkRuleProposal(ruleEnvOf(chatData()), rows.filter((r) => r.rule.month === viewMonth).map((r) => r.edit));
+    if (res.ok.length > 0) {
+      await monthRules.save(res.ok.map((r) => r.rule));
+      showToast(`Đã lưu ${res.ok.length} luật giờ vào lưới`);
+    }
+    return { applied: res.ok.length, rejected: [...stale.map((r) => `${r.talentName}: đã đổi tháng`), ...res.rejected.map((r) => `${r.talentName}: ${r.why}`)] };
   };
   const openChatShift = (key: string, date: string) => {
     goWeekOf(date);
@@ -1526,7 +1539,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onReopenOpen={(s) => void reopenCancelled(s)}
         />
       )}
-      <RosterChat getData={chatData} onOpenShift={openChatShift} onApply={readOnly ? undefined : applyChatProposal} />
+      <RosterChat getData={chatData} onOpenShift={openChatShift} onApply={readOnly ? undefined : applyChatProposal} onApplyRules={readOnly ? undefined : applyChatRules} />
     </div>
   );
 };

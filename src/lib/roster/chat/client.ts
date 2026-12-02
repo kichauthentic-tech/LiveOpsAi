@@ -1,6 +1,7 @@
 import { authedFetch } from "../../authedFetch";
 import { createRosterToolRuntime, type RosterChatData } from "./tools";
 import type { ProposalRow } from "./proposal";
+import type { RuleProposalRow } from "./ruleProposal";
 import { chatHeader, type RosterChatModel } from "./toolSpecs";
 
 // Vòng lặp hỏi–đáp của trợ lý lịch (Đợt 1, 02/12/2026), chạy ở trình duyệt: mỗi lượt gửi hội thoại lên `/api/ai/roster-chat`
@@ -19,6 +20,8 @@ export interface ChatAnswer {
   shownKeys: string[];
   /** Bảng đề xuất xếp nháp (model gọi `de_xuat_xep`) — người dùng tick + Áp dụng mới ghi. */
   proposal: ProposalRow[];
+  /** Bảng đề xuất đổi luật giờ (`de_xuat_luat`). */
+  rules: RuleProposalRow[];
   /** Ước tính USD của cả câu hỏi (mọi lượt). */
   usd: number;
   rounds: number;
@@ -101,7 +104,7 @@ export async function askRosterChat(opts: {
       .trim();
     if (body.stop_reason === "max_tokens") notes.push("Trả lời bị cắt ngắn — hỏi hẹp hơn.");
     if (body.stop_reason === "refusal") notes.push("Trợ lý từ chối trả lời câu này.");
-    return { text: text || "Chưa có câu trả lời.", shownKeys: runtime.shownKeys(), proposal: runtime.proposal(), usd, rounds: round, tools, model: modelId, notes };
+    return { text: text || "Chưa có câu trả lời.", shownKeys: runtime.shownKeys(), proposal: runtime.proposal(), rules: runtime.ruleProposal(), usd, rounds: round, tools, model: modelId, notes };
   }
   throw new RosterChatError(`Câu này cần tra quá ${MAX_ROUNDS} lượt — hỏi hẹp hơn.`);
 }
