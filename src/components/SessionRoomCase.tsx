@@ -308,9 +308,13 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
       : null;
 
   // Trong Giao ca mà chưa tải file: chưa có gì để nối / thêm lượt ⇒ không chào nút ⋯ trơ trọi.
-  const menuItems: MoreMenuItem[] = canEdit && !chooser && !partForm && (snapshot || !embedded)
+  const canAct = canEdit && !chooser && !partForm && (!!snapshot || !embedded);
+  // Nút "Nối sang ca sau" ra ngoài (02/12, user: bình thường nằm trong ⋯ nên hay bị quên): ca chưa nối ⇒ luôn có nút ngay trên
+  // dòng thời gian / trong bước Giao ca, không cần mở ⋯. Khi đã có dòng nhắc vàng (room còn live quá giờ) thì nút nằm trong dòng nhắc.
+  const needsLinkWarn = !!snapshot && (!!overRoom || rooms.some((r) => !r.endedAt));
+  const showLinkBtn = canAct && !next && !needsLinkWarn;
+  const menuItems: MoreMenuItem[] = canAct
     ? [
-        ...(!next ? [{ label: `Nối sang ca sau (${unit} chạy tiếp)`, onClick: () => void openChooser(), disabled: busy }] : []),
         ...(next ? [{ label: "Gỡ nối với ca sau", onClick: () => void doUnlink(), disabled: busy, danger: true }] : []),
         ...(snapshot && !snapshot.isEstimated ? [{ label: snapshot.boundaryManual ? "Sửa giờ giao ca thực" : "Nhập giờ giao ca thực", onClick: () => setHandoverTime(vnClock(win.endMs)), disabled: busy }] : []),
         ...(snapshot ? [{ label: "Thêm lượt restart (tải file riêng)", onClick: () => setPartForm({ reason: "network", note: "" }), disabled: busy }] : []),
@@ -385,13 +389,21 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
 
       {/* Nhắc nối ca LUÔN hiện (10/11): room còn live quá giờ hết ca mà chưa nối ⇒ ca sau mất số. Bấm "Không" chỉ đóng hộp hỏi,
           dòng nhắc này vẫn ở đó cho tới khi nối (không còn chỉ nằm trong ⋯). */}
-      {canEdit && !next && !chooser && !partForm && snapshot && (overRoom || rooms.some((r) => !r.endedAt)) &&
+      {canEdit && !next && !chooser && !partForm && needsLinkWarn &&
         warn(
           <>{Unit} còn live quá giờ hết ca nhưng CHƯA nối sang ca sau ⇒ ca sau sẽ thiếu số / bị khoá.</>,
           <button onClick={() => void openChooser()} disabled={busy} className={btnGhost}>
             <Link2 className="w-3.5 h-3.5" /> Nối sang ca sau
           </button>
         )}
+
+      {showLinkBtn && (
+        <div>
+          <button onClick={() => void openChooser()} disabled={busy} className={btnGhost} title={`${Unit} chạy tiếp sang ca sau (khỏi phải mở ⋯)`}>
+            <Link2 className="w-3.5 h-3.5" /> Nối sang ca sau ({unit} chạy tiếp)
+          </button>
+        </div>
+      )}
 
       {/* Câu hỏi nối ca: chạm chọn ca sau rồi Đúng / Không. */}
       {chooser && (
@@ -487,7 +499,7 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
   );
 
   // Ngoài Giao ca: ca chưa có file, không nối, không cảnh báo ⇒ không vẽ gì (ô trống chỉ thêm một tiêu đề).
-  const hasContent = !!layout || !!chooser || !!partForm || !!error || waiting || (!!next && !snapshot) || fromPrevRooms.length > 0 || !!snapshot?.isEstimated || (s.liveRoomIds?.length ?? 0) > 1;
+  const hasContent = !!layout || showLinkBtn || !!chooser || !!partForm || !!error || waiting || (!!next && !snapshot) || fromPrevRooms.length > 0 || !!snapshot?.isEstimated || (s.liveRoomIds?.length ?? 0) > 1;
   if (!embedded && !hasContent) return null;
   return shell(body, menu);
 }
