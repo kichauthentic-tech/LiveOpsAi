@@ -2,6 +2,11 @@
 
 > Nguồn: `~/Downloads/CROCS_TikTok_Report-Thang_11-2026.pdf` (xuất từ app 01/12/2026 12:07, 9 trang). **Kỳ số: 1–25/11** (chốt số tới 25/11).
 > Mọi so sánh "T10" là **1–25/10** (cùng kỳ). Định nghĩa chỉ số: [SO_TAY_CHI_SO.md](SO_TAY_CHI_SO.md).
+> 🔴 **Số mới nhất (PDF xuất 02/12 10:51 — dùng bản này, các số 5,12B/+671M/20,7M bên dưới là bản 01/12 cũ):** LIVE GMV **5,21B · 94,4%** target tới nay (≈96,8% bỏ 3 phiên Daily hủy) · +17% = **+761M** (giờ +315M · Views/giờ +213M · LIVE CTR +328M · CTOR −83M · AOV −12M) ·
+> GMV/giờ **21,1M** (+9%) · Orders 4.885 (+19%) · ERR 2,24% · LIVE CTR 55,1% · CTOR 1,35% · Items +59% · UPT +33% · dự báo 6,15B · Pay Day **+79%** (Views/giờ +64%, LIVE CTR +15%, CTOR −1%) ·
+> Daily −14% · Mid-Month −19% (CTOR −14%) · tỷ trọng livestream YFB 70,8% · ROAS Live 17,8x · Thiện 34,1M · Toàn 18,2M (22 phiên) · khung chiều +41% ·
+> T12 (target đã chia lại): Daily cần 19,9M (+19%) · D-Day 28,2M (−3%) · Mid-Month 18,8M (+33%) · Pay Day 22,6M (−22%) ⇒ giữ mức T11 ≈ 5,71B ≈ 96%.
+> Kịch bản nói theo số mới: `scratchpad/CROCS_TikTok_Kich_ban_thuyet_trinh_T11_2026.docx` (git-ignored; build: `scratchpad/kichban/build.js`).
 > ⚠️ **Đính chính 02/12/2026 (đọc trước):** file Sản Phẩm + Promotion T11 đã được thay bằng bản **cả tháng 1–30/11** sau khi xuất PDF này. Report hiện tại (trang 5):
 > Top 1 Baya Platform Winter White 701,0M · Platform Classic Bone hạng **4 → 8**, CTOR **0,94%**, 80% doanh thu từ live · Classic Atmosphere 5 → 3 · Classic White 7 → 4 · Bayaband Winter White 3 → 5 ·
 > 37/366 SKU tạo 80% · tiền giảm giá **1,61B** (MD price 3.11 794,7M ≈ 49%) · quà mỗi đơn **0,46**, UPT không quà 1,06.
