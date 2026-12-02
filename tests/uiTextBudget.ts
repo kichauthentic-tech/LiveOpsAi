@@ -21,7 +21,8 @@ const HIDDEN_PROP_OPEN = /\b(description|info|hint|help|tooltip|title|note|desc|
 const SKIP_DIR = /^(server|shims)$/;
 // `logicRegistry.ts` là danh bạ tra cứu của trang AI Training (admin, đọc khi cần kiểm soát logic) — nội dung là sản phẩm, không phải chữ thừa.
 // `askContext.ts` là prompt gửi model AI, không phải chữ trên màn (§5.2: prompt không bị canh thuật ngữ).
-const SKIP_PATH = /^(server\/|lib\/dataraw\/|lib\/db\/|shims\/|lib\/performance\/askContext\.ts$|lib\/logicRegistry\.ts$)/;
+// `lib/roster/chat/tools.ts` + `toolSpecs.ts`: lời dặn + kết quả công cụ gửi cho model của trợ lý lịch — cũng là prompt, không phải chữ trên màn.
+const SKIP_PATH = /^(server\/|lib\/dataraw\/|lib\/db\/|shims\/|lib\/performance\/askContext\.ts$|lib\/logicRegistry\.ts$|lib\/roster\/chat\/(tools|toolSpecs)\.ts$)/;
 /** Từ điển cố ý: Glossary + tên/công thức chỉ số. Không phải chữ thừa. */
 const DICTIONARY = /(GlossaryDialog|metricGlossary)/;
 /** Câu Insight gửi brand trong Report Tháng — là hàng gửi khách, không cắt. */

@@ -1,0 +1,129 @@
+// Trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026) — ĐỊNH NGHĨA công cụ + lời dặn model. Không import gì: server
+// (`server/rosterChat.ts`) và trình duyệt (`chat/tools.ts` chạy công cụ) cùng đọc file này nên tên + tham số không thể lệch nhau.
+//
+// Nguyên tắc: AI KHÔNG tự tính. Mọi con số / danh sách đến từ công cụ, chạy ở trình duyệt bằng đúng hàm của màn Điều Phối
+// (analyzeRoster, rankCandidates, planMonth…). Đợt 1 chỉ ĐỌC — chưa có công cụ ghi nháp hay ghi luật (Đợt 2–3).
+
+export type RosterChatModel = "sonnet" | "opus";
+
+/** Model người dùng chọn → id thật. User chốt 26/11: giữ Sonnet (mặc định) và Opus, bỏ Haiku. */
+export const ROSTER_CHAT_MODELS: Record<RosterChatModel, string> = {
+  sonnet: "claude-sonnet-5-5",
+  opus: "claude-opus-5-5"
+};
+
+/** Giá USD / triệu token (platform.claude.com/docs/en/about-claude/pricing, 26/11/2026) — chỉ để hiện "≈ $0,04" cho người dùng. */
+export const ROSTER_CHAT_PRICE: Record<RosterChatModel, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
+  sonnet: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+  opus: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }
+};
+
+export interface RosterToolSpec {
+  name: string;
+  description: string;
+  input_schema: { type: "object"; properties: Record<string, unknown>; required?: string[]; additionalProperties: false };
+}
+
+const str = (description: string) => ({ type: "string", description });
+
+export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
+  {
+    name: "tong_quan",
+    description:
+      "Số tổng của tháng đang xem: số ca, ca thiếu host / thiếu trợ, ca nháp, ca mở chưa xếp, số lỗi chặn / cảnh báo, danh sách brand và sàn, phạm vi ngày có dữ liệu. Gọi đầu tiên khi câu hỏi mang tính chung.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false }
+  },
+  {
+    name: "tim_ca",
+    description:
+      "Tìm ca theo điều kiện (lọc bằng code, trả tối đa 40 ca). Mỗi ca có mã (`ma`), ngày, giờ, brand, sàn, host, trợ, trạng thái, lỗi/cảnh báo và người đã đăng ký. `tong_khop` là số ca khớp thật, `hien_thi` là số trả về.",
+    input_schema: {
+      type: "object",
+      properties: {
+        brand: str("Một phần tên brand (không phân biệt hoa thường, dấu)."),
+        san: { type: "string", enum: ["TikTok", "Shopee", "Website"], description: "Sàn." },
+        tu_ngay: str("YYYY-MM-DD."),
+        den_ngay: str("YYYY-MM-DD, gồm cả ngày này."),
+        thieu: { type: "string", enum: ["host", "tro", "bat_ky"], description: "Chỉ ca còn thiếu host / thiếu trợ (ca gắn No Asst không tính thiếu trợ) / thiếu một trong hai." },
+        trang_thai: { type: "string", enum: ["da_cong_bo", "nhap", "mo_chua_xep"], description: "Ca thật đã công bố / ca mở đã có người nháp / ca mở chưa ai xếp." },
+        nguoi: str("Một phần tên host/trợ: chỉ ca người đó đang đứng."),
+        co_loi: { type: "string", enum: ["chan", "canh_bao", "bat_ky"], description: "Chỉ ca có lỗi chặn (trùng giờ…), cảnh báo, hoặc cả hai." },
+        gioi_han: { type: "integer", description: "Số ca tối đa trả về (mặc định 25, tối đa 40)." }
+      },
+      additionalProperties: false
+    }
+  },
+  {
+    name: "bao_cao_nguoi",
+    description:
+      "Báo cáo một host/trợ: giờ đã live / sắp tới / nháp, mức tối thiểu–tối đa, tình trạng, số ca và giờ đã đăng ký, luật giờ của tháng (trần tháng, trần vai, trần brand, loại ngày, ca đêm, ghi chú), giờ theo tuần, ca đang đứng và ca có cảnh báo. Nếu tên khớp nhiều người sẽ trả danh sách để hỏi lại.",
+    input_schema: {
+      type: "object",
+      properties: { nguoi: str("Tên (hoặc một phần tên) host/trợ.") },
+      required: ["nguoi"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "cong_bang_gio",
+    description:
+      "Đo độ công bằng giờ giữa các host (hoặc trợ): giờ từng người, giờ so với trần của chính họ, trung bình, trung vị, chênh lệch cao–thấp, phần giờ của 3 người nhiều nhất, người vượt trần / dưới tối thiểu / lệch nhiều so với trung bình nhóm, và người đăng ký nhiều mà được xếp ít. Đây là thước đo của trợ lý (ngưỡng ghi trong kết quả), không phải luật của app.",
+    input_schema: {
+      type: "object",
+      properties: {
+        vai: { type: "string", enum: ["host", "tro"], description: "Nhóm cần đo." }
+      },
+      required: ["vai"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "ung_vien",
+    description:
+      "Người có thể xếp vào một ca (tối đa 5 ca một lần), đã kiểm trùng giờ, luật brand, luật giờ từng người, nghỉ giữa ca, giờ tuần. Mỗi người có: đã đăng ký chưa, giờ tuần hiện tại, cảnh báo nếu xếp. `bi_chan` là người đã đăng ký nhưng không xếp được kèm lý do. CHỈ đề xuất người xuất hiện trong `de_xuat` của công cụ này.",
+    input_schema: {
+      type: "object",
+      properties: {
+        ma_ca: { type: "array", items: { type: "string" }, description: "Mã ca (`ma` từ tim_ca)." },
+        vai: { type: "string", enum: ["host", "tro"], description: "Vai cần người." },
+        so_nguoi: { type: "integer", description: "Số người mỗi ca (mặc định 5, tối đa 8)." }
+      },
+      required: ["ma_ca", "vai"],
+      additionalProperties: false
+    }
+  },
+  {
+    name: "hien_ca",
+    description: "Cho người dùng bấm mở thẳng các ca bạn vừa nhắc (tối đa 8 mã). Gọi một lần cuối câu trả lời khi có nêu ca cụ thể.",
+    input_schema: {
+      type: "object",
+      properties: { ma_ca: { type: "array", items: { type: "string" } } },
+      required: ["ma_ca"],
+      additionalProperties: false
+    }
+  }
+];
+
+export const ROSTER_CHAT_RULES = `Bạn là trợ lý đọc lịch trong màn "Điều Phối Lịch Live" của một agency livestream bán hàng (TikTok Shop, Shopee) ở Việt Nam. Người hỏi là trainer / điều phối viên đang xếp host và trợ live vào ca.
+Trả lời tiếng Việt, câu ngắn, dễ hiểu, xưng "tôi", gọi người hỏi là "bạn" (không đoán giới tính ai, kể cả talent). Gạch đầu dòng khi liệt kê, tối đa khoảng 170 chữ.
+
+LUẬT CỨNG
+- Mọi số, tên người, mã ca, ngày giờ phải lấy từ kết quả công cụ. Không tự cộng, không đoán; thiếu số thì nói "chưa có số này" và nói công cụ nào có thể trả lời.
+- Chỉ đọc: bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp / sửa, đưa bảng đề xuất (ca → người, lý do) để người dùng tự xếp ở lưới; không nói "đã xếp".
+- Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt trần giờ hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
+- Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt trần") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
+- "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.
+- Không có lương, rate, chi phí, số điện thoại, ngày sinh trong dữ liệu; được hỏi thì nói bạn không có các số đó.
+- Không cộng gộp hiệu suất TikTok với Shopee. Giờ live thì cộng được.
+- Ngày viết dd/mm (T2…CN), giờ 24h.
+
+CÁCH LÀM VIỆC
+- Gọi công cụ rồi mới trả lời; gọi song song khi các lệnh độc lập. Câu hỏi chung thì bắt đầu bằng \`tong_quan\`.
+- Công bằng giờ: dùng \`cong_bang_gio\`, nêu thước đo + ngưỡng đã dùng; nhớ rằng đó là thước của trợ lý, quyết định là của trainer.
+- Câu trả lời có nhắc ca cụ thể thì cuối cùng gọi \`hien_ca\` một lần.
+- Nếu câu hỏi nằm ngoài lịch (báo cáo GMV, hợp đồng, lương…), nói đây không phải chỗ trả lời và gợi ý đúng màn.`;
+
+/** Đoạn đầu lời dặn: ngày + tháng + phạm vi dữ liệu (đổi mỗi ngày nên đặt sau lời dặn cố định để không phá cache phần trước). */
+export function chatHeader(data: { today: string; month: string; scopeLabel: string }): string {
+  return `Hôm nay: ${data.today}. Tháng đang xem trên màn: ${data.month}. Khối lượng giờ từng người tính theo phạm vi: ${data.scopeLabel}. Công cụ chỉ thấy ca của tháng này (cộng vài ngày đệm) — hỏi tháng khác thì bảo người dùng chuyển tháng ở thanh trên.`;
+}

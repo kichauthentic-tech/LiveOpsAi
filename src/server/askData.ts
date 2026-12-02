@@ -48,7 +48,7 @@ interface Attempt {
 const clip = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : "");
 
 /** Lý do đọc được khi một nhà cung cấp không trả lời — để UI nói "đã chuyển sang Gemini vì Claude hết lượt". */
-function reasonOf(e: unknown): string {
+export function reasonOf(e: unknown): string {
   const status = (e as { status?: number } | null)?.status;
   if (e instanceof Anthropic.RateLimitError || status === 429) return "hết lượt hoặc vượt giới hạn gọi";
   if (e instanceof Anthropic.AuthenticationError || status === 401) return "khoá API không hợp lệ";

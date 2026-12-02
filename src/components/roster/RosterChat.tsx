@@ -1,0 +1,170 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Bot, Loader2, RotateCcw, Send, X } from "lucide-react";
+import { Answer } from "../control-room/AskPanel";
+import { askRosterChat, RosterChatError, type ChatTurn } from "../../lib/roster/chat/client";
+import type { RosterChatData } from "../../lib/roster/chat/tools";
+import type { RosterChatModel } from "../../lib/roster/chat/toolSpecs";
+
+// Bong bóng trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026): chỉ ĐỌC + phân tích + đề xuất; không ghi nháp, không ghi luật.
+// Dữ liệu lấy lười (`getData`) đúng lúc bấm gửi — không dựng gì khi chưa ai hỏi. Vòng lặp công cụ ở lib/roster/chat/client.ts.
+
+interface Msg {
+  role: "user" | "assistant";
+  text: string;
+  error?: boolean;
+  meta?: string;
+  shown?: { key: string; date: string; label: string }[];
+}
+
+const MODEL_KEY = "roster-chat-model";
+const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Sonnet (nhanh, rẻ)", opus: "Opus (kỹ, đắt gấp đôi)" };
+const SUGGEST = ["Ca nào còn thiếu người?", "Giờ các host có công bằng không?", "Ai đăng ký nhiều mà được xếp ít?"];
+
+function readModel(): RosterChatModel {
+  try {
+    return localStorage.getItem(MODEL_KEY) === "opus" ? "opus" : "sonnet";
+  } catch {
+    return "sonnet";
+  }
+}
+
+const usdLabel = (n: number) => `≈ $${n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void }> = ({ getData, onOpenShift }) => {
+  const [open, setOpen] = useState(false);
+  const [model, setModel] = useState<RosterChatModel>(readModel);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MODEL_KEY, model);
+    } catch {
+      /* bỏ qua */
+    }
+  }, [model]);
+  useEffect(() => {
+    if (open) boxRef.current?.focus();
+  }, [open]);
+  // Ngoặc nhọn bắt buộc (scrollIntoView có thể trả Promise ⇒ React coi là hàm dọn dẹp).
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [msgs, busy, step, open]);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const reset = () => {
+    abortRef.current?.abort();
+    setMsgs([]);
+    setBusy(false);
+    setStep("");
+  };
+
+  const ask = async (question: string) => {
+    const text = question.trim();
+    if (!text || busy) return;
+    const history: ChatTurn[] = msgs.filter((m) => !m.error).map((m) => ({ role: m.role, text: m.text }));
+    setMsgs((m) => [...m, { role: "user", text }]);
+    setQ("");
+    setBusy(true);
+    const ac = new AbortController();
+    abortRef.current = ac;
+    try {
+      const data = getData();
+      const a = await askRosterChat({ question: text, history, model, data, signal: ac.signal, onStep: setStep });
+      const shown = a.shownKeys.flatMap((key) => {
+        const s = data.shifts.find((x) => x.key === key);
+        return s ? [{ key, date: s.date, label: `${s.brandName} ${s.date.slice(8)}/${s.date.slice(5, 7)} ${s.startTime}` }] : [];
+      });
+      const meta = [usdLabel(a.usd), `${a.rounds} lượt`, a.model, ...a.notes].filter(Boolean).join(" · ");
+      setMsgs((m) => [...m, { role: "assistant", text: a.text, meta, shown }]);
+    } catch (e) {
+      if (ac.signal.aborted) return;
+      const why = e instanceof RosterChatError ? e.message : "Không gọi được server — tải lại trang rồi hỏi lại.";
+      setMsgs((m) => [...m, { role: "assistant", text: why, error: true }]);
+    } finally {
+      if (abortRef.current === ac) {
+        setBusy(false);
+        setStep("");
+      }
+    }
+  };
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Mở trợ lý lịch"
+          title="Hỏi về lịch đang xem"
+          className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] font-bold text-sm shadow-lg"
+        >
+          <Bot className="w-4 h-4" />
+          Trợ lý lịch
+        </button>
+      )}
+      {open && (
+        <div role="dialog" aria-label="Trợ lý lịch" className="fixed bottom-4 right-4 z-50 w-[min(420px,calc(100vw-2rem))] h-[min(640px,calc(100vh-2rem))] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+          <div className="flex items-start justify-between gap-2 p-3 border-b border-[var(--border)]">
+            <div>
+              <h3 className="font-black text-[var(--text)] flex items-center gap-2"><Bot className="w-4 h-4 text-[var(--accent-text)]" />Trợ lý lịch</h3>
+              <p className="text-xs text-[var(--text-faint)]">Chỉ đọc và đề xuất, không tự xếp lịch.</p>
+            </div>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={reset} disabled={msgs.length === 0 && !busy} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 min-h-[32px]" aria-label="Hỏi lại từ đầu" title="Hỏi lại từ đầu"><RotateCcw className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] min-h-[32px]" aria-label="Thu nhỏ"><X className="w-4 h-4" /></button>
+            </div>
+          </div>
+          <div className="px-3 py-2 border-b border-[var(--border)] flex items-center gap-2 text-xs">
+            <span className="text-[var(--text-faint)]">Model</span>
+            <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value as RosterChatModel)} className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg px-2 py-1 text-[var(--text)] min-h-[28px]">
+              {(Object.keys(MODEL_LABEL) as RosterChatModel[]).map((k) => <option key={k} value={k}>{MODEL_LABEL[k]}</option>)}
+            </select>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3 space-y-3">
+            {msgs.length === 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGEST.map((s) => (
+                  <button key={s} type="button" onClick={() => void ask(s)} className="text-left px-2.5 py-1.5 rounded-xl text-xs border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[28px]">{s}</button>
+                ))}
+              </div>
+            )}
+            {msgs.map((m, i) => (
+              <div key={i} className={m.role === "user" ? "ml-8 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] whitespace-pre-wrap" : "text-sm leading-relaxed"}>
+                <div className={m.error ? "text-rose-400" : "text-[var(--text)]"}>{m.role === "assistant" && !m.error ? <Answer text={m.text} /> : m.text}</div>
+                {m.shown && m.shown.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {m.shown.map((s) => (
+                      <button key={s.key} type="button" onClick={() => { onOpenShift(s.key, s.date); setOpen(false); }} className="px-2 py-1 rounded-lg text-xs font-bold border border-[var(--accent)] text-[var(--accent-text)] hover:bg-[var(--accent)]/15 min-h-[28px]">Mở ca {s.label}</button>
+                    ))}
+                  </div>
+                )}
+                {m.meta && <div className="mt-1 text-2xs text-[var(--text-faint)]">{m.meta}</div>}
+              </div>
+            ))}
+            {busy && <div className="flex items-center gap-2 text-xs text-[var(--text-faint)]"><Loader2 className="w-3.5 h-3.5 animate-spin" />{step || "Đang đọc"}…</div>}
+            <div ref={endRef} />
+          </div>
+          <form className="p-2 border-t border-[var(--border)] flex gap-2" onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
+            <textarea
+              ref={boxRef}
+              aria-label="Câu hỏi"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(q); } }}
+              rows={2}
+              placeholder="Hỏi về lịch…"
+              className="flex-1 resize-none bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-[var(--text)]"
+            />
+            <button type="submit" disabled={busy || !q.trim()} className="self-end inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-40" aria-label="Gửi câu hỏi"><Send className="w-4 h-4" /></button>
+          </form>
+        </div>
+      )}
+    </>
+  );
+};

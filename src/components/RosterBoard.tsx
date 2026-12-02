@@ -3,6 +3,8 @@ import { SwapApprovalQueue } from "./shiftSwap/SwapApprovalQueue";
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Send, X } from "lucide-react";
 import type { Brand, BrandChannel, BrandStudio, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, TalentRateHistoryEntry, UserRole } from "../types";
 import { PageHeader } from "./common/PageHeader";
+import { RosterChat } from "./roster/RosterChat";
+import type { RosterChatData } from "../lib/roster/chat/tools";
 import { useToast } from "../hooks/useToast";
 import { useConfirm, usePrompt } from "../hooks/useConfirm";
 import { errorMessage } from "../lib/errorMessage";
@@ -1050,6 +1052,29 @@ export const RosterBoard: React.FC<Props> = (p) => {
 
   const publishLabel = draftedCount > 0 ? `Công bố tuần này · ${draftedCount} ca${blocks.length > 0 ? ` · ${blocks.length} trùng` : ""}` : "Tuần này không có nháp";
 
+  // Trợ lý lịch (Đợt 1, 02/12/2026): dữ liệu dựng LƯỜI đúng lúc bấm gửi (không tốn gì khi chưa ai hỏi); chỉ đọc.
+  const chatData = (): RosterChatData => {
+    const chatShifts = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, addDays(`${viewMonth}-01`, -7), addDays(`${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`, 1));
+    return {
+      today,
+      month: viewMonth,
+      scopeLabel: planScopeLabel,
+      shifts: chatShifts,
+      ctx: { ...ctx, shifts: chatShifts },
+      familiar,
+      talents: p.talents,
+      nameOf,
+      brandName: (id) => brandNameById.get(id) ?? "brand",
+      workload: workload.load,
+      monthRules: monthRules.rules,
+      autoMax: (id) => autoCaps[id]?.monthMax ?? 0
+    };
+  };
+  const openChatShift = (key: string, date: string) => {
+    goWeekOf(date);
+    setSelectedKey(key);
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -1478,6 +1503,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onReopenOpen={(s) => void reopenCancelled(s)}
         />
       )}
+      <RosterChat getData={chatData} onOpenShift={openChatShift} />
     </div>
   );
 };

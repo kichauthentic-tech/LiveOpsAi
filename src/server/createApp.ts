@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 import { isAliasEmail, isLoginName, loginLabel } from "../lib/loginName.js";
 import { registerAskRoute } from "./askData.js";
+import { registerRosterChatRoute } from "./rosterChat.js";
 import { registerCalendarFeedRoutes } from "./calendarFeed.js";
 import { cleanToken, registerSheetFeedRoutes } from "./sheetFeed.js";
 import * as Sentry from "@sentry/node";
@@ -887,6 +888,8 @@ Hãy chấm điểm mức độ phù hợp (matchScore, 0-100) cho MỖI talent 
 
   // Hỏi số liệu (Phòng Điều Hành, 11/10/2026): Claude + Gemini, tự chuyển khi một bên hết lượt — src/server/askData.ts.
   registerAskRoute(app, requireRoleCaller);
+  // Trợ lý lịch của Điều Phối Lịch Live (02/12/2026): một lượt model mỗi request, vòng công cụ chạy ở trình duyệt — src/server/rosterChat.ts.
+  registerRosterChatRoute(app, requireRoleCaller, rateLimit);
 
   // `/api/gemini/optimize-schedule` ĐÃ GỠ 2026-10-01. Màn gọi nó bị bỏ từ 53674f6 (Lịch & Studio chỉ
   // còn "Mở ca chờ đăng ký"), nên route chỉ còn tồn tại để trả một gợi ý BỊA khi chưa có API key:

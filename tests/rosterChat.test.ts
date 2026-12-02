@@ -1,0 +1,206 @@
+// Trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026): công cụ đọc lịch chạy ở trình duyệt, đặc tả dùng chung với server.
+// Chạy: npx vitest run tests/rosterChat.test.ts
+import { describe, expect, test, vi } from "vitest";
+
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
+
+const R = await import("../src/lib/roster/rules");
+const C = await import("../src/lib/roster/candidates");
+const Tools = await import("../src/lib/roster/chat/tools");
+const Specs = await import("../src/lib/roster/chat/toolSpecs");
+const Server = await import("../src/server/rosterChat");
+import type { LiveSession, ShiftRegistration, ShiftSlot, Talent } from "../src/types";
+import type { PersonLoad } from "../src/lib/roster/monthPlanner";
+
+const MONTH = "2026-10";
+const TODAY = "2026-10-13";
+const ca = (id: string, over: Partial<LiveSession> = {}): LiveSession =>
+  ({
+    id,
+    brandId: "crocs",
+    brandName: "CROCS",
+    platform: "TikTok",
+    studioId: "r-crocs",
+    studioName: "CROCS",
+    date: "2026-10-13",
+    startTime: "10:00",
+    endTime: "13:00",
+    status: "Upcoming",
+    hostId: "toan",
+    hostName: "Thái Toàn",
+    coHostId: "giang",
+    coHostName: "Trà Giang",
+    actualGmv: 0,
+    totalViews: 0,
+    dataSource: "manual",
+    ...over
+  }) as LiveSession;
+const slot = (id: string, over: Partial<ShiftSlot> = {}): ShiftSlot => ({
+  id,
+  date: "2026-10-14",
+  startTime: "19:00",
+  endTime: "22:00",
+  brandId: "jockey",
+  brandName: "JOCKEY",
+  platform: "TikTok",
+  studioId: "r-jockey",
+  studioName: "JOCKEY",
+  notes: "",
+  status: "open",
+  ...over
+});
+const tal = (id: string, name: string, over: Partial<Talent> = {}): Talent => ({ id, name, nickname: name, role: "Host", ratePerHour: 777, assistantRatePerHour: 0, ratePerSession: 0, phone: "0900000000", ...over }) as Talent;
+const talents = [tal("toan", "Toàn"), tal("giang", "Giang"), tal("binh", "Bình"), tal("hue", "Huệ"), tal("thao1", "Thảo A", { name: "Nguyễn Thị Thảo" }), tal("thao2", "Thảo B", { name: "Nguyễn Phương Thảo" })];
+const nameOf = (id: string) => talents.find((t) => t.id === id)?.nickname ?? "?";
+
+const sessions: LiveSession[] = [
+  ca("s1"), // 13/10 CROCS toan + giang
+  ca("s2", { date: "2026-10-15", coHostId: undefined, coHostName: undefined }), // thiếu trợ
+  ca("s3", { brandId: "jockey", brandName: "JOCKEY", studioId: "r-jockey", date: "2026-10-14", startTime: "20:00", endTime: "23:00", hostId: "binh", coHostId: undefined, coHostName: undefined })
+];
+const slots: ShiftSlot[] = [slot("o1"), slot("o2", { date: "2026-10-16", brandId: "crocs", brandName: "CROCS", studioId: "r-crocs" })];
+const regs: ShiftRegistration[] = [
+  { id: "r1", slotId: "o1", talentId: "binh", registeredAt: "x" }, // binh đã đứng ca s3 trùng giờ ⇒ bị chặn
+  { id: "r2", slotId: "o1", talentId: "toan", registeredAt: "x" }
+];
+const load = (id: string, hours: number, max: number, over: Partial<PersonLoad> = {}): PersonLoad =>
+  ({ talentId: id, role: "host", fixedHours: hours, draftHours: 0, pastHours: 0, plannedHours: 0, hours, min: 8, max, shifts: 2, registered: 0, registeredHours: 0, cost: 123456, costMissing: false, status: hours > max ? "over" : hours < 8 ? "below" : "ok", ...over }) as PersonLoad;
+const workload: PersonLoad[] = [load("toan", 12, 20, { registered: 2, registeredHours: 6 }), load("giang", 40, 30), load("binh", 3, 30, { registered: 3, registeredHours: 20 }), load("hue", 20, 30)];
+
+function data() {
+  const shifts = R.buildRosterShifts(sessions, slots, [{ slotId: "o2", hostId: "giang" }], regs, "2026-10-05", "2026-11-02");
+  const fam = C.buildFamiliarity(sessions, "2026-10-12");
+  const ctx = { shifts, rules: R.DEFAULT_ROSTER_RULES, weekStart: "2026-10-12", fam, talents, history: [], mode: "balance", nameOf } as import("../src/lib/roster/candidates").RankContext;
+  return {
+    today: TODAY,
+    month: MONTH,
+    scopeLabel: "cả tháng 10",
+    shifts,
+    ctx,
+    familiar: () => 1,
+    talents,
+    nameOf,
+    brandName: (id: string) => id.toUpperCase(),
+    workload,
+    monthRules: [],
+    autoMax: () => 0
+  };
+}
+const run = (name: string, input: unknown = {}) => Tools.createRosterToolRuntime(data()).run(name, input) as Record<string, any>;
+
+describe("đặc tả công cụ dùng chung với server", () => {
+  test("mọi công cụ trong đặc tả đều có bộ chạy, và ngược lại công cụ lạ thì báo lỗi", () => {
+    const rt = Tools.createRosterToolRuntime(data());
+    for (const spec of Specs.ROSTER_TOOL_SPECS) {
+      const input = spec.name === "bao_cao_nguoi" ? { nguoi: "toan" } : spec.name === "cong_bang_gio" ? { vai: "host" } : spec.name === "ung_vien" ? { ma_ca: [], vai: "host" } : {};
+      expect(() => rt.run(spec.name, input), spec.name).not.toThrow();
+      expect(spec.input_schema.additionalProperties).toBe(false);
+    }
+    expect(() => rt.run("xoa_lich", {})).toThrow();
+  });
+
+  test("model chỉ gồm Sonnet và Opus (đã bỏ Haiku), giá có đủ cho cả hai", () => {
+    expect(Object.keys(Specs.ROSTER_CHAT_MODELS).sort()).toEqual(["opus", "sonnet"]);
+    expect(Specs.ROSTER_CHAT_MODELS.sonnet).toBe("claude-sonnet-5-5");
+    expect(Specs.ROSTER_CHAT_MODELS.opus).toBe("claude-opus-5-5");
+    // 1 triệu token vào + 1 triệu ra: Sonnet 2 + 10 USD.
+    expect(Server.rosterChatCost("sonnet", { input_tokens: 1e6, output_tokens: 1e6 })).toBeCloseTo(12);
+    expect(Server.rosterChatCost("opus", { cache_read_input_tokens: 1e6 })).toBeCloseTo(0.2);
+  });
+
+  test("đặc tả không có công cụ ghi và lời dặn cấm nói đã xếp", () => {
+    expect(Specs.ROSTER_TOOL_SPECS.map((s) => s.name).sort()).toEqual(["bao_cao_nguoi", "cong_bang_gio", "hien_ca", "tim_ca", "tong_quan", "ung_vien"]);
+    expect(Specs.ROSTER_CHAT_RULES).toContain("KHÔNG ghi được");
+  });
+});
+
+describe("tong_quan / tim_ca", () => {
+  test("đếm ca thiếu host, thiếu trợ, nháp, ca mở chưa xếp", () => {
+    const r = run("tong_quan");
+    expect(r.so_ca).toBe(5);
+    expect(r.da_cong_bo).toBe(3);
+    expect(r.nhap).toBe(1); // o2 có host nháp
+    expect(r.mo_chua_xep).toBe(1); // o1
+    expect(r.ca_thieu_host).toBe(1); // chỉ o1 chưa có host
+    expect(r.ca_thieu_tro).toBe(4); // s2, s3, o1, o2
+  });
+
+  test("lọc theo thiếu người, trạng thái, người và brand (không phân biệt dấu/hoa thường)", () => {
+    expect(run("tim_ca", { thieu: "host" }).tong_khop).toBe(1);
+    expect(run("tim_ca", { trang_thai: "nhap" }).ca[0].host).toBe("Giang");
+    expect(run("tim_ca", { nguoi: "binh" }).tong_khop).toBe(1);
+    expect(run("tim_ca", { brand: "JOCKEY", thieu: "tro" }).tong_khop).toBe(2); // s3 + o1
+    expect(run("tim_ca", { nguoi: "thảo" }).can_hoi_lai).toBeDefined(); // hai người Thảo ⇒ hỏi lại, không đoán
+    expect(run("tim_ca", { nguoi: "không có ai" }).khong_thay_nguoi).toBe("không có ai");
+  });
+
+  test("ca thật có mã ngắn ổn định giữa hai lần dựng, không có rate / chi phí / SĐT trong kết quả", () => {
+    const a = run("tim_ca", {});
+    const b = run("tim_ca", {});
+    expect(a.ca.map((c: any) => c.ma)).toEqual(b.ca.map((c: any) => c.ma));
+    expect(new Set(a.ca.map((c: any) => c.ma)).size).toBe(a.ca.length);
+    const text = JSON.stringify([run("tong_quan"), a, run("bao_cao_nguoi", { nguoi: "toan" }), run("cong_bang_gio", { vai: "host" })]);
+    expect(text).not.toContain("777");
+    expect(text).not.toContain("0900000000");
+    expect(text).not.toContain("123456");
+  });
+});
+
+describe("bao_cao_nguoi / cong_bang_gio", () => {
+  test("tên khớp nhiều người ⇒ hỏi lại; khớp một ⇒ báo cáo giờ + ca", () => {
+    expect(run("bao_cao_nguoi", { nguoi: "thao" }).can_hoi_lai).toBeDefined();
+    const r = run("bao_cao_nguoi", { nguoi: "Toàn" });
+    expect(r.nguoi).toBe("Toàn");
+    expect(r.khoi_luong[0].tong_gio).toBe(12);
+    expect(r.khoi_luong[0].toi_da).toBe(20);
+    expect(r.ca_dang_dung).toBe(2);
+  });
+
+  test("công bằng: vượt trần, dưới tối thiểu, đăng ký nhiều xếp ít, lệch so với trung bình nhóm", () => {
+    const r = run("cong_bang_gio", { vai: "host" });
+    expect(r.vuot_tran.map((x: any) => x.nguoi)).toEqual(["Giang"]);
+    expect(r.duoi_toi_thieu.map((x: any) => x.nguoi)).toEqual(["Bình"]);
+    expect(r.dang_ky_nhieu_xep_it.map((x: any) => x.nguoi)).toEqual(["Bình"]);
+    expect(r.lech_nhieu_so_voi_trung_binh.map((x: any) => x.nguoi).sort()).toEqual(["Bình", "Giang"]);
+    expect(r.tong_gio).toBe(75);
+    expect(r.cao_nhat).toEqual({ nguoi: "Giang", gio: 40 });
+    expect(r.ba_nguoi_nhieu_nhat_chiem).toBe("96% tổng giờ"); // (40+20+12)/75
+    expect(r.he_so_gini).toBeGreaterThan(0);
+    expect(r.he_so_gini).toBeLessThan(1);
+    expect(r.nguong_dung).toContain("không phải luật app");
+  });
+
+  test("nhóm trợ chưa có ai ⇒ nói thẳng, không bịa số", () => {
+    expect(run("cong_bang_gio", { vai: "tro" }).ket_qua).toContain("Chưa có trợ");
+  });
+});
+
+describe("ung_vien / hien_ca", () => {
+  const o1 = () => run("tim_ca", { trang_thai: "mo_chua_xep" }).ca[0].ma as string;
+
+  test("người đã đăng ký nhưng trùng giờ nằm ở bi_chan kèm lý do, không nằm trong de_xuat", () => {
+    const r = run("ung_vien", { ma_ca: [o1()], vai: "host" });
+    const c = r.ca[0];
+    const proposed = c.de_xuat.map((x: any) => x.nguoi);
+    expect(proposed).toContain("Toàn");
+    expect(proposed).not.toContain("Bình");
+    expect(c.bi_chan.map((x: any) => x.nguoi)).toEqual(["Bình"]);
+    expect(c.bi_chan[0].ly_do).toBeTruthy();
+    const toan = c.de_xuat.find((x: any) => x.nguoi === "Toàn");
+    expect(toan.da_dang_ky).toBe(true);
+    expect(toan.gio_thang).toBe(12);
+    expect(toan.tran_gio).toBe(20);
+  });
+
+  test("mã sai và ca No Asst được xử lý rõ ràng", () => {
+    expect(run("ung_vien", { ma_ca: ["zzz"], vai: "host" }).ca[0].loi).toContain("Không có ca này");
+    expect(run("ung_vien", { ma_ca: [], vai: "host" }).loi).toBe("Thiếu mã ca");
+  });
+
+  test("hien_ca ghi nhớ khoá ca, bỏ mã sai", () => {
+    const rt = Tools.createRosterToolRuntime(data());
+    const code = (rt.run("tim_ca", {}).ca as any[])[0].ma;
+    expect(rt.run("hien_ca", { ma_ca: [code, "xxx"] })).toEqual({ da_hien: 1, ma_sai: ["xxx"] });
+    expect(rt.shownKeys()).toHaveLength(1);
+  });
+});
