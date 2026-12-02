@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, mondayOf, shortTime, visibleDayCount, windowDays } from "../src/lib/calendarFit";
+import { addDays, mondayOf, visibleDayCount, windowDays } from "../src/lib/calendarFit";
 
 test("Lịch Tuần: số ngày hiện theo bề rộng lưới, PC giữ 7 như cũ", () => {
   expect(visibleDayCount(0)).toBe(7); // chưa đo ⇒ như cũ
@@ -16,10 +16,4 @@ test("khung ngày: đủ 7 ⇒ T2–CN của tuần; ít hơn ⇒ ngày liền n
   expect(windowDays("2026-11-29", 3)).toEqual(["2026-11-29", "2026-11-30", "2026-12-01"]);
   expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   expect(mondayOf("2026-11-29")).toBe("2026-11-23"); // CN thuộc tuần bắt đầu T2 trước đó
-});
-
-test("giờ gọn trên ô Lịch Tháng hẹp", () => {
-  expect(shortTime("18:00")).toBe("18h");
-  expect(shortTime("21:30")).toBe("21h30");
-  expect(shortTime("09:00")).toBe("9h");
 });

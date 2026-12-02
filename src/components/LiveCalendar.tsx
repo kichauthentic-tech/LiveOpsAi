@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useContext, useCallback, useRef } from "react";
-import { MONTH_FULL_MIN, addDays, shortTime, visibleDayCount, windowDays } from "../lib/calendarFit";
+import { addDays, visibleDayCount, windowDays } from "../lib/calendarFit";
 import SearchSelect from "./ui/SearchSelect";
 import { LiveSession, ShiftSlot, ShiftRegistration, Studio, Talent, Brand, PromoScheme, UserRole, BrandStudio, AuditLogEntry } from "../types";
 import { planTargetOf } from "../lib/performance/targetAllocation";
@@ -139,7 +139,6 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   // Ngày đầu của khung Lịch Tuần khi màn chỉ đủ chỗ < 7 ngày (null = theo ngày đang chọn).
   const [weekWinStart, setWeekWinStart] = useState<string | null>(null);
   const weekCols = visibleDayCount(gridW);
-  const monthCompact = gridW > 0 && gridW < MONTH_FULL_MIN;
   // Đồng hồ phút cho app talent: ca đang live nhưng đoạn của riêng họ đã hết (đổi người giữa ca) phải chuyển "Đã xong" đúng giờ,
   // trong khi `sessions` giữ nguyên tham chiếu (withEffectiveStatus chỉ đổi khi cả ca đổi trạng thái).
   const [clockMs, setClockMs] = useState(() => Date.now());
@@ -955,9 +954,10 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
           </div>
 
           {/* Month Calendar Grid — dưới xl, 7 cột chia nhau <100px/ô thì card session không còn đọc
-              được, nên cho cuộn ngang với bề rộng tối thiểu thay vì bóp card thành sọc vô nghĩa. */}
-          <div ref={gridBoxRef}>
-          <div className={`grid grid-cols-7 ${monthCompact ? "gap-1" : "gap-1 sm:gap-2"}`}>
+              được, nên cho cuộn ngang với bề rộng tối thiểu thay vì bóp card thành sọc vô nghĩa.
+              02/12: bỏ "ô gọn chỉ có giờ" ở màn hẹp (26/11) — team muốn thấy thẻ ca đầy đủ, tự vuốt ngang xem. */}
+          <div className="overflow-x-auto -mx-1 px-1 pb-1">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 min-w-[1080px] xl:min-w-0">
             {/* Header days of week */}
             {["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"].map((d, idx) => (
               <div
@@ -1002,7 +1002,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     if (!talentView) setViewMode("day");
                   }}
                   title={campaignDay?.label}
-                  className={`${monthCompact ? "min-h-[72px] p-1 rounded-xl" : "min-h-[110px] sm:min-h-[215px] p-1 sm:p-2.5 rounded-2xl"} border transition-all cursor-pointer flex flex-col justify-between relative overflow-visible ${
+                  className={`min-h-[110px] sm:min-h-[215px] p-1 sm:p-2.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between relative overflow-visible ${
                     isMonthHovered
                       ? "bg-[var(--accent)]/15 border-2 border-dashed border-[var(--accent)] scale-[1.02] shadow-xl shadow-[var(--accent)]/20"
                       : !cell.isCurrentMonth
@@ -1016,7 +1016,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                       : "bg-[var(--surface)] border-[var(--border)] hover:border-[var(--text-faint)] hover:bg-[var(--surface-hover)]"
                   }`}
                 >
-                  {isToday && !monthCompact && (
+                  {isToday && (
                     // z-30 > z-20 của CampaignDayRibbon — ngày "hôm nay" rơi vào dải camp (D-Day/
                     // Mid-Month/Pay Day) vẫn phải đọc được chữ "HÔM NAY", không bị dải banner đè lên.
                     <span className="absolute -top-2 right-1.5 shrink-0 text-2xs sm:text-2xs font-black px-2 py-0.5 rounded-full bg-orange-500 text-white leading-none shadow-md z-30 tracking-wide">
@@ -1030,7 +1030,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     columnIndex={idx % 7}
                     isGridStart={idx === 0}
                     cellsRemainingInGrid={monthGridDays.length - idx}
-                    variant={monthCompact ? "liveMonthCompact" : "liveMonth"}
+                    variant="liveMonth"
                   />
 
                   <div className="flex justify-between items-start flex-wrap gap-1">
@@ -1054,7 +1054,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                           <Tag className="w-2.5 h-2.5" />
                         </span>
                       )}
-                      {hasLiveNow && !monthCompact && (
+                      {hasLiveNow && (
                         <span className="text-2xs sm:text-2xs font-black px-1.5 py-0.5 rounded-full bg-rose-600 text-white animate-pulse tracking-wide">
                           LIVE
                         </span>
@@ -1064,36 +1064,6 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
                   {/* Session badges in cell — card to theo màu brand (lib/brandTheme.ts).
                       Ô lịch tự cao ra theo số thẻ (07/10: bỏ cuộn trong ô — thẻ nằm dưới bị che là mất thông tin). */}
-                  {monthCompact ? (
-                    // Ô hẹp (lib/calendarFit.ts): mỗi ca một vạch màu brand + giờ bắt đầu; bấm ô ⇒ thẻ đầy đủ ở danh sách dưới lưới.
-                    <div className="space-y-0.5 my-1 flex-1 min-w-0">
-                      {daySessions.map((ds) => {
-                        const mineHere = talentView && !!myTalentId && isMine(ds, myTalentId);
-                        return (
-                          <span
-                            key={ds.id}
-                            title={`${ds.brandName} ${cardTime(ds).startTime}–${cardTime(ds).endTime} · Host ${ds.hostName}`}
-                            style={{ "--b": getBrandTheme(ds.brandName).accent } as React.CSSProperties}
-                            className={`block truncate rounded-md pl-0.5 text-2xs font-black leading-4 text-[var(--text)] border-l-[3px] border-[var(--b)] bg-[color-mix(in_srgb,var(--b)_22%,var(--surface))] ${
-                              mineHere ? "ring-1 ring-[var(--accent)]" : ""
-                            }`}
-                          >
-                            {shortTime(cardTime(ds).startTime)}
-                          </span>
-                        );
-                      })}
-                      {daySlots.map((sl) => (
-                        <span
-                          key={sl.id}
-                          title={`Ca chờ đăng ký · ${sl.brandName} ${sl.startTime}–${sl.endTime}`}
-                          style={{ "--b": getBrandTheme(sl.brandName).accent } as React.CSSProperties}
-                          className="block truncate rounded-md pl-0.5 text-2xs font-bold leading-4 text-[var(--text-muted)] border border-dashed border-[var(--b)]"
-                        >
-                          {shortTime(sl.startTime)}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
                   <div className="space-y-1.5 my-1 flex-1">
                     {daySessions.map((ds) => (
                       <SessionEventCard
@@ -1142,10 +1112,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     ))}
                   </div>
 
-                  )}
-
-                  {/* Day total GMV — ô hẹp bỏ (thẻ đầy đủ ở danh sách dưới lưới). */}
-                  {monthCompact ? null : dayTargetPlatforms.length > 0 ? (
+                  {/* Day total GMV */}
+                  {dayTargetPlatforms.length > 0 ? (
                     <div className="text-2xs font-mono font-bold text-[var(--success)] pt-1 border-t border-[var(--border-muted)]">
                       {dayTargetPlatforms.map((p) => (
                         <div key={p} className="truncate flex items-center gap-1" title={`Target ${p}`}>Target <PlatformLogo platform={p} size="xs" /> {fmtVndShort(dayTarget[p])}</div>
