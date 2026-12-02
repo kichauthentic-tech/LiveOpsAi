@@ -141,7 +141,11 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
   // Up file / nộp report: ops, hoặc host/trợ của đúng ca (khớp guard can_edit_session_snapshot, 0082).
   // U6: ca nạp bù (tháng cũ) không có report — không hiện form.
   // Giao ca (0144): trợ live của ca, ca không trợ thì OPS (user chốt 06/10). Host xem được ai phải giao.
-  const showHandover = !isBrandView && !s.isBackfill && s.status !== "Cancelled" && !!onSessionsUpdated;
+  // Talent mở ca của NGƯỜI KHÁC (lịch Toàn agency / Lịch ngày theo phòng, user 02/12): chỉ xem kết quả + phễu — không có khối giao
+  // ca / report, không dải trạng thái giao ca, không "còn thiếu để chốt" (việc của trợ ca đó + OPS).
+  const othersShift =
+    viewer.role === "talent" && !isMine && !(viewer.myTalentId && effectiveSegments(s).some((g) => g.talentId === viewer.myTalentId));
+  const showHandover = !isBrandView && !othersShift && !s.isBackfill && s.status !== "Cancelled" && !!onSessionsUpdated;
   const canHandover = showHandover && !monthClosed && (isOps || isHandoverPerson(s, viewer.myTalentId));
   // Trainer (0176) xếp/dời/huỷ ca như ops, nhưng không giao ca / up số / đối soát (các RPC đó vẫn ceo/admin/ops).
   const isScheduler = isOps || viewer.role === "trainer";
@@ -452,7 +456,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
           )}
           {/* Trạng thái ca = dải Live → Giao ca → Đối soát (ngay trên kết quả). Khung chữ "Còn thiếu để chốt" chỉ còn ở nơi không có dải
               (cửa sổ chỉ đọc), và cảnh báo ca qua giờ chưa có bằng chứng — việc OPS phải xử lý. */}
-          {!showHandover && missing.length > 0 && s.status !== "Cancelled" && !s.excludedFromReports && (
+          {!showHandover && !othersShift && missing.length > 0 && s.status !== "Cancelled" && !s.excludedFromReports && (
             <div className="rounded-xl border border-amber-800 bg-amber-950/50 p-3 text-xs text-amber-200 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>Còn thiếu để chốt: {missing.map((m) => missingLabel(m, prof.reconciliationFile)).join(" · ")}</span>

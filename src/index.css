@@ -914,6 +914,27 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 @container (min-width: 460px) and (max-width: 559px) {
   .sc:has(.sc-dur, .sc-pill-split) .sc-bname { display: none; }
 }
+/* Thẻ gọn 101–199px (cột Lịch Tuần ở màn nhỏ, ô Lịch Tháng — user 02/12 "layout lại chip ca ở size nhỏ"). Trước: logo một dòng,
+   giờ một dòng, logo sàn + dấu trạng thái một dòng, mỗi chip người một dòng, target một dòng ⇒ thẻ 101px cao ~136px.
+   Giờ: hàng 1 = logo + biểu tượng (phải), hàng 2 = giờ cả hàng; chip người chảy chung một dòng với viên Target (Target dạt phải,
+   vừa thì nằm cạnh chip cuối). Không bỏ thông tin nào. Thẻ fill (lịch Ngày, xếp cột) giữ bố cục cột — chỉ đổi phần đầu. */
+/* Chỉ màn < 1280px (xl — nơi Lịch Tuần hiện < 7 ngày); PC/laptop giữ thẻ như cũ. */
+@media (max-width: 1279px) {
+  @container (100px < width < 200px) {
+    .sc-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px 4px; }
+    .sc-blogo, .sc-emoji { width: 20px; height: 20px; }
+    .sc-badges { justify-self: end; margin-left: 0; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
+    .sc-time { grid-column: 1 / -1; grid-row: 2; }
+    /* Chip người bỏ biểu tượng mic/người (host luôn đứng trước trợ): biểu tượng + đệm tốn 24px/chip ⇒ ở thẻ 101px (lòng 87px) hai
+       chip KHÔNG BAO GIỜ chung một dòng ("H.Dung" 65px + "Bạn" 46px). Bỏ đi: 47 + 28px ⇒ vừa một dòng. Tooltip chip vẫn ghi vai. */
+    .sc-chip { padding: 1px 4px; }
+    .sc-chip > svg { display: none; }
+    .sc:not(.sc-fill) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .sc:not(.sc-fill) .sc-head { flex: 1 0 100%; }
+    .sc:not(.sc-fill) .sc-who { display: contents; }
+    .sc:not(.sc-fill) .sc-foot { margin-left: auto; }
+  }
+}
 @container (max-width: 100px) {
   .sc { padding: 5px 4px; gap: 4px; justify-items: center; }
   .sc-head { flex-direction: column; gap: 3px; }

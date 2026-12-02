@@ -464,3 +464,13 @@ test("0220 lock_month_plan: cờ drop mặc định false, chỉ ca open, có th
   expect(sql).toMatch(/if\s+p_drop_registered\s+then[\s\S]*insert\s+into\s+notifications[\s\S]*delete\s+from\s+session_availability/i);
   expect(sql).toMatch(/drop\s+function\s+if\s+exists\s+lock_month_plan\(uuid\)/i);
 });
+
+// 0240: talent đọc target ca qua RPC thay vì mở RLS hai bảng kế hoạch. Giữ: chỉ role talent nhận dòng (cả hai nhánh union), chỉ kế
+// hoạch ĐÃ CHỐT, chỉ trả 3 cột (không lộ ghi chú / ngân sách kế hoạch), anon không gọi được.
+test("0240 talent_shift_targets: chỉ talent, chỉ plan locked, 3 cột, revoke anon", () => {
+  const sql = sqlOnly(readFileSync(join(DIR, "0240_talent_shift_targets.sql"), "utf8"));
+  expect(sql).toMatch(/returns\s+table\s*\(\s*slot_id\s+uuid,\s*target_gmv\s+numeric,\s*is_boost\s+boolean\s*\)/i);
+  expect(sql.match(/\(select current_user_role\(\)\)\s*=\s*'talent'/gi)?.length).toBe(2);
+  expect(sql).toMatch(/p\.status\s*=\s*'locked'/i);
+  expect(sql).toMatch(/revoke\s+all\s+on\s+function\s+public\.talent_shift_targets\(date\)\s+from\s+public,\s*anon/i);
+});

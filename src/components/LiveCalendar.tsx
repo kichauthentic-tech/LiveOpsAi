@@ -125,6 +125,9 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   const talentView = currentRole === "talent";
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "talent_workload">(talentView ? "week" : "day");
   const [onlyMine, setOnlyMine] = useState(true);
+  // Lịch ngày theo phòng cho talent (user 02/12, đảo quyết định 08/11 "talent không cần Phòng theo giờ"): luôn hiện CẢ agency trong
+  // ngày — xem phòng nào đang live ai, target bao nhiêu — ca của mình có chip "Bạn"; mở ca người khác chỉ xem kết quả (SessionWindow).
+  const mineOnly = talentView && onlyMine && viewMode !== "day";
   // Lịch vừa màn (26/11, lib/calendarFit.ts): đo bề rộng thật của lưới thay vì ép min-w-[1080px] rồi bắt vuốt ngang.
   const [gridW, setGridW] = useState(0);
   const gridObserver = useRef<ResizeObserver | null>(null);
@@ -566,7 +569,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
   // Filter sessions
   const filteredSessions = sessions.filter((s) => {
-    if (talentView && onlyMine && !isMine(s, myTalentId)) return false;
+    if (mineOnly && !isMine(s, myTalentId)) return false;
     if (selectedStudioFilter !== "ALL" && s.studioId !== selectedStudioFilter) return false;
     if (selectedHostFilter !== "ALL" && s.hostId !== selectedHostFilter) return false;
     if (selectedBrandFilter !== "ALL" && s.brandId !== selectedBrandFilter) return false;
@@ -589,7 +592,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   // slot chưa có host).
   const openSlots = shiftSlots.filter((sl) => {
     if (sl.status !== "open") return false;
-    if (talentView && onlyMine) return false;
+    if (mineOnly) return false;
     if (selectedStudioFilter !== "ALL" && sl.studioId !== selectedStudioFilter) return false;
     if (selectedBrandFilter !== "ALL" && sl.brandId !== selectedBrandFilter) return false;
     if (searchQuery.trim() !== "") {
@@ -612,6 +615,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
       ? currentWeekDates
       : windowDays(weekWinStart ?? selectedDate, weekCols).map((d) => ({ dateStr: d, dayName: WEEK_DAY_NAMES[toLocalDate(d).getDay()], dayNum: Number(d.slice(8)) }));
   // Bấm một ngày trong khung hẹp: chỉ đánh dấu ngày, khung đứng yên (không nhảy theo ngày vừa bấm).
+  const weekHasCamp = weekShownDates.some((d) => !!getCampaignDayInfo(d.dateStr));
   const pickWeekDay = (d: string) => {
     if (weekCols < 7 && !weekWinStart) setWeekWinStart(weekShownDates[0]?.dateStr ?? d);
     setSelectedDate(d);
@@ -689,7 +693,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
         title={title}
         description={
           talentView
-            ? "Lịch ca đã chốt của bạn và của toàn agency, theo tháng, tuần, phòng. Bấm một ca để xem chi tiết; ca của bạn có chip \"Bạn\"."
+            ? "Lịch ca của bạn và toàn agency theo tháng, tuần, ngày. Ca của bạn có chip \"Bạn\"; ca người khác chỉ xem kết quả."
             : "Ca live theo tháng, tuần, phòng studio và host. Kéo thẻ ca sang hàng phòng khác để đổi phòng (giữ giờ), sang ngày khác để đổi ngày; đổi giờ thì mở ca → Sửa."
         }
         tabs={
@@ -715,8 +719,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               >
                 <CalendarIcon className="w-3.5 h-3.5" /> Lịch Tuần
               </button>
-              {/* Talent không cần "Phòng theo giờ" (user 08/11) — xem phòng là việc của điều phối. */}
-              {!talentView && <button
+              {/* Talent: "Lịch ngày" (user 02/12) — cùng lưới phòng × giờ, chỉ đọc; trước 02/12 ẩn (user 08/11). */}
+              <button
                 onClick={() => setViewMode("day")}
                 className={`px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 ${
                   viewMode === "day"
@@ -724,8 +728,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" /> Phòng theo giờ
-              </button>}
+                <Building2 className="w-3.5 h-3.5" /> {talentView ? "Lịch ngày" : "Phòng theo giờ"}
+              </button>
               {canManageSlots && <button
                 onClick={() => setViewMode("talent_workload")}
                 className={`px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 ${
@@ -799,7 +803,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               />
             </label>
           </div>
-          {talentView ? (
+          {talentView && viewMode !== "day" ? (
             <div role="group" aria-label="Phạm vi lịch" className="flex items-center bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] text-xs font-bold">
               {([[true, "Của tôi"], [false, "Toàn agency"]] as const).map(([v, label]) => (
                 <button
@@ -813,7 +817,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                 </button>
               ))}
             </div>
-          ) : canManageSlots && onOpenRoster ? (
+          ) : talentView ? null : canManageSlots && onOpenRoster ? (
           <button
             type="button"
             onClick={() => onOpenRoster()}
@@ -1234,7 +1238,9 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                   {/* Desktop (md:grid-cols-7, hàng ngang thật): dải banner nối liền qua 3 ngày của
                       đợt Campaign, đồng bộ kỹ thuật với Poster Calendar/lịch tháng. Mobile xếp dọc
                       1 cột nên "nối ngang" vô nghĩa — vẫn dùng badge rời như cũ. */}
-                  <div>
+                  {/* Chỗ chừa cho dải camp chỉ khi khung đang xem CÓ ngày camp (02/12): trước đó mọi tuần thường cũng chừa ~40px trống
+                      phía trên tên ngày — ở màn nhỏ là khoảng trắng lớn nhất của cột. */}
+                  {weekHasCamp && <div>
                     <CampaignDayRibbon
                       info={campaignDay}
                       columnIndex={wIdx}
@@ -1242,7 +1248,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                       cellsRemainingInGrid={weekShownDates.length - wIdx}
                       variant="liveWeek"
                     />
-                  </div>
+                  </div>}
                   <div
                     onClick={() => pickWeekDay(wDay.dateStr)}
                     className="flex justify-between items-center border-b border-[var(--border-muted)] pb-2 cursor-pointer"
@@ -1407,13 +1413,13 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                   durationBadge={buildDurationBadge(it.session!, "agency")}
                   lateBadge={buildLateBadge(it.session!, lateStarts.get(it.session!.id), "agency")}
                   pctBadge={buildPctBadge(it.session!, "agency")}
-                  className={clashRing(it.session!.id)}
+                  className={clashRing(it.session!.id) ?? (talentView && isMine(it.session!, myTalentId) ? "ring-2 ring-[var(--accent)]" : undefined)}
                   targetGmv={it.session!.targetGmv}
                   tone={cardTime(it.session!).tone}
                   dragging={draggedSessionId === it.session!.id}
                   draggable={canEdit}
                   fill
-                  tooltip={clashTip(it.session!.id, canEdit ? "Kéo sang hàng phòng khác để đổi phòng" : `${it.session!.brandName} · Host ${it.session!.hostName}`)}
+                  tooltip={clashTip(it.session!.id, canEdit ? "Kéo sang hàng phòng khác để đổi phòng" : talentView ? (isMine(it.session!, myTalentId) ? "Ca của bạn" : `${it.session!.brandName} · Host ${it.session!.hostName} · chỉ xem`) : `${it.session!.brandName} · Host ${it.session!.hostName}`)}
                   onDragStart={canEdit ? (e) => handleDragStart(e, it.session!) : undefined}
                   onDragEnd={handleDragEnd}
                   onClick={() => setSelectedSessionDetail(it.session!)}
@@ -1433,10 +1439,10 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[var(--border)] pb-3 gap-2">
             <div>
               <h3 className="font-bold text-[var(--text)] text-base flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-[var(--accent-text)] shrink-0" /> Phòng Studio theo giờ — {fmtDateVn(selectedDate)} ({getDayOfWeekName(selectedDate)})
+                <Building2 className="w-5 h-5 text-[var(--accent-text)] shrink-0" /> {talentView ? "Lịch ngày" : "Phòng Studio theo giờ"} — {fmtDateVn(selectedDate)} ({getDayOfWeekName(selectedDate)})
               </h3>
               <p className="text-xs text-[var(--text-muted)]">
-                {daySessions.length} ca đã chốt · {daySlots.length} ca chờ đăng ký · {totalHours.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}h live.{canEdit ? " Kéo thẻ ca sang hàng phòng khác để đổi phòng, giữ giờ." : ""}
+                {daySessions.length} ca đã chốt · {daySlots.length} ca chờ đăng ký · {totalHours.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}h live.{canEdit ? " Kéo thẻ ca sang hàng phòng khác để đổi phòng, giữ giờ." : talentView ? " Ca viền màu là ca của bạn." : ""}
               </p>
             </div>
           </div>
@@ -1445,7 +1451,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             <div style={{ minWidth: 176 + timelineMinWidth }}>
               {/* Trục giờ */}
               <div className="flex border-b border-[var(--border)] bg-[var(--surface-base)] text-2xs font-mono text-[var(--text-muted)]">
-                <div className="w-44 shrink-0 p-2 font-semibold border-r border-[var(--border)] sticky left-0 bg-[var(--surface-base)] z-10">Phòng</div>
+                <div className="w-28 sm:w-44 shrink-0 p-2 font-semibold border-r border-[var(--border)] sticky left-0 bg-[var(--surface-base)] z-10">Phòng</div>
                 <div className="relative flex-1 h-8" style={{ minWidth: timelineMinWidth }}>
                   {/* Nhãn đầu/cuối trục căn vào trong (trước: cùng -50% nên "08:00" bị cắt còn ":00", "23:00" còn "23:"). */}
                   {hours.map((m, i) => (
@@ -1465,9 +1471,10 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                 const rowLayout = layoutLanes(rowSlots, rowSessions);
                 return (
                   <div key={std.id} className={`flex border-b border-[var(--border)]/60 last:border-b-0 transition-colors ${hovered ? "bg-[var(--accent)]/15" : "hover:bg-[var(--surface-elevated)]/20"}`}>
-                    <div className="w-44 shrink-0 p-3 border-r border-[var(--border)] sticky left-0 bg-[var(--surface)] z-10">
+                    <div className="w-28 sm:w-44 shrink-0 p-2 sm:p-3 border-r border-[var(--border)] sticky left-0 bg-[var(--surface)] z-10">
                       <div className="flex items-center gap-2">
-                        <span className="p-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--accent-text)] shrink-0"><Building2 className="w-3.5 h-3.5" /></span>
+                        {/* Điện thoại (02/12): cột phòng 112px, bỏ ô biểu tượng — trước 176px ăn nửa màn 375px, trục giờ chỉ còn ~2 tiếng. */}
+                        <span className="hidden sm:inline-flex p-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--accent-text)] shrink-0"><Building2 className="w-3.5 h-3.5" /></span>
                         <div className="min-w-0">
                           <p className="text-xs sm:text-sm font-bold text-[var(--text)] truncate">{std.name}</p>
                           <p className="text-2xs text-[var(--text-muted)] font-mono">{std.roomNumber}</p>
@@ -1496,7 +1503,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               })}
               {(noRoomSessions.length > 0 || noRoomSlots.length > 0) && (
                 <div className="flex border-t border-amber-900/60 bg-amber-950/20">
-                  <div className="w-44 shrink-0 p-3 border-r border-[var(--border)] sticky left-0 bg-[var(--surface)] z-10">
+                  <div className="w-28 sm:w-44 shrink-0 p-2 sm:p-3 border-r border-[var(--border)] sticky left-0 bg-[var(--surface)] z-10">
                     <p className="text-xs font-bold text-amber-300">Chưa gán phòng</p>
                     <p className="text-2xs text-[var(--text-muted)]">mở ca → sửa phòng</p>
                   </div>

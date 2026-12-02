@@ -45,13 +45,13 @@ import { fetchMonthFeeInputs, fetchTalentRules, fetchTermsPeriods } from "../lib
 import type { BrandTalentRule, MonthFeeInputs, TermsPeriod } from "../lib/commercial/terms";
 import { fetchShiftSlots, fetchTalentShiftSlots, __resetShiftSlotStore } from "../lib/db/shiftSlots";
 import { getTodayDate } from "../lib/dateUtils";
-import { fetchShiftRegistrations, __resetShiftRegistrationStore } from "../lib/db/shiftRegistrations";
+import { fetchShiftRegistrations, registrationWindowStart, __resetShiftRegistrationStore } from "../lib/db/shiftRegistrations";
 import { fetchTalentRateHistory } from "../lib/db/talentRateHistory";
 import { fetchBrandPlatformRateHistory } from "../lib/db/brandPlatformRateHistory";
 import { fetchBrandSkus } from "../lib/db/brandSkus";
 import { fetchPromoSchemes } from "../lib/db/promoSchemes";
 import { fetchAllMonthlyReports } from "../lib/db/monthlyReports";
-import { fetchBoostTargets, fetchLockedPlanTargets } from "../lib/db/monthPlans";
+import { fetchBoostTargets, fetchLockedPlanTargets, fetchTalentShiftTargets } from "../lib/db/monthPlans";
 import { fetchEngineParams } from "../lib/db/engineParams";
 import { DEFAULT_ENGINE_PARAMS, EngineParams } from "../lib/scheduling/engineParams";
 import { applyAllocatedTargets } from "../lib/performance/targetAllocation";
@@ -172,25 +172,30 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
     for (const sl of shiftSlots) if (sl.sessionId) out.set(sl.id, sl.sessionId);
     return out;
   }, [talentSessionBySlot, shiftSlots]);
+  // Target ca của app talent (0240, RPC talent_shift_targets): RLS chặn talent đọc hai bảng target ⇒ hai fetch chung trả rỗng.
+  // Giữ state RIÊNG để fetch rỗng đó (về sau hoặc trước) không ghi đè. null = không phải talent / DB chưa chạy 0240.
+  const [talentTargets, setTalentTargets] = useState<{ plan: Map<string, number>; boost: Map<string, number> } | null>(null);
+  const planTargetSource = talentTargets?.plan ?? planTargetsBySlotId;
   const planTargetsBySessionId = useMemo(() => {
     const out = new Map<string, number>();
-    if (planTargetsBySlotId.size === 0) return out;
+    if (planTargetSource.size === 0) return out;
     for (const [slotId, sessionId] of sessionBySlot) {
-      if (planTargetsBySlotId.has(slotId)) out.set(sessionId, planTargetsBySlotId.get(slotId)!);
+      if (planTargetSource.has(slotId)) out.set(sessionId, planTargetSource.get(slotId)!);
     }
     return out;
-  }, [planTargetsBySlotId, sessionBySlot]);
+  }, [planTargetSource, sessionBySlot]);
   // Ca tăng cường sinh ở DB (trigger 0165, target tạm 0186) mỗi khi có ca mới / dời giờ — đường tạo ca thì nhiều (Lịch & Studio,
   // Điều Phối, Bảng Vận Hành, RPC mở khung) nên nạp lại theo chữ ký danh sách ca thay vì vá từng chỗ. Bảng nhỏ (vài dòng/tháng).
   const boostSlotSig = useMemo(() => shiftSlots.map((sl) => `${sl.id}${sl.date}${sl.startTime}${sl.endTime}${sl.status}`).join("|"), [shiftSlots]);
+  const boostTargetSource = talentTargets?.boost ?? boostTargetsBySlotId;
   const boostTargetsBySessionId = useMemo(() => {
     const out = new Map<string, number>();
-    if (boostTargetsBySlotId.size === 0) return out;
+    if (boostTargetSource.size === 0) return out;
     for (const [slotId, sessionId] of sessionBySlot) {
-      if (boostTargetsBySlotId.has(slotId)) out.set(sessionId, boostTargetsBySlotId.get(slotId)!);
+      if (boostTargetSource.has(slotId)) out.set(sessionId, boostTargetSource.get(slotId)!);
     }
     return out;
-  }, [boostTargetsBySlotId, sessionBySlot]);
+  }, [boostTargetSource, sessionBySlot]);
   // Trạng thái hiển thị theo giờ thật (0096): tick mỗi phút để "Đang live"/"Đã xong" tự đổi khi mở lâu.
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
@@ -543,6 +548,12 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
         setTalentSessionBySlot(links);
       })
       .catch((err) => { if (!cancelled) setPhase14Error(err.message ?? "Không tải được danh sách ca chờ đăng ký — thử tải lại trang."); });
+    // Talent: target ca qua RPC 0240 (cùng cửa sổ cặp slot → ca). Lỗi ⇒ thẻ không có target như trước, không chặn màn.
+    if (slotMode === "talent") {
+      fetchTalentShiftTargets(registrationWindowStart(getTodayDate()))
+        .then((t) => { if (!cancelled) setTalentTargets(t); })
+        .catch(() => {});
+    }
     return () => {
       cancelled = true;
     };

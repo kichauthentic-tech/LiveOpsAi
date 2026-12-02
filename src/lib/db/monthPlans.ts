@@ -472,6 +472,22 @@ export async function fetchBoostTargets(): Promise<Map<string, number>> {
   return out;
 }
 
+// Target ca cho app talent (0240): RLS kế hoạch tháng + ca tăng cường không cho talent đọc ⇒ RPC chỉ trả id shift_slot + target.
+// DB chưa chạy 0240 ⇒ null (không target, như trước) — không báo lỗi.
+export async function fetchTalentShiftTargets(from: string): Promise<{ plan: Map<string, number>; boost: Map<string, number> } | null> {
+  const { data, error } = await supabase.rpc("talent_shift_targets", { p_from: from });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return null;
+    throw error;
+  }
+  const plan = new Map<string, number>();
+  const boost = new Map<string, number>();
+  for (const r of (data as { slot_id: string; target_gmv: number | string; is_boost: boolean }[] | null) ?? []) {
+    (r.is_boost ? boost : plan).set(r.slot_id, Number(r.target_gmv) || 0);
+  }
+  return { plan, boost };
+}
+
 // Điền target đề xuất của engine cho ca tăng cường (ceo/admin/operations). Trả số dòng đã ghi.
 export async function setBoostTargets(planId: string, items: BoostFillItem[]): Promise<number> {
   if (items.length === 0) return 0;
