@@ -221,11 +221,13 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
   // Audit 27/11: bỏ biểu đồ "Tăng trưởng GMV…" — in đúng 9 con số của bảng "So sánh livestream YFB với các kênh còn lại".
   // cơ cấu
   // Brand tự live: Seller LIVE tách thành livestream YFB + brand tự live (tháng thiếu số phiên YFB thì giữ một khối).
-  const split = (c: ShopMonthMix, i: number) => (!inhouseLive ? [c.liveLinked] : yfbGmv[i] != null ? [Math.min(yfbGmv[i]!, c.liveLinked), Math.max(0, c.liveLinked - yfbGmv[i]!)] : [c.liveLinked, 0]);
+  // 03/12: luôn tách khối Seller LIVE thành phần YFB + phần còn lại — trước đây brand không bật "tự live" chỉ thấy một khối
+  // "Seller LIVE" (gồm cả phiên YFB) nên không đọc được livestream YFB chiếm bao nhiêu % Total GMV (khớp ô Tỷ trọng ở trên).
+  const split = (c: ShopMonthMix, i: number) => (yfbGmv[i] != null ? [Math.min(yfbGmv[i]!, c.liveLinked), Math.max(0, c.liveLinked - yfbGmv[i]!)] : [c.liveLinked, 0]);
   const mixCols = mixes.map((c, i) => (c ? { l: mixLabels[i], v: [...split(c, i), c.affiliate, c.video, c.card ?? 0] } : null)).filter((x): x is NonNullable<typeof x> => !!x);
   const segs = [
-    { name: inhouseLive ? t("Livestream YFB", "YFB livestream") : "Seller LIVE", color: "#e0b43c" },
-    ...(inhouseLive ? [{ name: t("Brand tự live", "Brand in-house live"), color: "#a8822a" }] : []),
+    { name: t("Livestream YFB", "YFB livestream"), color: "#e0b43c" },
+    { name: inhouseLive ? t("Brand tự live", "Brand in-house live") : t("Seller LIVE khác", "Other Seller LIVE"), color: "#a8822a" },
     { name: "Affiliate LIVE", color: "#d95926" }, { name: "Video", color: "#199e70" }, { name: "Product card", color: "#3987e5" }
   ];
   const mixHtml = mixCols.length ? stack100(mixCols, segs, { h: 260 }) : "";
@@ -268,7 +270,7 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
           <div className="pnh">{t("Cơ cấu Total GMV theo kênh", "Total GMV mix by channel")}</div>
           <div className="pns">
             {t("Tỷ trọng", "Share")}, {/^1–\d+\//.test(mixLabels[3] ?? "") ? `${mixLabels[3].replace(/\/\d+$/, "")} ${t("mỗi tháng", "of each month")}` : t("cả tháng", "full month")}.{" "}
-            {inhouseLive ? t("Seller LIVE của tài khoản shop tách thành phiên YFB và phiên brand tự live.", "The shop account's Seller LIVE is split into YFB sessions and brand in-house sessions.") : t("Seller LIVE gồm mọi phiên trên tài khoản shop.", "Seller LIVE includes every session on the shop account.")}
+            {inhouseLive ? t("Seller LIVE của tài khoản shop tách thành phiên YFB và phiên brand tự live.", "The shop account's Seller LIVE is split into YFB sessions and brand in-house sessions.") : t("Seller LIVE của tài khoản shop tách thành phiên YFB và phần còn lại (Seller LIVE khác).", "The shop account's Seller LIVE is split into YFB sessions and the rest (other Seller LIVE).")}
           </div>
           <Html html={mixHtml} />
           <div className="legend">{segs.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name}</span>)}</div>
