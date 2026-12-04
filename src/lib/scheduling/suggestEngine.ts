@@ -767,8 +767,14 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     }
   }
 
-  const weeksInMonth = Math.ceil((daysInMonth + weekdayOf(`${y}-${pad2(m)}-01`)) / 7);
   const weekOf = (date: string) => Math.floor((Number(date.slice(-2)) - 1 + weekdayOf(`${y}-${pad2(m)}-01`)) / 7);
+  // Phần giờ "công bằng" của mỗi tuần = theo SỐ NGÀY còn xếp được của tuần đó (04/12). Trước đây = giờ ÷ số tuần ⇒ tuần lẻ đầu/cuối
+  // tháng (T1/2027: tuần 1–2/1 chỉ 2 ngày, tuần 31/1 chỉ 1 ngày) được hạn mức như tuần 7 ngày: tuần đủ 7 ngày bị phạt ×0,9 còn tuần
+  // lẻ không bao giờ chạm trần ⇒ CROCS T1 dồn ca thứ 4 14–17 vào thứ 7 2/1 (42tr) thay vì ca 11–14 thứ 7 9/1 (~50tr).
+  const candDays = [...new Set(candidates.map((x) => x.date))];
+  const weekDays = new Map<number, number>();
+  for (const d of candDays) weekDays.set(weekOf(d), (weekDays.get(weekOf(d)) ?? 0) + 1);
+  const weekShare = (wk: number) => (candDays.length > 0 ? (weekDays.get(wk) ?? 0) / candDays.length : 0);
 
   // Số ngày còn xếp được của mỗi tuần × loại ngày — mẫu số khi rải ca bằng điểm (xem `take`).
   const bucketDays = new Map<string, number>();
@@ -826,7 +832,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       const wk = weekOf(cand.date);
       const weekHours = state.filter((s) => weekOf(s.date) === wk).reduce((a, s) => a + s.hours, 0);
       const cap = strategy === "balanced" ? P.balancedWeekCap : P.weekEvenCap;
-      if ((weekHours + cand.hours) > (target / weeksInMonth) * cap) score *= strategy === "balanced" ? P.balancedWeekPenalty : P.weekEvenPenalty;
+      if ((weekHours + cand.hours) > target * weekShare(wk) * cap) score *= strategy === "balanced" ? P.balancedWeekPenalty : P.weekEvenPenalty;
     }
     // Mềm: đều đặn — cùng giờ bắt đầu đã có ≥ 3 ngày khác → +5% (cân bằng: +10%).
     // Khung theo kênh bật: chỉ đếm giờ neo cùng loại ngày — không thì ca ngày Campaign (xếp trước ở Pha 1) "lây" giờ neo sang ngày
