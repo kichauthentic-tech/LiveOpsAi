@@ -1,9 +1,10 @@
 import type express from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { reasonOf } from "./askData.js";
-import { ROSTER_CHAT_MODELS, ROSTER_CHAT_PRICE, ROSTER_CHAT_RULES, ROSTER_TOOL_SPECS, type RosterChatModel } from "../lib/roster/chat/toolSpecs.js";
+import { isGeminiChatModel, ROSTER_CHAT_MODELS, ROSTER_CHAT_PRICE, ROSTER_CHAT_RULES, ROSTER_TOOL_SPECS, type ClaudeChatModel, type RosterChatModel } from "../lib/roster/chat/toolSpecs.js";
+import { callGemini, type ChatMessage } from "./rosterChatGemini.js";
 
-// Trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026): MỖI REQUEST = MỘT LƯỢT gọi model. Vòng lặp công cụ chạy ở trình duyệt
+// Trợ lý lịch của Điều Phối Lịch Live (Đợt 1, 02/12/2026; Gemini thêm cùng ngày): MỖI REQUEST = MỘT LƯỢT gọi model. Vòng lặp công cụ chạy ở trình duyệt
 // (xem lib/roster/chat/client.ts) vì công cụ đọc đúng dữ liệu đang hiện trên màn — server không có lịch và không truy vấn DB.
 // Một câu hỏi thường cần 2–4 lượt; tách lượt giữ mỗi request trong giới hạn 60 giây của hàm Vercel.
 //
@@ -27,7 +28,7 @@ interface UsageLike {
 }
 
 /** Ước tính USD của một lượt theo bảng giá — chỉ để hiện cho người dùng. */
-export function rosterChatCost(model: RosterChatModel, u: UsageLike): number {
+export function rosterChatCost(model: ClaudeChatModel, u: UsageLike): number {
   const p = ROSTER_CHAT_PRICE[model];
   return ((u.input_tokens ?? 0) * p.input + (u.output_tokens ?? 0) * p.output + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite + (u.cache_read_input_tokens ?? 0) * p.cacheRead) / 1e6;
 }
@@ -51,15 +52,31 @@ async function withOneRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export function registerRosterChatRoute(app: express.Express, requireRoleCaller: Caller, rateLimit?: (windowMs: number, max: number) => express.RequestHandler) {
   const limiter: express.RequestHandler[] = rateLimit ? [rateLimit(60_000, 40)] : [];
+  // Bên nào đã có khoá — để ô chọn model mặc định đúng bên dùng được (không trả khoá).
+  app.get("/api/ai/roster-chat/status", async (req, res) => {
+    const caller = await requireRoleCaller(req, ["ceo", "admin", "operations", "trainer"]);
+    if (!caller.userId) return res.status(403).json({ success: false, error: "Không đủ quyền.", reason: caller.reason });
+    return res.json({ success: true, claude: !!process.env.ANTHROPIC_API_KEY, gemini: !!process.env.GEMINI_API_KEY });
+  });
   app.post("/api/ai/roster-chat", ...limiter, async (req, res) => {
     const caller = await requireRoleCaller(req, ["ceo", "admin", "operations", "trainer"]);
     if (!caller.userId) return res.status(403).json({ success: false, error: "Chỉ người xếp lịch (admin / vận hành / trainer) dùng được trợ lý lịch.", reason: caller.reason });
 
     const body = req.body ?? {};
-    const key = process.env.ANTHROPIC_API_KEY;
-    if (!key) return res.status(503).json({ success: false, code: "ai_not_configured", error: "Server chưa có khoá ANTHROPIC_API_KEY." });
+    const claudeKey = process.env.ANTHROPIC_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (!claudeKey && !geminiKey) return res.status(503).json({ success: false, code: "ai_not_configured", error: "Server chưa có khoá AI (Claude hoặc Gemini)." });
 
-    const modelKey: RosterChatModel = body.model === "opus" ? "opus" : "sonnet";
+    let modelKey: RosterChatModel = body.model in ROSTER_CHAT_MODELS ? body.model : "sonnet";
+    // Chọn bên nào mà server chưa có khoá thì tự dùng bên kia và nói rõ (người chưa có khoá Claude vẫn hỏi được bằng Gemini).
+    let note: string | undefined;
+    if (isGeminiChatModel(modelKey) && !geminiKey) {
+      modelKey = "sonnet";
+      note = "Server chưa có khoá Gemini — đã dùng Claude.";
+    } else if (!isGeminiChatModel(modelKey) && !claudeKey) {
+      modelKey = "flash_lite";
+      note = "Server chưa có khoá Claude — đã dùng Gemini.";
+    }
     const messages: unknown = body.messages;
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_MESSAGES) return res.status(400).json({ success: false, error: "Hội thoại không hợp lệ." });
     if (JSON.stringify(messages).length > MAX_BODY_CHARS) return res.status(413).json({ success: false, code: "too_long", error: "Hội thoại quá dài — bấm Mới rồi hỏi lại." });
@@ -73,7 +90,19 @@ export function registerRosterChatRoute(app: express.Express, requireRoleCaller:
     const header = clip(body.header, MAX_HEADER_CHARS);
     const model = ROSTER_CHAT_MODELS[modelKey];
     try {
-      const client = new Anthropic({ apiKey: key, timeout: TURN_TIMEOUT_MS, maxRetries: 0 });
+      if (isGeminiChatModel(modelKey)) {
+        const g = await withOneRetry(() => callGemini({ apiKey: geminiKey!, model, header, messages: clean as unknown as ChatMessage[] }));
+        return res.json({
+          success: true,
+          content: g.content,
+          stop_reason: g.stop_reason,
+          model,
+          usd: 0,
+          note,
+          usage: { input: g.usage?.promptTokenCount ?? 0, output: g.usage?.candidatesTokenCount ?? 0, cache_read: g.usage?.cachedContentTokenCount ?? 0, cache_write: 0 }
+        });
+      }
+      const client = new Anthropic({ apiKey: claudeKey, timeout: TURN_TIMEOUT_MS, maxRetries: 0 });
       const response = await withOneRetry(() =>
         client.beta.messages.create({
           model,
@@ -99,7 +128,8 @@ export function registerRosterChatRoute(app: express.Express, requireRoleCaller:
         content: response.content,
         stop_reason: response.stop_reason,
         model: response.model,
-        usd: rosterChatCost(modelKey, usage),
+        usd: rosterChatCost(modelKey as ClaudeChatModel, usage),
+        note,
         usage: { input: usage.input_tokens ?? 0, output: usage.output_tokens ?? 0, cache_read: usage.cache_read_input_tokens ?? 0, cache_write: usage.cache_creation_input_tokens ?? 0 }
       });
     } catch (e) {

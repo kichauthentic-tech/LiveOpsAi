@@ -73,10 +73,11 @@ export async function askRosterChat(opts: {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok || !body.success) {
-      const why = body.code === "ai_not_configured" ? "Server chưa có khoá ANTHROPIC_API_KEY." : body.error || "Chưa hỏi được, thử lại sau.";
+      const why = body.code === "ai_not_configured" ? "Server chưa có khoá AI." : body.error || "Chưa hỏi được, thử lại sau.";
       throw new RosterChatError(why, body.code);
     }
     usd += Number(body.usd) || 0;
+    if (body.note && !notes.includes(body.note)) notes.push(String(body.note));
     modelId = String(body.model ?? modelId);
     const content = (Array.isArray(body.content) ? body.content : []) as Block[];
     messages.push({ role: "assistant", content });

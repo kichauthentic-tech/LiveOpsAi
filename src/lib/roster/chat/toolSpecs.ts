@@ -4,16 +4,20 @@
 // Nguyên tắc: AI KHÔNG tự tính. Mọi con số / danh sách đến từ công cụ, chạy ở trình duyệt bằng đúng hàm của màn Điều Phối
 // (analyzeRoster, rankCandidates, planMonth…). Đợt 1 chỉ ĐỌC — chưa có công cụ ghi nháp hay ghi luật (Đợt 2–3).
 
-export type RosterChatModel = "sonnet" | "opus";
+export type RosterChatModel = "sonnet" | "opus" | "flash_lite" | "flash";
+export type ClaudeChatModel = "sonnet" | "opus";
 
-/** Model người dùng chọn → id thật. User chốt 26/11: giữ Sonnet (mặc định) và Opus, bỏ Haiku. */
+/** Model người dùng chọn → id thật. User chốt 26/11: Claude Sonnet (mặc định) + Opus; 02/12 thêm Gemini cho người chưa có khoá Claude. */
 export const ROSTER_CHAT_MODELS: Record<RosterChatModel, string> = {
   sonnet: "claude-sonnet-5-5",
-  opus: "claude-opus-5-5"
+  opus: "claude-opus-5-5",
+  flash_lite: "gemini-flash-lite-latest",
+  flash: "gemini-flash-latest"
 };
+export const isGeminiChatModel = (m: RosterChatModel): boolean => m === "flash" || m === "flash_lite";
 
-/** Giá USD / triệu token (platform.claude.com/docs/en/about-claude/pricing, 26/11/2026) — chỉ để hiện "≈ $0,04" cho người dùng. */
-export const ROSTER_CHAT_PRICE: Record<RosterChatModel, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
+/** Giá USD / triệu token của Claude (platform.claude.com/docs/en/about-claude/pricing, 26/11/2026) — chỉ để hiện "≈ $0,04" cho người dùng. Gemini bậc miễn phí: không tính. */
+export const ROSTER_CHAT_PRICE: Record<ClaudeChatModel, { input: number; output: number; cacheWrite: number; cacheRead: number }> = {
   sonnet: { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
   opus: { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 }
 };
@@ -205,7 +209,7 @@ LUẬT CỨNG
 - "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.
 - Không có lương, rate, chi phí, số điện thoại, ngày sinh trong dữ liệu; được hỏi thì nói bạn không có các số đó.
 - Không cộng gộp hiệu suất TikTok với Shopee. Giờ live thì cộng được.
-- Ngày viết dd/mm (T2…CN), giờ 24h.
+- Ngày viết dd/mm (T2…CN), giờ 24h. Không nhắc mã ca (\`ma\`) trong câu trả lời — gọi ca bằng brand + ngày + giờ. Không viết như thể người dùng đã nói điều họ chưa nói; lý do đề xuất chỉ dùng số từ công cụ.
 
 CÁCH LÀM VIỆC
 - Gọi công cụ rồi mới trả lời; gọi song song khi các lệnh độc lập. Câu hỏi chung thì bắt đầu bằng \`tong_quan\`.

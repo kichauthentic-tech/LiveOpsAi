@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bot, Loader2, RotateCcw, Send, X } from "lucide-react";
 import { Answer } from "../control-room/AskPanel";
+import { authedFetch } from "../../lib/authedFetch";
 import { askRosterChat, RosterChatError, type ChatTurn } from "../../lib/roster/chat/client";
 import type { RosterChatData } from "../../lib/roster/chat/tools";
 import type { RosterChatModel } from "../../lib/roster/chat/toolSpecs";
@@ -29,14 +30,16 @@ const rowId = (r: ProposalRow) => `${r.key}|${r.role}`;
 const ruleId = (r: RuleProposalRow) => `${r.talentId}|${r.role}`;
 
 const MODEL_KEY = "roster-chat-model";
-const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Sonnet (nhanh, rẻ)", opus: "Opus (kỹ, đắt gấp đôi)" };
+const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Claude Sonnet (nhanh, rẻ)", opus: "Claude Opus (kỹ, đắt gấp đôi)", flash_lite: "Gemini Flash-Lite (miễn phí)", flash: "Gemini Flash (hay quá tải)" };
 const SUGGEST = ["Ca nào còn thiếu người?", "Giờ các host có công bằng không?", "Ai đăng ký nhiều mà được xếp ít?"];
 
-function readModel(): RosterChatModel {
+/** Model đã chọn lần trước; chưa có thì null (sẽ chọn theo khoá server có). */
+function readModel(): RosterChatModel | null {
   try {
-    return localStorage.getItem(MODEL_KEY) === "opus" ? "opus" : "sonnet";
+    const v = localStorage.getItem(MODEL_KEY);
+    return v && v in MODEL_LABEL ? (v as RosterChatModel) : null;
   } catch {
-    return "sonnet";
+    return null;
   }
 }
 
@@ -49,7 +52,18 @@ export interface ApplyResult {
 
 export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult>; onApplyRules?: (rows: RuleProposalRow[]) => Promise<ApplyResult> }> = ({ getData, onOpenShift, onApply, onApplyRules }) => {
   const [open, setOpen] = useState(false);
-  const [model, setModel] = useState<RosterChatModel>(readModel);
+  const [stored] = useState(readModel);
+  const [model, setModel] = useState<RosterChatModel>(stored ?? "sonnet");
+  // Chưa chọn lần nào: server có khoá Claude thì Sonnet, chỉ có Gemini thì Flash-Lite.
+  useEffect(() => {
+    if (stored || !open) return;
+    authedFetch("/api/ai/roster-chat/status")
+      .then((r) => r.json())
+      .then((b) => {
+        if (b?.success && !b.claude && b.gemini) setModel("flash_lite");
+      })
+      .catch(() => undefined);
+  }, [stored, open]);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,13 +72,6 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
   const endRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(MODEL_KEY, model);
-    } catch {
-      /* bỏ qua */
-    }
-  }, [model]);
   useEffect(() => {
     if (open) boxRef.current?.focus();
   }, [open]);
@@ -97,7 +104,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
         const s = data.shifts.find((x) => x.key === key);
         return s ? [{ key, date: s.date, label: `${s.brandName} ${s.date.slice(8)}/${s.date.slice(5, 7)} ${s.startTime}` }] : [];
       });
-      const meta = [usdLabel(a.usd), `${a.rounds} lượt`, a.model, ...a.notes].filter(Boolean).join(" · ");
+      const meta = [a.usd > 0 ? usdLabel(a.usd) : "", `${a.rounds} lượt`, a.model, ...a.notes].filter(Boolean).join(" · ");
       setMsgs((m) => [...m, { role: "assistant", text: a.text, meta, shown, proposal: a.proposal, ticked: a.proposal.filter((r) => r.warnings.length === 0).map(rowId), rules: a.rules, rTicked: a.rules.filter((r) => r.warnings.length === 0).map(ruleId) }]);
     } catch (e) {
       if (ac.signal.aborted) return;
@@ -174,7 +181,15 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
           </div>
           <div className="px-3 py-2 border-b border-[var(--border)] flex items-center gap-2 text-xs">
             <span className="text-[var(--text-faint)]">Model</span>
-            <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value as RosterChatModel)} className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg px-2 py-1 text-[var(--text)] min-h-[28px]">
+            <select aria-label="Model" value={model} onChange={(e) => {
+                const v = e.target.value as RosterChatModel;
+                setModel(v);
+                try {
+                  localStorage.setItem(MODEL_KEY, v);
+                } catch {
+                  /* bỏ qua */
+                }
+              }} className="bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg px-2 py-1 text-[var(--text)] min-h-[28px]">
               {(Object.keys(MODEL_LABEL) as RosterChatModel[]).map((k) => <option key={k} value={k}>{MODEL_LABEL[k]}</option>)}
             </select>
           </div>

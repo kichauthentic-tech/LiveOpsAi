@@ -103,8 +103,9 @@ describe("đặc tả công cụ dùng chung với server", () => {
     expect(() => rt.run("xoa_lich", {})).toThrow();
   });
 
-  test("model chỉ gồm Sonnet và Opus (đã bỏ Haiku), giá có đủ cho cả hai", () => {
-    expect(Object.keys(Specs.ROSTER_CHAT_MODELS).sort()).toEqual(["opus", "sonnet"]);
+  test("model: Claude Sonnet/Opus (đã bỏ Haiku) + Gemini Flash/Flash-Lite; giá chỉ có cho Claude", () => {
+    expect(Object.keys(Specs.ROSTER_CHAT_MODELS).sort()).toEqual(["flash", "flash_lite", "opus", "sonnet"]);
+    expect(Object.keys(Specs.ROSTER_CHAT_PRICE).sort()).toEqual(["opus", "sonnet"]);
     expect(Specs.ROSTER_CHAT_MODELS.sonnet).toBe("claude-sonnet-5-5");
     expect(Specs.ROSTER_CHAT_MODELS.opus).toBe("claude-opus-5-5");
     // 1 triệu token vào + 1 triệu ra: Sonnet 2 + 10 USD.
