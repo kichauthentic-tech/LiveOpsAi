@@ -30,7 +30,7 @@ const rowId = (r: ProposalRow) => `${r.key}|${r.role}`;
 const ruleId = (r: RuleProposalRow) => `${r.talentId}|${r.role}`;
 
 const MODEL_KEY = "roster-chat-model";
-const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Claude Sonnet (nhanh, rẻ)", opus: "Claude Opus (kỹ, đắt gấp đôi)", flash_lite: "Gemini Flash-Lite (miễn phí)", flash: "Gemini Flash (hay quá tải)" };
+const MODEL_LABEL: Record<RosterChatModel, string> = { sonnet: "Claude Sonnet (nhanh, rẻ)", opus: "Claude Opus (kỹ, đắt gấp đôi)", flash_lite: "Gemini Flash-Lite (miễn phí)", flash: "Gemini 3.5 Flash (khá hơn Flash-Lite)" };
 const SUGGEST = ["Ca nào còn thiếu người?", "Giờ các host có công bằng không?", "Ai đăng ký nhiều mà được xếp ít?"];
 
 /** Model đã chọn lần trước; chưa có thì null (sẽ chọn theo khoá server có). */

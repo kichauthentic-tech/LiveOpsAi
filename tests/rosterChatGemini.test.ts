@@ -54,5 +54,6 @@ describe("model", () => {
   test("phân biệt Gemini / Claude theo khoá model", () => {
     expect(["sonnet", "opus", "flash_lite", "flash"].map((m) => isGeminiChatModel(m as never))).toEqual([false, false, true, true]);
     expect(ROSTER_CHAT_MODELS.flash_lite).toBe("gemini-flash-lite-latest");
+    expect(ROSTER_CHAT_MODELS.flash).toBe("gemini-3.5-flash");
   });
 });

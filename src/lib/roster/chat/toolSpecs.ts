@@ -12,7 +12,7 @@ export const ROSTER_CHAT_MODELS: Record<RosterChatModel, string> = {
   sonnet: "claude-sonnet-5-5",
   opus: "claude-opus-5-5",
   flash_lite: "gemini-flash-lite-latest",
-  flash: "gemini-flash-latest"
+  flash: "gemini-3.5-flash" // đo 04/12: 4/4 lần ổn ~1 s; `gemini-flash-latest` hay 503/treo 60 s
 };
 export const isGeminiChatModel = (m: RosterChatModel): boolean => m === "flash" || m === "flash_lite";
 
