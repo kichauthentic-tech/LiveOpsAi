@@ -58,7 +58,7 @@ interface Props {
   onSaveSegments?: (shift: RosterShift, segments: Pick<StaffSegment, "talentId" | "role" | "fromMin" | "toMin">[], reason: string) => Promise<boolean>;
 }
 
-  { key: "regular", label: "Người hay đi", hint: "Ai đứng đúng vai này ở kênh này, cùng giờ bắt đầu, nhiều ca nhất trong 90 ngày lên trước; hoà thì ai nhiều ca ở kênh hơn." },
+const MODES: { key: RankMode; label: string; hint: string }[] = [
   { key: "balance", label: "Cân bằng", hint: "Đã báo rảnh, quen kênh, giờ tuần thấp, cộng nhẹ hiệu suất và chi phí." },
   { key: "cost", label: "Tiết kiệm chi phí", hint: "Người rẻ hơn lên trước, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
