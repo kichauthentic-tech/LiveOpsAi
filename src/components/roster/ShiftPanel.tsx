@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { X, CalendarClock, Info, Users } from "lucide-react";
+import { X, CalendarClock, Info, Users, Search } from "lucide-react";
+import { foldVi } from "../ui/SearchSelect";
 import { MoreMenu } from "../ui/MoreMenu";
 import type { LiveSession, StaffSegment, Talent, TalentRateHistoryEntry } from "../../types";
 import { StaffSegmentsEditor } from "../StaffSegmentsEditor";
@@ -58,6 +59,7 @@ interface Props {
 }
 
 const MODES: { key: RankMode; label: string; hint: string }[] = [
+  { key: "regular", label: "Người hay đi", hint: "Ai đứng đúng vai này ở kênh này, cùng giờ bắt đầu, nhiều ca nhất trong 90 ngày lên trước; hoà thì ai nhiều ca ở kênh hơn." },
   { key: "balance", label: "Cân bằng", hint: "Đã báo rảnh, quen kênh, giờ tuần thấp, cộng nhẹ hiệu suất và chi phí." },
   { key: "cost", label: "Tiết kiệm chi phí", hint: "Người rẻ hơn lên trước, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
@@ -78,6 +80,13 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   const [moving, setMoving] = useState(false);
   // Ca đã chốt không gắn ca mở nào có lượt đăng ký (ca nhập từ sheet, chốt lẻ…) ⇒ hiện luôn mọi người, không để trống "Chưa ai đăng ký".
   const [everyone, setEveryone] = useState(shift.kind === "session" && shift.registrants.length === 0);
+  // 04/12: ô gõ tên — đang gõ thì tìm trong MỌI người (cả chưa đăng ký), không cần bấm "Xem cả … người chưa đăng ký".
+  const [query, setQuery] = useState("");
+  const q = foldVi(query.trim());
+  const matches = (id: string) => {
+    const t = talentById.get(id);
+    return !!t && [talentShortName(t), t.name, t.nickname].some((v) => !!v && foldVi(v).includes(q));
+  };
 
   const past = shift.date < getTodayDate();
   const lockedPeople = readOnly || past || shift.segmented;
@@ -97,7 +106,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
     const cur = role === "host" ? shift.hostId : shift.coHostId;
     // 09/11: chỉ gợi ý trong nhóm đã đăng ký ca này, rồi mới áp luật (bận / quá giờ tuần) + chế độ xếp hạng. "Xem cả người chưa đăng ký" là lối thoát.
     const full = rankCandidates(shift, role, ctx, analysis);
-    const list = everyone ? full : full.filter((c) => c.registered);
+    const list = q ? full.filter((c) => matches(c.talentId)) : everyone ? full : full.filter((c) => c.registered);
     const unregistered = full.length - full.filter((c) => c.registered).length;
     const ok = list.filter((c) => !c.blocked);
     const blocked = list.length - list.filter((c) => !c.blocked).length;
@@ -145,6 +154,34 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
         )}
         {absent === role && cur && <p className="text-2xs text-[var(--accent-text)]">Chọn người thay {nm(cur)} bên dưới — lý do "Báo nghỉ" ghi sẵn vào nhật ký, cả hai người nhận thông báo.</p>}
         {!lockedPeople && (
+          <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] focus-within:border-[var(--accent)]">
+            <Search className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.stopPropagation();
+                  setQuery("");
+                } else if (e.key === "Enter" && ok.length === 1 && !busy) {
+                  // Gõ ra đúng một người xếp được ⇒ Enter là xếp luôn.
+                  onAssign(shift, role, ok[0].talentId, absent === role && cur ? `Báo nghỉ: ${nm(cur)}` : undefined);
+                  setQuery("");
+                }
+              }}
+              placeholder={`Gõ tên ${role === "host" ? "host" : "trợ live"} để tìm (cả người chưa đăng ký)`}
+              aria-label={`Tìm ${role === "host" ? "host" : "trợ live"} theo tên`}
+              className="flex-1 min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery("")} className="text-[var(--text-muted)] hover:text-[var(--text)]" aria-label="Xoá ô tìm">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </label>
+        )}
+        {!lockedPeople && (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -171,21 +208,24 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                     maxWeek={ctx.rules.maxWeekHours}
                     warnWeek={ctx.rules.warnWeekHours}
                     busy={busy}
-                    onPick={() => onAssign(shift, role, c.talentId, absent === role && cur ? `Báo nghỉ: ${nm(cur)}` : undefined)}
+                    onPick={() => {
+                      onAssign(shift, role, c.talentId, absent === role && cur ? `Báo nghỉ: ${nm(cur)}` : undefined);
+                      setQuery("");
+                    }}
                   />
                 ))}
               </tbody>
             </table>
             {ok.length === 0 && (
               <p className="text-xs text-[var(--text-muted)] py-2">
-                {everyone ? "Không còn ai rảnh và đủ điều kiện." : shift.registrants.length === 0 ? "Chưa ai đăng ký ca này." : "Người đã đăng ký đều đang bận hoặc không đủ điều kiện."}
+                {q ? (blocked > 0 ? `Không ai tên "${query.trim()}" xếp được — xem lý do bên dưới.` : `Không thấy ai tên "${query.trim()}".`) : everyone ? "Không còn ai rảnh và đủ điều kiện." : shift.registrants.length === 0 ? "Chưa ai đăng ký ca này." : "Người đã đăng ký đều đang bận hoặc không đủ điều kiện."}
               </p>
             )}
           </div>
         )}
         {!lockedPeople && blocked > 0 && (
-          <details className="text-2xs text-[var(--text-faint)]">
-            <summary className="cursor-pointer">Ẩn {blocked} người không xếp được — xem lý do</summary>
+          <details key={q ? "q" : "all"} open={!!q} className="text-2xs text-[var(--text-faint)]">
+            <summary className="cursor-pointer">{q ? `${blocked} người khớp tên nhưng không xếp được` : `Ẩn ${blocked} người không xếp được — xem lý do`}</summary>
             <ul className="mt-1 space-y-0.5">
               {list
                 .filter((c) => c.blocked)
@@ -197,7 +237,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             </ul>
           </details>
         )}
-        {!lockedPeople && (everyone || unregistered > 0) && (
+        {!lockedPeople && !q && (everyone || unregistered > 0) && (
           <button type="button" onClick={() => setEveryone((v) => !v)} className="text-2xs font-bold text-[var(--accent-text)] hover:underline">
             {everyone ? "Chỉ hiện người đã đăng ký" : `Xem cả ${unregistered} người chưa đăng ký`}
           </button>
@@ -376,6 +416,11 @@ const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; sho
       <td className="py-1.5 pr-2">
         <span className="font-bold text-[var(--text)]">{name}</span>
         {c.registered && <span className="ml-1.5 text-2xs font-bold text-emerald-300">báo rảnh</span>}
+        {c.slotN > 0 && (
+          <span className="ml-1.5 text-2xs font-bold text-[var(--accent-text)]" title={`90 ngày qua đã đứng ${role === "host" ? "host" : "trợ"} ${c.slotN} ca ở kênh này, cùng giờ bắt đầu`}>
+            hay đi · {c.slotN} ca khung này
+          </span>
+        )}
         <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap" title="Số ca đã làm ở kênh này trong 90 ngày · giờ đã xếp trong tuần (sau ca này: giờ / mức tối đa)">
           <span className={c.famHost + c.famCo > 0 ? "" : "text-red-300"}>{role === "host" ? c.famHost : c.famCo} ca ở kênh</span>
           {(role === "host" ? c.famCo : c.famHost) > 0 && ` (+${role === "host" ? c.famCo : c.famHost} ${role === "host" ? "trợ" : "host"})`} · tuần{" "}
