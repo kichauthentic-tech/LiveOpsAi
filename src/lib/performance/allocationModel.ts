@@ -1,5 +1,5 @@
 import { LiveSession } from "../../types";
-import { CampDayBucket, getCampaignDayInfo } from "../campaignDays";
+import { CampDayBucket, ddayPosition, getCampaignDayInfo } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
 import { assertOnePlatform } from "../platforms/perf";
 import { fmtFixed } from "../format";
@@ -20,7 +20,7 @@ import { TargetWeightModel, targetWeightModel, targetWeights } from "./slotInsig
 // ÷ GMV thật theo ca): chia theo giờ 27,2% · cách cũ 22,8% · công thức nhân hệ số gộp biên 23,0–23,3% · GLM 22,0% · trộn 50/50 21,8%.
 // Mỗi nhóm hệ số đóng góp ~1,3 điểm %; cả hai ~3 điểm %. Phần sai số còn lại (~22%, trần fit ngay trên tháng test 18%) là nhiễu từng
 // ca. Đã thử và KHÔNG giúp (đừng thử lại không có lý do mới): thứ trong tuần, tuần trong tháng, tương tác loại ngày × khung, ô trực
-// tiếp khi n ≥ 5, vị trí ngày trong D-Day, log giờ, trọng số tháng gần, cắt ngoại lệ, cập nhật bằng nửa đầu tháng, học chung nhiều brand.
+// tiếp khi n ≥ 5, vị trí ngày trong D-Day (*), log giờ, trọng số tháng gần, cắt ngoại lệ, cập nhật bằng nửa đầu tháng, học chung nhiều brand.
 // Đo lại "thứ trong tuần" 06/11 (user nghi T7–CN bị target thấp): 5 kênh × T8–T10, 14 tháng-kênh — thêm hệ số T7–CN (ngày Daily, so
 // trong cùng khung, co về 1) sai số ca 28,60% → 28,57–28,61%, theo ngày 21,5% → 21,6%. GMV/giờ T7–CN ÷ T2–T6 cùng khung: CROCS 0,99,
 // VERA Shopee 1,06, VERA TikTok 1,08, Franklin TikTok 0,87 — đổi dấu giữa các tháng (VERA TikTok 0,70–1,30). Vẫn không giúp.
@@ -28,11 +28,15 @@ import { TargetWeightModel, targetWeightModel, targetWeights } from "./slotInsig
 // `allocWeekendRidge`, cũng nhân vào nửa "cách cũ" của phần trộn). Mô tả thô gộp kênh: GMV/giờ ×1,03 (95%: 0,96–1,11), lượt xem/giờ
 // ×1,04. Hệ số GLM học được (đã khử tháng + khung): CROCS 0,96, Franklin TT 0,91, VERA TT 1,04, JOCKEY TT 1,03, VERA Shopee 1,00.
 // Backtest 6 kênh tháng đủ ngày: tắt ca 28,60% / ngày 21,48%; bật co 0→150: ca 28,76→28,59%, ngày 21,96→21,53% ⇒ mặc định TẮT.
+// (*) 04/12/2026 BẬT lại vị trí D-Day (`allocUseDdayPos`): bài đo cũ chỉ CROCS (vị trí gần 1 thật: 0,95/1,02/1,02), còn tháng chỉ có
+// một phần đợt (T1: 1/1 + 31/1 = D-2 của 2.2) thì gộp cả đợt chấm 31/1 như ngày đôi. Backtest walk-forward v2 T8–T11 (sai số ca / ngày):
+// VERA Shopee 45,7→40,8% / 36,1→31,0%; VERA TikTok 34,3→33,6 / 25,2→24,2; Franklin TikTok 68,9→68,8 / 54,7→52,8; CROCS 27,4→27,5 /
+// 21,0→21,4 (nhiễu). Mô phỏng tháng thiếu D-1: sai số ngày D-Day VERA Shopee 18,0→7,4%, VERA TikTok 5,5→4,0%.
 
 type BucketOf = (date: string) => CampDayBucket;
 export type SlotLike = { date: string; startTime: string; endTime: string };
 export type AllocParams = Pick<EngineParams, "allocEnsembleShare" | "allocRidge" | "allocMinMonths" | "allocUseBand" | "allocUseCampPos"> &
-  Partial<Pick<EngineParams, "allocUseWeekend" | "allocWeekendRidge" | "allocFloorDday" | "allocFloorMidmonth" | "allocFloorPayday" | "allocProfileMode" | "allocProfileShrinkH" | "allocProfileMargin" | "allocProfileMinFolds">>;
+  Partial<Pick<EngineParams, "allocUseDdayPos" | "allocUseWeekend" | "allocWeekendRidge" | "allocFloorDday" | "allocFloorMidmonth" | "allocFloorPayday" | "allocProfileMode" | "allocProfileShrinkH" | "allocProfileMargin" | "allocProfileMinFolds">>;
 
 /** T7–CN của NGÀY DAILY (ngày Campaign rơi vào cuối tuần không tính — hệ số loại ngày đã lo). */
 const WEEKEND_DOW = new Set([0, 6]);
@@ -58,7 +62,10 @@ const MIN_ROWS = 15;
 const POS = 3;
 const isPosBucket = (b: CampDayBucket) => b === "midmonth" || b === "payday";
 
-interface Row { month: string; bucket: CampDayBucket; band: number; pos: number; wkd: boolean; hours: number; y: number }
+interface Row { month: string; bucket: CampDayBucket; band: number; pos: number; dpos: number; wkd: boolean; hours: number; y: number }
+
+/** Vị trí D-Day (0 = D-2 … 2 = ngày đôi) — xem `ddayPosition` ở campaignDays. */
+const ddayPos = (date: string): number => Math.min(POS - 1, ddayPosition(date));
 
 /** Vị trí 0..2 trong đợt từ lịch cố định; ngày camp tay (ngoài lịch) thì -1 và để caller xếp theo thứ tự ngày. */
 const calendarPos = (date: string, bucket: CampDayBucket): number => {
@@ -77,6 +84,10 @@ export interface AllocationModel {
   bandSessions: number[];
   /** Hệ số vị trí ngày 1/2/3 trong đợt Mid-Month/Pay Day, chuẩn hoá trung bình = 1. Tắt ⇒ toàn 1. */
   pos: number[];
+  /** Hệ số ngày D-2 / D-1 / ngày đôi so với D-Day trung bình (chuẩn hoá trung bình theo giờ = 1). Tắt ⇒ toàn 1. */
+  ddayPos: number[];
+  ddayPosSessions: number[];
+  useDdayPos: boolean;
   /** Hệ số T7–CN ngày Daily so với T2–T6 ngày Daily (=1 khi tắt). */
   weekend: number;
   /** Số ca Daily T7–CN / T2–T6 trong lịch sử đã học. */
@@ -87,7 +98,7 @@ export interface AllocationModel {
   useBand: boolean;
   useCampPos: boolean;
   /** log-hệ số thô, đúng thứ tự cột — dùng để tính trọng số. */
-  coef: { bucket: Record<CampDayBucket, number>; band: number[]; pos: number[]; weekend: number };
+  coef: { bucket: Record<CampDayBucket, number>; band: number[]; pos: number[]; ddayPos: number[]; weekend: number };
 }
 
 function solve(A: number[][], b: number[]): number[] {
@@ -113,7 +124,7 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
     .filter((s) => s.date < `${month}-01` && validHistory(s))
     .map((s) => {
       const bucket = bucketOfFixed(s.date);
-      return { month: s.date.slice(0, 7), bucket, band: allocBand(s.startTime), pos: Math.max(0, calendarPos(s.date, bucket)), wkd: bucket === "daily" && isWeekendDate(s.date), hours: sessionDurationHours(s.startTime, s.endTime), y: s.actualGmv / 1e6 };
+      return { month: s.date.slice(0, 7), bucket, band: allocBand(s.startTime), pos: Math.max(0, calendarPos(s.date, bucket)), dpos: bucket === "dday" ? ddayPos(s.date) : -1, wkd: bucket === "daily" && isWeekendDate(s.date), hours: sessionDurationHours(s.startTime, s.endTime), y: s.actualGmv / 1e6 };
     })
     .filter((r) => r.hours > 0);
   const months = [...new Set(rows.map((r) => r.month))].sort();
@@ -121,9 +132,10 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
 
   const { allocUseBand: useBand, allocUseCampPos: useCampPos } = params;
   const useWeekend = params.allocUseWeekend ?? false;
+  const useDdayPos = params.allocUseDdayPos ?? false;
   const weekendRidge = params.allocWeekendRidge ?? params.allocRidge;
   const nMonth = months.length - 1;
-  const cols = 1 + nMonth + 3 + (useBand ? BANDS : 0) + (useCampPos ? POS : 0) + (useWeekend ? 1 : 0);
+  const cols = 1 + nMonth + 3 + (useBand ? BANDS : 0) + (useCampPos ? POS : 0) + (useDdayPos ? POS : 0) + (useWeekend ? 1 : 0);
   const pen = new Array<number>(cols).fill(0);
   const x = rows.map((r) => {
     const v = new Array<number>(cols).fill(0);
@@ -133,6 +145,7 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
     for (const b of ["dday", "midmonth", "payday"] as CampDayBucket[]) { pen[c] = params.allocRidge; v[c++] = r.bucket === b ? 1 : 0; }
     if (useBand) for (let k = 0; k < BANDS; k++) { pen[c] = params.allocRidge; v[c++] = r.band === k ? 1 : 0; }
     if (useCampPos) for (let p = 0; p < POS; p++) { pen[c] = params.allocRidge; v[c++] = isPosBucket(r.bucket) && r.pos === p ? 1 : 0; }
+    if (useDdayPos) for (let p = 0; p < POS; p++) { pen[c] = params.allocRidge; v[c++] = r.dpos === p ? 1 : 0; }
     if (useWeekend) { pen[c] = weekendRidge; v[c] = r.wkd ? 1 : 0; }
     return v;
   });
@@ -165,6 +178,7 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
   const coefBucket: Record<CampDayBucket, number> = { daily: 0, dday: beta[c++], midmonth: beta[c++], payday: beta[c++] };
   const coefBand = useBand ? beta.slice(c, (c += BANDS)) : new Array<number>(BANDS).fill(0);
   const coefPos = useCampPos ? beta.slice(c, (c += POS)) : new Array<number>(POS).fill(0);
+  const coefDdayPos = useDdayPos ? beta.slice(c, (c += POS)) : new Array<number>(POS).fill(0);
   const coefWeekend = useWeekend ? beta[c] : 0;
 
   // Chuẩn hoá hệ số hiển thị: trung bình theo giờ lịch sử = 1 (hệ số thô chỉ có nghĩa tương đối).
@@ -173,11 +187,21 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
   const posRows = rows.filter((r) => isPosBucket(r.bucket));
   const posHrs = posRows.reduce((a, r) => a + r.hours, 0);
   const posMean = posHrs > 0 ? posRows.reduce((a, r) => a + r.hours * Math.exp(coefPos[r.pos]), 0) / posHrs : 1;
+  // Hệ số vị trí D-Day chuẩn hoá để trung bình theo giờ lịch sử của các ngày D-Day = 1, và dồn phần chung vào hệ số loại ngày
+  // "dday" — nhờ vậy `bucket.dday` vẫn đọc như trước (D-Day trung bình so với ngày thường), còn ngày lẻ trong đợt lệch theo vị trí.
+  const dRows = rows.filter((r) => r.dpos >= 0);
+  const dHrs = dRows.reduce((a, r) => a + r.hours, 0);
+  const dMean = useDdayPos && dHrs > 0 ? dRows.reduce((a, r) => a + r.hours * Math.exp(coefDdayPos[r.dpos]), 0) / dHrs : 1;
+  const coefDdayPosN = coefDdayPos.map((v) => v - Math.log(dMean));
+  coefBucket.dday += Math.log(dMean);
   return {
     bucket: { daily: 1, dday: Math.exp(coefBucket.dday), midmonth: Math.exp(coefBucket.midmonth), payday: Math.exp(coefBucket.payday) },
     band: coefBand.map((v) => Math.exp(v) / bandMean),
     bandSessions: Array.from({ length: BANDS }, (_, k) => rows.filter((r) => r.band === k).length),
     pos: coefPos.map((v) => Math.exp(v) / posMean),
+    ddayPos: coefDdayPosN.map((v) => Math.exp(v)),
+    ddayPosSessions: Array.from({ length: POS }, (_, p) => dRows.filter((r) => r.dpos === p).length),
+    useDdayPos,
     weekend: Math.exp(coefWeekend),
     weekendSessions: { weekend: rows.filter((r) => r.wkd).length, weekday: rows.filter((r) => r.bucket === "daily" && !r.wkd).length },
     useWeekend,
@@ -185,7 +209,7 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
     sessions: rows.length,
     useBand,
     useCampPos,
-    coef: { bucket: coefBucket, band: coefBand, pos: coefPos, weekend: coefWeekend }
+    coef: { bucket: coefBucket, band: coefBand, pos: coefPos, ddayPos: coefDdayPosN, weekend: coefWeekend }
   };
 }
 
@@ -208,6 +232,11 @@ export function glmWeights(slots: SlotLike[], model: AllocationModel, bucketOf: 
       const cal = calendarPos(s.date, b);
       const p = cal >= 0 ? cal : Math.min(POS - 1, Math.max(0, (campDays.get(b) ?? []).indexOf(s.date)));
       logw += model.coef.pos[p];
+    }
+    // D-Day: chỉ ngày thuộc lịch cố định mới có vị trí; khung D-Day nhập tay giữ hệ số trung bình (không đoán vị trí).
+    if (b === "dday" && model.coef.ddayPos) {
+      const p = ddayPos(s.date);
+      if (p >= 0) logw += model.coef.ddayPos[p];
     }
     return sessionDurationHours(s.startTime, s.endTime) * Math.exp(Math.max(-5, Math.min(5, logw)));
   });
@@ -342,7 +371,7 @@ export function profileGate(history: LiveSession[], month: string, params: Alloc
   const mode = params.allocProfileMode ?? 1;
   if (mode !== 1) return decideProfileFromFolds([], params);
   const past = history.filter((s) => s.date < `${month}-01` && validHistory(s));
-  const key = [past[0]?.brandId, past[0]?.platform, month, past.length, dataHash(past), params.allocMinMonths, params.allocEnsembleShare, params.allocRidge, params.allocUseBand, params.allocUseCampPos, params.allocFloorDday, params.allocFloorMidmonth, params.allocFloorPayday, params.allocProfileShrinkH, params.allocProfileMargin, params.allocProfileMinFolds].join("|");
+  const key = [past[0]?.brandId, past[0]?.platform, month, past.length, dataHash(past), params.allocMinMonths, params.allocEnsembleShare, params.allocRidge, params.allocUseBand, params.allocUseCampPos, params.allocUseDdayPos, params.allocFloorDday, params.allocFloorMidmonth, params.allocFloorPayday, params.allocProfileShrinkH, params.allocProfileMargin, params.allocProfileMinFolds].join("|");
   const hit = gateCache.get(key);
   if (hit) return hit;
   const prepared = prepareBacktest(past, Math.max(1, params.allocMinMonths));

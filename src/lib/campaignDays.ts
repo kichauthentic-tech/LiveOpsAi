@@ -71,6 +71,18 @@ export function getCampaignDayInfo(dateStr: string): CampaignDayInfo | null {
   return null;
 }
 
+/**
+ * Vị trí ngày trong đợt D-Day của lịch cố định (04/12/2026): 0 = D-2, 1 = D-1, 2 = ngày đôi; -1 nếu không phải ngày D-Day.
+ * Loại ngày "dday" gộp cả 3 ngày — tháng nào cũng đủ 3 ngày thì không sao, nhưng tháng 1 chỉ có 1/1 (ngày đôi) và 31/1 (D-2 của
+ * 2.2), tháng 12 có 30–31/12 (D-2, D-1 của 1.1) ⇒ 31/1 bị chấm như ngày đôi. Đo thật T6–T11/2026 (GMV/giờ ÷ ngày thường):
+ * VERA Shopee D-2 ×0,97 · D-1 ×4,3 · ngày đôi ×5,9; VERA TikTok 1,22 / 1,51 / 2,04; CROCS 1,40 / 1,47 / 1,43.
+ */
+export function ddayPosition(dateStr: string): number {
+  const info = getCampaignDayInfo(dateStr);
+  return info && info.type === "dday" ? info.spanIndex : -1;
+}
+export const DDAY_POSITION_LABEL = ["D-2", "D-1", "ngày đôi"] as const;
+
 export const CAMPAIGN_DAY_STYLES: Record<
   CampaignDayType,
   { badge: string; ring: string; cell: string; dot: string; text: string; banner: string; glow: string }

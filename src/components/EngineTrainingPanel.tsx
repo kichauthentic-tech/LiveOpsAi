@@ -171,6 +171,9 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
                       <span className="text-[var(--text)]">{platformText("GMV/giờ", histPlatform)} <b>×{fmtFixed(history.campMultipliers[b], 2)}</b> <span className="text-2xs text-[var(--text-faint)]">{history.campLearned[b] ? "học" : "mặc định"}</span>{history.campHoursLearned[b] ? <> · <b>{fmtFixed(history.campHoursPerDay[b], 1)}h</b>/ngày</> : ""}</span>
                     </div>
                   ))}
+                  {history.ddayPosMultipliers.some((v) => Math.abs(v - 1) >= 0.005) && (
+                    <div className="flex justify-between gap-2"><span className="text-[var(--text)]">D-2 / D-1 / ngày đôi</span><b className="text-[var(--text)]">{history.ddayPosMultipliers.map((v) => `×${fmtFixed(v, 2)}`).join(" / ")}</b></div>
+                  )}
                   <div className="flex justify-between gap-2"><span className="text-[var(--text)]">Daily</span><span className="text-[var(--text)]">{history.campHoursLearned.daily ? <><b>{fmtFixed(history.campHoursPerDay.daily, 1)}h</b>/ngày</> : "—"}</span></div>
                   <div className="flex justify-between gap-2 mt-1"><span className="text-[var(--text)]">Ca thứ 2/3/4 trong ngày</span><b className="text-[var(--text)]">×{fmtFixed(history.diminishing[1], 2)} / ×{fmtFixed(history.diminishing[2], 2)} / ×{fmtFixed(history.diminishing[3], 2)}</b></div>
                 </div>

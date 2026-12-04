@@ -54,6 +54,7 @@ export interface EngineParams {
   allocMinMonths: number; // tháng lịch sử tối thiểu để dùng mô hình v2
   allocUseBand: boolean; // hệ số khung giờ bắt đầu
   allocUseCampPos: boolean; // hệ số vị trí ngày trong đợt Mid-Month/Pay Day
+  allocUseDdayPos: boolean; // hệ số ngày D-2 / D-1 / ngày đôi trong đợt D-Day (dự báo, chia target, xếp ca)
   allocUseWeekend: boolean; // hệ số T7–CN của ngày Daily (tự học theo kênh, co mạnh về 1)
   allocWeekendRidge: number; // độ co riêng của hệ số T7–CN (đơn vị "ca ảo")
   // Sàn target ngày Campaign (15/11): target là CAM KẾT, không phải dự báo — ngày camp phải nhận target/giờ cao hơn ngày thường
@@ -138,6 +139,7 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   allocMinMonths: 2,
   allocUseBand: true,
   allocUseCampPos: true,
+  allocUseDdayPos: true,
   allocUseWeekend: false,
   allocWeekendRidge: 40,
   allocFloorDday: 1.5,
@@ -237,6 +239,7 @@ export const ENGINE_PARAM_META: EngineParamMeta[] = [
   { key: "allocMinMonths", group: "target", label: "Chia target ca: tháng lịch sử tối thiểu cho v2", help: "Dưới mức này chỉ dùng cách cũ (hoặc chia theo dự báo engine nếu cách cũ cũng chưa đủ).", kind: "number", min: 1, max: 6, step: 1 },
   { key: "allocUseBand", group: "target", label: "Chia target ca: dùng hệ số khung giờ", help: "Ca bắt đầu 11–14h lịch sử CROCS chỉ ~0,8× trung bình nhóm, 18–21h ~1,07×; áp cho cả D-Day, Mid-Month, Pay Day. Tắt để thấy khung giờ đóng góp bao nhiêu điểm sai số.", kind: "boolean" },
   { key: "allocUseCampPos", group: "target", label: "Chia target ca: dùng hệ số vị trí ngày trong đợt", help: "Ngày 1 của Mid-Month/Pay Day mạnh hơn ngày 3 (CROCS ~1,3× so với ~0,8×). Brand có mẫu hình khác thì hệ số tự học theo brand; tắt nếu thấy bảng backtest không cải thiện.", kind: "boolean" },
+  { key: "allocUseDdayPos", group: "target", label: "Phân biệt 3 ngày trong đợt D-Day (D-2 / D-1 / ngày đôi)", help: "Mỗi kênh tự học ngày D-2, D-1 và ngày đôi bán mỗi giờ hơn/kém D-Day trung bình bao nhiêu (co về 1 như allocRidge). Cần cho tháng chỉ có một phần đợt: tháng 1 có 1/1 (ngày đôi) và 31/1 (D-2 của 2.2), tháng 12 có 30–31/12. Đo T6–T11/2026 so ngày thường: VERA Shopee D-2 ×0,97 / D-1 ×4,3 / ngày đôi ×5,9. Áp cho dự báo ca, chia target ca và điểm xếp ca của Kế Hoạch Tháng.", kind: "boolean" },
   { key: "allocUseWeekend", group: "target", label: "Chia target ca: dùng hệ số T7–CN (ngày Daily)", help: "Engine tự học T7–CN bán mỗi giờ hơn/kém T2–T6 bao nhiêu trên chính kênh đó (so cùng tháng, cùng khung giờ) rồi nhân vào target ca Daily cuối tuần (ngày Campaign không áp). Mặc định TẮT: backtest 08/11 trên 6 kênh, bật ở mọi độ co đều kém hơn tắt (sai số theo ngày 21,48% → 21,53–21,96%); hệ số học được: CROCS ×0,96, Franklin TikTok ×0,91, VERA TikTok ×1,04, JOCKEY TikTok ×1,03, VERA Shopee ×1,00. Hệ số của kênh đang xem hiện ở khối “Đã học gì” kể cả khi tắt.", kind: "boolean" },
   { key: "allocWeekendRidge", group: "target", label: "Chia target ca: độ co hệ số T7–CN", help: "Hệ số T7–CN bị kéo về 1 như có thêm X ca ảo — đặt cao vì từng ca lệch nhau ±50% còn chênh cuối tuần chỉ vài %. Giảm thì hệ số bám dữ liệu kênh hơn (dễ nhiễu).", kind: "number", min: 0, max: 200, step: 5 },
   { key: "allocFloorDday", group: "target", label: "Sàn target ngày D-Day (lần ngày thường)", help: "Target là CAM KẾT, không phải dự báo: ngày D-Day phải nhận target mỗi giờ ít nhất X lần ngày thường, kể cả khi lịch sử kênh nói nó không mạnh hơn. Phần nâng lên lấy từ ngày thường, tổng target tháng không đổi. 0 = tắt, chia đúng theo lịch sử. Dự báo và run-rate KHÔNG dùng sàn này.", kind: "number", min: 0, max: 5, step: 0.05 },

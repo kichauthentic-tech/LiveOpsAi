@@ -92,7 +92,7 @@ export const LOGIC_MODULES: LogicModule[] = [
     summary: "Target ca = mô hình v2 (loại ngày × khung giờ × vị trí ngày) trộn với cách cũ; ngày Campaign có sàn target.",
     rules: [
       { kind: "soft", text: "Tỷ trọng mô hình v2 và độ co về 1 khi ít dữ liệu.", keys: ["allocEnsembleShare", "allocRidge", "allocMinMonths"] },
-      { kind: "soft", text: "Hệ số khung giờ / vị trí ngày trong đợt / T7–CN.", keys: ["allocUseBand", "allocUseCampPos", "allocUseWeekend", "allocWeekendRidge"] },
+      { kind: "soft", text: "Hệ số khung giờ / vị trí ngày trong đợt (cả D-2 / D-1 / ngày đôi) / T7–CN.", keys: ["allocUseBand", "allocUseCampPos", "allocUseDdayPos", "allocUseWeekend", "allocWeekendRidge"] },
       { kind: "hard", text: "Sàn target ngày Campaign (lần ngày thường).", keys: ["allocFloorDday", "allocFloorMidmonth", "allocFloorPayday"] },
       { kind: "info", text: "Cờ đỏ khi target/ca vượt dự báo quá ngưỡng.", keys: ["highExpectationRatio", "highExpectationRatioCamp"] }
     ]
