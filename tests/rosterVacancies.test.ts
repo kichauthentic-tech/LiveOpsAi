@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildVacancies, filterVacancies, vacancyText } from "../src/lib/roster/vacancies";
+import { buildVacancies, filterVacancies, understaffedInMonth, vacancyText } from "../src/lib/roster/vacancies";
 import type { RosterShift } from "../src/lib/roster/rules";
 
 const sh = (o: Partial<RosterShift> & { key: string }): RosterShift =>
@@ -53,5 +53,31 @@ describe("filterVacancies + vacancyText", () => {
     expect(t).toContain("VERA TikTok: cần host, cần trợ");
     expect(t.trimEnd().endsWith("Đăng ký ở app → Đăng ký ca.")).toBe(true);
     expect(vacancyText([], "Ca cần người")).toContain("không còn ca nào");
+  });
+});
+
+describe("understaffedInMonth (bộ lọc Ca thiếu người của Điều Phối, 04/12)", () => {
+  test("cả tháng từ hôm nay: ca mở chưa xếp, ca nháp thiếu trợ, ca đã chốt kể cả ca nhập Sheet; bỏ ca đủ người / No Asst / chia đoạn / đã live / tháng khác", () => {
+    const got = understaffedInMonth(
+      [
+        sh({ key: "open", drafted: false, date: "2026-12-20" }),
+        sh({ key: "draft", hostId: "h", date: "2026-12-05", startTime: "10:00" }),
+        sess({ key: "sheet", finalSlotId: undefined, date: "2026-12-05", startTime: "08:00" }),
+        sess({ key: "full", coHostId: "c" }),
+        sess({ key: "noasst", noAssistant: true }),
+        sess({ key: "seg", hostId: undefined, segmented: true }),
+        sess({ key: "live", hostId: undefined }, "Live"),
+        sh({ key: "past", date: "2026-11-30" }),
+        sh({ key: "jan", date: "2027-01-02" }),
+        sh({ key: "yesterday", date: "2026-12-03" })
+      ],
+      "2026-12",
+      "2026-12-04"
+    );
+    expect(got.map((s) => [s.key, s.needs])).toEqual([
+      ["sheet", ["co_host"]],
+      ["draft", ["co_host"]],
+      ["open", ["host", "co_host"]]
+    ]);
   });
 });

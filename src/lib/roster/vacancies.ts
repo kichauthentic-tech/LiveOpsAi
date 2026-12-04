@@ -79,3 +79,20 @@ export function vacancyText(list: readonly Vacancy[], title: string, link?: stri
   }
   return `${out}\nĐăng ký ở app → Đăng ký ca.${link ? ` ${link}` : ""}`;
 }
+
+/** Vai còn trống của một ca — cùng nghĩa "đủ người" của thanh chỉ số tuần ở Điều Phối: có host và (có trợ hoặc thẻ No Asst). */
+export const missingRoles = (s: Pick<RosterShift, "hostId" | "coHostId" | "noAssistant">): NeedKind[] => [
+  ...(!s.hostId ? (["host"] as const) : []),
+  ...(!s.coHostId && !s.noAssistant ? (["co_host"] as const) : [])
+];
+
+/** Bộ lọc "Ca thiếu người" của Điều Phối Lịch Live (04/12): mọi ca trong `month` từ hôm nay còn trống vai — gồm ca mở chưa ai xếp, ca nháp,
+ *  ca đã chốt (cả ca nhập từ Sheet không có ca chờ đăng ký, khác danh sách gửi Zalo ở trên vì đây là cho trainer xếp tay). Bỏ ca huỷ, ca đã
+ *  live / xong, ca đã chia đoạn (đổi người theo đoạn ở Cửa sổ Ca Live). Sắp theo ngày rồi giờ. */
+export function understaffedInMonth(shifts: readonly RosterShift[], month: string, today: string): (RosterShift & { needs: NeedKind[] })[] {
+  return shifts
+    .filter((s) => !s.cancelled && !s.segmented && s.date.startsWith(month) && s.date >= today && (s.kind !== "session" || s.session?.status === "Upcoming"))
+    .map((s) => ({ ...s, needs: missingRoles(s) }))
+    .filter((s) => s.needs.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.brandName.localeCompare(b.brandName, "vi"));
+}

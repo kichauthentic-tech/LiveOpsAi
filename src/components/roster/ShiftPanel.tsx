@@ -59,6 +59,7 @@ interface Props {
 }
 
 const MODES: { key: RankMode; label: string; hint: string }[] = [
+  { key: "regular", label: "Người hay đi", hint: "Ai đứng đúng vai này ở kênh này, cùng giờ bắt đầu, nhiều ca nhất trong 90 ngày lên trước; hoà thì ai nhiều ca ở kênh hơn." },
   { key: "balance", label: "Cân bằng", hint: "Đã báo rảnh, quen kênh, giờ tuần thấp, cộng nhẹ hiệu suất và chi phí." },
   { key: "cost", label: "Tiết kiệm chi phí", hint: "Người rẻ hơn lên trước, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
@@ -415,6 +416,11 @@ const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; sho
       <td className="py-1.5 pr-2">
         <span className="font-bold text-[var(--text)]">{name}</span>
         {c.registered && <span className="ml-1.5 text-2xs font-bold text-emerald-300">báo rảnh</span>}
+        {c.slotN > 0 && (
+          <span className="ml-1.5 text-2xs font-bold text-[var(--accent-text)]" title={`90 ngày qua đã đứng ${role === "host" ? "host" : "trợ"} ${c.slotN} ca ở kênh này, cùng giờ bắt đầu`}>
+            hay đi · {c.slotN} ca khung này
+          </span>
+        )}
         <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap" title="Số ca đã làm ở kênh này trong 90 ngày · giờ đã xếp trong tuần (sau ca này: giờ / mức tối đa)">
           <span className={c.famHost + c.famCo > 0 ? "" : "text-red-300"}>{role === "host" ? c.famHost : c.famCo} ca ở kênh</span>
           {(role === "host" ? c.famCo : c.famHost) > 0 && ` (+${role === "host" ? c.famCo : c.famHost} ${role === "host" ? "trợ" : "host"})`} · tuần{" "}

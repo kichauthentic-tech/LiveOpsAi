@@ -42,9 +42,11 @@ import {
 import type { BrandTalentRule } from "../lib/commercial/terms";
 import { inferRoleRows, type TalentBrandRole } from "../lib/roster/talentBrandRoles";
 import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
-import { buildFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
+import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
 import { ShiftPanel, dayLabel } from "./roster/ShiftPanel";
 import { CancelledShiftPanel } from "./roster/CancelledShiftPanel";
+import { ShortShiftList } from "./roster/ShortShiftList";
+import { understaffedInMonth } from "../lib/roster/vacancies";
 import { AbsencePanel, ChangeLogPanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
 import { NextDesk, nextMonthOf, useRosterDesk } from "./roster/MonthDesk";
 import { MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
@@ -147,7 +149,7 @@ const clashNotice = (list: readonly RosterIssue[]) =>
 const loadMode = (): RankMode => {
   try {
     const m = localStorage.getItem("roster.mode");
-    return m === "cost" || m === "gmv" ? m : "balance";
+    return m === "cost" || m === "gmv" || m === "regular" ? m : "balance";
   } catch {
     return "balance";
   }
@@ -223,6 +225,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const [personRole, setPersonRole] = useState<RosterRole | null>(null);
   // Lọc lưới theo brand (mặc định Tất cả). Chỉ ảnh hưởng cách hiển thị lưới, giờ/luật vẫn tính mọi brand.
   const [brandView, setBrandView] = useState<string>("all");
+  // Bộ lọc "Ca thiếu người" (04/12): thay lưới tuần bằng danh sách cả tháng các ca còn trống vai.
+  const [shortOnly, setShortOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [weeks, setWeeks] = useState<RosterWeek[]>([]);
   const [drafts, setDrafts] = useState<RosterDraft[]>([]);
@@ -311,6 +315,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const talentById = useMemo(() => new Map(p.talents.map((t) => [t.id, t])), [p.talents]);
   const nameOf = useCallback((id: string) => talentShortName(talentById.get(id)) || "?", [talentById]);
   const fam = useMemo(() => buildFamiliarity(p.sessions, weekStart), [p.sessions, weekStart]);
+  const slotFam = useMemo(() => buildSlotFamiliarity(p.sessions, weekStart), [p.sessions, weekStart]);
   const familiar = useCallback((tid: string, ck: string) => {
     const f = famOf(fam, tid, ck);
     return f.host + f.co;
@@ -332,8 +337,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const hostPerf = useMemo(() => buildHostPerformance(p.sessions, getTodayDate()), [p.sessions]);
   const hostChGmv = useMemo(() => buildHostChannelGmv(p.sessions, getTodayDate()), [p.sessions]);
   const ctx: RankContext = useMemo(
-    () => ({ shifts, rules, weekStart, fam, talents: p.talents, history: p.talentRateHistory, mode, nameOf, brandRules, perf: hostPerf, chGmv: hostChGmv, monthRules: tuning.monthRules }),
-    [shifts, rules, weekStart, fam, p.talents, p.talentRateHistory, mode, nameOf, brandRules, hostPerf, hostChGmv, tuning.monthRules]
+    () => ({ shifts, rules, weekStart, fam, talents: p.talents, history: p.talentRateHistory, mode, nameOf, brandRules, perf: hostPerf, chGmv: hostChGmv, monthRules: tuning.monthRules, slotFam }),
+    [shifts, rules, weekStart, fam, p.talents, p.talentRateHistory, mode, nameOf, brandRules, hostPerf, hostChGmv, tuning.monthRules, slotFam]
   );
   const wk = useMemo(() => shifts.filter((s) => s.date >= weekStart && s.date <= weekEnd), [shifts, weekStart, weekEnd]);
   // "Theo người": cả tháng đang xem (+ 7 ngày trước để bắt khoảng nghỉ / chuỗi ngày, + 1 ngày sau cho ca qua đêm).
@@ -358,6 +363,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const filterPid = personId && personOnly ? personId : "";
   const mineOf = useCallback((s: RosterShift) => s.hostId === filterPid || s.coHostId === filterPid || ((s.kind === "open" || (s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant)))) && s.registrants.includes(filterPid)), [filterPid]);
   const wkGrid = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
+  // Ca thiếu người cả tháng đang xem — cùng lọc brand + lọc người như lưới tuần.
+  const shortList = useMemo(() => {
+    const all = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, `${viewMonth}-01`, `${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`);
+    return understaffedInMonth(all, viewMonth, getTodayDate()).filter((s) => (brandView === "all" || s.brandId === brandView) && (!filterPid || mineOf(s)));
+  }, [p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth, brandView, filterPid, mineOf]);
   const cancelledGrid = useMemo(() => (filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf]);
   const gridChannels = useMemo(() => ((brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)).filter((c) => !filterPid || wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key))), [channels, brandView, filterPid, wkGrid, cancelledGrid]);
   const gridBrands = useMemo(() => {
@@ -1179,7 +1189,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               <span className="font-black text-[var(--text)]">Tuần</span>
               <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group">
                 {monthWeeks.map((w) => (
-                  <button key={w.start} type="button" aria-pressed={weekStart === w.start} onClick={() => goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start)} className={`px-2.5 py-1 rounded-lg tabular-nums ${weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                  <button key={w.start} type="button" aria-pressed={!shortOnly && weekStart === w.start} onClick={() => { setShortOnly(false); goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start); }} className={`px-2.5 py-1 rounded-lg tabular-nums ${!shortOnly && weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                     {w.label}
                   </button>
                 ))}
@@ -1211,7 +1221,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
               />
               </div>
             </div>
-            {!monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
+            <button
+              type="button"
+              aria-pressed={shortOnly}
+              onClick={() => setShortOnly((v) => !v)}
+              title="Xem mọi ca từ hôm nay đến cuối tháng còn thiếu host hoặc trợ (theo brand / người đang lọc)"
+              className={`px-3 py-1.5 rounded-xl border font-bold tabular-nums ${shortOnly ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : shortList.length > 0 ? "border-amber-500/40 text-amber-300 hover:bg-amber-500/10" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+            >
+              Ca thiếu người · {shortList.length}
+            </button>
+            {!shortOnly && !monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
           </div>
           {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
           <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2" aria-label="Tự fill nháp theo mục tiêu">
@@ -1313,7 +1332,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </>
             )}
           </div>
+          {shortOnly ? (
+            <ShortShiftList list={shortList} monthLabel={`Tháng ${Number(viewMonth.slice(5))}`} today={today} selectedKey={selectedKey} nameOf={nameOf} onOpen={openChatShift} />
+          ) : (
           <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} />
+          )}
         </div>
         <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
           {/* Gập mặc định (trainer: Điều Phối rối mắt) — chỉ mở khi cần cân giờ. */}
@@ -1417,6 +1440,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
                   <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group" aria-label="Ưu tiên khi gợi ý người">
                     {(
                       [
+                        ["regular", "Người hay đi"],
                         ["balance", "Cân bằng"],
                         ["cost", "Tiết kiệm chi phí"],
                         ["gmv", "Tối ưu GMV"]
