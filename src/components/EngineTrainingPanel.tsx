@@ -4,6 +4,7 @@ import { Brand, BrandMonthPlanSlot, CalendarEventRow, LiveSession, PromoScheme, 
 import { BrainCircuit, RotateCcw, Save, Sparkles } from "lucide-react";
 import { DEFAULT_ENGINE_PARAMS, ENGINE_GROUP_LABEL, ENGINE_PARAM_META, EngineParamGroup, EngineParams } from "../lib/scheduling/engineParams";
 import { buildHistory } from "../lib/scheduling/suggestEngine";
+import { FRAME_BANDS } from "../lib/scheduling/frameEffects";
 import { buildCalibration, evaluatePlan } from "../lib/scheduling/planEvaluation";
 import { fetchBrandLockedPlanSlots, fetchCalendarEvents } from "../lib/db/monthPlans";
 import { todayVn } from "../lib/performance/brandCommitment";
@@ -33,7 +34,6 @@ interface Props {
   onSave: (params: EngineParams) => Promise<void>;
 }
 
-const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const GROUPS: EngineParamGroup[] = ["history", "camp", "schedule", "target", "calibration", "host", "roster"];
 const fmtM = (v: number) => fmtVndShort(Math.round(v));
 
@@ -101,8 +101,6 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
   };
 
   const changed = ENGINE_PARAM_META.filter((m) => draft[m.key] !== DEFAULT_ENGINE_PARAMS[m.key]).length;
-  const strong = history ? history.cells.filter((c) => c.n >= 2).slice(0, 6) : [];
-  const weak = history ? history.cells.filter((c) => c.tag === "weak").slice(-4) : [];
 
   return (
     <div className="space-y-6">
@@ -185,12 +183,19 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
                   <div className="flex justify-between gap-2"><span className="text-[var(--text)]">Ngày có khuyến mãi</span><b className="text-[var(--text)]">×{fmtFixed(history.schemeMultiplier, 2)} <span className="text-2xs font-normal text-[var(--text-faint)]">{history.schemeLearned ? "học" : "chưa đủ ca"}</span></b></div>
                 </div>
                 <div>
-                  <p className="font-bold text-[var(--text-muted)] mb-1">Khung giờ mạnh (thứ × khối 2h)</p>
-                  {strong.length === 0 && <p className="text-[var(--text-faint)]">chưa ô nào có ≥ 2 ca</p>}
-                  {strong.map((c) => (
-                    <div key={`${c.weekday}|${c.block}`} className="flex justify-between gap-2"><span className="text-[var(--text)]">{WD[c.weekday]} {c.block * 2}–{c.block * 2 + 2}h <span className="text-2xs text-[var(--text-faint)]">({c.n} ca)</span></span><b className="text-emerald-400">{fmtM(c.gmvPerHour)}/h</b></div>
-                  ))}
-                  {weak.length > 0 && <p className="mt-1 text-2xs text-[var(--text-faint)]">Yếu: {weak.map((c) => `${WD[c.weekday]} ${c.block * 2}h`).join(", ")}</p>}
+                  <p className="font-bold text-[var(--text-muted)] mb-1">Khung giờ của kênh (so cùng ngày)</p>
+                  {(["daily", "camp"] as const).map((k) => {
+                    const f = history.frameEffects?.[k];
+                    if (!f) return null;
+                    const status = !draft.frameByChannel ? "tắt" : !f.check ? "dùng · chưa đủ để kiểm" : `${f.on ? "dùng" : "không dùng"} · nghe theo ${f.check.gain >= 0 ? "+" : "−"}${fmtFixed(Math.abs(f.check.gain) * 100, 0)}%`;
+                    const bands = FRAME_BANDS.map((b, i) => (f.n[i] >= 3 ? `${b.label} ×${fmtFixed(f.mult[i], 2)}` : "")).filter(Boolean);
+                    return (
+                      <div key={k} className="mb-1">
+                        <div className="flex justify-between gap-2"><span className="text-[var(--text)]">{k === "daily" ? "Daily" : "Campaign"}</span><span className="text-2xs text-[var(--text-faint)]">{status}</span></div>
+                        <div className="text-2xs text-[var(--text)]">{bands.join(" · ") || "—"}</div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

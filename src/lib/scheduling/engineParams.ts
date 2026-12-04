@@ -36,6 +36,9 @@ export interface EngineParams {
   balancedWeekPenalty: number;
   anchorMinDays: number; // cùng giờ bắt đầu đã có ≥ N ngày → thưởng đều đặn
   anchorBonus: number;
+  frameByChannel: boolean; // khung giờ xếp ca theo hiệu suất riêng từng kênh (so cùng ngày, tự kiểm theo tháng) — lib/scheduling/frameEffects.ts
+  frameShrinkK: number; // số ca ảo kéo hệ số khung về 1
+  frameHalfLifeDays: number; // nửa đời trọng số ngày (ngày gần nặng hơn)
   balancedAnchorBonus: number;
   balancedMaxPerDay: number; // phương án cân bằng: tối đa ca/ngày Daily
   balancedSecondSlotPenalty: number;
@@ -125,6 +128,9 @@ export const DEFAULT_ENGINE_PARAMS: EngineParams = {
   balancedWeekPenalty: 0.75,
   anchorMinDays: 3,
   anchorBonus: 1.05,
+  frameByChannel: true,
+  frameShrinkK: 8,
+  frameHalfLifeDays: 45,
   balancedAnchorBonus: 1.1,
   balancedMaxPerDay: 2,
   balancedSecondSlotPenalty: 0.9,
@@ -225,6 +231,9 @@ export const ENGINE_PARAM_META: EngineParamMeta[] = [
   { key: "balancedWeekPenalty", group: "schedule", label: "Cân bằng: mức phạt tuần lệch", help: "", kind: "number", min: 0.1, max: 1, step: 0.05 },
   { key: "anchorMinDays", group: "schedule", label: "Giờ neo: cùng giờ bắt đầu ≥ N ngày", help: "Ưu tiên lặp cùng giờ mở live nhiều ngày — khán giả nhớ giờ, host dễ xếp.", kind: "number", min: 1, max: 15, step: 1 },
   { key: "anchorBonus", group: "schedule", label: "Thưởng giờ neo", help: "", kind: "number", min: 1, max: 2, step: 0.01 },
+  { key: "frameByChannel", group: "schedule", label: "Khung giờ theo hiệu suất riêng từng kênh", help: "Mỗi kênh tự học khung bắt đầu nào bán mỗi giờ hơn/kém các ca khác TRONG CÙNG NGÀY (tách ngày thường / ngày Campaign, ưu tiên dữ liệu gần), rồi tự kiểm trên 3 tháng gần nhất: chỉ dùng hệ số nếu nó đoán đúng hơn \u201cmọi khung như nhau\u201d. Không dùng thì xếp theo khung kênh đã chứng minh + giờ quen. Backtest T8–T11/2026: ngày thường không cách nào hơn \u201cnhư nhau\u201d; ngày Campaign sai số 23,4% → 21,8% (VERA Shopee, CROCS: khung tối/khuya ×1,2–1,4). Tắt = cách cũ (ô 2 giờ co về mức nền, mọi kênh ra 18–21 + 21–00).", kind: "boolean" },
+  { key: "frameShrinkK", group: "schedule", label: "Khung giờ theo kênh: độ co về 1 (ca ảo)", help: "", kind: "number", min: 0, max: 50, step: 1 },
+  { key: "frameHalfLifeDays", group: "schedule", label: "Khung giờ theo kênh: nửa đời dữ liệu (ngày)", help: "Ngày cách đây X ngày nặng bằng một nửa hôm nay. 0 = mọi ngày như nhau.", kind: "number", min: 0, max: 365, step: 5 },
   { key: "balancedAnchorBonus", group: "schedule", label: "Cân bằng: thưởng giờ neo", help: "", kind: "number", min: 1, max: 2, step: 0.01 },
   { key: "balancedMaxPerDay", group: "schedule", label: "Cân bằng: tối đa ca/ngày Daily", help: "Ngày Campaign vẫn theo khuôn Campaign.", kind: "number", min: 1, max: 8, step: 1 },
   { key: "balancedSecondSlotPenalty", group: "schedule", label: "Cân bằng: phạt ca thứ 2 trong ngày", help: "", kind: "number", min: 0.1, max: 1, step: 0.05 },

@@ -19,6 +19,7 @@ import { assertOnePlatform } from "../platforms/perf";
 
 import { fmtFixed, fmtVndShort, fmtVndFull } from "../format";
 import { dataSourceTier } from "../dataSource";
+import { FRAME_BANDS, FrameEffects, frameBandOf, frameProven, learnFrameEffects } from "./frameEffects";
 export const BLOCK_HOURS = 2; // khối giờ 2h → 12 khối/ngày
 const MIN_CELL_MINUTES = 30; // ca phủ ô ít hơn chừng này phút thì không tính vào số ca của ô
 // Các hằng số học/xếp nằm ở engineParams.ts (admin vặn được trong AI Training Center).
@@ -91,6 +92,11 @@ export interface HistorySummary {
    * bộ xếp ca vẫn ra 15–18 cho Pay Day.
    */
   startHabit: { daily: Record<number, number>; camp: Record<number, number> };
+  /**
+   * Hiệu suất khung giờ bắt đầu RIÊNG của kênh, so cùng ngày, tách ngày thường / ngày Campaign, có tự kiểm theo tháng (04/12/2026,
+   * `frameByChannel`) — xem lib/scheduling/frameEffects.ts. Chỉ để XẾP HẠNG ca, không vào dự báo. Thiếu = lịch sử mượn / cũ.
+   */
+  frameEffects?: FrameEffects;
   enough: boolean;
   // Lớp 2 — học từ lịch sử nếu đủ ca (≥ 5), không thì 1.0 và chỉ ghi nhãn.
   eventMultipliers: Record<CalendarEventKind, number>;
@@ -464,6 +470,15 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
     cells: cells.sort((a, b) => b.gmvPerHour - a.gmvPerHour),
     blockCells: poolByBlock(cells, baseGmvPerHour, P.shrinkK),
     startHabit: { daily: shareOfMax(habit.daily), camp: shareOfMax(habit.camp) },
+    frameEffects: learnFrameEffects(
+      usable.map((s) => {
+        const h = sessionDurationHours(s.startTime, s.endTime);
+        return { date: s.date, startMin: toMin(s.startTime), hours: h, gmv: Math.min(s.actualGmv / h, cap) * h, kind: resolveCampBucketType(s.date) === "daily" ? ("daily" as const) : ("camp" as const) };
+      }),
+      asOf,
+      P.frameShrinkK,
+      P.frameHalfLifeDays
+    ),
     dailyBlockCells: poolByBlock(
       [...accDaily].map(([block, d]) => ({ weekday: -1, block, hours: d.hours, gmv: d.gmv, views: d.views, orders: d.orders, n: d.n.size, gmvPerHour: 0, rawGmvPerHour: 0, viewsPerHour: 0, conversion: 0, tag: "thin" as const })),
       baseGmvPerHour,
@@ -773,12 +788,36 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
   // Điểm biên = kỳ vọng × các phạt/thưởng mềm — chỉ để XẾP HẠNG, không phải dự báo.
   // Thói quen giờ bắt đầu theo loại ngày — chỉ để xếp hạng (HABIT_BONUS).
   const habitOf = (cand: Candidate) => 1 + HABIT_BONUS * ((cand.bucket === "daily" ? history.startHabit?.daily : history.startHabit?.camp)?.[Math.floor(cand.start / 60) % 24] ?? 0);
+  // Khung giờ theo hiệu suất RIÊNG của kênh (04/12, `frameByChannel`): thay phần chênh giữa các ô 2h (co về mức nền, mọi kênh ra
+  // 18–21 + 21–00) bằng hệ số so cùng ngày đã tự kiểm × "khung đã chứng minh". Chỉ để xếp hạng — dự báo vẫn là baseGph/v3.
+  // Lịch sử mượn của agency thì không dùng: khung của brand khác không nói gì về brand này.
+  const fe = P.frameByChannel && !history.borrowedFrom ? history.frameEffects : undefined;
+  const frameKind = (cand: Candidate) => (cand.bucket === "daily" ? "daily" : "camp") as "daily" | "camp";
+  const frameRank = (cand: Candidate) => {
+    if (!fe || !(cand.baseGph > 0)) return 1;
+    const k = frameKind(cand);
+    const band = frameBandOf(cand.start);
+    return (history.baseGmvPerHour * (fe[k].on ? fe[k].mult[band] : 1) * frameProven(fe, k, band)) / cand.baseGph;
+  };
+  const rankOf = (cand: Candidate) => cand.baseGph * habitOf(cand) * frameRank(cand);
+  const frameNote = (cand: Candidate) => {
+    if (!fe) return "";
+    const k = frameKind(cand);
+    const band = frameBandOf(cand.start);
+    const parts: string[] = [];
+    if (fe[k].on && Math.abs(fe[k].mult[band] - 1) >= 0.03) {
+      parts.push(`khung ${FRAME_BANDS[band].label} ×${fmtFixed(fe[k].mult[band], 2)} so cùng ngày (${k === "daily" ? "ngày thường" : "ngày Campaign"}${fe[k].check ? "" : ", chưa đủ tháng để kiểm"})`);
+    }
+    const pr = frameProven(fe, k, band);
+    if (pr < 1) parts.push(pr >= 0.93 ? `khung chưa live ${k === "daily" ? "ngày thường" : "ngày Campaign"}` : pr >= 0.85 ? "khung mới live 1–2 ca" : "khung chưa từng live");
+    return parts.join(" · ");
+  };
   const marginalScore = (cand: Candidate, state: Candidate[], targetHours: number) => {
     const sameDay = state.filter((s) => s.date === cand.date);
     if (sameDay.length >= dayCapOf(cand.bucket)) return -1;
     if (sameDay.some((s) => overlaps(s, cand))) return -1;
     const target = targetHours;
-    let score = expectedGph(cand, state) * habitOf(cand);
+    let score = expectedGph(cand, state) * habitOf(cand) * frameRank(cand);
     // Phương án: "lean" dồn vào ngày đã có ca (mở ngày mới ×0.92); "balanced" phạt ngày ≥ 2 ca ×0.9.
     if (strategy === "lean" && sameDay.length === 0 && state.length > 0) score *= P.leanNewDayPenalty;
     if (strategy === "balanced" && sameDay.length >= 1) score *= P.balancedSecondSlotPenalty;
@@ -790,7 +829,9 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       if ((weekHours + cand.hours) > (target / weeksInMonth) * cap) score *= strategy === "balanced" ? P.balancedWeekPenalty : P.weekEvenPenalty;
     }
     // Mềm: đều đặn — cùng giờ bắt đầu đã có ≥ 3 ngày khác → +5% (cân bằng: +10%).
-    const anchors = state.filter((s) => s.start === cand.start && s.date !== cand.date).length;
+    // Khung theo kênh bật: chỉ đếm giờ neo cùng loại ngày — không thì ca ngày Campaign (xếp trước ở Pha 1) "lây" giờ neo sang ngày
+    // thường (CROCS T1: ngày camp có 10–13 ⇒ ngày thường ra 10–13 thay vì 11–14 đội quen).
+    const anchors = state.filter((s) => s.start === cand.start && s.date !== cand.date && (!fe || (s.bucket === "daily") === (cand.bucket === "daily"))).length;
     if (anchors >= P.anchorMinDays) score *= strategy === "balanced" ? P.balancedAnchorBonus : P.anchorBonus;
     return score;
   };
@@ -889,7 +930,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
         const key = `${i}|${left}`;
         const hit = memo.get(key);
         if (hit !== undefined) return hit;
-        const v = Math.max(best(i + 1, left), slots[i].baseGph * habitOf(slots[i]) + best(nextFree[i], left - 1));
+        const v = Math.max(best(i + 1, left), rankOf(slots[i]) + best(nextFree[i], left - 1));
         memo.set(key, v);
         return v;
       };
@@ -897,7 +938,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       if (Number.isFinite(best(0, k))) {
         bestBlock = [];
         for (let i = 0, left = k; left > 0 && i < slots.length; ) {
-          if (best(i, left) === slots[i].baseGph * habitOf(slots[i]) + best(nextFree[i], left - 1)) {
+          if (best(i, left) === rankOf(slots[i]) + best(nextFree[i], left - 1)) {
             bestBlock.push(slots[i]);
             left--;
             i = nextFree[i];
@@ -953,6 +994,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       `GMV/giờ kỳ vọng ${fmtM(s.baseGph)} (${top ? `${top.n} ca lịch sử` : "ô chưa có lịch sử"}, ${history.months} tháng)`,
       brandGph > 0 ? `${s.baseGph >= brandGph ? "+" : "−"}${Math.abs(Math.round((s.baseGph / brandGph - 1) * 100))}% so với trung bình brand` : "",
       s.bucket !== "daily" ? `${s.bucket === "dday" ? "D-Day" : s.bucket === "midmonth" ? "Mid-Month" : "Pay Day"} ×${fmtFixed(history.campMultipliers[s.bucket], 2)}${history.campLearned[s.bucket] ? "" : " (mặc định)"}${ddayPosNote(history, s.bucket, s.date)}` : "",
+      frameNote(s),
       top?.tag === "traffic_low_cvr" ? "traffic cao, CVR thấp — ca tăng New followers / giới thiệu sản phẩm" : "",
       eventByDate.get(s.date) ? `${eventByDate.get(s.date)!.label} ×${fmtFixed(history.eventMultipliers[eventByDate.get(s.date)!.kind], 2)}${history.eventLearned[eventByDate.get(s.date)!.kind] ? "" : " (chưa có lịch sử, chỉ ghi nhãn)"}` : "",
       schemeOf(s.date) ? `trùng khuyến mãi ×${fmtFixed(history.schemeMultiplier, 2)}${history.schemeLearned ? "" : " (chưa học được)"}` : "",

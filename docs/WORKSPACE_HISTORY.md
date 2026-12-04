@@ -6744,3 +6744,23 @@ Bối cảnh: sau khi rà target T12 của 6 account bằng GMV/giờ thật the
 - Cổng: `decideProfileFromFolds` dùng chung cho engine và thẻ Training Center. Cache `gateCache` theo (kênh, tháng, dấu vân tay dữ liệu, tham số) — dấu vân tay `dataHash` viết bằng vòng lặp để không vướng test `noCrossPlatformPerf`.
 - Chữ trong thẻ/lý do cổng giữ dưới ngưỡng 12 từ hoặc gập vào `help`/Explain để không vượt trần `uiTextBudget` (10.700); số hiển thị dùng `fmtFixed` (dấu phẩy thập phân), không `toFixed`.
 - Rủi ro còn mở: `group_targets` rỗng ở một số brand ⇒ tổng nhóm chưa có để đối chiếu; chưa điền.
+
+
+## Khung giờ theo kênh (2026-12-04)
+
+Hỏi: lịch T1/2027 mọi kênh ra 18–21 + 21–00. Gốc: ô khung 2h co về 85% mức nền với K = 20 ⇒ khung chênh ±5–15% ⇒ quyết định bởi cách xếp khít.
+Lịch sử ca thật (ngày thường, T6–T11): CROCS 11–14/20–23/18–21, VERA TikTok 10–13/20–23/19–22, VERA Shopee 11–13/20–23, Franklin TikTok 11–14/19–22, FUJIWA 19–22/10–13.
+
+So cùng ngày (log GMV/giờ ca − trung bình ngày), theo tháng: ngày Campaign khung tối/khuya thắng ỔN ĐỊNH (CROCS khuya ×1,23–1,44; VERA Shopee
+tối ×1,15–1,39; Franklin TikTok T10–T11 khuya ×1,79); ngày thường tuỳ kênh và đổi chiều (VERA TikTok T7–T8 trưa hơn, T9–T11 tối ×1,12–1,18;
+Franklin TikTok trưa hơn; FUJIWA tối ×1,44 / trưa ×0,75 — trưa có view ×1,28 nhưng không ra đơn; CROCS ngày thường gần phẳng).
+
+Backtest walk-forward T8–T11 (scripts scratchpad/t1/frame_bt*.py, frame_gain*.py):
+- WAPE chia GMV giữa ca trong ngày: ngày thường "như nhau" 17,2% / ô 2h cũ 17,5% / hệ số 17,5–18,2% — không phân biệt được; Campaign 23,4 / 22,3 / 21,8%.
+- Đoán đúng ca nào hơn (cặp): ~50–55% chung, CROCS ~65%.
+- LỢI QUYẾT ĐỊNH (chọn khung hệ số cao hơn ⇒ chênh GMV/giờ thật): K8 nửa đời 45 — ngày thường CROCS +3,7 VERA TikTok +5 VERA Shopee +17,5
+  Franklin TikTok −18; Campaign CROCS +21 VERA TikTok −3 VERA Shopee +37 Franklin TikTok −21. Co hai tầng trong kênh: ngày thường +5,9 → +9,7,
+  Campaign +14,8 → +16,0 (×0,95 mặc định); chặn mượn chiều tốt từ Campaign cho khung chưa live ngày thường: +9,7 → +8,0 (giữ vì rủi ro).
+- Đã thử và BỎ: kéo về đường cong chung cùng sàn (các brand khác) — tệ hơn 4/5 kênh; nửa đời 15/25 ngày — không hơn 45; mặc định ×0,9 — kém ×0,95.
+Nghiên cứu ngoài (blog, không số liệu giờ): 11–13h + 19–23h; thời trang/mỹ phẩm 20–22h; gia dụng trưa 11–13h; Sprout Social (2 tỷ tương tác,
+TikTok nói chung) T3–T5 14–18h; lịch đều giúp follower được báo — chưa có xác nhận của TikTok. Tết 2027 = 6/2; đỉnh mua 7–10 ngày trước Tết.

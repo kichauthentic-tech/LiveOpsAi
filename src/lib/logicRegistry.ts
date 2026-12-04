@@ -81,6 +81,7 @@ export const LOGIC_MODULES: LogicModule[] = [
     rules: [
       { kind: "soft", text: "Rải đều giữa các tuần; phạt tuần quá tải.", keys: ["weekEvenCap", "weekEvenPenalty", "balancedWeekCap", "balancedWeekPenalty"] },
       { kind: "soft", text: "Giờ neo: lặp cùng giờ mở live nhiều ngày.", keys: ["anchorMinDays", "anchorBonus", "balancedAnchorBonus"] },
+      { kind: "soft", text: "Khung giờ theo hiệu suất riêng từng kênh (so cùng ngày, tự kiểm theo tháng); khung chưa chứng minh bị hạ điểm.", keys: ["frameByChannel", "frameShrinkK", "frameHalfLifeDays"] },
       { kind: "soft", text: "Cân bằng giới hạn ca/ngày; Tiết kiệm kéo dài ca", keys: ["balancedMaxPerDay", "balancedSecondSlotPenalty", "leanExtraHours", "leanNewDayPenalty"] },
       { kind: "soft", text: "Ngày Campaign xếp thành khối ca liên tục đủ giờ", keys: ["campPatternEnabled", "minCampDays"] }
     ]
