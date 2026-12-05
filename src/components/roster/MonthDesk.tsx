@@ -37,12 +37,13 @@ const Pill: React.FC<{ tone: RowTone | DeskTone; children: React.ReactNode }> = 
   <span className={`inline-flex items-center text-2xs font-bold px-2 py-0.5 rounded-full border leading-snug whitespace-nowrap ${TONE_PILL[tone]}`}>{children}</span>
 );
 const h0 = (v: number) => Math.round(v).toLocaleString("vi-VN");
-/** "bán kém 3 · chưa ghi lý do 2" — giờ tắt sớm theo lý do khai lúc giao ca, giờ lớn trước; bỏ phần < 0,5 giờ. */
+/** "doanh số thấp 3 · brand yêu cầu 2" — giờ tắt sớm theo lý do khai lúc giao ca (chỉ ca ghi trước 05/12), giờ lớn trước; bỏ
+ *  phần < 0,5 giờ. Giao ca bỏ hàng chọn lý do 05/12 ⇒ không in "chưa ghi lý do" nữa (mọi ca mới đều rơi vào đó). */
 const reasonText = (m: NowHours["shortByReason"]) =>
   (Object.entries(m) as [keyof typeof m, number][])
-    .filter(([, v]) => v >= 0.5)
+    .filter(([k, v]) => k !== "none" && v >= 0.5)
     .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => `${k === "none" ? "chưa ghi lý do" : EARLY_REASON_LABEL[k].toLowerCase()} ${h0(v)}`)
+    .map(([k, v]) => `${EARLY_REASON_LABEL[k as Exclude<typeof k, "none">].toLowerCase()} ${h0(v)}`)
     .join(" · ");
 const pct1 = (v: number) => `${(v * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
 const monthLabel = (m: string) => `tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;

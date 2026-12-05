@@ -1,6 +1,6 @@
 import type React from "react";
 import { EarlyLeaveReason, LiveSessionReport } from "../types";
-import { EARLY_REASON_LABEL, MINUTE_PRESETS, parseCount } from "../lib/handover";
+import { MINUTE_PRESETS, parseCount } from "../lib/handover";
 import { clockAfter, coHostLateFromArrival } from "../lib/staffSegments";
 
 // Phần "Ca này có gì?" của Giao ca — dùng chung cho ca TikTok (sau khi up file) và ca Shopee (sau 3 số). Mặc định là
@@ -31,7 +31,7 @@ export interface IncidentState {
   restarts: number;
   /** Trợ vào muộn bao nhiêu phút sau lúc ca bắt đầu (0241). Chỉ tính khi chip "tro" đang bật. */
   troLate: number;
-  /** Lý do off sớm (0180) — Điều Phối Lịch Live tách phần giờ mất vì bán kém khỏi sự cố/người/brand. */
+  /** Lý do off sớm (0180). Không còn chỗ chọn từ 05/12 — chỉ giữ giá trị đã ghi trước đó để sửa lại ca không làm mất. */
   earlyReason: EarlyLeaveReason | null;
   note: string;
 }
@@ -109,30 +109,13 @@ export function HandoverIncidents({ value, onChange, label, tro }: { value: Inci
           </button>
         ))}
       </div>
-      {/* Bố cục 05/12 ("rối quá"): mọi dòng chi tiết thẳng MỘT cột nhãn, đúng thứ tự chip; "Vì sao" đi liền dưới Kết thúc sớm. */}
+      {/* Bố cục 05/12 ("rối quá"): mọi dòng chi tiết thẳng MỘT cột nhãn, đúng thứ tự chip. Hàng chọn lý do kết thúc sớm bỏ 05/12. */}
       {value.on.length > 0 && (
         // Khung hẹp (điện thoại): nhãn nằm trên, nút nằm dưới; đủ rộng (≥ 24rem): nhãn cột trái.
         <div className="@container">
           <div className="grid grid-cols-1 gap-y-1 @sm:grid-cols-[6.5rem_minmax(0,1fr)] @sm:gap-x-3 @sm:gap-y-2 text-xs">
             {value.on.includes("ot") && minuteRow("ot")}
-            {value.on.includes("early") && (
-              <>
-                {minuteRow("early")}
-                <Row label="Vì sao" group="Lý do kết thúc sớm">
-                  {(Object.keys(EARLY_REASON_LABEL) as EarlyLeaveReason[]).map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={value.earlyReason === k}
-                      onClick={() => onChange({ ...value, earlyReason: value.earlyReason === k ? null : k })}
-                      className={`min-h-8 px-2.5 rounded-lg border ${value.earlyReason === k ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] font-medium"}`}
-                    >
-                      {EARLY_REASON_LABEL[k]}
-                    </button>
-                  ))}
-                </Row>
-              </>
-            )}
+            {value.on.includes("early") && minuteRow("early")}
             {value.on.includes("restart") && (
               <Row label="Restart">
                 <input aria-label="Số lần restart" inputMode="numeric" value={String(value.restarts)} onChange={(e) => onChange({ ...value, restarts: parseCount(e.target.value) ?? 0 })} className={smallInput} />
