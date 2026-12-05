@@ -452,6 +452,20 @@ export function priceWarnings(t: CommercialTerms, otherHourlyRates: number[]): s
   return out;
 }
 
+/** Kiểm giá của một account cho LÃI CA LIVE (05/12 tối): chỉ phí live + % hoàn — các khoản kế toán (Ads, thưởng…) không kiểm ở CRM. */
+export function liveIssues(t: CommercialTerms, returnRate: number, otherHourlyRates: number[]): TermsIssue[] {
+  const out: TermsIssue[] = [];
+  const hour = feeOf(t, "per_hour");
+  const pct = feeOf(t, "pct_nmv");
+  if (!hour && !pct) out.push({ level: "error", text: "Chưa chọn thu theo giờ hay % NMV." });
+  if (hour && hour.rate <= 0) out.push({ level: "error", text: "Chưa có đơn giá mỗi giờ." });
+  if (!hour && pct && pct.pct <= 0) out.push({ level: "error", text: "Chưa có % thu." });
+  if (!hour && pct && pct.basis === "nmv" && returnRate <= 0) out.push({ level: "warn", text: "Chưa có % hoàn — NMV đang tính bằng GMV." });
+  for (const r of hour?.rules ?? []) if (ruleIsUnconditional(r) && !(r.mode === "multiplier" && r.value === 1)) out.push({ level: "error", text: `Luật giá “${r.label || "chưa đặt tên"}” áp cho mọi giờ.` });
+  for (const text of priceWarnings(t, otherHourlyRates)) out.push({ level: "warn", text });
+  return out;
+}
+
 /** Đơn giá theo giờ của điều khoản chính đang chạy ở các account khác (để so khi nhập). */
 export function currentHourlyRates(periods: TermsPeriod[], today: string, except?: { brandId: string; platform: Platform }): number[] {
   const seen = new Map<string, number>();

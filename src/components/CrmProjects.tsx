@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ServiceScopePatch } from "../lib/db/brandPlatformRates";
-import { Brand, BrandChannel, BrandContract, BrandMonthlyCommitment, BrandPlatformRate, BrandStudio, Studio, SystemUser, UserRole } from "../types";
+import { Brand, BrandChannel, BrandPlatformRate, BrandStudio, Studio, SystemUser, UserRole } from "../types";
 import { Building2, Plus, Edit3, Trash2, X } from "lucide-react";
 import { BrandLogo } from "./ui/BrandLogo";
 import { BrandConfigPanel } from "./BrandConfigPanel";
@@ -9,7 +9,6 @@ import type { TermsPeriod } from "../lib/commercial/terms";
 import { useConfirm } from "../hooks/useConfirm";
 import { statusLabel } from "../lib/statusLabels";
 import { PageHeader } from "./common/PageHeader";
-import { commitmentsRead, contractsRead, fetchBrandContracts, fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
 import type { TabPrefetchCtx } from "../lib/db/prefetch";
 import { todayVn } from "../lib/performance/brandCommitment";
 import { SCHEDULE_PLATFORMS, type SchedulePlatform } from "../lib/reportPlatform";
@@ -33,8 +32,6 @@ interface CrmProjectsProps {
   studios: Studio[];
   brandStudios: BrandStudio[];
   onSetBrandStudio: (brandId: string, platform: SchedulePlatform, studioId: string) => Promise<boolean>;
-  /** Sang Kế Hoạch Tháng của brand × sàn (sửa cam kết một tháng). */
-  onOpenMonthPlan?: (brandId: string, platform: "TikTok" | "Shopee") => void;
   /** Kênh brand × sàn (0149) — CRM là chỗ DUY NHẤT thêm / sửa / tạm dừng kênh. */
   channels: BrandChannel[];
   /** false = DB chưa có bảng kênh (0149 chưa chạy): ẩn nút thêm kênh. */
@@ -48,10 +45,8 @@ interface CrmProjectsProps {
 }
 
 // Lượt đọc lúc mở màn — nạp trước trong lúc chờ đợt nạp chung (lib/db/prefetch.ts).
-export function prefetchCrm(_ctx: TabPrefetchCtx): void {
-  contractsRead.prefetch();
-  commitmentsRead.prefetch();
-}
+// 05/12 tối: CRM chỉ còn giá (bản điều khoản, nạp chung ở App) — không còn lượt đọc riêng.
+export function prefetchCrm(_ctx: TabPrefetchCtx): void {}
 
 // Ngoài component: lint React Compiler coi Date.now() trong thân component là gọi hàm không thuần lúc render.
 const newBrandId = () => `brand-${Date.now()}`;
@@ -71,7 +66,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
   studios,
   brandStudios,
   onSetBrandStudio,
-  onOpenMonthPlan,
   channels,
   channelsEditable,
   onCreateChannel,
@@ -87,9 +81,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
   const staffUsers = users.filter((u) => u.role === "ceo" || u.role === "admin" || u.role === "operations");
   // "Hợp đồng & giá" — mở 1 brand × sàn tại 1 thời điểm. Nút "Sửa ở CRM" của màn khác bung sẵn đúng brand (crmFocus).
   const [focus, setFocus] = useState<{ brandId: string; platform: SchedulePlatform } | null>(() => takeCrmFocus());
-  const [contracts, setContracts] = useState<BrandContract[]>([]);
-  const [commitments, setCommitments] = useState<BrandMonthlyCommitment[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
   // Khối sửa nằm dưới lưới thẻ brand — bấm mở (hoặc tới từ nút "Sửa ở CRM") thì cuộn tới, không thì trên điện thoại
   // người dùng bấm mà tưởng không có gì xảy ra.
   const panelRef = useRef<HTMLDivElement>(null);
@@ -97,19 +88,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
     if (focus) panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focus?.brandId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    Promise.all([contractsRead.take(), commitmentsRead.take()])
-      .then(([c, m]) => {
-        setContracts(c);
-        setCommitments(m);
-      })
-      .catch((e) => setLoadError(errorMessage(e, "Không tải được hợp đồng")));
-  }, []);
-  const reloadContracts = async () => {
-    const [c, m] = await Promise.all([fetchBrandContracts(), fetchBrandMonthlyCommitments()]);
-    setContracts(c);
-    setCommitments(m);
-  };
 
   // Sàn hiện trên thẻ = kênh brand đã có (0149), kể cả kênh tạm dừng.
   const platformsOf = (brandId: string) => schedulePlatformsOfBrand(channels, brandId);
@@ -241,13 +219,13 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
           </button>
         }
       />
-      {loadError && <p className="text-xs text-rose-300 bg-rose-950/30 border border-rose-900 rounded-lg px-3 py-2">{loadError}</p>}
 
       {termsAvailable && (
         <ContractsTable
           brands={brands}
           channels={channels}
           periods={termPeriods}
+          rates={brandPlatformRates}
           today={today}
           selected={focus}
           onPick={(brandId, platform) => setFocus(focus?.brandId === brandId && focus.platform === platform ? null : { brandId, platform })}
@@ -267,8 +245,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
                 onUpdateChannel={channelsEditable ? onUpdateChannel : undefined}
                 canEdit={canEdit}
                 rates={brandPlatformRates}
-                contracts={contracts}
-                commitments={commitments}
                 studios={studios}
                 brandStudios={brandStudios}
                 onSaveRate={onSaveRate}
@@ -276,8 +252,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
                 onSaveCommissionRate={onSaveCommissionRate}
                 onSaveServiceScope={onSaveServiceScope}
                 onSetBrandStudio={onSetBrandStudio}
-                onContractsChanged={reloadContracts}
-                onOpenMonthPlan={onOpenMonthPlan && ((p) => onOpenMonthPlan(b.id, p))}
                 termPeriods={termPeriods}
                 termsAvailable={termsAvailable}
                 onTermsChanged={onTermsChanged}

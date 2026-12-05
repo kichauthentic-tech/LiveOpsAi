@@ -124,7 +124,8 @@ const SINGLE_PLATFORM_FILES: Record<string, string> = {
   "lib/scheduling/monthPlanGrid.ts": "lưới kế hoạch của một kênh",
   "lib/scheduling/planEvaluation.ts": "đánh giá kế hoạch của một kênh",
   "lib/scheduling/suggestEngine.ts": "buildHistory có assertOnePlatform",
-  "lib/sessionLedger.ts": "summarize có assertOnePlatform"
+  "lib/sessionLedger.ts": "summarize có assertOnePlatform",
+  "lib/opsProfit.ts": "GMV cộng theo khoá `brandId|platformOf(s)` — mỗi account một sàn; tổng cả agency chỉ cộng TIỀN (doanh thu, công, lãi)"
 };
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -192,7 +192,10 @@ export function computeSessionPnl(
   const termsPct = termsPeriod ? feeOf(termsPeriod.terms, "pct_nmv") : undefined;
   const isHourly = termsPeriod ? !!termsHourly : brand?.billingModel === "hourly";
   const hourlyRate = brandRateAtDate?.ratePerHour ?? currentBrandRate?.ratePerHour ?? 0;
-  const returnRate = brandRateAtDate?.returnRate ?? currentBrandRate?.returnRate ?? 0;
+  // % hoàn (GMV → NMV) = MỘT số ổn định của account (user 05/12: "mỗi account một tỷ lệ, tháng nào cũng quanh số đó"): số CRM đang
+  // nhập áp cho MỌI ca, kể cả tháng cũ. Trước 05/12 lấy theo ngày ca ⇒ ca T11 của CROCS / VERA Shopee ăn % hoàn 0 của lịch sử giá
+  // (CROCS T11 528M thay vì ~338M). CRM chưa nhập (0) thì mới rơi về số theo ngày.
+  const returnRate = (currentBrandRate?.returnRate ?? 0) > 0 ? currentBrandRate!.returnRate : brandRateAtDate?.returnRate ?? 0;
   const estimatedNmv = gmv * (1 - returnRate / 100);
   const grossAgencyRev = excluded
     ? 0

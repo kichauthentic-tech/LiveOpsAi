@@ -28,6 +28,8 @@ import { PageHeader } from "./common/PageHeader";
 import { PlatformChip } from "./common/PlatformChip";
 import { isScheduleOnly, schedulePlatformOf, SCHEDULE_PLATFORMS, type SchedulePlatform } from "../lib/reportPlatform";
 import { InfoDot } from "./common/InfoDot";
+import { buildOpsProfit } from "../lib/opsProfit";
+import { OpsProfitPanel } from "./OpsProfitPanel";
 interface FinanceHrProps {
   sessions: LiveSession[];
   talents: Talent[];
@@ -134,6 +136,27 @@ export const FinanceHr: React.FC<FinanceHrProps> = ({
       computeSessionPnl(s, financeBySessionId, talentById, brandById, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods ?? [])
     );
   }, [completedSessions, financeBySessionId, talentById, brandById, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods]);
+
+  // Lãi ca live theo account (05/12): ca đã live của tháng + ca còn trong lịch (dự kiến) + 30 ngày gần nhất (GMV/giờ dự kiến).
+  const today = todayVn();
+  const ops = useMemo(() => {
+    const calc = (s: LiveSession) =>
+      computeSessionPnl(s, financeBySessionId, talentById, brandById, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods ?? []);
+    const from = new Date(`${today}T00:00:00Z`);
+    from.setUTCDate(from.getUTCDate() - 30);
+    const fromIso = from.toISOString().slice(0, 10);
+    const recent = sessions.filter((s) => s.date >= fromIso && s.date < today && isPnlSession(s, { includeBackfill: false })).map(calc);
+    const upcoming = sessions.filter((s) => s.date.startsWith(month) && s.status === "Upcoming" && s.date >= today).map(calc);
+    return buildOpsProfit({
+      month,
+      today,
+      done: rows,
+      recent,
+      upcoming,
+      termPeriods: termPeriods ?? [],
+      returnRateOf: (brandId, platform) => brandPlatformRates.find((r) => r.brandId === brandId && r.platform === platform)?.returnRate ?? 0
+    });
+  }, [sessions, month, today, rows, financeBySessionId, talentById, brandById, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods]);
 
   // Luật tiền (WORKSPACE §4.5): chỉ CỘNG ca đủ dữ liệu (missingInputs rỗng) và luôn ghi "tính được X/Y ca". Trước đây tổng
   // cộng cả ca đang tính bằng rate 0 / % hoa hồng mặc định 15% trong code ⇒ 17/10 hiện "576.190.636 (100,0%)" trong khi
@@ -246,6 +269,8 @@ export const FinanceHr: React.FC<FinanceHrProps> = ({
         description={`P&L theo từng ca đã kết thúc trong tháng: ${platformText("GMV", "all")}, hoa hồng agency, chi phí host, studio và ads.`}
         actions={<MonthPicker value={month} onChange={setMonth} size="sm" />}
       />
+
+      {ops.accounts.length > 0 && <OpsProfitPanel data={ops} monthLabel={fmtMonth(month)} hasUpcoming={ops.accounts.some((a) => a.upcoming.sessions > 0)} />}
 
       {/* Real P&L report per completed session */}
       <div className="bg-[var(--surface)] p-6 rounded-2xl border border-[var(--border)] shadow-sm space-y-4">

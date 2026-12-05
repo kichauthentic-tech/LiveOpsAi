@@ -1,6 +1,6 @@
 import React from "react";
 import { MapPin } from "lucide-react";
-import { Brand, BrandChannel, BrandContract, BrandMonthlyCommitment, BrandPlatformRate, BrandStudio, Studio } from "../types";
+import { Brand, BrandChannel, BrandPlatformRate, BrandStudio, Studio } from "../types";
 import { findBrandStudioId } from "../lib/db/brandStudios";
 import { todayVn } from "../lib/performance/brandCommitment";
 import { rateOf } from "../lib/brandPricing";
@@ -10,7 +10,7 @@ import { feeOf, type CommercialTerms, type TermsPeriod } from "../lib/commercial
 import { TermsPanel } from "./crm/TermsPanel";
 
 // Khung “Hợp đồng” của MỘT brand × sàn ở CRM — chỗ nhập DUY NHẤT cho điều khoản thương mại (gộp cấu hình 06/10).
-// 05/12 gọn lần 2 (user: "trình bày rối rắm quá"): MỘT thẻ phẳng — tiêu đề brand · sàn + Sửa + đóng; giá, cam kết, lưu ý; một dòng
+// 05/12 gọn lần 2 (user: "trình bày rối rắm quá"): MỘT thẻ phẳng — tiêu đề brand · sàn + Sửa + đóng; giá, lưu ý; một dòng
 // "Phòng live · Tạm dừng kênh"; lịch sử gập. Bỏ: nút gạt sàn (bảng hợp đồng đã chọn đúng brand × sàn), khối gập "Kênh, phòng &
 // điều khoản host", ô tên gian hàng / handle (1/7 kênh có tên, 0/7 có handle, không màn nào đọc handle) và luật host ưu tiên /
 // cấm / độc quyền (0 luật trên DB; luật xếp người đã ở lưới luật tháng bên Điều Phối — bảng brand_talent_rules giữ nguyên).
@@ -23,8 +23,6 @@ interface Props {
   onUpdateChannel?: (id: string, patch: Partial<Pick<BrandChannel, "status">>) => Promise<unknown>;
   canEdit: boolean;
   rates: BrandPlatformRate[];
-  contracts: BrandContract[];
-  commitments: BrandMonthlyCommitment[];
   studios: Studio[];
   brandStudios: BrandStudio[];
   onSaveRate: (brandId: string, platform: ReportPlatform, ratePerHour: number) => Promise<boolean>;
@@ -33,10 +31,8 @@ interface Props {
   /** Phạm vi dịch vụ (0190) — Report Tháng chọn trang theo đây. */
   onSaveServiceScope?: (brandId: string, platform: ReportPlatform, patch: ServiceScopePatch) => Promise<boolean>;
   onSetBrandStudio: (brandId: string, platform: ReportPlatform, studioId: string) => Promise<boolean>;
-  /** Đọc lại hợp đồng + cam kết sau khi ghi. */
-  onContractsChanged: () => Promise<void>;
-  /** Sang Kế Hoạch Tháng của đúng brand × sàn (sửa cam kết một tháng). */
-  onOpenMonthPlan?: (platform: ReportPlatform) => void;
+  /** Đọc lại hợp đồng (dựng từ các bản giá) sau khi ghi. */
+  onContractsChanged?: () => Promise<void>;
   termPeriods: TermsPeriod[];
   termsAvailable: boolean;
   onTermsChanged: (next: TermsPeriod[]) => void;
@@ -50,8 +46,6 @@ export const BrandConfigPanel: React.FC<Props> = ({
   onUpdateChannel,
   canEdit,
   rates,
-  contracts,
-  commitments,
   studios,
   brandStudios,
   onSaveRate,
@@ -60,7 +54,6 @@ export const BrandConfigPanel: React.FC<Props> = ({
   onSaveServiceScope,
   onSetBrandStudio,
   onContractsChanged,
-  onOpenMonthPlan,
   termPeriods,
   termsAvailable,
   onTermsChanged,
@@ -126,10 +119,7 @@ export const BrandConfigPanel: React.FC<Props> = ({
       onPeriodsChanged={onTermsChanged}
       onMirrorLegacy={mirrorLegacy}
       onSaveReturnRate={(v) => onSaveReturnRate(brand.id, platform, v)}
-      contracts={contracts}
-      commitments={commitments}
-      onCommitmentsChanged={onContractsChanged}
-      onOpenMonthPlan={onOpenMonthPlan && (() => onOpenMonthPlan(platform))}
+      onContractsChanged={onContractsChanged}
       onClose={onClose}
       channelLine={channelLine}
     />

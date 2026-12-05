@@ -2682,7 +2682,6 @@ export default function App() {
                     studios={activeStudios}
                     brandStudios={brandStudios}
                     onSetBrandStudio={handleSetBrandStudio}
-                    onOpenMonthPlan={(brandId, platform) => openMonthPlanFor(brandId, platform)}
                     termPeriods={termsPeriods}
                     termsAvailable={termsAvailable}
                     onTermsChanged={setTermsPeriods}
