@@ -11,7 +11,7 @@ export type Incident = "ot" | "early" | "restart" | "tro";
 // "Trợ vào muộn" (0241, user 05/12): host lên đúng giờ, trợ tới sau — file không cho biết, nên người giao ca chọn GIỜ trợ tới
 // (không gõ phút, giữ luật 01/12). Chỉ đổi giờ công của trợ; không gửi qua submit_file_handover mà qua set_co_host_late_start.
 const INCIDENT_LABEL: Record<Incident, string> = { ot: "OT", early: "Kết thúc sớm", restart: "Restart", tro: "Trợ vào muộn" };
-/** Giờ tới gợi ý = lúc ca bắt đầu + chừng này phút. */
+/** Giờ tới gợi ý = lúc ca bắt đầu làm tròn lên mốc 5 phút + chừng này phút (room bật 09:59 ⇒ 10:10 · 10:15 · 10:20 · 10:30). */
 const TRO_PRESETS = [10, 15, 20, 30];
 
 /** Ca có trợ mà Giao ca được ghi trợ vào muộn: tên trợ, lúc ca thật sự bắt đầu (HH:MM) và độ dài ca (phút). */
@@ -125,7 +125,9 @@ export function HandoverIncidents({ value, onChange, label, tro }: { value: Inci
           ))}
         </div>
       )}
-      {tro && value.on.includes("tro") && <TroLateRow tro={tro} late={value.troLate} onChange={(m) => onChange({ ...value, troLate: m })} />}
+      {tro && value.on.includes("tro") && (
+        <TroLateRow tro={tro} late={value.troLate} adjust={adjustMinutes(value)} onChange={(m) => onChange({ ...value, troLate: m })} />
+      )}
       {value.on.includes("restart") && (
         <div className="flex items-center gap-1.5 text-xs">
           <span className="font-bold text-[var(--text-muted)] w-14">Restart</span>
@@ -143,15 +145,27 @@ export function HandoverIncidents({ value, onChange, label, tro }: { value: Inci
   );
 }
 
-function TroLateRow({ tro, late, onChange }: { tro: TroLateInfo; late: number; onChange: (minutes: number) => void }) {
+/** OT − Kết thúc sớm − trễ không bù của cả ca: trợ đứng tới cuối ca nên ăn phần này (như pnl.ts). */
+function adjustMinutes(v: IncidentState): number {
+  const x = incidentValues(v);
+  return x.otMinutes - x.earlyLeaveMinutes - x.lateMinutes;
+}
+
+function TroLateRow({ tro, late, adjust, onChange }: { tro: TroLateInfo; late: number; adjust: number; onChange: (minutes: number) => void }) {
   const arrival = late > 0 ? clockAfter(tro.realStart, late) : "";
+  const startMin = Number(tro.realStart.slice(0, 2)) * 60 + Number(tro.realStart.slice(3, 5));
+  const base = clockAfter(tro.realStart, (5 - (startMin % 5)) % 5);
+  const presets = TRO_PRESETS.map((m) => {
+    const clock = clockAfter(base, m);
+    return { clock, minutes: coHostLateFromArrival(tro.durMin, clock, tro.realStart) };
+  }).filter((p) => p.minutes > 0 && p.minutes < tro.durMin);
   return (
     <div className="space-y-1 text-xs" role="group" aria-label="Giờ trợ tới">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-bold text-[var(--text-muted)]">{tro.name || "Trợ"} vào lúc</span>
-        {TRO_PRESETS.filter((m) => m < tro.durMin).map((m) => (
-          <button key={m} type="button" aria-pressed={late === m} onClick={() => onChange(m)} className={`min-h-8 px-2.5 rounded-lg border font-bold tabular-nums ${late === m ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
-            {clockAfter(tro.realStart, m)}
+        {presets.map((p) => (
+          <button key={p.clock} type="button" aria-pressed={late === p.minutes} onClick={() => onChange(p.minutes)} className={`min-h-8 px-2.5 rounded-lg border font-bold tabular-nums ${late === p.minutes ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
+            {p.clock}
           </button>
         ))}
         <input
@@ -163,7 +177,7 @@ function TroLateRow({ tro, late, onChange }: { tro: TroLateInfo; late: number; o
         />
       </div>
       <p className="text-[var(--text-faint)] tabular-nums">
-        {late > 0 ? `Trợ tính công ${fmtHours(tro.durMin - late)} (thiếu ${late}' từ ${tro.realStart}).` : `Ca bắt đầu ${tro.realStart}.`}
+        {late > 0 ? `Trợ tính công ${fmtHours(Math.max(0, tro.durMin - late + adjust))} (thiếu ${late}' từ ${tro.realStart}).` : `Ca bắt đầu ${tro.realStart}.`}
       </p>
     </div>
   );
