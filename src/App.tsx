@@ -425,7 +425,6 @@ export default function App() {
     talentRules,
     talentBrandRoles,
     setTalentBrandRoles,
-    setTalentRules,
     shiftRegistrations,
     setShiftRegistrations,
     phase14Error,
@@ -2676,7 +2675,6 @@ export default function App() {
                     onDeleteBrand={handleDeleteBrand}
                     currentRole={currentRole}
                     brandPlatformRates={brandPlatformRates}
-                    brandPlatformRateHistory={brandPlatformRateHistory}
                     onSaveRate={handleSaveBrandPlatformRate}
                     onSaveReturnRate={handleSaveBrandPlatformReturnRate}
                     onSaveCommissionRate={handleSaveBrandPlatformCommissionRate}
@@ -2688,12 +2686,6 @@ export default function App() {
                     termPeriods={termsPeriods}
                     termsAvailable={termsAvailable}
                     onTermsChanged={setTermsPeriods}
-                    sessions={activeSessions}
-                    monthFeeInputs={monthFeeInputs}
-                    onMonthFeeInputSaved={(row) => setMonthFeeInputs((prev) => [...prev.filter((x) => x.id !== row.id), row])}
-                    talents={talents}
-                    talentRules={talentRules}
-                    onTalentRulesChanged={setTalentRules}
                   />
                 )}
 
@@ -2742,6 +2734,9 @@ export default function App() {
                     brandPlatformRateHistory={brandPlatformRateHistory}
                     termPeriods={termsPeriods}
                     monthFeeInputs={monthFeeInputs}
+                    // 05/12: ô số tháng (ghi đè chi tiêu Ads, số creator, GMV affiliate) chỉ còn ở đây — tab “Tính phí tháng” của CRM đã bỏ.
+                    onMonthFeeInputSaved={(row) => setMonthFeeInputs((prev) => [...prev.filter((x) => x.id !== row.id), row])}
+                    canEditFees
                   />
                 )}
 

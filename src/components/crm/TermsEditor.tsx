@@ -2,10 +2,10 @@ import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   FEE_LABEL,
-  SERVICE_LABEL,
-  TERMS_TEMPLATES,
+  feeOf,
   newFee,
   newRateRule,
+  ruleIsUnconditional,
   type CommercialTerms,
   type FeeComponent,
   type FeeKind,
@@ -13,11 +13,13 @@ import {
   type ServiceKey
 } from "../../lib/commercial/terms";
 import { fmtVndFull } from "../../lib/format";
-import { useConfirm } from "../../hooks/useConfirm";
 import { Field, NumInput, Pill, btnGhostCls, inputCls } from "./fields";
 
-// Trình sửa điều khoản — gọn: (1) chọn việc YFB làm bằng nút bấm, (2) khoản phí, (3) “Nâng cao” gập sẵn cho hệ quả cam kết.
-// Chỉ sửa bản nháp trong bộ nhớ (onChange); lưu / áp dụng từ ngày nào do TermsPanel lo.
+// Form hợp đồng (05/12, bản gọn — 3 hàng): phí live (giờ HOẶC % NMV), phí Ads, thưởng vượt GMV cam kết (cam kết giờ + GMV nhập
+// theo tháng ở Kế Hoạch Tháng, không ở đây). Dịch vụ
+// (hiếm đổi) gập vào “Khoản khác”, tên mục ghi sẵn dịch vụ đang chọn. Mọi khoản khác (phí cố định, booking creator, luật giá, phụ thu trợ,
+// giảm phí khi hụt, xử lý thiếu giờ, mức tối thiểu, trần, thưởng nhiều bậc…) gập trong “Khoản khác” — công thức ở fees.ts giữ
+// nguyên (user 05/12: gập, không xoá). Chỉ sửa bản nháp trong bộ nhớ (onChange); lưu / áp dụng từ ngày nào do TermsPanel lo.
 
 interface Props {
   terms: CommercialTerms;
@@ -31,89 +33,186 @@ const LIVE_MODES: { key: ServiceKey | "none"; label: string }[] = [
   { key: "studio_rental", label: "Thuê phòng" },
   { key: "none", label: "Không có ca live" }
 ];
-const EXTRA: ServiceKey[] = ["ads", "affiliate", "training"];
-const EXTRA_LABEL: Record<string, string> = { ads: "Chạy Ads", affiliate: "Book creator", training: "Đào tạo" };
 const LIVE_KEYS: ServiceKey[] = ["live", "host_supply", "studio_rental"];
+type LiveFee = "per_hour" | "pct_nmv" | "none";
+
+/** Thưởng đơn giản = một bậc, ngưỡng theo % GMV cam kết, không trần — kiểu 4/6 account đang dùng. */
+const simpleBonus = (t: CommercialTerms) => !t.gmvBonus || (t.gmvBonus.tiers.length === 1 && t.gmvBonus.tiers[0].fromAmount <= 0 && t.gmvBonus.cap <= 0 && t.gmvBonus.basis === "gmv");
+
+/** Có dùng khoản nào ngoài 8 ô chính không — có thì mở sẵn “Khoản khác” để người sửa không bỏ sót. */
+export function usesExtras(t: CommercialTerms): boolean {
+  const hour = feeOf(t, "per_hour");
+  const pct = feeOf(t, "pct_nmv");
+  const ads = feeOf(t, "ads_mgmt");
+  return (
+    t.fees.some((f) => f.kind === "fixed_monthly" || f.kind === "affiliate_booking") ||
+    (!!hour && (hour.coHostExtra > 0 || hour.rules.length > 0)) ||
+    (!!pct && pct.basis === "gmv") ||
+    (!!hour && !!pct) ||
+    (!!ads && ads.minFee > 0) ||
+    t.shortfall.mode !== "none" ||
+    !!t.gmvPenalty ||
+    !simpleBonus(t) ||
+    t.adsBudgetBy === "yfb" ||
+    t.services.some((s) => s === "host_supply" || s === "studio_rental" || s === "training")
+  );
+}
+
+/** Một hàng của form gọn: nhãn cột trái cố định, ô nhập nối ngay sau (05/12 — trước mỗi ô một hàng, thẻ cao ~725px). */
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <span className="w-20 shrink-0 text-xs font-bold text-[var(--text-muted)]">{label}</span>
+      {children}
+    </div>
+  );
+}
 
 export const TermsEditor: React.FC<Props> = ({ terms, onChange, canEdit }) => {
-  const confirm = useConfirm();
   const set = (patch: Partial<CommercialTerms>) => onChange({ ...terms, ...patch });
   const liveMode: ServiceKey | "none" = LIVE_KEYS.find((k) => terms.services.includes(k)) ?? "none";
+  const hour = feeOf(terms, "per_hour");
+  const pct = feeOf(terms, "pct_nmv");
+  const ads = feeOf(terms, "ads_mgmt");
+  const liveFee: LiveFee = hour ? "per_hour" : pct ? "pct_nmv" : "none";
+  const tier = terms.gmvBonus?.tiers[0];
 
   const setLiveMode = (m: ServiceKey | "none") => {
     const rest = terms.services.filter((s) => !LIVE_KEYS.includes(s));
     set({ services: m === "none" ? rest : [m, ...rest], inhouseLive: m === "none" ? false : terms.inhouseLive || m === "host_supply" });
   };
-  const toggleExtra = (k: ServiceKey) => {
+  const toggleService = (k: ServiceKey) => {
+    if (k === "live") return setLiveMode(liveMode === "none" ? "live" : "none");
     const on = !terms.services.includes(k);
     const services = on ? [...terms.services, k] : terms.services.filter((s) => s !== k);
     // Bỏ dịch vụ thì bỏ luôn khoản phí đi kèm, tránh phí “mồ côi”.
     const drop: FeeKind | null = !on && k === "ads" ? "ads_mgmt" : !on && k === "affiliate" ? "affiliate_booking" : null;
     set({ services, fees: drop ? terms.fees.filter((f) => f.kind !== drop) : terms.fees });
   };
-
   const patchFee = (id: string, patch: Partial<FeeComponent>) => set({ fees: terms.fees.map((f) => (f.id === id ? ({ ...f, ...patch } as FeeComponent) : f)) });
-  const addFee = (kind: FeeKind) => {
-    const services = new Set(terms.services);
-    if (kind === "ads_mgmt") services.add("ads");
-    if (kind === "affiliate_booking") services.add("affiliate");
-    set({ fees: [...terms.fees, newFee(kind)], services: [...services] });
+  // Đổi cách thu phí live: thay khoản giờ/% bằng khoản mới (giữ nguyên số nếu đổi qua lại trong cùng lần sửa thì phải gõ lại — cố ý,
+  // 750.000 đ/giờ không thể thành 750.000%).
+  const setLiveFee = (k: LiveFee) => {
+    if (k === liveFee) return;
+    const rest = terms.fees.filter((f) => f.kind !== "per_hour" && f.kind !== "pct_nmv");
+    set({ fees: k === "none" ? rest : [newFee(k), ...rest] });
+  };
+  const setAdsPct = (v: number) => {
+    if (ads) return set({ fees: v > 0 || ads.minFee > 0 ? terms.fees.map((f) => (f.id === ads.id ? { ...ads, pct: v } : f)) : terms.fees.filter((f) => f.id !== ads.id) });
+    // Gõ phí Ads > 0 ⇒ tự tick dịch vụ Ads (ô dịch vụ đã gập vào “Khoản khác”). Về 0 KHÔNG bỏ dịch vụ: có account chạy Ads mà
+    // phí gồm trong giá (Franklin Shopee).
+    if (v > 0) set({ fees: [...terms.fees, { ...(newFee("ads_mgmt") as Extract<FeeComponent, { kind: "ads_mgmt" }>), pct: v }], services: terms.services.includes("ads") ? terms.services : [...terms.services, "ads"] });
+  };
+  const setBonus = (p: { pct?: number; from?: number }) => {
+    const cur = tier ?? { fromPctOfCommit: 100, fromAmount: 0, pct: 0 };
+    const next = { ...cur, pct: p.pct ?? cur.pct, fromPctOfCommit: p.from ?? cur.fromPctOfCommit };
+    set({ gmvBonus: next.pct > 0 ? { basis: terms.gmvBonus?.basis ?? "gmv", cap: terms.gmvBonus?.cap ?? 0, tiers: [next, ...(terms.gmvBonus?.tiers.slice(1) ?? [])] } : null });
   };
 
-  async function applyTemplate(key: string) {
-    const tpl = TERMS_TEMPLATES.find((t) => t.key === key);
-    if (!tpl) return;
-    const hasWork = terms.fees.some((f) => (f.kind === "per_hour" ? f.rate > 0 : f.kind === "pct_nmv" ? f.pct > 0 : f.kind === "fixed_monthly" ? f.amount > 0 : true));
-    if (hasWork && !(await confirm(`Điền sẵn theo gói “${tpl.label}”? Các khoản phí đang nhập sẽ bị thay.`))) return;
-    onChange(tpl.build());
-  }
+  const extraFees = terms.fees.filter((f) => f.kind === "fixed_monthly" || f.kind === "affiliate_booking");
+  const addable: FeeKind[] = ["fixed_monthly", ...(terms.fees.some((f) => f.kind === "affiliate_booking") ? [] : (["affiliate_booking"] as FeeKind[]))];
 
-  const kindsAvailable = (Object.keys(FEE_LABEL) as FeeKind[]).filter((k) => k === "fixed_monthly" || !terms.fees.some((f) => f.kind === k));
+  // Tóm tắt dịch vụ trên tiêu đề "Khoản khác" — dịch vụ hiếm khi đổi nên gập, nhưng vẫn nhìn thấy đang chọn gì.
+  const serviceSummary = [liveMode !== "none" ? "Live" : "", terms.services.includes("ads") ? "Ads" : "", terms.services.includes("affiliate") ? "Affiliate" : "", terms.inhouseLive ? "brand tự live" : ""].filter(Boolean).join(", ");
 
   return (
-    <div className="space-y-4">
-      {canEdit && (
-        <Field label="Điền sẵn theo gói mẫu">
-          <select value="" onChange={(e) => e.target.value && applyTemplate(e.target.value)} className={inputCls} aria-label="Gói mẫu">
-            <option value="">— chọn một gói —</option>
-            {TERMS_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
-          </select>
-        </Field>
-      )}
-
-      <div className="space-y-2">
-        <p className="text-2xs font-bold text-[var(--text-muted)]">YFB làm</p>
-        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Hình thức livestream">
-          {LIVE_MODES.map((m) => <Pill key={m.key} on={liveMode === m.key} disabled={!canEdit} onClick={() => setLiveMode(m.key)} title={m.key === "live" ? SERVICE_LABEL.live : undefined}>{m.label}</Pill>)}
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {EXTRA.map((k) => <Pill key={k} on={terms.services.includes(k)} disabled={!canEdit} onClick={() => toggleExtra(k)}>{EXTRA_LABEL[k]}</Pill>)}
-          {liveMode !== "none" && <Pill on={terms.inhouseLive} disabled={!canEdit} onClick={() => set({ inhouseLive: !terms.inhouseLive })} title="Brand cũng tự live trên cùng tài khoản shop">Brand tự live</Pill>}
-        </div>
-        {terms.services.includes("ads") && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-2xs text-[var(--text-muted)]">Ngân sách Ads:</span>
-            <Pill on={terms.adsBudgetBy === "brand"} disabled={!canEdit} onClick={() => set({ adsBudgetBy: "brand" })}>Brand trả</Pill>
-            <Pill on={terms.adsBudgetBy === "yfb"} disabled={!canEdit} onClick={() => set({ adsBudgetBy: "yfb" })}>YFB ứng</Pill>
+    <div className="space-y-3">
+      {liveMode !== "none" && (
+        <Row label="Phí live">
+          <div className="inline-flex gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1" role="radiogroup" aria-label="Cách thu phí live">
+            {([["per_hour", "Theo giờ"], ["pct_nmv", "% doanh số"], ["none", "Không thu"]] as [LiveFee, string][]).map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={liveFee === k} disabled={!canEdit} onClick={() => setLiveFee(k)} className={`min-h-6 px-3 py-1.5 rounded-lg text-xs font-bold ${liveFee === k ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                {label}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+          {hour && <div className="w-40"><NumInput label="Đơn giá mỗi giờ live" value={hour.rate} step={10000} disabled={!canEdit} suffix="/giờ" onChange={(v) => patchFee(hour.id, { rate: v })} /></div>}
+          {!hour && pct && <div className="w-24"><NumInput label="Tỷ lệ thu trên doanh số" value={pct.pct} max={100} step={0.1} disabled={!canEdit} suffix="%" onChange={(v) => patchFee(pct.id, { pct: v })} /></div>}
+          {!hour && pct && <span className="text-2xs text-[var(--text-muted)]">{pct.basis === "gmv" ? "GMV" : "NMV"}</span>}
+        </Row>
+      )}
+      {hour && pct && <p className="text-2xs text-amber-300">Thu cả giờ lẫn % — số % ở “Khoản khác”.</p>}
+      {hour && hour.rules.some(ruleIsUnconditional) && <p className="text-2xs text-rose-300">Có luật giá áp cho mọi giờ — xem “Khoản khác”.</p>}
 
-      <div className="space-y-2">
-        <p className="text-2xs font-bold text-[var(--text-muted)]">Tính phí</p>
-        {terms.fees.length === 0 && <p className="text-2xs text-[var(--text-faint)]">Chưa có khoản phí. Chọn gói mẫu ở trên hoặc thêm bên dưới.</p>}
-        {terms.fees.map((f) => <FeeRow key={f.id} fee={f} canEdit={canEdit} onPatch={(p) => patchFee(f.id, p)} onRemove={() => set({ fees: terms.fees.filter((x) => x.id !== f.id) })} />)}
-        {canEdit && kindsAvailable.length > 0 && (
-          <select value="" onChange={(e) => e.target.value && addFee(e.target.value as FeeKind)} className={`${inputCls} sm:max-w-xs`} aria-label="Thêm khoản phí">
-            <option value="">+ Thêm khoản phí…</option>
-            {kindsAvailable.map((k) => <option key={k} value={k}>{FEE_LABEL[k]}</option>)}
-          </select>
-        )}
-      </div>
+      <Row label="Phí Ads">
+        <div className="w-24"><NumInput label="Phần trăm chi tiêu Ads" value={ads?.pct ?? 0} max={100} step={0.5} disabled={!canEdit} suffix="%" onChange={setAdsPct} /></div>
+        <span className="text-2xs text-[var(--text-muted)]">chi tiêu Ads (tự lấy theo ngày)</span>
+      </Row>
 
-      <details className="text-xs" open={terms.shortfall.mode !== "none" || !!terms.gmvBonus || !!terms.gmvPenalty}>
-        <summary className="cursor-pointer font-bold text-[var(--text-muted)]">Nâng cao: cam kết hụt hoặc vượt thì sao</summary>
-        <div className="mt-3 space-y-3">
+      <Row label="Thưởng">
+        {simpleBonus(terms) ? (
+          <>
+            <div className="w-20"><NumInput label="Phần trăm thưởng trên phần GMV vượt" value={tier?.pct ?? 0} max={100} step={0.5} disabled={!canEdit} suffix="%" onChange={(v) => setBonus({ pct: v })} /></div>
+            <span className="text-2xs text-[var(--text-muted)]">phần vượt, từ</span>
+            <div className="w-20"><NumInput label="Mốc tính thưởng, phần trăm GMV cam kết" value={tier?.fromPctOfCommit ?? 100} step={5} disabled={!canEdit || !tier} suffix="%" onChange={(v) => setBonus({ from: v })} /></div>
+            <span className="text-2xs text-[var(--text-muted)]">GMV cam kết tháng</span>
+          </>
+        ) : (
+          <span className="text-2xs text-[var(--text-muted)]">nhiều bậc — sửa ở “Khoản khác”</span>
+        )}
+      </Row>
+
+      <details className="text-xs" open={usesExtras(terms)}>
+        <summary className="cursor-pointer font-bold text-[var(--text-muted)]">Khoản khác{serviceSummary ? <span className="font-normal"> · {serviceSummary}</span> : null}</summary>
+        <div className="mt-3 space-y-4">
+          <Field label="Dịch vụ YFB làm">
+            <div className="flex flex-wrap gap-1.5">
+              <Pill on={terms.services.includes("ads")} disabled={!canEdit} onClick={() => toggleService("ads")}>Ads</Pill>
+              <Pill on={terms.services.includes("affiliate")} disabled={!canEdit} onClick={() => toggleService("affiliate")}>Affiliate</Pill>
+              {liveMode !== "none" && <Pill on={terms.inhouseLive} disabled={!canEdit} onClick={() => set({ inhouseLive: !terms.inhouseLive })} title="Report rút gọn trang Toàn shop, bỏ nhóm đối chứng">Brand cũng tự live</Pill>}
+            </div>
+          </Field>
+          <Field label="Hình thức live">
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Hình thức livestream">
+              {LIVE_MODES.map((m) => <Pill key={m.key} on={liveMode === m.key} disabled={!canEdit} onClick={() => setLiveMode(m.key)}>{m.label}</Pill>)}
+              <Pill on={terms.services.includes("training")} disabled={!canEdit} onClick={() => toggleService("training")}>Đào tạo</Pill>
+            </div>
+          </Field>
+          {terms.services.includes("ads") && (
+            <Field label="Ngân sách Ads">
+              <div className="flex flex-wrap gap-1.5">
+                <Pill on={terms.adsBudgetBy === "brand"} disabled={!canEdit} onClick={() => set({ adsBudgetBy: "brand" })}>Brand trả</Pill>
+                <Pill on={terms.adsBudgetBy === "yfb"} disabled={!canEdit} onClick={() => set({ adsBudgetBy: "yfb" })}>YFB ứng</Pill>
+              </div>
+            </Field>
+          )}
+          {hour && (
+            <div className="space-y-2">
+              <Field label="Phụ thu khi có trợ live / giờ" className="sm:max-w-xs"><NumInput label="Phụ thu mỗi giờ khi có trợ live" value={hour.coHostExtra} step={10000} disabled={!canEdit} onChange={(v) => patchFee(hour.id, { coHostExtra: v })} /></Field>
+              <RateRules rules={hour.rules} base={hour.rate} canEdit={canEdit} onChange={(rules) => patchFee(hour.id, { rules })} />
+            </div>
+          )}
+          {pct && (
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+              {hour && <Field label="% doanh số"><NumInput label="Tỷ lệ thu trên doanh số" value={pct.pct} max={100} step={0.1} disabled={!canEdit} suffix="%" onChange={(v) => patchFee(pct.id, { pct: v })} /></Field>}
+              <Field label="% doanh số tính trên">
+                <select value={pct.basis} disabled={!canEdit} onChange={(e) => patchFee(pct.id, { basis: e.target.value as "nmv" | "gmv" })} className={inputCls}>
+                  <option value="nmv">NMV (sau hoàn huỷ)</option>
+                  <option value="gmv">GMV</option>
+                </select>
+              </Field>
+            </div>
+          )}
+          {ads && <Field label="Phí Ads tối thiểu / tháng" className="sm:max-w-xs"><NumInput label="Phí quản lý Ads tối thiểu" value={ads.minFee} step={100000} disabled={!canEdit} onChange={(v) => patchFee(ads.id, { minFee: v })} /></Field>}
+          {extraFees.map((f) => <FeeRow key={f.id} fee={f} canEdit={canEdit} onPatch={(p) => patchFee(f.id, p)} onRemove={() => set({ fees: terms.fees.filter((x) => x.id !== f.id) })} />)}
+          {canEdit && (
+            <select
+              value=""
+              onChange={(e) => {
+                const k = e.target.value as FeeKind;
+                if (!k) return;
+                const services = new Set(terms.services);
+                if (k === "affiliate_booking") services.add("affiliate");
+                set({ fees: [...terms.fees, newFee(k)], services: [...services] });
+              }}
+              className={`${inputCls} sm:max-w-xs`}
+              aria-label="Thêm khoản phí"
+            >
+              <option value="">+ Thêm khoản phí…</option>
+              {addable.map((k) => <option key={k} value={k}>{FEE_LABEL[k]}</option>)}
+            </select>
+          )}
+
           <Field label="Thiếu giờ cam kết">
             <select
               value={terms.shortfall.mode}
@@ -122,7 +221,7 @@ export const TermsEditor: React.FC<Props> = ({ terms, onChange, canEdit }) => {
                 const m = e.target.value;
                 set({ shortfall: m === "makeup" ? { mode: "makeup", months: 1 } : m === "credit" ? { mode: "credit", perHour: 0 } : m === "prorate" ? { mode: "prorate" } : { mode: "none" } });
               }}
-              className={inputCls}
+              className={`${inputCls} sm:max-w-xs`}
             >
               <option value="none">Chỉ báo thiếu</option>
               <option value="makeup">Bù giờ tháng sau</option>
@@ -131,26 +230,24 @@ export const TermsEditor: React.FC<Props> = ({ terms, onChange, canEdit }) => {
             </select>
           </Field>
           {terms.shortfall.mode === "makeup" && (
-            <Field label="Bù trong (tháng)"><NumInput label="Số tháng được bù" value={terms.shortfall.months} min={1} max={12} disabled={!canEdit} onChange={(v) => set({ shortfall: { mode: "makeup", months: Math.max(1, Math.round(v)) } })} /></Field>
+            <Field label="Bù trong (tháng)" className="sm:max-w-xs"><NumInput label="Số tháng được bù" value={terms.shortfall.months} min={1} max={12} disabled={!canEdit} onChange={(v) => set({ shortfall: { mode: "makeup", months: Math.max(1, Math.round(v)) } })} /></Field>
           )}
           {terms.shortfall.mode === "credit" && (
-            <Field label="Trừ mỗi giờ thiếu"><NumInput label="Số tiền trừ mỗi giờ thiếu" value={terms.shortfall.perHour} step={10000} disabled={!canEdit} onChange={(v) => set({ shortfall: { mode: "credit", perHour: v } })} /></Field>
+            <Field label="Trừ mỗi giờ thiếu" className="sm:max-w-xs"><NumInput label="Số tiền trừ mỗi giờ thiếu" value={terms.shortfall.perHour} step={10000} disabled={!canEdit} onChange={(v) => set({ shortfall: { mode: "credit", perHour: v } })} /></Field>
           )}
-          {terms.shortfall.mode === "prorate" && !terms.fees.some((f) => f.kind === "fixed_monthly") && <p className="text-2xs text-amber-300">Cần có “Phí cố định hằng tháng” ở trên.</p>}
+          {terms.shortfall.mode === "prorate" && !terms.fees.some((f) => f.kind === "fixed_monthly") && <p className="text-2xs text-amber-300">Cần có “Phí cố định hằng tháng”.</p>}
 
           <div className="flex flex-wrap gap-1.5">
-            <Pill on={!!terms.gmvBonus} disabled={!canEdit} onClick={() => set({ gmvBonus: terms.gmvBonus ? null : { basis: "gmv", cap: 0, tiers: [{ fromPctOfCommit: 100, fromAmount: 0, pct: 3 }] } })}>Thưởng khi vượt GMV</Pill>
             <Pill on={!!terms.gmvPenalty} disabled={!canEdit} onClick={() => set({ gmvPenalty: terms.gmvPenalty ? null : { belowPctOfCommit: 80, discountPct: 10 } })}>Giảm phí khi hụt GMV</Pill>
+            {!terms.gmvBonus && <Pill on={false} disabled={!canEdit} onClick={() => set({ gmvBonus: { basis: "gmv", cap: 0, tiers: [{ fromPctOfCommit: 100, fromAmount: 0, pct: 3 }] } })}>Thưởng nhiều bậc</Pill>}
           </div>
-
           {terms.gmvBonus && <BonusEditor bonus={terms.gmvBonus} canEdit={canEdit} onChange={(b) => set({ gmvBonus: b })} />}
           {terms.gmvPenalty && (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
               <Field label="GMV dưới (% cam kết)"><NumInput label="Ngưỡng % GMV cam kết" value={terms.gmvPenalty.belowPctOfCommit} max={100} disabled={!canEdit} suffix="%" onChange={(v) => set({ gmvPenalty: { ...terms.gmvPenalty!, belowPctOfCommit: v } })} /></Field>
               <Field label="Giảm phí"><NumInput label="Phần trăm giảm phí" value={terms.gmvPenalty.discountPct} max={100} step={0.5} disabled={!canEdit} suffix="%" onChange={(v) => set({ gmvPenalty: { ...terms.gmvPenalty!, discountPct: v } })} /></Field>
             </div>
           )}
-          {(terms.gmvBonus || terms.gmvPenalty || terms.shortfall.mode !== "none") && <p className="text-2xs text-[var(--text-faint)]">Giờ và GMV cam kết từng tháng lấy từ khối Hợp đồng.</p>}
         </div>
       </details>
     </div>
@@ -246,7 +343,8 @@ function RuleRow({ rule: r, base, canEdit, onPatch, onRemove }: { rule: RateRule
   const [datesText, setDatesText] = useState(r.dates.join(", "));
   const price = r.mode === "rate" ? r.value : r.mode === "multiplier" ? base * r.value : base + r.value;
   return (
-    <div className="rounded-lg border border-[var(--border)] p-2.5 space-y-2">
+    <div className={`rounded-lg border p-2.5 space-y-2 ${ruleIsUnconditional(r) ? "border-rose-700" : "border-[var(--border)]"}`}>
+      {ruleIsUnconditional(r) && <p className="text-2xs text-rose-300">Luật này áp cho MỌI giờ — chọn ngày / khung giờ, hoặc xoá.</p>}
       <div className="grid grid-cols-2 sm:grid-cols-[1.2fr_1fr_0.8fr_0.8fr] gap-2">
         <Field label="Tên luật" className="col-span-2 sm:col-span-1"><input value={r.label} disabled={!canEdit} placeholder="Giờ vàng" aria-label="Tên luật giá" onChange={(e) => onPatch({ label: e.target.value })} className={inputCls} /></Field>
         <Field label="Ngày">
@@ -283,7 +381,7 @@ function RuleRow({ rule: r, base, canEdit, onPatch, onRemove }: { rule: RateRule
       )}
       <div className="flex flex-wrap items-end gap-2">
         <Field label="Cách tính" className="w-44">
-          <select value={r.mode} disabled={!canEdit} onChange={(e) => onPatch({ mode: e.target.value as RateRule["mode"], value: e.target.value === "multiplier" ? 1.2 : 0 })} className={inputCls}>
+          <select value={r.mode} disabled={!canEdit} onChange={(e) => onPatch({ mode: e.target.value as RateRule["mode"], value: e.target.value === "multiplier" ? 1 : 0 })} className={inputCls}>
             <option value="multiplier">Nhân đơn giá</option>
             <option value="add">Cộng thêm</option>
             <option value="rate">Đơn giá riêng</option>

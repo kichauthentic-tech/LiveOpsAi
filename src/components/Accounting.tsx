@@ -20,6 +20,8 @@ import { shiftMonth } from "../lib/report/monthlySnapshot";
 import { HOUR_TOLERANCE, buildMonthClose, latestSettledReturnRates, monthEndOf, type ContractRevenueRow, type RevenueBasis, type ShopRefundMonth, type TalentPayRow } from "../lib/accounting/monthClose";
 import { fetchBrandContracts, fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
 import { fetchShopDaysMonthSlice } from "../lib/dataraw/monthlyProductSlice";
+import { fetchAdsSpendByAccount } from "../lib/db/adsDaily";
+import { feeOf } from "../lib/commercial/terms";
 import { downloadSheetsAsXlsx, xlsxFailText } from "../lib/exportXlsx";
 import { defaultViewMonth } from "../lib/defaultMonth";
 import { todayVn } from "../lib/performance/brandCommitment";
@@ -63,7 +65,7 @@ function basisLabel(b: RevenueBasis): string {
 }
 
 function contractLabel(c: ContractRevenueRow): string {
-  return c.contract ? c.contract.contractCode || "Hợp đồng không có mã" : "Chưa có hợp đồng hiệu lực";
+  return c.contract ? c.contract.contractCode || "Hợp đồng" : "Chưa có hợp đồng hiệu lực";
 }
 
 const PeopleTable: React.FC<{ title: string; hint: string; people: TalentPayRow[]; showAssistCols?: boolean; empty: string }> = ({ title, hint, people, showAssistCols = false, empty }) => {
@@ -191,11 +193,29 @@ export const Accounting: React.FC<AccountingProps> = ({
     };
   }, [showToast]);
 
-  // % hoàn thật của cả shop chỉ cần cho brand thu theo % NMV (tiền chính thức của hợp đồng đó).
-  const nmvBrandIds = useMemo(
-    () => brands.filter((b) => b.billingModel === "gmv_commission" && sessions.some((s) => s.brandId === b.id && s.date.startsWith(month))).map((b) => b.id),
-    [brands, sessions, month]
-  );
+  // % hoàn thật của cả shop chỉ cần cho brand thu theo % NMV (tiền chính thức của hợp đồng đó). 05/12: đọc theo hợp đồng (bản
+  // điều khoản có khoản % NMV), không theo "cách thu phí" cấp brand — VERA/CROCS/Franklin có sàn tính giờ, sàn tính %.
+  const nmvBrandIds = useMemo(() => {
+    const monthStart = `${month}-01`;
+    const monthEnd = monthEndOf(month);
+    const pctBrand = (id: string) => {
+      const mine = (termPeriods ?? []).filter((p) => p.brandId === id && p.startDate <= monthEnd && (!p.endDate || p.endDate >= monthStart));
+      return mine.length > 0 ? mine.some((p) => !!feeOf(p.terms, "pct_nmv")) : brands.find((b) => b.id === id)?.billingModel === "gmv_commission";
+    };
+    return brands.filter((b) => pctBrand(b.id) && sessions.some((s) => s.brandId === b.id && s.date.startsWith(month))).map((b) => b.id);
+  }, [brands, sessions, month, termPeriods]);
+  // Chi tiêu Ads thật từng account (Ads theo ngày) cho tháng đang xem + 2 tháng trước — phí quản lý Ads tự tính (05/12).
+  const [adsSpend, setAdsSpend] = useState<Record<string, Record<string, { total: number; days: number }>>>({});
+  useEffect(() => {
+    let alive = true;
+    const months = [month, shiftMonth(month, -1), shiftMonth(month, -2)];
+    Promise.all(months.map(async (m) => [m, await fetchAdsSpendByAccount(m)] as const))
+      .then((pairs) => alive && setAdsSpend(Object.fromEntries(pairs)))
+      .catch((e) => alive && showToast(`Không đọc được Ads theo ngày: ${errorMessage(e)}`));
+    return () => {
+      alive = false;
+    };
+  }, [month, showToast]);
   useEffect(() => {
     let alive = true;
     const months = [month, ...lookbackMonths];
@@ -239,13 +259,13 @@ export const Accounting: React.FC<AccountingProps> = ({
     // % hoàn thật gần nhất đã chốt, chỉ lấy từ các tháng TRƯỚC tháng được tính (không tự lấy số của chính nó).
     const priorOf = (m: string) => latestSettledReturnRates([shiftMonth(m, -3), shiftMonth(m, -2), shiftMonth(m, -1)], today, byMonth);
     const prevMonth = shiftMonth(month, -1);
-    const closeOf = (m: string) => buildMonthClose({ ...common, month: m, shopRefunds: byMonth[m] ?? {}, priorReturnRates: priorOf(m) });
+    const closeOf = (m: string) => buildMonthClose({ ...common, month: m, shopRefunds: byMonth[m] ?? {}, priorReturnRates: priorOf(m), adsSpendAuto: adsSpend[m] });
     const cur = closeOf(month);
     const prev = closeOf(prevMonth);
     const older = [closeOf(shiftMonth(month, -2))]; // xu hướng chỉ so 3 tháng: tháng này, tháng trước, trước đó nữa
     const three = [...older, prev, cur];
     return { close: cur, prevClose: prev, trend: buildPnlTrend(three), daily: buildDailyTrend(cur) };
-  }, [ready, month, today, sessions, talents, brands, financeRecords, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, contracts, commitments, shopRefunds, termPeriods, monthFeeInputs]);
+  }, [ready, month, today, sessions, talents, brands, financeRecords, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, contracts, commitments, shopRefunds, termPeriods, monthFeeInputs, adsSpend]);
   const statement = useMemo(() => (close ? buildPnlStatement(close, prevClose ?? undefined) : null), [close, prevClose]);
 
   function exportXlsx() {

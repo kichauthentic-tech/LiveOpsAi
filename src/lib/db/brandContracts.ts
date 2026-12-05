@@ -1,25 +1,13 @@
 import { supabase } from "../supabaseClient";
-import { BrandContract, BrandMonthlyCommitment, GenerateCommitmentsResult } from "../../types";
+import { BrandContract, BrandMonthlyCommitment } from "../../types";
+import { contractsFromTerms } from "../commercial/terms";
+import { fetchTermsPeriods } from "./brandTerms";
 import { prefetchable } from "./prefetch";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
 
 // Lớp cam kết hợp đồng (migration 0081). RLS chỉ mở cho ceo/admin/operations — talent và role
 // brand query thẳng 2 bảng này sẽ ra rỗng chứ không ra lỗi, nên đừng dựa vào "fetch được = có
 // quyền" ở phía UI, luôn gate bằng nav perm như các module thương mại khác.
-
-interface DbBrandContract {
-  id: string;
-  brand_id: string;
-  contract_code: string | null;
-  start_month: string;
-  end_month: string | null;
-  monthly_hours: number;
-  monthly_gmv: number | null;
-  /** 0141 — thiếu (DB chưa chạy 0141) = TikTok. */
-  platform?: ReportPlatform | null;
-  status: BrandContract["status"];
-  note: string | null;
-}
 
 interface DbBrandMonthlyCommitment {
   id: string;
@@ -31,21 +19,6 @@ interface DbBrandMonthlyCommitment {
   platform?: ReportPlatform | null;
   is_override: boolean;
   note: string | null;
-}
-
-function contractFromDb(row: DbBrandContract): BrandContract {
-  return {
-    id: row.id,
-    brandId: row.brand_id,
-    contractCode: row.contract_code ?? undefined,
-    startMonth: row.start_month,
-    endMonth: row.end_month ?? undefined,
-    monthlyHours: row.monthly_hours,
-    monthlyGmv: row.monthly_gmv ?? undefined,
-    platform: platformOf(row),
-    status: row.status,
-    note: row.note ?? undefined
-  };
 }
 
 function commitmentFromDb(row: DbBrandMonthlyCommitment): BrandMonthlyCommitment {
@@ -62,13 +35,10 @@ function commitmentFromDb(row: DbBrandMonthlyCommitment): BrandMonthlyCommitment
   };
 }
 
+// 05/12: hợp đồng = các bản điều khoản (brand_service_terms) — bảng brand_contracts không còn đọc/ghi (giờ + GMV cam kết đã
+// chép vào bản điều khoản ở 0242). Bảng chưa có (0191 chưa chạy) ⇒ rỗng.
 export async function fetchBrandContracts(): Promise<BrandContract[]> {
-  const { data, error } = await supabase
-    .from("brand_contracts")
-    .select("*")
-    .order("start_month", { ascending: false });
-  if (error) throw error;
-  return ((data as DbBrandContract[]) ?? []).map(contractFromDb);
+  return contractsFromTerms((await fetchTermsPeriods()) ?? []);
 }
 
 export async function fetchBrandMonthlyCommitments(): Promise<BrandMonthlyCommitment[]> {
@@ -80,88 +50,15 @@ export async function fetchBrandMonthlyCommitments(): Promise<BrandMonthlyCommit
   return ((data as DbBrandMonthlyCommitment[]) ?? []).map(commitmentFromDb);
 }
 
-export async function createBrandContract(input: Omit<BrandContract, "id">): Promise<BrandContract> {
-  const { data, error } = await supabase
-    .from("brand_contracts")
-    .insert({
-      brand_id: input.brandId,
-      contract_code: input.contractCode || null,
-      start_month: input.startMonth,
-      end_month: input.endMonth || null,
-      monthly_hours: input.monthlyHours,
-      monthly_gmv: input.monthlyGmv ?? null,
-      platform: platformOf(input),
-      status: input.status,
-      note: input.note || null
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return contractFromDb(data as DbBrandContract);
-}
-
-export async function updateBrandContract(id: string, input: Omit<BrandContract, "id" | "brandId">): Promise<BrandContract> {
-  const { data, error } = await supabase
-    .from("brand_contracts")
-    .update({
-      contract_code: input.contractCode || null,
-      start_month: input.startMonth,
-      end_month: input.endMonth || null,
-      monthly_hours: input.monthlyHours,
-      monthly_gmv: input.monthlyGmv ?? null,
-      platform: platformOf(input),
-      status: input.status,
-      note: input.note || null
-    })
-    .eq("id", id)
-    .select();
-  if (error) throw error;
-  // RLS lọc còn 0 dòng thì PostgREST trả 204 không kèm error — phải tự đếm, nếu không thao tác bị
-  // chặn vẫn "báo thành công" (quy ước bắt buộc, xem WORKSPACE_DESIGN.md).
-  const rows = (data as DbBrandContract[]) ?? [];
-  if (rows.length === 0) throw new Error("Không sửa được hợp đồng — có thể bạn không đủ quyền.");
-  return contractFromDb(rows[0]);
-}
-
-export async function deleteBrandContract(id: string): Promise<void> {
-  const { data, error } = await supabase.from("brand_contracts").delete().eq("id", id).select();
-  if (error) throw error;
-  if (((data as DbBrandContract[]) ?? []).length === 0) {
-    throw new Error("Không xoá được hợp đồng — có thể bạn không đủ quyền.");
-  }
-}
-
-// Sinh/cập nhật các dòng cam kết theo tháng từ 1 hợp đồng. throughMonth ("YYYY-MM-01") bắt buộc
-// khi hợp đồng chưa có tháng kết thúc — DB tự raise nếu thiếu.
-export async function generateContractCommitments(
-  contractId: string,
-  throughMonth?: string
-): Promise<GenerateCommitmentsResult> {
-  const { data, error } = await supabase.rpc("generate_contract_commitments", {
-    p_contract_id: contractId,
-    p_through_month: throughMonth ?? null
-  });
-  if (error) throw error;
-  const r = (data ?? {}) as Record<string, number>;
-  return {
-    inserted: r.inserted ?? 0,
-    updated: r.updated ?? 0,
-    skippedOverride: r.skipped_override ?? 0,
-    skippedOtherContract: r.skipped_other_contract ?? 0,
-    removed: r.removed ?? 0
-  };
-}
-
-// Ghi cam kết của MỘT tháng — chỉ Kế Hoạch Tháng gọi (gộp cấu hình 06/10). `isOverride` do NƠI GỌI tính bằng cách so
-// với điều khoản hợp đồng phủ tháng đó: khác ⇒ true (sinh lại từ hợp đồng sẽ không ghi đè), bằng ⇒ false + gắn
-// `contractId` (sửa hợp đồng ở CRM thì tháng này đổi theo). Không có hợp đồng ⇒ luôn là số sửa riêng.
+// Ghi cam kết của MỘT tháng — chỉ Kế Hoạch Tháng / Mở lịch tháng gọi. `isOverride` do NƠI GỌI tính bằng cách so với bản hợp
+// đồng phủ tháng đó: khác ⇒ true (thắng hợp đồng), bằng ⇒ false (hợp đồng thắng — sửa hợp đồng ở CRM thì tháng này đổi theo).
+// Không có hợp đồng ⇒ nơi gọi truyền true. contract_id luôn null từ 05/12 (bản hợp đồng không nằm ở brand_contracts nữa).
 export async function upsertMonthlyCommitment(input: {
   brandId: string;
   periodMonth: string;
   platform?: ReportPlatform;
   committedHours: number;
   committedGmv?: number;
-  contractId?: string;
   isOverride: boolean;
   note?: string;
 }): Promise<BrandMonthlyCommitment> {
@@ -174,9 +71,9 @@ export async function upsertMonthlyCommitment(input: {
         platform: platformOf(input),
         committed_hours: input.committedHours,
         committed_gmv: input.committedGmv ?? null,
-        contract_id: input.contractId ?? null,
+        contract_id: null,
         note: input.note || null,
-        is_override: input.isOverride || !input.contractId
+        is_override: input.isOverride
       },
       { onConflict: "brand_id,period_month,platform" }
     )
@@ -185,6 +82,7 @@ export async function upsertMonthlyCommitment(input: {
   if (error) throw error;
   return commitmentFromDb(data as DbBrandMonthlyCommitment);
 }
+
 
 // ---------------------------------------------------------------------------
 // Đường đọc cho Brand Workspace (migration 0108)

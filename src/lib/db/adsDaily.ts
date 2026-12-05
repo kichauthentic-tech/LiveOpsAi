@@ -1,6 +1,6 @@
 import { supabase } from "../supabaseClient";
 import type { AdsDayRow } from "../ads/adsTracking";
-import type { ReportPlatform } from "../reportPlatform";
+import { platformOf, type ReportPlatform } from "../reportPlatform";
 import { assertAffected } from "./assertAffected";
 
 // Ads theo ngày dán từ file tracking của brand (migration 0184, lib/ads/adsTracking.ts). Một dòng = (brand, sàn, ngày); dán lại
@@ -87,4 +87,30 @@ export async function deleteAdsDailyMonth(brandId: string, platform: ReportPlatf
   const { data, error } = await supabase.from("brand_ads_daily").delete().eq("brand_id", brandId).eq("platform", platform).gte("date", start).lte("date", end).select("date");
   if (error) throw error;
   return data?.length ?? 0;
+}
+
+/**
+ * Tổng chi tiêu Ads thật (actual_total) của MỌI brand × sàn trong một tháng `YYYY-MM`, khoá "brandId|sàn" — Kế Toán dùng làm chi
+ * tiêu Ads để tính phí quản lý Ads (05/12). Chỉ đếm ngày đã có số thật. Bảng chưa có (0184 chưa chạy) ⇒ {}.
+ */
+export async function fetchAdsSpendByAccount(month: string): Promise<Record<string, { total: number; days: number }>> {
+  const { start, end } = monthBounds(month);
+  const { data, error } = await supabase
+    .from("brand_ads_daily")
+    .select("brand_id, platform, actual_total")
+    .gte("date", start)
+    .lte("date", end)
+    .not("actual_total", "is", null);
+  if (error) {
+    if (error.code === "PGRST205" || error.code === "42P01") return {};
+    throw error;
+  }
+  const out: Record<string, { total: number; days: number }> = {};
+  for (const r of (data as { brand_id: string; platform: string | null; actual_total: number | string | null }[]) ?? []) {
+    const k = `${r.brand_id}|${platformOf(r)}`;
+    const v = (out[k] ??= { total: 0, days: 0 });
+    v.total += Number(r.actual_total) || 0;
+    v.days += 1;
+  }
+  return out;
 }

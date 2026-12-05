@@ -354,7 +354,10 @@ export function monthCommitmentOf(
 ): MonthCommitment {
   const row = commitments.find((c) => c.brandId === brandId && platformOf(c) === platform && c.periodMonth === periodMonth);
   const contract = contractCovering(contracts, brandId, platform, periodMonth);
-  if (row) return { hours: row.committedHours, gmv: row.committedGmv, source: row.isOverride ? "month" : "contract", row, contract };
-  if (contract) return { hours: contract.monthlyHours, gmv: contract.monthlyGmv, source: "contract", contract };
-  return { hours: 0, source: "none" };
+  // 05/12 (user: "cam kết giờ thay đổi mỗi tháng, GMV cũng vậy"): cam kết là số CỦA THÁNG, nhập ở Kế Hoạch Tháng / Mở tháng.
+  // Hợp đồng (dựng từ bản điều khoản) không còn mang giờ / GMV ⇒ có dòng tháng thì dùng, không thì chưa có. Dòng cũ do app sinh
+  // từ hợp đồng (is_override = false) vẫn là số thật của tháng đó.
+  if (row) return { hours: row.committedHours, gmv: row.committedGmv, source: "month", row, contract };
+  if (contract && contract.monthlyHours > 0) return { hours: contract.monthlyHours, gmv: contract.monthlyGmv, source: "contract", row, contract };
+  return { hours: 0, source: "none", contract };
 }

@@ -12,7 +12,7 @@ import { INTAKE_ADD_MAX, INTAKE_ALLOCATE_MAX, pickExtraSlots, targetIntake } fro
 import { channelHourCost } from "../lib/scheduling/extraHoursCost";
 import { addDays } from "../lib/dateUtils";
 import { buildCalibration, evaluatePlan } from "../lib/scheduling/planEvaluation";
-import { computeCommitmentProgress, contractCovering, monthCommitmentOf, todayVn } from "../lib/performance/brandCommitment";
+import { computeCommitmentProgress, monthCommitmentOf, todayVn } from "../lib/performance/brandCommitment";
 import { useDefaultBrand } from "../hooks/useDefaultBrand";
 import { resolveCampBucketType } from "../lib/campaignDays";
 import { allocatorWeights, applyCampFloor, buildAccountAllocator } from "../lib/performance/allocationModel";
@@ -351,7 +351,12 @@ export default function MonthPlan({
       setMsg(`Giờ cam kết ${hours.toLocaleString("vi-VN")} giờ quá lớn — có phải số tiền? ${platformText("Target GMV", platform)} nhập ở ô "${platformText("Target GMV", platform)} tháng".`);
       return false;
     }
-    const contract = contractCovering(contracts, brandId, platform, `${month}-01`);
+    // 05/12: FUJIWA T12 lưu GMV cam kết = 450 (gõ thiếu số 0) ⇒ thưởng GMV tính sai. GMV cam kết một kênh một tháng dưới 1 triệu
+    // gần như chắc là gõ thiếu.
+    if (gmv !== undefined && gmv > 0 && gmv < 1_000_000) {
+      setMsg(`${platformText("GMV", platform)} cam kết ${gmv.toLocaleString("vi-VN")} quá nhỏ — thiếu số 0?`);
+      return false;
+    }
     setCommitSaving(true);
     try {
       const row = await upsertMonthlyCommitment({
@@ -360,9 +365,8 @@ export default function MonthPlan({
         platform,
         committedHours: hours,
         committedGmv: gmv,
-        contractId: contract?.id,
-        // Bằng đúng điều khoản hợp đồng ⇒ vẫn "theo hợp đồng" (sửa hợp đồng ở CRM thì tháng này đổi theo).
-        isOverride: !contract || hours !== contract.monthlyHours || gmv !== contract.monthlyGmv
+        // 05/12: cam kết là số của tháng (hợp đồng không còn mang giờ / GMV) — mọi dòng nhập ở đây là số thật của tháng.
+        isOverride: true
       });
       setCommitments((prev) => [...prev.filter((c) => !(c.brandId === row.brandId && platformOf(c) === platformOf(row) && c.periodMonth === row.periodMonth)), row]);
       setCommitHoursDraft(null);
@@ -1300,7 +1304,7 @@ export default function MonthPlan({
         <div className={TILE}>
           <span className={TILE_LABEL}>
             Giờ cam kết
-            <Info of="Giờ cam kết" text={monthCommit.source === "month" ? `Cam kết đã sửa riêng tháng này${monthCommit.contract ? ` (hợp đồng: ${fmtH(monthCommit.contract.monthlyHours)}h/tháng)` : ""}.` : monthCommit.source === "contract" ? `Theo hợp đồng${monthCommit.contract?.contractCode ? ` ${monthCommit.contract.contractCode}` : ""} ở CRM. Sửa ô này nếu tháng này brand mua thêm/bớt giờ.` : `Chưa có hợp đồng ${platform} phủ tháng này — nhập ở CRM, hoặc gõ thẳng số của tháng này.`} />
+            <Info of="Giờ cam kết" text={`Giờ + ${platformText("GMV", platform)} brand cam kết cho riêng tháng này (mỗi tháng một số, không nằm trong hợp đồng). Thưởng theo % cam kết ở hợp đồng so với ${platformText("GMV", platform)} cam kết này — không so target.`} />
           </span>
           <input id="mp-commit-hours" type="number" min="0" step="1" aria-label="Giờ cam kết" value={commitHoursText} placeholder="chưa có" onChange={(e) => setCommitHoursDraft(e.target.value)} className={NUM_INPUT} />
           <span className="text-2xs text-[var(--text-faint)] tabular-nums">

@@ -1,24 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { ServiceScopePatch } from "../lib/db/brandPlatformRates";
-import { Brand, BrandChannel, BrandContract, BrandMonthlyCommitment, BrandPlatformRate, BrandPlatformRateHistoryEntry, BrandStudio, LiveSession, Studio, SystemUser, Talent, UserRole } from "../types";
-import { Building2, Plus, Edit3, Trash2, X, FileSignature } from "lucide-react";
+import { Brand, BrandChannel, BrandContract, BrandMonthlyCommitment, BrandPlatformRate, BrandStudio, Studio, SystemUser, UserRole } from "../types";
+import { Building2, Plus, Edit3, Trash2, X } from "lucide-react";
 import { BrandLogo } from "./ui/BrandLogo";
 import { BrandConfigPanel } from "./BrandConfigPanel";
-import type { BrandTalentRule, MonthFeeInputs, TermsPeriod } from "../lib/commercial/terms";
+import { ContractsTable } from "./crm/ContractsTable";
+import type { TermsPeriod } from "../lib/commercial/terms";
 import { useConfirm } from "../hooks/useConfirm";
 import { statusLabel } from "../lib/statusLabels";
 import { PageHeader } from "./common/PageHeader";
 import { commitmentsRead, contractsRead, fetchBrandContracts, fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
 import type { TabPrefetchCtx } from "../lib/db/prefetch";
-import { findBrandStudioId } from "../lib/db/brandStudios";
-import { brandPriceLabel } from "../lib/brandPricing";
-import { contractCovering, monthKeyOf, todayVn } from "../lib/performance/brandCommitment";
-import { platformOf, SCHEDULE_PLATFORMS, type SchedulePlatform } from "../lib/reportPlatform";
-import { findChannel, platformsOfBrand, schedulePlatformsOfBrand } from "../lib/channels";
+import { todayVn } from "../lib/performance/brandCommitment";
+import { SCHEDULE_PLATFORMS, type SchedulePlatform } from "../lib/reportPlatform";
+import { findChannel, schedulePlatformsOfBrand } from "../lib/channels";
 import { WebsiteChannelPanel } from "./WebsiteChannelPanel";
 import { takeCrmFocus } from "../lib/crmFocus";
 import { errorMessage } from "../lib/errorMessage";
-import { fmtMonth } from "../lib/format";
 
 interface CrmProjectsProps {
   brands: Brand[];
@@ -28,7 +26,6 @@ interface CrmProjectsProps {
   onDeleteBrand?: (id: string) => void;
   currentRole: UserRole;
   brandPlatformRates: BrandPlatformRate[];
-  brandPlatformRateHistory: BrandPlatformRateHistoryEntry[];
   onSaveRate: (brandId: string, platform: "TikTok" | "Shopee", ratePerHour: number) => Promise<boolean>;
   onSaveReturnRate: (brandId: string, platform: "TikTok" | "Shopee", returnRate: number) => Promise<boolean>;
   onSaveCommissionRate: (brandId: string, platform: "TikTok" | "Shopee", commissionRate: number) => Promise<boolean>;
@@ -44,16 +41,10 @@ interface CrmProjectsProps {
   channelsEditable: boolean;
   onCreateChannel: (brandId: string, platform: SchedulePlatform) => Promise<unknown>;
   onUpdateChannel: (id: string, patch: Partial<Pick<BrandChannel, "shopName" | "shopRef" | "status">>) => Promise<unknown>;
-  /** Điều khoản hợp tác YFB × brand (0191) + dữ liệu để xem thử bảng tính phí tháng. */
+  /** Hợp đồng (bản điều khoản 0191) của mọi account. */
   termPeriods: TermsPeriod[];
   termsAvailable: boolean;
   onTermsChanged: (next: TermsPeriod[]) => void;
-  sessions: LiveSession[];
-  monthFeeInputs: MonthFeeInputs[];
-  onMonthFeeInputSaved: (row: MonthFeeInputs) => void;
-  talents: Talent[];
-  talentRules: BrandTalentRule[];
-  onTalentRulesChanged: (next: BrandTalentRule[]) => void;
 }
 
 // Lượt đọc lúc mở màn — nạp trước trong lúc chờ đợt nạp chung (lib/db/prefetch.ts).
@@ -73,7 +64,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
   onDeleteBrand,
   currentRole,
   brandPlatformRates,
-  brandPlatformRateHistory,
   onSaveRate,
   onSaveReturnRate,
   onSaveCommissionRate,
@@ -88,13 +78,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
   onUpdateChannel,
   termPeriods,
   termsAvailable,
-  onTermsChanged,
-  sessions,
-  monthFeeInputs,
-  onMonthFeeInputSaved,
-  talents,
-  talentRules,
-  onTalentRulesChanged
+  onTermsChanged
 }) => {
   const confirm = useConfirm();
   const today = todayVn();
@@ -129,8 +113,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
 
   // Sàn hiện trên thẻ = kênh brand đã có (0149), kể cả kênh tạm dừng.
   const platformsOf = (brandId: string) => schedulePlatformsOfBrand(channels, brandId);
-  // Chỉ các sàn có số liệu — khối hợp đồng & giá (BrandConfigPanel) không áp dụng cho Website.
-  const dataPlatformsOf = (brandId: string) => platformsOfBrand(channels, brandId);
   const [channelError, setChannelError] = useState<string | null>(null);
   const [addingChannel, setAddingChannel] = useState<string | null>(null);
   const addChannel = async (brandId: string, platform: SchedulePlatform) => {
@@ -145,7 +127,6 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
       setAddingChannel(null);
     }
   };
-  const thisMonth = monthKeyOf(today);
 
   // Guards against a rapid double-click firing two creates before React re-renders the
   // disabled button — a ref (not state) because the check must be synchronous on the very
@@ -250,7 +231,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
       <PageHeader
         icon={Building2}
         title="CRM"
-        description="Brand đang hợp tác và MỌI điều khoản với từng brand: người liên hệ, KAM, cách thu phí, giá, hợp đồng + giờ cam kết, phòng live mặc định — theo từng sàn. Đây là chỗ nhập duy nhất; màn khác chỉ đọc."
+        description="Brand đang hợp tác và hợp đồng từng account (giá, phí Ads, thưởng, giờ + GMV cam kết) — chỗ nhập duy nhất; màn khác chỉ đọc."
         actions={
           <button
             onClick={openAddBrandModal}
@@ -261,6 +242,70 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
         }
       />
       {loadError && <p className="text-xs text-rose-300 bg-rose-950/30 border border-rose-900 rounded-lg px-3 py-2">{loadError}</p>}
+
+      {termsAvailable && (
+        <ContractsTable
+          brands={brands}
+          channels={channels}
+          periods={termPeriods}
+          today={today}
+          selected={focus}
+          onPick={(brandId, platform) => setFocus(focus?.brandId === brandId && focus.platform === platform ? null : { brandId, platform })}
+        />
+      )}
+
+      {/* Khung của brand × sàn đang chọn — mở NGAY dưới bảng hợp đồng (05/12; trước nằm dưới lưới thẻ brand, phải cuộn tìm). */}
+      {focus && brands.some((b) => b.id === focus.brandId) && (() => {
+        const b = brands.find((x) => x.id === focus.brandId)!;
+        if (focus.platform !== "Website") {
+          return (
+            <div ref={panelRef} className="scroll-mt-4">
+              <BrandConfigPanel
+                brand={b}
+                platform={focus.platform}
+                channel={findChannel(channels, b.id, focus.platform)}
+                onUpdateChannel={channelsEditable ? onUpdateChannel : undefined}
+                canEdit={canEdit}
+                rates={brandPlatformRates}
+                contracts={contracts}
+                commitments={commitments}
+                studios={studios}
+                brandStudios={brandStudios}
+                onSaveRate={onSaveRate}
+                onSaveReturnRate={onSaveReturnRate}
+                onSaveCommissionRate={onSaveCommissionRate}
+                onSaveServiceScope={onSaveServiceScope}
+                onSetBrandStudio={onSetBrandStudio}
+                onContractsChanged={reloadContracts}
+                onOpenMonthPlan={onOpenMonthPlan && ((p) => onOpenMonthPlan(b.id, p))}
+                termPeriods={termPeriods}
+                termsAvailable={termsAvailable}
+                onTermsChanged={onTermsChanged}
+                onClose={() => setFocus(null)}
+              />
+            </div>
+          );
+        }
+        return (
+          <div ref={panelRef} className="bg-[var(--surface)] p-4 sm:p-5 rounded-2xl border border-blue-500/40 shadow-sm space-y-3 scroll-mt-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold text-[var(--text)] text-base">{b.name} · Website</h3>
+              <button onClick={() => setFocus(null)} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] rounded transition-all" title="Đóng" aria-label="Đóng">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <WebsiteChannelPanel
+              brand={b}
+              channel={findChannel(channels, b.id, "Website")}
+              studios={studios}
+              brandStudios={brandStudios}
+              canEdit={canEdit}
+              onUpdateChannel={channelsEditable ? onUpdateChannel : undefined}
+              onSetBrandStudio={onSetBrandStudio}
+            />
+          </div>
+        );
+      })()}
 
       {/* Brand CRM Section — sắp lại 10/10: bỏ thẻ bọc "Brand đang hợp tác (N)" (thẻ trong thẻ), nút Thêm brand lên thẻ đầu trang. */}
       <div className="space-y-4">
@@ -306,142 +351,42 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
                 <div>KAM phụ trách: <strong className="text-[var(--text)] block">{kamName(b) || <span className="font-normal text-[var(--text-faint)]">Chưa chọn</span>}</strong></div>
               </div>
 
-              {/* Tóm tắt hợp đồng & giá theo sàn — bấm để mở khối sửa (chỗ nhập duy nhất). */}
+              {/* Kênh của brand — 05/12: chỉ còn nút tên kênh (giá, cam kết, phòng đã ở bảng hợp đồng phía trên; trước lặp lại ở đây). */}
               <div className="space-y-1.5">
-                {platformsOf(b.id).map((p) => {
-                  if (p === "Website") {
-                    const wch = findChannel(channels, b.id, p);
-                    const wopen = focus?.brandId === b.id && focus.platform === p;
-                    const wstudio = studios.find((x) => x.id === findBrandStudioId(brandStudios, b.id, p));
+                <div className="flex flex-wrap gap-1.5">
+                  {platformsOf(b.id).map((p) => {
+                    const open = focus?.brandId === b.id && focus.platform === p;
+                    const ch = findChannel(channels, b.id, p);
                     return (
                       <button
                         key={p}
-                        onClick={() => setFocus(wopen ? null : { brandId: b.id, platform: p })}
-                        aria-expanded={wopen}
-                        className={`w-full text-left text-2xs rounded-xl border px-2.5 py-2 transition-all ${wopen ? "border-blue-500/60 bg-blue-950/20" : "border-[var(--border)] hover:border-blue-500/40"}`}
+                        onClick={() => setFocus(open ? null : { brandId: b.id, platform: p })}
+                        aria-expanded={open}
+                        className={`min-h-6 inline-flex items-center gap-1 text-2xs font-bold px-2.5 py-1 rounded-lg border transition-all ${open ? "border-blue-500/60 bg-blue-950/20 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-blue-500/40"}`}
                       >
-                        <span className="font-bold text-[var(--text)] flex items-center gap-1.5">
-                          Kênh Website{wch?.shopName ? ` · ${wch.shopName}` : ""} — chỉ xếp lịch & tính công
-                          {wch?.status === "paused" && <span className="text-amber-300 font-bold">tạm dừng</span>}
-                          <span className="ml-auto font-normal text-[var(--accent-text)]">{wopen ? "Đóng" : canEdit ? "Sửa" : "Xem"}</span>
-                        </span>
-                        <span className="block text-[var(--text-muted)] mt-0.5">Phòng: {wstudio ? <b className="text-[var(--text)]">{wstudio.name}</b> : <span className="text-amber-300">chưa có</span>}</span>
+                        {p}
+                        {ch?.status === "paused" && <span className="text-amber-300">· tạm dừng</span>}
                       </button>
                     );
-                  }
-                  const contract = contractCovering(contracts, b.id, p, thisMonth);
-                  // Giờ cam kết của tháng có thể gõ thẳng ở Kế Hoạch Tháng (không hợp đồng) — vẫn là cam kết thật mà Bảng Vận Hành /
-                  // Toàn Cảnh Brand đang đo; ghi "chưa có" ở đây là nói ngược với các màn đó.
-                  const monthCommit = commitments.find((c) => c.brandId === b.id && platformOf(c) === p && c.periodMonth.startsWith(thisMonth.slice(0, 7)));
-                  const price = brandPriceLabel(b, brandPlatformRates, p, termPeriods, today);
-                  const studio = studios.find((x) => x.id === findBrandStudioId(brandStudios, b.id, p));
-                  const open = focus?.brandId === b.id && focus.platform === p;
-                  const ch = findChannel(channels, b.id, p);
-                  const missing = <span className="text-amber-300">chưa có</span>;
-                  return (
+                  })}
+                  {canEdit && channelsEditable && SCHEDULE_PLATFORMS.filter((p) => !platformsOf(b.id).includes(p)).map((p) => (
                     <button
                       key={p}
-                      onClick={() => setFocus(open ? null : { brandId: b.id, platform: p })}
-                      aria-expanded={open}
-                      className={`w-full text-left text-2xs rounded-xl border px-2.5 py-2 transition-all ${open ? "border-blue-500/60 bg-blue-950/20" : "border-[var(--border)] hover:border-blue-500/40"}`}
+                      onClick={() => void addChannel(b.id, p)}
+                      disabled={addingChannel === `${b.id}|${p}`}
+                      className="min-h-6 inline-flex items-center gap-1 text-2xs font-bold px-2 py-1 rounded-lg border border-dashed border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-blue-500/50 disabled:opacity-50"
                     >
-                      <span className="font-bold text-[var(--text)] flex items-center gap-1.5">
-                        <FileSignature className="w-3 h-3 text-blue-400" /> Kênh {p}{ch?.shopName ? ` · ${ch.shopName}` : ""} — hợp đồng & giá
-                        {ch?.status === "paused" && <span className="text-amber-300 font-bold">tạm dừng</span>}
-                        <span className="ml-auto font-normal text-[var(--accent-text)]">{open ? "Đóng" : canEdit ? "Sửa" : "Xem"}</span>
-                      </span>
-                      <span className="block text-[var(--text-muted)] mt-0.5">
-                        Cam kết {fmtMonth(thisMonth.slice(0, 7))}: {monthCommit && monthCommit.committedHours > 0 ? <><b className="text-[var(--text)]">{monthCommit.committedHours.toLocaleString("vi-VN")}h</b>{!contract && <span className="ml-1 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)] px-1.5 text-2xs font-bold text-[var(--text-muted)]" title="Số giờ nhập ở Kế Hoạch Tháng — kênh chưa có hợp đồng">chưa có HĐ</span>}</> : contract ? <b className="text-[var(--text)]">{contract.monthlyHours.toLocaleString("vi-VN")}h/tháng</b> : missing}
-                        {/* 09/11: nhãn giá lấy theo điều khoản kênh (chuỗi giá đã ghi "/giờ" hay "% NMV") — trước ghi "Giá (theo %)" theo cách tính cũ cấp
-                            brand cạnh giá theo giờ của kênh (VERA, CROCS). */}
-                        {" · "}Giá: {price ? <b className="text-[var(--text)]">{price}</b> : missing}
-                        {" · "}Phòng: {studio ? <b className="text-[var(--text)]">{studio.name}</b> : missing}
-                      </span>
+                      <Plus className="w-3 h-3" /> {p}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
                 {platformsOf(b.id).length === 0 && <p className="text-2xs text-amber-300">Brand chưa có kênh nào — thêm kênh để lập kế hoạch, mở ca, nhập giá.</p>}
-                {canEdit && channelsEditable && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {SCHEDULE_PLATFORMS.filter((p) => !platformsOf(b.id).includes(p)).map((p) => (
-                      <button
-                        key={p}
-                        onClick={() => void addChannel(b.id, p)}
-                        disabled={addingChannel === `${b.id}|${p}`}
-                        className="min-h-6 inline-flex items-center gap-1 text-2xs font-bold px-2 py-1 rounded-lg border border-dashed border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-blue-500/50 disabled:opacity-50"
-                      >
-                        <Plus className="w-3 h-3" /> Thêm kênh {p}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 {channelError && addingChannel === null && <p className="text-2xs text-rose-300">{channelError}</p>}
               </div>
             </div>
           ))}
         </div>
       </div>
-
-      {focus && brands.some((b) => b.id === focus.brandId) && (() => {
-        const b = brands.find((x) => x.id === focus.brandId)!;
-        return (
-          <div ref={panelRef} className="bg-[var(--surface)] p-4 sm:p-6 rounded-2xl border border-blue-500/40 shadow-sm space-y-4 scroll-mt-4">
-            <div className="flex justify-between items-center">
-              <h3 className="font-bold text-[var(--text)] text-base flex items-center gap-2">
-                <FileSignature className="w-4 h-4 text-blue-400" />
-                Hợp đồng & giá — {b.name}
-              </h3>
-              <button onClick={() => setFocus(null)} className="p-1.5 text-[var(--text-muted)] hover:text-[var(--text)] rounded transition-all" title="Đóng">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {focus.platform === "Website" ? (
-              <WebsiteChannelPanel
-                brand={b}
-                channel={findChannel(channels, b.id, "Website")}
-                studios={studios}
-                brandStudios={brandStudios}
-                canEdit={canEdit}
-                onUpdateChannel={channelsEditable ? onUpdateChannel : undefined}
-                onSetBrandStudio={onSetBrandStudio}
-              />
-            ) : (
-            <BrandConfigPanel
-              brand={b}
-              platform={focus.platform}
-              platforms={dataPlatformsOf(b.id)}
-              channel={findChannel(channels, b.id, focus.platform)}
-              onUpdateChannel={channelsEditable ? onUpdateChannel : undefined}
-              onPlatformChange={(p) => setFocus({ brandId: b.id, platform: p })}
-              canEdit={canEdit}
-              rates={brandPlatformRates}
-              rateHistory={brandPlatformRateHistory}
-              contracts={contracts}
-              commitments={commitments}
-              studios={studios}
-              brandStudios={brandStudios}
-              onUpdateBrand={(next) => onUpdateBrand?.(next)}
-              onSaveRate={onSaveRate}
-              onSaveReturnRate={onSaveReturnRate}
-              onSaveCommissionRate={onSaveCommissionRate}
-              onSaveServiceScope={onSaveServiceScope}
-              onSetBrandStudio={onSetBrandStudio}
-              onContractsChanged={reloadContracts}
-              onOpenMonthPlan={onOpenMonthPlan && ((p) => onOpenMonthPlan(b.id, p))}
-              termPeriods={termPeriods}
-              termsAvailable={termsAvailable}
-              onTermsChanged={onTermsChanged}
-              sessions={sessions}
-              monthFeeInputs={monthFeeInputs}
-              onMonthFeeInputSaved={onMonthFeeInputSaved}
-              talents={talents}
-              talentRules={talentRules}
-              onTalentRulesChanged={onTalentRulesChanged}
-            />
-            )}
-          </div>
-        );
-      })()}
 
       {/* Brand Form Modal */}
       {isBrandModalOpen && (

@@ -7,7 +7,8 @@ import { fmtNum, fmtVndFull } from "../lib/format";
 import { Field, NumInput, btnCls } from "./crm/fields";
 
 // Chi tiết phí của MỘT hợp đồng trong tháng (Kế Toán): từng khoản ra bao nhiêu và vì sao. Khoản nào cần số nhập tay của tháng
-// (chi tiêu Ads, số creator, GMV affiliate) thì có ô nhập ngay đây — nhập xong bảng tính đổi ngay.
+// (chi tiêu Ads, số creator, GMV affiliate) thì có ô nhập ngay đây — nhập xong bảng tính đổi ngay. Chi tiêu Ads tự lấy từ Ads theo
+// ngày (05/12); ô ở đây chỉ để ghi đè khi tháng đó chưa dán Ads theo ngày hoặc số khác.
 
 interface Props {
   brandId: string;
@@ -31,7 +32,7 @@ export const AccountingFeeDetail: React.FC<Props> = ({ brandId, platform, period
     try {
       onSaved(
         await upsertMonthFeeInputs(brandId, platform, periodMonth, {
-          adsSpend: needs.includes("ads") ? form.ads : saved?.adsSpend,
+          adsSpend: needs.includes("ads") ? (form.ads > 0 ? form.ads : undefined) : saved?.adsSpend,
           creatorsBooked: needs.includes("creators") ? form.creators : saved?.creatorsBooked,
           affiliateGmv: needs.includes("affiliate_gmv") ? form.affGmv : saved?.affiliateGmv,
           note: saved?.note
@@ -62,7 +63,7 @@ export const AccountingFeeDetail: React.FC<Props> = ({ brandId, platform, period
       {settlement.owedHours > 0 && <p className="text-2xs text-amber-300">Còn nợ {fmtNum(settlement.owedHours, 1)} giờ cam kết cần bù.</p>}
       {needs.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">
-          {needs.includes("ads") && <Field label="Chi tiêu Ads trong tháng" className="w-48"><NumInput label="Chi tiêu Ads trong tháng" value={form.ads} step={1000000} disabled={!canEdit} onChange={(v) => setForm({ ...form, ads: v })} /></Field>}
+          {needs.includes("ads") && <Field label="Chi tiêu Ads (để trống = tự lấy)" className="w-52"><NumInput label="Chi tiêu Ads trong tháng, để trống thì tự lấy từ Ads theo ngày" value={form.ads} step={1000000} disabled={!canEdit} onChange={(v) => setForm({ ...form, ads: v })} /></Field>}
           {needs.includes("creators") && <Field label="Số creator đã book" className="w-40"><NumInput label="Số creator đã book" value={form.creators} disabled={!canEdit} onChange={(v) => setForm({ ...form, creators: Math.round(v) })} /></Field>}
           {needs.includes("affiliate_gmv") && <Field label="GMV affiliate trong tháng" className="w-48"><NumInput label="GMV affiliate trong tháng" value={form.affGmv} step={1000000} disabled={!canEdit} onChange={(v) => setForm({ ...form, affGmv: v })} /></Field>}
           {canEdit && <button type="button" onClick={save} disabled={busy} className={`${btnCls} mb-0.5`}>{busy ? "…" : "Lưu số tháng"}</button>}

@@ -1,7 +1,7 @@
 import { platformText } from "../../lib/metricGlossary";
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
-import type { BrandContract, BrandMonthPlan, BrandMonthlyCommitment, LiveSession, ShiftSlot } from "../../types";
+import type { BrandMonthPlan, BrandMonthlyCommitment, LiveSession, ShiftSlot } from "../../types";
 import { PlatformChip } from "../common/PlatformChip";
 import { errorMessage } from "../../lib/errorMessage";
 import { fetchBrandContracts, fetchBrandMonthlyCommitments, upsertMonthlyCommitment } from "../../lib/db/brandContracts";
@@ -9,7 +9,7 @@ import { fetchMonthPlan, fetchPlanStatuses, lockMonthPlan, lockMonthPlans, repla
 import { isRosterBackendMissing, setRosterMonthDeadline, setRosterMonthMilestones, type RosterMonth } from "../../lib/db/roster";
 import { draftFromSaved, milestoneError, milestonePayload, milestonesChanged, type MilestoneDraft } from "../../lib/roster/milestones";
 import { MilestonesEditor } from "./MilestonesEditor";
-import { contractCovering, monthCommitmentOf } from "../../lib/performance/brandCommitment";
+import { monthCommitmentOf } from "../../lib/performance/brandCommitment";
 import { brandPlatformKey, type ReportPlatform } from "../../lib/reportPlatform";
 import { hoursToSchedule } from "../../lib/roster/monthDesk";
 import { widenWindow } from "../../lib/scheduling/monthPlanGrid";
@@ -37,7 +37,6 @@ interface Row extends WizardChannel {
   key: string;
   include: boolean;
   hours: string;
-  contract?: BrandContract;
   current?: BrandMonthlyCommitment;
   plan?: BrandMonthPlan;
   planSlots: TimeFrame[];
@@ -92,7 +91,6 @@ export const OpenMonthWizard: React.FC<{
             key: `${ch.brandId}|${ch.platform}`,
             include: plan?.status !== "locked" && (c.source !== "none" || hasPattern || planSlots.length > 0),
             hours: c.source === "none" ? "" : String(c.hours || ""),
-            contract: contractCovering(contracts, ch.brandId, ch.platform, monthStart),
             current: c.row,
             plan,
             planSlots,
@@ -146,16 +144,16 @@ export const OpenMonthWizard: React.FC<{
     for (const { r, frames } of summary) {
       try {
         const h = hoursOf(r);
-        const curHours = r.current?.committedHours ?? (r.contract ? r.contract.monthlyHours : null);
+        // 05/12: cam kết là số của tháng (hợp đồng không mang giờ) — chỉ so với dòng tháng đã có.
+        const curHours = r.current?.committedHours ?? null;
         if (h != null && h !== curHours) {
           await upsertMonthlyCommitment({
             brandId: r.brandId,
             periodMonth: monthStart,
             platform: r.platform,
             committedHours: h,
-            committedGmv: r.current?.committedGmv ?? r.contract?.monthlyGmv,
-            contractId: r.contract?.id,
-            isOverride: !r.contract || h !== r.contract.monthlyHours
+            committedGmv: r.current?.committedGmv,
+            isOverride: true
           });
         }
         if (frames.length === 0) {
@@ -267,7 +265,6 @@ export const OpenMonthWizard: React.FC<{
                     <tr className="text-xs text-[var(--text-muted)] text-left border-b border-[var(--border)] whitespace-nowrap">
                       <th className="px-3 py-2 font-medium">Mở</th>
                       <th className="px-3 py-2 font-medium">Kênh</th>
-                      <th className="px-3 py-2 font-medium text-right">Hợp đồng</th>
                       <th className="px-3 py-2 font-medium text-right">Tháng {m === 1 ? 12 : m - 1}</th>
                       <th className="px-3 py-2 font-medium text-right">Giờ tháng {m}</th>
                       <th className="px-3 py-2 font-medium text-right">Hao hụt</th>
@@ -289,7 +286,6 @@ export const OpenMonthWizard: React.FC<{
                             </span>
                             {locked && <span className="text-2xs text-emerald-400">đã chốt kế hoạch — sửa ở Kế Hoạch Tháng</span>}
                           </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-[var(--text-muted)]">{r.contract ? `${vn(r.contract.monthlyHours)} giờ` : "—"}</td>
                           <td className="px-3 py-2 text-right tabular-nums text-[var(--text-muted)]">{r.prevHours > 0 ? `${vn(r.prevHours)} giờ` : "—"}</td>
                           <td className="px-3 py-2 text-right">
                             <input id={`hr-${r.key}`} inputMode="decimal" disabled={locked || !r.include} value={r.hours} placeholder="không cam kết" onChange={(e) => patch(r.key, { hours: e.target.value })} className={`${FIELD} w-28 text-right tabular-nums`} />
@@ -312,13 +308,6 @@ export const OpenMonthWizard: React.FC<{
               </div>
               {hourErr && <p className="text-xs text-rose-400">Giờ {hourErr.brandName} {hourErr.platform} không hợp lệ (0–2.000 giờ; số lớn hơn thường là tiền gõ nhầm ô).</p>}
               <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRows((prev) => prev && prev.map((r) => (r.hours.trim() === "" && r.contract ? { ...r, hours: String(r.contract.monthlyHours) } : r)))}
-                  className="text-xs font-bold px-2.5 py-1 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                >
-                  Điền ô trống theo hợp đồng
-                </button>
                 <button
                   type="button"
                   onClick={() => setRows((prev) => prev && prev.map((r) => (r.hours.trim() === "" && r.prevHours > 0 ? { ...r, hours: String(r.prevHours) } : r)))}

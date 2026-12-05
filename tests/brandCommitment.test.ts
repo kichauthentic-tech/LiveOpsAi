@@ -256,10 +256,12 @@ test("contractCovering: chỉ hợp đồng đang hiệu lực, đúng sàn, ph�
   expect(contractCovering([contract(), contract({ id: "hd2", startMonth: "2026-10-01" })], B1, "TikTok", P)?.id).toBe("hd2");
 });
 
-test("monthCommitmentOf: dòng tháng thắng hợp đồng; chưa sinh dòng thì lấy điều khoản hợp đồng", () => {
-  expect(monthCommitmentOf([], [contract()], B1, "TikTok", P)).toMatchObject({ hours: 100, gmv: 2_000_000_000, source: "contract" });
-  expect(monthCommitmentOf([commit(B1, 80)], [contract()], B1, "TikTok", P)).toMatchObject({ hours: 80, source: "contract" });
+test("monthCommitmentOf: cam kết là số của THÁNG (05/12) — dòng tháng nào cũng thắng; hợp đồng có giờ (dữ liệu cũ) chỉ dùng khi tháng chưa có dòng", () => {
+  expect(monthCommitmentOf([commit(B1, 80)], [contract()], B1, "TikTok", P)).toMatchObject({ hours: 80, source: "month" });
   expect(monthCommitmentOf([{ ...commit(B1, 120), isOverride: true }], [contract()], B1, "TikTok", P)).toMatchObject({ hours: 120, source: "month" });
+  expect(monthCommitmentOf([commit(B1, 80)], [], B1, "TikTok", P)).toMatchObject({ hours: 80, source: "month" });
+  expect(monthCommitmentOf([], [contract()], B1, "TikTok", P)).toMatchObject({ hours: 100, source: "contract" });
+  expect(monthCommitmentOf([], [{ ...contract(), monthlyHours: 0, monthlyGmv: undefined }], B1, "TikTok", P)).toMatchObject({ hours: 0, source: "none" });
   expect(monthCommitmentOf([], [], B1, "TikTok", P)).toMatchObject({ hours: 0, source: "none" });
 });
 

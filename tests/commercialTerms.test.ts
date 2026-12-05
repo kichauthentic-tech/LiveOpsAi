@@ -1,7 +1,7 @@
 // Điều khoản hợp tác YFB × Brand (0191): gói ghép từ các khoản phí, luật giá theo giờ, hệ quả cam kết, giai đoạn đè.
 import { describe, expect, test } from "vitest";
 import { sessionFee, settleMonth, type SessionFeeInput } from "../src/lib/commercial/fees";
-import { emptyTerms, newFee, newRateRule, normalizeTerms, resolveTerms, termsFromLegacy, termsLabel, validateTerms, TERMS_TEMPLATES, type CommercialTerms, type FeeComponent, type TermsPeriod } from "../src/lib/commercial/terms";
+import { contractsFromTerms, currentHourlyRates, emptyTerms, newFee, newRateRule, normalizeTerms, priceWarnings, resolveTerms, termsFromLegacy, termsLabel, validateTerms, TERMS_TEMPLATES, type CommercialTerms, type FeeComponent, type TermsPeriod } from "../src/lib/commercial/terms";
 
 const perHour = (rate: number, extra: Partial<Extract<FeeComponent, { kind: "per_hour" }>> = {}) => ({ ...(newFee("per_hour") as Extract<FeeComponent, { kind: "per_hour" }>), rate, ...extra });
 const pctFee = (pct: number, basis: "nmv" | "gmv" = "nmv") => ({ ...(newFee("pct_nmv") as Extract<FeeComponent, { kind: "pct_nmv" }>), pct, basis });
@@ -33,7 +33,8 @@ describe("phí từng ca", () => {
 });
 
 describe("luật giá theo giờ", () => {
-  const rule = (over: Partial<ReturnType<typeof newRateRule>>) => ({ ...newRateRule(), ...over });
+  // Luật mặc định (05/12) là cuối tuần ×1 = chưa đổi giá; các test ở đây tự đặt điều kiện, mặc định "mọi ngày".
+  const rule = (over: Partial<ReturnType<typeof newRateRule>>) => ({ ...newRateRule(), weekdays: "all" as const, ...over });
   test("khung giờ vàng nhân 1.5: chỉ phần giờ nằm trong khung bị nhân (ca 19–22, vàng 20–22)", () => {
     const t = withFees([perHour(300_000, { rules: [rule({ label: "Giờ vàng", from: "20:00", to: "22:00", mode: "multiplier", value: 1.5 })] })]);
     const r = sessionFee(t, ca({ startTime: "19:00", endTime: "22:00" }));
@@ -244,6 +245,20 @@ describe("Kế Toán: doanh thu hợp đồng theo điều khoản", () => {
   });
   const two = [live({ id: "a" }), live({ id: "b2", date: "2026-10-13" })]; // 4 giờ, 200tr
 
+  test("phí quản lý Ads tự lấy chi tiêu từ Ads theo ngày; số gõ tay > 0 thì ghi đè (05/12: CROCS T11 345,6M mà phí = 0)", () => {
+    const t = withFees([perHour(300_000), { ...(newFee("ads_mgmt") as Extract<FeeComponent, { kind: "ads_mgmt" }>), pct: 2 }], { services: ["live", "ads"] });
+    const auto = buildMonthClose(closeInput(t, two, { adsSpendAuto: { "b|TikTok": { total: 345_600_000, days: 25 } } }));
+    const ads = auto.contracts[0].settlement!.lines.find((l) => l.key.startsWith("ads:"))!;
+    expect(ads.amount).toBe(6_912_000);
+    expect(ads.detail).toMatch(/tự lấy từ Ads theo ngày \(25 ngày\)/);
+    const typed = buildMonthClose(closeInput(t, two, { adsSpendAuto: { "b|TikTok": { total: 345_600_000, days: 25 } }, monthFeeInputs: [{ id: "m", brandId: "b", platform: "TikTok", periodMonth: "2026-10-01", adsSpend: 100_000_000 }] }));
+    expect(typed.contracts[0].settlement!.lines.find((l) => l.key.startsWith("ads:"))!.amount).toBe(2_000_000);
+    const zero = buildMonthClose(closeInput(t, two, { adsSpendAuto: { "b|TikTok": { total: 345_600_000, days: 25 } }, monthFeeInputs: [{ id: "m", brandId: "b", platform: "TikTok", periodMonth: "2026-10-01", adsSpend: 0 }] }));
+    expect(zero.contracts[0].settlement!.lines.find((l) => l.key.startsWith("ads:"))!.amount).toBe(6_912_000);
+    const none = buildMonthClose(closeInput(t, two));
+    expect(none.contracts[0].settlement!.missing.join(" ")).toMatch(/Chi tiêu Ads/);
+  });
+
   test("phí cố định + giờ: doanh thu = tổng ca + phí cố định; có bảng tính", () => {
     const m = buildMonthClose(closeInput(withFees([perHour(300_000), fixed(10_000_000)]), two));
     const c = m.contracts[0];
@@ -288,5 +303,48 @@ describe("nhãn giá, việc cần làm và phạm vi đọc điều khoản tr�
   test("phạm vi report lấy từ dịch vụ trong điều khoản tại ngày cuối tháng; chưa có thì cột cũ", () => {
     expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-10-31")).toEqual({ ads: true, affiliate: false, inhouseLive: true });
     expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-09-30")).toEqual({ ads: true, affiliate: true, inhouseLive: false }); // trước ngày bắt đầu ⇒ mặc định cũ
+  });
+});
+
+describe("hợp đồng gọn 05/12", () => {
+  test("luật giá mới không đổi giá; luật không điều kiện ×1,2 (lỗi Franklin TikTok 03/12) bị chặn lưu", () => {
+    const fresh = withFees([perHour(750_000, { rules: [newRateRule()] })]);
+    expect(sessionFee(fresh, ca({ date: "2026-10-10" })).total).toBe(1_500_000);
+    expect(validateTerms(fresh).some((i) => i.level === "error")).toBe(false);
+    const accident = withFees([perHour(750_000, { rules: [{ ...newRateRule(), weekdays: "all", value: 1.2 }] })]);
+    expect(sessionFee(accident, ca()).total).toBe(1_800_000);
+    expect(validateTerms(accident).find((i) => i.level === "error")?.text).toMatch(/MỌI giờ/);
+  });
+  test("chặn gõ thừa / thiếu số 0 so với account khác", () => {
+    const others = [675_000, 750_000, 750_000];
+    expect(priceWarnings(withFees([perHour(7_500_000)]), others)[0]).toMatch(/gấp 10 lần/);
+    expect(priceWarnings(withFees([perHour(75_000)]), others)[0]).toMatch(/thiếu số 0/);
+    expect(priceWarnings(withFees([perHour(720_000)]), others)).toEqual([]);
+    expect(priceWarnings(withFees([pctFee(90)]), others)[0]).toMatch(/cao bất thường/);
+  });
+  test("đơn giá đang chạy của account khác (bỏ chính nó, bỏ account % NMV)", () => {
+    const ps = [
+      stdPeriod(withFees([perHour(750_000)]), { id: "1", brandId: "f" }),
+      stdPeriod(withFees([perHour(675_000)]), { id: "2", brandId: "j" }),
+      stdPeriod(withFees([pctFee(16)]), { id: "3", brandId: "v" })
+    ];
+    expect(currentHourlyRates(ps, "2026-12-05", { brandId: "f", platform: "TikTok" })).toEqual([675_000]);
+  });
+  test("hợp đồng không mang giờ / GMV cam kết (05/12: số của từng tháng ở Kế Hoạch Tháng) — khoá cũ trong JSON bị bỏ", () => {
+    expect(normalizeTerms({ commitHours: 180, commitGmv: 450_000_000 })).not.toHaveProperty("commitHours");
+    expect(normalizeTerms({ commitHours: 180 })).not.toHaveProperty("commitGmv");
+    const bonus = withFees([pctFee(16)], { gmvBonus: { basis: "gmv", cap: 0, tiers: [{ fromPctOfCommit: 100, fromAmount: 0, pct: 3 }] } });
+    expect(validateTerms(bonus).some((i) => /GMV cam kết/.test(i.text))).toBe(false);
+  });
+  test("hợp đồng dựng từ các bản chính: tháng theo ngày bắt đầu/kết thúc, chiến dịch không tính", () => {
+    const ps = [
+      stdPeriod(withFees([perHour(1)]), { id: "a", startDate: "2026-11-01", endDate: "2026-12-02" }),
+      stdPeriod(withFees([perHour(1)]), { id: "b", startDate: "2026-12-03" }),
+      stdPeriod(withFees([perHour(1)]), { id: "c", kind: "campaign", startDate: "2026-11-11", endDate: "2026-11-11" })
+    ];
+    const cs = contractsFromTerms(ps);
+    expect(cs.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(cs[0]).toMatchObject({ startMonth: "2026-11-01", endMonth: "2026-12-01", monthlyHours: 0, status: "active" });
+    expect(cs[1]).toMatchObject({ startMonth: "2026-12-01", endMonth: undefined, monthlyHours: 0 });
   });
 });

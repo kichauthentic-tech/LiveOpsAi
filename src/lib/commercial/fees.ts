@@ -143,6 +143,8 @@ export interface SettlementInput {
   returnRateOverride?: number;
   /** Số tháng cần nhập tay (chưa có nguồn tự động): chi tiêu Ads, số creator đã book, GMV affiliate. */
   adsSpend?: number;
+  /** Nguồn của adsSpend để ghi lên bảng tính, vd "tự lấy từ Ads theo ngày, 25 ngày" (05/12). Vắng = số gõ tay. */
+  adsSpendSource?: string;
   creatorsBooked?: number;
   affiliateGmv?: number;
 }
@@ -221,7 +223,7 @@ export function settleMonth(terms: CommercialTerms, input: SettlementInput): Set
         baseFees += f.minFee;
       } else {
         const fee = Math.max(f.minFee, (input.adsSpend * f.pct) / 100);
-        lines.push({ key: `ads:${f.id}`, label: f.label || "Phí quản lý Ads", amount: fee, detail: `${fmt(input.adsSpend)} × ${f.pct}%${fee === f.minFee && f.minFee > 0 ? " (mức tối thiểu)" : ""} · ngân sách do ${terms.adsBudgetBy === "yfb" ? "YFB ứng" : "brand trả"}` });
+        lines.push({ key: `ads:${f.id}`, label: f.label || "Phí quản lý Ads", amount: fee, detail: `${fmt(input.adsSpend)} × ${f.pct}%${fee === f.minFee && f.minFee > 0 ? " (mức tối thiểu)" : ""}${input.adsSpendSource ? ` · ${input.adsSpendSource}` : ""} · ngân sách do ${terms.adsBudgetBy === "yfb" ? "YFB ứng" : "brand trả"}` });
         baseFees += fee;
       }
     } else if (f.kind === "affiliate_booking") {

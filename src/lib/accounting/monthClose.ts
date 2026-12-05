@@ -185,6 +185,11 @@ export interface MonthCloseInput {
   /** Điều khoản hợp tác (0191) + số nhập tháng để tính phí Ads/booking. Vắng = tính hoàn toàn theo cấu hình cũ. */
   termPeriods?: TermsPeriod[];
   monthFeeInputs?: MonthFeeInputs[];
+  /**
+   * Chi tiêu Ads cả tháng tự lấy từ Ads theo ngày (brand_ads_daily.actual_total), khoá "brandId|sàn" (05/12). Số gõ tay ở
+   * monthFeeInputs thắng (ghi đè). Trước 05/12 phí quản lý Ads CHỈ đọc số gõ tay ⇒ CROCS T11 có 345,6M Ads mà 2% phí = 0.
+   */
+  adsSpendAuto?: Record<string, { total: number; days: number }>;
   /** % hoàn thật đã chốt gần nhất của từng brand (từ các tháng trước, file Shop Analytics) — dùng để ước tính NMV khi CRM chưa nhập % hoàn dự kiến. */
   priorReturnRates?: Record<string, number>;
 }
@@ -351,8 +356,13 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
       const settled = needsReturn && hasRefundFile ? settledReturnRate(month, today, input.shopRefunds[e.brandId]) : undefined;
       const pure = side.legacySessions === 0 && side.periodIds.size === 1;
       const mi = input.monthFeeInputs?.find((x) => x.brandId === e.brandId && x.platform === e.platform && x.periodMonth === periodMonth);
+      const auto = input.adsSpendAuto?.[`${e.brandId}|${e.platform}`];
+      // Số gõ tay > 0 là ghi đè; 0/trống ⇒ dùng số tự lấy (lưu ô khác ở Kế Toán không vô tình ghi đè Ads bằng 0).
+      const typed = mi?.adsSpend != null && mi.adsSpend > 0 ? mi.adsSpend : undefined;
+      const adsSpend = typed ?? (auto && auto.days > 0 ? auto.total : undefined);
+      const adsSpendSource = typed != null ? "số nhập tay ở Kế Toán" : auto && auto.days > 0 ? `tự lấy từ Ads theo ngày (${auto.days} ngày)` : undefined;
       const run = (returnRateOverride?: number) =>
-        settleMonth(terms, { sessions: side.inputs, committedHours: e.committedHours, committedGmv: side.committedGmv, returnRateOverride, adsSpend: mi?.adsSpend, creatorsBooked: mi?.creatorsBooked, affiliateGmv: mi?.affiliateGmv });
+        settleMonth(terms, { sessions: side.inputs, committedHours: e.committedHours, committedGmv: side.committedGmv, returnRateOverride, adsSpend, adsSpendSource, creatorsBooked: mi?.creatorsBooked, affiliateGmv: mi?.affiliateGmv });
       const settlement = run(pure && needsReturn ? settled ?? expected : undefined);
       // Tháng có một giai đoạn điều khoản và mọi ca theo đó ⇒ doanh thu = bảng tính. Tháng đổi điều khoản giữa chừng (hoặc còn ca
       // tính theo cấu hình cũ) ⇒ giữ doanh thu từng ca đã tính đúng điều khoản của nó + các khoản cả tháng của giai đoạn cuối tháng.

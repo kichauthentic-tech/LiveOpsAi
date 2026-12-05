@@ -1,4 +1,4 @@
-import type { BrandPlatformRate } from "../../types";
+import type { BrandContract, BrandPlatformRate } from "../../types";
 import { fmtVndShort } from "../format";
 
 // ĐIỀU KHOẢN HỢP TÁC YFB × Brand (0191, 31/10) — một "gói" ghép từ các mảnh, thay cho công tắc billingModel hai giá trị.
@@ -83,12 +83,16 @@ export interface CommercialTerms {
   shortfall: Shortfall;
   gmvBonus: GmvBonus | null;
   gmvPenalty: GmvPenalty | null;
+  // Giờ + GMV cam kết KHÔNG nằm trong hợp đồng (user 05/12: "cam kết giờ thay đổi mỗi tháng, GMV cũng vậy") — nhập từng tháng
+  // ở Kế Hoạch Tháng (brand_monthly_commitments). Thưởng / giảm phí theo % cam kết so với GMV cam kết CỦA THÁNG đó, không so
+  // target tháng (target nội bộ đặt cao hơn để team chạy số). JSON cũ còn khoá commitHours/commitGmv (0242) — bỏ qua, lưu lại là mất.
 }
 
 export type PeriodKind = "standard" | "trial" | "campaign";
 
+// "trial" chỉ còn để đọc dữ liệu cũ (05/12 user: không cần gói thử — 0 bản trên DB). Tạo mới chỉ có bản chính và chiến dịch.
 export const PERIOD_LABEL: Record<PeriodKind, string> = {
-  standard: "Điều khoản chính",
+  standard: "Bản hợp đồng",
   trial: "Gói thử",
   campaign: "Chiến dịch"
 };
@@ -133,9 +137,14 @@ export function newFee(kind: FeeKind): FeeComponent {
   }
 }
 
+// Luật mới KHÔNG đổi giá cho tới khi người nhập đặt điều kiện + hệ số (05/12: luật trống ×1,2 "mọi ngày, cả ngày" của Franklin
+// TikTok từ 03/12 đã âm thầm nâng giá mọi giờ 20%). validateTerms còn chặn luật không có điều kiện.
 export function newRateRule(): RateRule {
-  return { id: newId("r"), label: "", weekdays: "all", dates: [], from: "", to: "", mode: "multiplier", value: 1.2 };
+  return { id: newId("r"), label: "", weekdays: "weekend", dates: [], from: "", to: "", mode: "multiplier", value: 1 };
 }
+
+/** Luật giá không có điều kiện nào (mọi ngày, không ngày cụ thể, cả ngày) — áp cho mọi giờ, gần như chắc là bấm nhầm. */
+export const ruleIsUnconditional = (r: RateRule) => r.weekdays === "all" && r.dates.length === 0 && !r.from && !r.to;
 
 // ---- Gói mẫu: bấm một cái ra bộ khoản phí thường gặp, rồi chỉnh số. Thêm mẫu mới chỉ cần thêm một dòng. ----
 export interface TermsTemplate {
@@ -337,6 +346,7 @@ export function validateTerms(t: CommercialTerms): TermsIssue[] {
     if (f.kind === "affiliate_booking" && f.perCreator <= 0 && f.pctOfAffiliateGmv <= 0) out.push({ level: "error", text: "Phí booking creator chưa có số." });
     if (f.kind === "per_hour") {
       for (const r of f.rules) {
+        if (ruleIsUnconditional(r) && !(r.mode === "multiplier" && r.value === 1)) out.push({ level: "error", text: `Luật giá “${r.label || "chưa đặt tên"}” áp cho MỌI giờ — chọn ngày / khung giờ.` });
         if (r.mode !== "multiplier" && r.value <= 0 && r.mode === "rate") out.push({ level: "warn", text: `Luật giá “${r.label || "chưa đặt tên"}” có đơn giá 0.` });
         if ((r.from && !r.to) || (!r.from && r.to)) out.push({ level: "error", text: `Luật giá “${r.label || "chưa đặt tên"}”: khung giờ cần cả giờ bắt đầu và kết thúc.` });
       }
@@ -344,13 +354,13 @@ export function validateTerms(t: CommercialTerms): TermsIssue[] {
   }
   const needsSessions = t.services.some((s) => s === "live" || s === "host_supply" || s === "studio_rental");
   if (needsSessions && !hasSessionFee(t) && !t.fees.some((f) => f.kind === "fixed_monthly")) {
-    out.push({ level: "warn", text: "Có ca live nhưng chưa có phí theo giờ, % doanh số hoặc phí cố định — ca sẽ không ra doanh thu." });
+    out.push({ level: "warn", text: "Chưa có phí live — ca live không ra doanh thu." });
   }
-  if (t.services.includes("ads") && !t.fees.some((f) => f.kind === "ads_mgmt")) out.push({ level: "warn", text: "YFB chạy Ads nhưng không thu phí quản lý Ads (chỉ đúng nếu đã gồm trong phí khác)." });
-  if (t.services.includes("affiliate") && !t.fees.some((f) => f.kind === "affiliate_booking")) out.push({ level: "warn", text: "YFB book creator nhưng không thu phí booking (chỉ đúng nếu đã gồm trong phí khác)." });
-  if (t.fees.some((f) => f.kind === "ads_mgmt") && !t.services.includes("ads")) out.push({ level: "warn", text: "Có phí quản lý Ads nhưng chưa chọn dịch vụ “Chạy Ads”." });
+  if (t.services.includes("ads") && !t.fees.some((f) => f.kind === "ads_mgmt")) out.push({ level: "warn", text: "Chạy Ads mà không thu phí Ads — đã gồm trong giá?" });
+  // Book creator không kèm phí booking riêng là chuyện thường (4/6 account 05/12 gồm trong giá) ⇒ không cảnh báo.
+  if (t.fees.some((f) => f.kind === "ads_mgmt") && !t.services.includes("ads")) out.push({ level: "warn", text: "Có phí Ads nhưng chưa chọn dịch vụ “Chạy Ads”." });
   if (t.fees.some((f) => f.kind === "affiliate_booking") && !t.services.includes("affiliate")) out.push({ level: "warn", text: "Có phí booking nhưng chưa chọn dịch vụ “Book creator affiliate”." });
-  if (t.gmvBonus && t.gmvBonus.tiers.some((x) => x.fromAmount <= 0 && x.fromPctOfCommit <= 0)) out.push({ level: "error", text: "Bậc thưởng GMV cần một ngưỡng (số tiền hoặc % cam kết)." });
+  if (t.gmvBonus && t.gmvBonus.tiers.some((x) => x.fromAmount <= 0 && x.fromPctOfCommit <= 0)) out.push({ level: "error", text: "Bậc thưởng GMV cần ngưỡng (số tiền hoặc % cam kết)." });
   if (t.gmvPenalty && t.gmvPenalty.discountPct <= 0) out.push({ level: "warn", text: "Giảm phí khi hụt GMV đang là 0%." });
   return out;
 }
@@ -421,4 +431,58 @@ export function describeTerms(t: CommercialTerms): string[] {
   if (t.gmvBonus) out.push(`Vượt GMV: thưởng luỹ tiến ${t.gmvBonus.tiers.map((x) => `${x.pct}% từ ${x.fromAmount > 0 ? vnd(x.fromAmount) : `${x.fromPctOfCommit}% cam kết`}`).join(", ")}${t.gmvBonus.cap > 0 ? `, tối đa ${vnd(t.gmvBonus.cap)}` : ""}.`);
   if (t.gmvPenalty) out.push(`GMV dưới ${t.gmvPenalty.belowPctOfCommit}% cam kết: giảm ${t.gmvPenalty.discountPct}% phí.`);
   return out;
+}
+
+// ---- Chặn gõ nhầm đơn vị (05/12) ----
+// Ba lần gõ thừa số 0 vào giá (CROCS 75M/giờ, VERA Shopee 750M/giờ, VERA TikTok 7,5M/giờ — lần cuối đẩy P&L T11 lên 2B) mà không
+// có gì cảnh báo. So với đơn giá các account KHÁC đang chạy: gấp > 3 lần trung vị (hoặc < 1/3) ⇒ hỏi lại trước khi lưu.
+export function priceWarnings(t: CommercialTerms, otherHourlyRates: number[]): string[] {
+  const out: string[] = [];
+  const hourly = feeOf(t, "per_hour");
+  const others = otherHourlyRates.filter((x) => x > 0).sort((a, b) => a - b);
+  if (hourly && hourly.rate > 0 && others.length > 0) {
+    const med = others[Math.floor(others.length / 2)];
+    if (hourly.rate > med * 3) out.push(`${vnd(hourly.rate)}/giờ gấp ${Math.round(hourly.rate / med)} lần mức chung ${vnd(med)} — dư số 0?`);
+    else if (hourly.rate * 3 < med) out.push(`${vnd(hourly.rate)}/giờ chỉ ${Math.round((hourly.rate / med) * 100)}% mức chung ${vnd(med)} — thiếu số 0?`);
+  }
+  const pct = feeOf(t, "pct_nmv");
+  if (pct && pct.pct > 40) out.push(`${pct.pct}% doanh số cao bất thường — kiểm lại.`);
+  const ads = feeOf(t, "ads_mgmt");
+  if (ads && ads.pct > 30) out.push(`Phí quản lý Ads ${ads.pct}% cao bất thường — kiểm lại.`);
+  return out;
+}
+
+/** Đơn giá theo giờ của điều khoản chính đang chạy ở các account khác (để so khi nhập). */
+export function currentHourlyRates(periods: TermsPeriod[], today: string, except?: { brandId: string; platform: Platform }): number[] {
+  const seen = new Map<string, number>();
+  for (const p of periods) {
+    if (p.kind !== "standard" || (except && p.brandId === except.brandId && p.platform === except.platform)) continue;
+    const cur = currentStandard(periods, p.brandId, p.platform, today);
+    const rate = cur ? feeOf(cur.terms, "per_hour")?.rate ?? 0 : 0;
+    if (rate > 0) seen.set(`${p.brandId}|${p.platform}`, rate);
+  }
+  return [...seen.values()];
+}
+
+// ---- Hợp đồng = các bản điều khoản (05/12) ----
+// Trước 05/12 "Hợp đồng" (giờ/GMV cam kết theo THÁNG, bảng brand_contracts) và "Điều khoản" (giá theo NGÀY) là hai thứ nhập
+// riêng, ngày lệch nhau ở 5/6 account. Giờ + GMV cam kết nhập theo THÁNG ở Kế Hoạch Tháng (không nằm ở đây); các màn cũ (Kế Hoạch Tháng, Bảng Vận Hành, Kế
+// Toán…) vẫn đọc kiểu BrandContract — hàm này dựng nó từ các bản chính, không còn bảng thứ hai để lệch.
+const monthOf = (iso: string) => `${iso.slice(0, 7)}-01`;
+export function contractsFromTerms(periods: TermsPeriod[]): BrandContract[] {
+  return periods
+    .filter((p) => p.kind === "standard")
+    .map((p) => ({
+      id: p.id,
+      brandId: p.brandId,
+      platform: p.platform,
+      // Bản không có mã/nhãn ⇒ gọi theo ngày bắt đầu ("bản từ 01/11/2026") để Kế Toán / Kế Hoạch Tháng có tên mà đọc.
+      contractCode: p.label || `bản từ ${p.startDate.slice(8, 10)}/${p.startDate.slice(5, 7)}/${p.startDate.slice(0, 4)}`,
+      startMonth: monthOf(p.startDate),
+      endMonth: p.endDate ? monthOf(p.endDate) : undefined,
+      // Cam kết nhập theo tháng ở Kế Hoạch Tháng (05/12) — hợp đồng không mang số giờ / GMV.
+      monthlyHours: 0,
+      status: "active" as const,
+      note: p.note
+    }));
 }
