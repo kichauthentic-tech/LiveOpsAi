@@ -1,13 +1,25 @@
 import { EarlyLeaveReason, LiveSessionReport } from "../types";
 import { EARLY_REASON_LABEL, MINUTE_PRESETS, parseCount } from "../lib/handover";
+import { clockAfter, coHostLateFromArrival } from "../lib/staffSegments";
 
 // Phần "Ca này có gì?" của Giao ca — dùng chung cho ca TikTok (sau khi up file) và ca Shopee (sau 3 số). Mặc định là
 // "Đúng giờ, không sự cố" (Working File T8–T9: ô sự cố trống 76–100%, không phân biệt được "không có" với "quên ghi").
 
-export type Incident = "ot" | "early" | "restart";
+export type Incident = "ot" | "early" | "restart" | "tro";
 // Không còn chip "Trễ" (user 01/12): trợ không nhập số phút trễ. Ca không có ca nối sau — file tự cho biết đã bù đủ hay thiếu
 // (thiếu ⇒ gợi ý Kết thúc sớm); ca có ca nối sau — FileHandover hỏi "Ca sau lùi" / "Giao đúng giờ, mất X'" và ghi lateMinutes.
-const INCIDENT_LABEL: Record<Incident, string> = { ot: "OT", early: "Kết thúc sớm", restart: "Restart" };
+// "Trợ vào muộn" (0241, user 05/12): host lên đúng giờ, trợ tới sau — file không cho biết, nên người giao ca chọn GIỜ trợ tới
+// (không gõ phút, giữ luật 01/12). Chỉ đổi giờ công của trợ; không gửi qua submit_file_handover mà qua set_co_host_late_start.
+const INCIDENT_LABEL: Record<Incident, string> = { ot: "OT", early: "Kết thúc sớm", restart: "Restart", tro: "Trợ vào muộn" };
+/** Giờ tới gợi ý = lúc ca bắt đầu + chừng này phút. */
+const TRO_PRESETS = [10, 15, 20, 30];
+
+/** Ca có trợ mà Giao ca được ghi trợ vào muộn: tên trợ, lúc ca thật sự bắt đầu (HH:MM) và độ dài ca (phút). */
+export interface TroLateInfo {
+  name: string;
+  realStart: string;
+  durMin: number;
+}
 
 export interface IncidentState {
   on: Incident[];
@@ -16,17 +28,20 @@ export interface IncidentState {
   /** Trễ không live bù (phút) — chỉ ca có ca nối sau, do câu hỏi "Ca sau thì sao?" đặt; không có chip. */
   lateMinutes: number;
   restarts: number;
+  /** Trợ vào muộn bao nhiêu phút sau lúc ca bắt đầu (0241). Chỉ tính khi chip "tro" đang bật. */
+  troLate: number;
   /** Lý do off sớm (0180) — Điều Phối Lịch Live tách phần giờ mất vì bán kém khỏi sự cố/người/brand. */
   earlyReason: EarlyLeaveReason | null;
   note: string;
 }
 
-export function incidentsFromReport(r: LiveSessionReport | undefined): IncidentState {
+export function incidentsFromReport(r: LiveSessionReport | undefined, troLate = 0): IncidentState {
   const on: Incident[] = [];
   if (r?.otMinutes) on.push("ot");
   if (r?.earlyLeaveMinutes) on.push("early");
   if (r?.restartCount) on.push("restart");
-  return { on, otMinutes: r?.otMinutes || 30, earlyMinutes: r?.earlyLeaveMinutes || 30, lateMinutes: r?.lateMinutes ?? 0, restarts: r?.restartCount || 1, earlyReason: r?.earlyLeaveReason ?? null, note: r?.statusNote ?? "" };
+  if (troLate > 0) on.push("tro");
+  return { on, otMinutes: r?.otMinutes || 30, earlyMinutes: r?.earlyLeaveMinutes || 30, lateMinutes: r?.lateMinutes ?? 0, restarts: r?.restartCount || 1, troLate, earlyReason: r?.earlyLeaveReason ?? null, note: r?.statusNote ?? "" };
 }
 
 /** Giá trị gửi RPC: sự cố không chọn thì 0/false dù ô phút còn số cũ. */
@@ -42,9 +57,17 @@ export function incidentValues(v: IncidentState) {
   };
 }
 
+/** Phút trợ vào muộn sẽ ghi: chip tắt ⇒ 0 (bỏ đoạn cũ nếu có). */
+export function troLateValue(v: IncidentState): number {
+  return v.on.includes("tro") ? Math.max(0, v.troLate) : 0;
+}
+
+const fmtHours = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
+
 const smallInput = "w-16 min-h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] font-mono";
 
-export function HandoverIncidents({ value, onChange, label }: { value: IncidentState; onChange: (v: IncidentState) => void; label?: string }) {
+export function HandoverIncidents({ value, onChange, label, tro }: { value: IncidentState; onChange: (v: IncidentState) => void; label?: string; tro?: TroLateInfo | null }) {
+  const kinds = (Object.keys(INCIDENT_LABEL) as Incident[]).filter((k) => k !== "tro" || !!tro);
   const toggle = (k: Incident) => onChange({ ...value, on: value.on.includes(k) ? value.on.filter((x) => x !== k) : [...value.on, k] });
   return (
     <div className="space-y-2">
@@ -58,7 +81,7 @@ export function HandoverIncidents({ value, onChange, label }: { value: IncidentS
         >
           Đúng giờ, không sự cố
         </button>
-        {(Object.keys(INCIDENT_LABEL) as Incident[]).map((k) => (
+        {kinds.map((k) => (
           <button
             key={k}
             type="button"
@@ -102,6 +125,7 @@ export function HandoverIncidents({ value, onChange, label }: { value: IncidentS
           ))}
         </div>
       )}
+      {tro && value.on.includes("tro") && <TroLateRow tro={tro} late={value.troLate} onChange={(m) => onChange({ ...value, troLate: m })} />}
       {value.on.includes("restart") && (
         <div className="flex items-center gap-1.5 text-xs">
           <span className="font-bold text-[var(--text-muted)] w-14">Restart</span>
@@ -115,6 +139,32 @@ export function HandoverIncidents({ value, onChange, label }: { value: IncidentS
         placeholder="Ghi chú (không bắt buộc)"
         className="w-full min-h-10 px-3 py-2 border border-[var(--border)] rounded-xl text-sm text-[var(--text)] bg-[var(--surface-base)] placeholder:text-[var(--text-faint)] placeholder:font-normal"
       />
+    </div>
+  );
+}
+
+function TroLateRow({ tro, late, onChange }: { tro: TroLateInfo; late: number; onChange: (minutes: number) => void }) {
+  const arrival = late > 0 ? clockAfter(tro.realStart, late) : "";
+  return (
+    <div className="space-y-1 text-xs" role="group" aria-label="Giờ trợ tới">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="font-bold text-[var(--text-muted)]">{tro.name || "Trợ"} vào lúc</span>
+        {TRO_PRESETS.filter((m) => m < tro.durMin).map((m) => (
+          <button key={m} type="button" aria-pressed={late === m} onClick={() => onChange(m)} className={`min-h-8 px-2.5 rounded-lg border font-bold tabular-nums ${late === m ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
+            {clockAfter(tro.realStart, m)}
+          </button>
+        ))}
+        <input
+          type="time"
+          aria-label="Giờ trợ tới (giờ khác)"
+          value={arrival}
+          onChange={(e) => onChange(coHostLateFromArrival(tro.durMin, e.target.value, tro.realStart))}
+          className="min-h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] tabular-nums"
+        />
+      </div>
+      <p className="text-[var(--text-faint)] tabular-nums">
+        {late > 0 ? `Trợ tính công ${fmtHours(tro.durMin - late)} (thiếu ${late}' từ ${tro.realStart}).` : `Ca bắt đầu ${tro.realStart}.`}
+      </p>
     </div>
   );
 }

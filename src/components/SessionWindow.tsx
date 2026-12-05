@@ -37,7 +37,7 @@ import { ReasonChips } from "./common/ReasonChips";
 import { changeReasonChoices, effectiveChangeReason } from "../lib/scheduling/changeReasons";
 import { SessionActionsContext } from "../lib/sessionActionsContext";
 import { CLOSED_MONTH_NOTICE } from "../lib/closedMonth";
-import { describeStaff, effectiveSegments, hasStaffSegments } from "../lib/staffSegments";
+import { coHostLateMinutes, describeStaff, effectiveSegments, hasStaffSegments } from "../lib/staffSegments";
 import { HostChangeReports } from "./HostChangeReports";
 import { StaffSegmentsEditor } from "./StaffSegmentsEditor";
 import { METRIC, metricHint } from "../lib/metricGlossary";
@@ -401,7 +401,9 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               </p>
               {!isBrandView && hasStaffSegments(s) && (
                 <p className="text-2xs text-amber-300 truncate" title={describeStaff(s).join(" · ")}>
-                  Đổi người giữa ca — {describeStaff(s).join(" · ")}
+                  {(coHostLateMinutes(s) ?? 0) > 0
+                    ? `Trợ ${s.coHostName || ""} vào muộn ${coHostLateMinutes(s)}'`
+                    : `Đổi người giữa ca — ${describeStaff(s).join(" · ")}`}
                 </p>
               )}
               {(isBrandView || isMine || s.isBackfill) && (

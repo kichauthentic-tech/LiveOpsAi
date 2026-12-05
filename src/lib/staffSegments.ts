@@ -159,6 +159,39 @@ export function validateSegments(s: Pick<LiveSession, "startTime" | "endTime">, 
   return null;
 }
 
+/** Trợ vào muộn (0241, user 05/12): số phút trợ chính vào sau lúc ca bắt đầu — đoạn duy nhất của ca là "trợ chính, từ phút
+ *  X tới hết ca". 0 = ca chưa chia đoạn (trợ làm cả ca). null = ca đã đổi người giữa ca kiểu khác, hoặc không có trợ: khi đó
+ *  không sửa ở Giao ca mà ở "Đổi người giữa ca". Cùng luật với RPC `set_co_host_late_start`. */
+export function coHostLateMinutes(s: Pick<LiveSession, "coHostId" | "startTime" | "endTime" | "staffSegments">): number | null {
+  if (!s.coHostId) return null;
+  const segs = s.staffSegments ?? [];
+  if (segs.length === 0) return 0;
+  const g = segs[0];
+  if (segs.length === 1 && g.role === "co_host" && g.talentId === s.coHostId && g.toMin === sessionMinutes(s)) return g.fromMin;
+  return null;
+}
+
+/** Hiệu hai đồng hồ HH:MM theo phút, đưa về (−720, 720] — giờ tới qua nửa đêm vẫn đúng. */
+function clockDiff(a: string, b: string): number {
+  let d = toMin(a) - toMin(b);
+  if (d > 720) d -= 1440;
+  if (d <= -720) d += 1440;
+  return d;
+}
+
+/** Phút trợ vào muộn khi trợ tới lúc `arrival` (HH:MM) và ca thật sự bắt đầu lúc `realStart` (HH:MM — giờ room bật / ca trước
+ *  giao theo luật 0213; không có thì giờ lịch). Tới trước lúc ca bắt đầu = 0; giữ dưới độ dài ca `durMin`. */
+export function coHostLateFromArrival(durMin: number, arrival: string, realStart: string): number {
+  if (!/^\d{2}:\d{2}$/.test(arrival) || !/^\d{2}:\d{2}$/.test(realStart)) return 0;
+  return Math.min(Math.max(0, clockDiff(arrival, realStart)), Math.max(0, durMin - 1));
+}
+
+/** Đồng hồ HH:MM sau `realStart` một số phút. */
+export function clockAfter(realStart: string, minutes: number): string {
+  const t = (((toMin(realStart) + minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
 /** Dòng mô tả người đứng ca theo đoạn, vd "Host: Linh 10:00–11:30 → Thảo 11:30–13:00". Rỗng khi ca không chia đoạn. */
 export function describeStaff(s: LiveSession): string[] {
   if (!hasStaffSegments(s)) return [];

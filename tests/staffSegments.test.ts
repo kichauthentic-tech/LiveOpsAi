@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
-const { clockAtOffset, effectiveSegments, offsetOfClock, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
+const { clockAfter, clockAtOffset, coHostLateFromArrival, coHostLateMinutes, effectiveSegments, offsetOfClock, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
   await import("../src/lib/staffSegments");
 const { computeSessionPnl, computeTalentMonthlyIncome } = await import("../src/lib/pnl");
 const { personClash } = await import("../src/lib/scheduling/conflicts");
@@ -195,5 +195,49 @@ describe("hiệu suất host khi đổi host giữa ca", () => {
   test("ca không đổi host đi nguyên ca", () => {
     expect(hostPortions(ca())).toHaveLength(1);
     expect(byHost([ca()])[0].gmv).toBe(8_361_687);
+  });
+});
+
+// Trợ vào muộn (0241, user 05/12): host lên đúng giờ, trợ tới sau — Giao ca ghi MỘT đoạn "trợ chính từ phút X tới hết ca".
+describe("trợ vào muộn (Giao ca)", () => {
+  const tre20 = ca({ staffSegments: [seg("nhu", "co_host", 20, 150)] });
+
+  test("nhận đúng dạng đoạn trợ vào muộn; dạng đổi người khác thì không sửa ở Giao ca", () => {
+    expect(coHostLateMinutes(ca())).toBe(0);
+    expect(coHostLateMinutes(tre20)).toBe(20);
+    expect(coHostLateMinutes(doiTro)).toBeNull(); // hai trợ nối nhau
+    expect(coHostLateMinutes(ca({ staffSegments: [seg("nhu", "co_host", 0, 120)] }))).toBeNull(); // về giữa ca
+    expect(coHostLateMinutes(ca({ staffSegments: [seg("thao", "co_host", 20, 150)] }))).toBeNull(); // không phải trợ chính
+    expect(coHostLateMinutes(ca({ staffSegments: [seg("mia", "host", 0, 150)] }))).toBeNull(); // có đoạn host
+    expect(coHostLateMinutes(ca({ coHostId: undefined, coHostName: "" }))).toBeNull(); // ca không có trợ
+  });
+
+  test("phút trễ tính từ lúc ca THẬT bắt đầu, không từ giờ lịch", () => {
+    expect(coHostLateFromArrival(150, "15:20", "15:00")).toBe(20);
+    // Room bật trễ, ca lùi tới 15:37; trợ tới 15:50 ⇒ chỉ thiếu 13'.
+    expect(coHostLateFromArrival(150, "15:50", "15:37")).toBe(13);
+    expect(coHostLateFromArrival(150, "14:55", "15:00")).toBe(0); // tới trước giờ ca
+    expect(coHostLateFromArrival(210, "00:10", "23:50")).toBe(20); // qua nửa đêm
+    expect(coHostLateFromArrival(150, "18:00", "15:00")).toBe(149); // giữ dưới độ dài ca
+    expect(coHostLateFromArrival(150, "", "15:00")).toBe(0);
+    expect(clockAfter("23:50", 20)).toBe("00:10");
+  });
+
+  test("lương: trợ bớt 20', host đủ ca; OT của ca vẫn tính cho trợ (đứng tới cuối)", () => {
+    const p = pnlOf(tre20);
+    const by = Object.fromEntries(p.payouts.map((x) => [`${x.role}:${x.talentId}`, x]));
+    expect(by["co_host:nhu"].hours).toBeCloseTo(130 / 60, 6);
+    expect(p.coHostPayout).toBeCloseTo(50_000 * (130 / 60), 0);
+    expect(p.hostPayout).toBe(250_000);
+    const ot = pnlOf(ca({ staffSegments: tre20.staffSegments, report: { otMinutes: 30, earlyLeaveMinutes: 0 } as LiveSession["report"] }));
+    expect(ot.payouts.find((x) => x.talentId === "nhu")!.hours).toBeCloseTo(160 / 60, 6);
+  });
+
+  test("sheet Chấm công (payLines) ra cùng số với lương app", async () => {
+    const { payLines } = await import("../src/server/sheetFeed");
+    const feed = { id: "s1", date: "2026-06-25", start_time: "15:00:00", end_time: "17:30:00", status: "Completed", platform: "Shopee", brand_name: "VERA",
+      host_id: "linh", host_name: "Khánh Linh", co_host_id: "nhu", co_host_name: "Trúc Như", actual_gmv: 1_000_000, is_backfill: false } as unknown as Parameters<typeof payLines>[0];
+    const lines = payLines(feed, undefined, [{ session_id: "s1", talent_id: "nhu", role: "co_host", from_min: 20, to_min: 150 }], new Map());
+    expect(lines.map((l) => [l.pid, l.role, l.minutes])).toEqual([["linh", "host", 150], ["nhu", "co_host", 130]]);
   });
 });

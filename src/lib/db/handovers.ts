@@ -29,6 +29,12 @@ export async function submitFileHandover(
   return fetchSessionById(sessionId);
 }
 
+/** Trợ vào muộn (0241): ghi trợ chính làm từ phút `lateMinutes` tới hết ca; 0 = bỏ, trợ làm cả ca. Người giao ca gọi được. */
+export async function setCoHostLateStart(sessionId: string, lateMinutes: number): Promise<void> {
+  const { error } = await supabase.rpc("set_co_host_late_start", { p_session_id: sessionId, p_late_minutes: Math.max(0, Math.round(lateMinutes)) });
+  if (error) throw error;
+}
+
 /** Số lúc đổi host giữa ca: up file số liệu tải đúng lúc host xuống — không gõ tay. atMin = phút kể từ giờ bắt đầu ca. */
 export async function applySegmentCheckpointFile(sessionId: string, atMin: number, fileName: string, rows: SnapshotRoomRow[]): Promise<LiveSession> {
   const { error } = await supabase.rpc("apply_segment_checkpoint_file", {
