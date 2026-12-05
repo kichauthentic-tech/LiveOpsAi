@@ -1,3 +1,4 @@
+import type React from "react";
 import { EarlyLeaveReason, LiveSessionReport } from "../types";
 import { EARLY_REASON_LABEL, MINUTE_PRESETS, parseCount } from "../lib/handover";
 import { clockAfter, coHostLateFromArrival } from "../lib/staffSegments";
@@ -69,6 +70,21 @@ const smallInput = "w-16 min-h-8 px-2 rounded-lg border border-[var(--border)] b
 export function HandoverIncidents({ value, onChange, label, tro }: { value: IncidentState; onChange: (v: IncidentState) => void; label?: string; tro?: TroLateInfo | null }) {
   const kinds = (Object.keys(INCIDENT_LABEL) as Incident[]).filter((k) => k !== "tro" || !!tro);
   const toggle = (k: Incident) => onChange({ ...value, on: value.on.includes(k) ? value.on.filter((x) => x !== k) : [...value.on, k] });
+  const minuteRow = (k: "ot" | "early") => {
+    const field = k === "ot" ? "otMinutes" : "earlyMinutes";
+    const val = value[field];
+    return (
+      <Row key={k} label={INCIDENT_LABEL[k]}>
+        {MINUTE_PRESETS.map((m) => (
+          <button key={m} type="button" onClick={() => onChange({ ...value, [field]: m })} className={`min-h-8 px-2.5 rounded-lg border font-bold ${val === m ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
+            {m}p
+          </button>
+        ))}
+        <input aria-label={`${INCIDENT_LABEL[k]} (phút)`} inputMode="numeric" value={String(val)} onChange={(e) => onChange({ ...value, [field]: parseCount(e.target.value) ?? 0 })} className={smallInput} />
+        <span className="text-[var(--text-faint)]">phút</span>
+      </Row>
+    );
+  };
   return (
     <div className="space-y-2">
       {label && <p className="block text-xs font-bold text-[var(--text-muted)] mb-1">{label}</p>}
@@ -87,52 +103,46 @@ export function HandoverIncidents({ value, onChange, label, tro }: { value: Inci
             type="button"
             aria-pressed={value.on.includes(k)}
             onClick={() => toggle(k)}
-            className={`min-h-9 px-3 rounded-full text-xs font-bold border ${value.on.includes(k) ? "bg-amber-600 text-white border-amber-600" : "border-[var(--border)] text-[var(--text-muted)]"}`}
+            className={`min-h-9 px-3 rounded-full text-xs font-bold border ${value.on.includes(k) ? "bg-amber-500/15 border-amber-500/50 text-amber-300" : "border-[var(--border)] text-[var(--text-muted)]"}`}
           >
             {INCIDENT_LABEL[k]}
           </button>
         ))}
       </div>
-      {(["ot", "early"] as const).filter((k) => value.on.includes(k)).map((k) => {
-        const field = k === "ot" ? "otMinutes" : "earlyMinutes";
-        const val = value[field];
-        return (
-          <div key={k} className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="font-bold text-[var(--text-muted)] w-14">{INCIDENT_LABEL[k]}</span>
-            {MINUTE_PRESETS.map((m) => (
-              <button key={m} type="button" onClick={() => onChange({ ...value, [field]: m })} className={`min-h-8 px-2.5 rounded-lg border font-bold ${val === m ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
-                {m}p
-              </button>
-            ))}
-            <input aria-label={`${INCIDENT_LABEL[k]} (phút)`} inputMode="numeric" value={String(val)} onChange={(e) => onChange({ ...value, [field]: parseCount(e.target.value) ?? 0 })} className={smallInput} />
-            <span className="text-[var(--text-faint)]">phút</span>
+      {/* Bố cục 05/12 ("rối quá"): mọi dòng chi tiết thẳng MỘT cột nhãn, đúng thứ tự chip; "Vì sao" đi liền dưới Kết thúc sớm. */}
+      {value.on.length > 0 && (
+        // Khung hẹp (điện thoại): nhãn nằm trên, nút nằm dưới; đủ rộng (≥ 24rem): nhãn cột trái.
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-y-1 @sm:grid-cols-[6.5rem_minmax(0,1fr)] @sm:gap-x-3 @sm:gap-y-2 text-xs">
+            {value.on.includes("ot") && minuteRow("ot")}
+            {value.on.includes("early") && (
+              <>
+                {minuteRow("early")}
+                <Row label="Vì sao" group="Lý do kết thúc sớm">
+                  {(Object.keys(EARLY_REASON_LABEL) as EarlyLeaveReason[]).map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={value.earlyReason === k}
+                      onClick={() => onChange({ ...value, earlyReason: value.earlyReason === k ? null : k })}
+                      className={`min-h-8 px-2.5 rounded-lg border ${value.earlyReason === k ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] font-medium"}`}
+                    >
+                      {EARLY_REASON_LABEL[k]}
+                    </button>
+                  ))}
+                </Row>
+              </>
+            )}
+            {value.on.includes("restart") && (
+              <Row label="Restart">
+                <input aria-label="Số lần restart" inputMode="numeric" value={String(value.restarts)} onChange={(e) => onChange({ ...value, restarts: parseCount(e.target.value) ?? 0 })} className={smallInput} />
+                <span className="text-[var(--text-faint)]">lần</span>
+              </Row>
+            )}
+            {tro && value.on.includes("tro") && (
+              <TroLateRow tro={tro} late={value.troLate} adjust={adjustMinutes(value)} onChange={(m) => onChange({ ...value, troLate: m })} />
+            )}
           </div>
-        );
-      })}
-      {value.on.includes("early") && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Lý do kết thúc sớm">
-          <span className="font-bold text-[var(--text-muted)] w-14">Vì sao</span>
-          {(Object.keys(EARLY_REASON_LABEL) as EarlyLeaveReason[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={value.earlyReason === k}
-              onClick={() => onChange({ ...value, earlyReason: value.earlyReason === k ? null : k })}
-              className={`min-h-8 px-2.5 rounded-lg border font-bold ${value.earlyReason === k ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}
-            >
-              {EARLY_REASON_LABEL[k]}
-            </button>
-          ))}
-        </div>
-      )}
-      {tro && value.on.includes("tro") && (
-        <TroLateRow tro={tro} late={value.troLate} adjust={adjustMinutes(value)} onChange={(m) => onChange({ ...value, troLate: m })} />
-      )}
-      {value.on.includes("restart") && (
-        <div className="flex items-center gap-1.5 text-xs">
-          <span className="font-bold text-[var(--text-muted)] w-14">Restart</span>
-          <input aria-label="Số lần restart" inputMode="numeric" value={String(value.restarts)} onChange={(e) => onChange({ ...value, restarts: parseCount(e.target.value) ?? 0 })} className={smallInput} />
-          <span className="text-[var(--text-faint)]">lần</span>
         </div>
       )}
       <input
@@ -160,9 +170,8 @@ function TroLateRow({ tro, late, adjust, onChange }: { tro: TroLateInfo; late: n
     return { clock, minutes: coHostLateFromArrival(tro.durMin, clock, tro.realStart) };
   }).filter((p) => p.minutes > 0 && p.minutes < tro.durMin);
   return (
-    <div className="space-y-1 text-xs" role="group" aria-label="Giờ trợ tới">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="font-bold text-[var(--text-muted)]">{tro.name || "Trợ"} vào lúc</span>
+    <>
+      <Row label="Trợ vào lúc" group="Giờ trợ tới">
         {presets.map((p) => (
           <button key={p.clock} type="button" aria-pressed={late === p.minutes} onClick={() => onChange(p.minutes)} className={`min-h-8 px-2.5 rounded-lg border font-bold tabular-nums ${late === p.minutes ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
             {p.clock}
@@ -175,10 +184,22 @@ function TroLateRow({ tro, late, adjust, onChange }: { tro: TroLateInfo; late: n
           onChange={(e) => onChange(coHostLateFromArrival(tro.durMin, e.target.value, tro.realStart))}
           className="min-h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] tabular-nums"
         />
-      </div>
-      <p className="text-[var(--text-faint)] tabular-nums">
-        {late > 0 ? `Trợ tính công ${fmtHours(Math.max(0, tro.durMin - late + adjust))} (thiếu ${late}' từ ${tro.realStart}).` : `Ca bắt đầu ${tro.realStart}.`}
+      </Row>
+      <p className="@sm:col-start-2 @sm:-mt-1 text-[var(--text-faint)] tabular-nums">
+        {late > 0 ? `${tro.name || "Trợ"} tính công ${fmtHours(Math.max(0, tro.durMin - late + adjust))} (thiếu ${late}' từ ${tro.realStart}).` : `Ca bắt đầu ${tro.realStart}.`}
       </p>
-    </div>
+    </>
+  );
+}
+
+/** Một dòng chi tiết: nhãn cột trái (cùng độ rộng mọi dòng), nút/ô cột phải. */
+function Row({ label, group, children }: { label: string; group?: string; children: React.ReactNode }) {
+  return (
+    <>
+      <span className="self-start mt-1.5 first:mt-0 @sm:mt-0 @sm:min-h-8 flex items-center font-bold text-[var(--text-muted)]">{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5" role={group ? "group" : undefined} aria-label={group}>
+        {children}
+      </div>
+    </>
   );
 }
