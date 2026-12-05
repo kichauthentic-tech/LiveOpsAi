@@ -613,7 +613,7 @@ export const RulesPanel: React.FC<{ rules: RosterRules; readOnly: boolean; busy:
     <div className="space-y-4">
       <p className="text-xs text-[var(--text-muted)]">Ngưỡng dùng chung cho cả agency: giờ tối đa/tuần CHẶN, còn lại chỉ cảnh báo.<InfoDot label="Vì sao chặn ở giờ tuần">Bộ luật Lao động 2019: giờ làm bình thường ≤ 48 giờ/tuần. Vượt thì không công bố và không đổi người được.</InfoDot></p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {num("maxWeekHours", "Giờ tối đa / tuần (chặn)", "Quá ngưỡng thì không công bố được.", 0.5)}
+        {num("maxWeekHours", "Giờ tối đa / tuần (cảnh báo)", "Quá ngưỡng thì hiện cảnh báo, vẫn lưu được.", 0.5)}
         {num("warnWeekHours", "Giờ cảnh báo / tuần", "Vượt thì tô vàng.", 0.5)}
         {num("minRestHours", "Nghỉ tối thiểu sau ca khuya (giờ)", "Tan ca khuya rồi vào ca sớm hơn số giờ này thì cảnh báo.", 0.5)}
         <label className="flex flex-col gap-1 text-xs">
