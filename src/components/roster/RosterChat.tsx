@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Bot, Loader2, RotateCcw, Send, X } from "lucide-react";
+import { Bot, Loader2, Minus, RotateCcw, Send } from "lucide-react";
 import { Answer } from "../control-room/AskPanel";
 import { authedFetch } from "../../lib/authedFetch";
 import { askRosterChat, RosterChatError, type ChatTurn } from "../../lib/roster/chat/client";
@@ -71,9 +71,16 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLTextAreaElement>(null);
+  // Thu nhỏ khi đang chờ: câu hỏi vẫn chạy; trả lời về lúc đang ẩn ⇒ nút tròn báo "Có trả lời".
+  const openRef = useRef(open);
+  openRef.current = open;
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
-    if (open) boxRef.current?.focus();
+    if (open) {
+      setUnread(0);
+      boxRef.current?.focus();
+    }
   }, [open]);
   // Ngoặc nhọn bắt buộc (scrollIntoView có thể trả Promise ⇒ React coi là hàm dọn dẹp).
   useEffect(() => {
@@ -105,10 +112,12 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
         return s ? [{ key, date: s.date, label: `${s.brandName} ${s.date.slice(8)}/${s.date.slice(5, 7)} ${s.startTime}` }] : [];
       });
       const meta = [a.usd > 0 ? usdLabel(a.usd) : "", `${a.rounds} lượt`, a.model, ...a.notes].filter(Boolean).join(" · ");
+      if (!openRef.current) setUnread((n) => n + 1);
       setMsgs((m) => [...m, { role: "assistant", text: a.text, meta, shown, proposal: a.proposal, ticked: a.proposal.filter((r) => r.warnings.length === 0).map(rowId), rules: a.rules, rTicked: a.rules.filter((r) => r.warnings.length === 0).map(ruleId) }]);
     } catch (e) {
       if (ac.signal.aborted) return;
       const why = e instanceof RosterChatError ? e.message : "Không gọi được server — tải lại trang rồi hỏi lại.";
+      if (!openRef.current) setUnread((n) => n + 1);
       setMsgs((m) => [...m, { role: "assistant", text: why, error: true }]);
     } finally {
       if (abortRef.current === ac) {
@@ -159,12 +168,17 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="Mở trợ lý lịch"
-          title="Hỏi về lịch đang xem"
+          aria-label={unread > 0 ? `Mở trợ lý lịch — ${unread} trả lời mới` : "Mở trợ lý lịch"}
+          title={busy ? "Đang trả lời — bấm để xem" : "Hỏi về lịch đang xem"}
           className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] font-bold text-sm shadow-lg"
         >
-          <Bot className="w-4 h-4" />
-          Trợ lý lịch
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bot className="w-4 h-4" />}
+          {busy ? "Đang trả lời…" : unread > 0 ? "Có trả lời" : "Trợ lý lịch"}
+          {unread > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-2xs font-black leading-5 text-center ring-2 ring-[var(--surface)]" aria-hidden>
+              {unread}
+            </span>
+          )}
         </button>
       )}
       {open && (
@@ -176,7 +190,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
             </div>
             <div className="flex items-center gap-1">
               <button type="button" onClick={reset} disabled={msgs.length === 0 && !busy} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-30 min-h-[32px]" aria-label="Hỏi lại từ đầu" title="Hỏi lại từ đầu"><RotateCcw className="w-4 h-4" /></button>
-              <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] min-h-[32px]" aria-label="Thu nhỏ"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] min-h-[32px]" aria-label="Thu nhỏ" title="Thu nhỏ — câu đang hỏi vẫn chạy tiếp"><Minus className="w-4 h-4" /></button>
             </div>
           </div>
           <div className="px-3 py-2 border-b border-[var(--border)] flex items-center gap-2 text-xs">
