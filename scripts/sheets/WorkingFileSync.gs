@@ -28,7 +28,7 @@ const CFG = {
   SUMMARY_TAB: 'Tổng quan',
   DAYS_TAB: '_Ngày', // dữ liệu ẩn cho biểu đồ GMV theo ngày ở Tổng quan
   LEDGER_TAB: 'Chấm công · chi tiết', // sổ công: 1 dòng / người / vai / ca — cũng là nơi lưu (tab Công MM/YYYY tính từ đây)
-  PRICE_TAB: 'Đơn giá', // kế toán nhập đơn giá giờ; script chỉ thêm người mới, không sửa số đã nhập
+  PRICE_TAB: 'Đơn giá', // tab cũ (đến 06/12) — script KHÔNG dựng/sửa nữa; giữ tên để các hàm đọc tab ca bỏ qua nếu còn sót
   GREY: '#9aa0a6'
 };
 
@@ -881,20 +881,29 @@ function onEdit(e) {
 // Theo khuôn "Bảng chấm công" (mẫu 01a-LĐTL): người × ngày trong tháng, cộng công, ký duyệt — nhưng đơn vị là GIỜ vì host/trợ
 // ăn lương theo giờ (không có hoa hồng GMV). Giờ công lấy từ app: giờ ca theo LỊCH + OT − kết thúc sớm − trễ; ca đổi người thì
 // mỗi người theo đoạn giờ của mình (server chép đúng computeSessionPnl ở src/lib/pnl.ts — đối chiếu T11: 401 ca, 38 người,
-// 2.116,62 giờ, khớp app 100%). Đơn giá: KẾ TOÁN nhập ở tab "Đơn giá" (app không gửi lương/rate ra sheet).
+// 2.116,62 giờ, khớp app 100%). CHỈ GIỜ — không đơn giá / thành tiền (06/12: file gửi cả cho talent; app không gửi rate ra sheet).
 //
-// 3 tab: "Chấm công · chi tiết" (sổ công, mọi tháng, có bộ lọc) → "Công MM/YYYY" (bảng chấm công từng tháng, tự dựng lại) →
-// "Đơn giá". "Chốt bảng công…" khoá tháng: không dựng lại nữa, chỉ ghi "app hiện lệch bao nhiêu giờ" để kế toán biết.
+// 2 tab: "Chấm công · chi tiết" (sổ công, mọi tháng, có bộ lọc — NƠI LƯU) → "Công MM/YYYY" (bảng chấm công từng tháng, tự dựng
+// lại từ sổ; người làm cả 2 vai có 2 dòng Host / Trợ). "Chốt bảng công…" khoá tháng: không dựng lại nữa, chỉ ghi "app hiện lệch bao nhiêu giờ" để kế toán biết.
 
 const LEDGER_HEAD = ['Ngày', 'Thứ', 'Kênh', 'Ca (lịch)', 'Tên gọi', 'Họ tên', 'Vai', 'Phút theo lịch', 'OT (phút)', 'Kết thúc sớm (phút)',
-  'Trễ (phút)', 'Giờ công', 'Nguồn', 'Ghi chú', 'ca_id', 'pid'];
-const LG = { date: 0, thu: 1, tab: 2, ca: 3, name: 4, full: 5, role: 6, base: 7, ot: 8, early: 9, late: 10, hours: 11, src: 12, note: 13, ca_id: 14, pid: 15 };
+  'Trễ (phút)', 'Giờ công', 'Nguồn', 'Ghi chú', 'ca_id', 'pid', 'Giờ đêm (phút)'];
+// "Giờ đêm (phút)" thêm 06/12 ở CUỐI (sau 2 cột ẩn) để dòng cũ trong sổ không lệch cột; dòng cũ để trống = 0.
+const LG = { date: 0, thu: 1, tab: 2, ca: 3, name: 4, full: 5, role: 6, base: 7, ot: 8, early: 9, late: 10, hours: 11, src: 12, note: 13, ca_id: 14, pid: 15, night: 16 };
 const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const thuOf_ = function (iso) { const p = iso.split('-').map(Number); return THU[new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()]; };
 
 function ledgerTab_(ss) {
   let sh = ss.getSheetByName(CFG.LEDGER_TAB);
-  if (sh) return sh;
+  if (sh) {
+    // Sổ dựng từ bản script cũ: thêm tiêu đề cột mới ở cuối (không đụng dữ liệu đang có).
+    if (sh.getMaxColumns() < LEDGER_HEAD.length) sh.insertColumnsAfter(sh.getMaxColumns(), LEDGER_HEAD.length - sh.getMaxColumns());
+    const head = sh.getRange(1, 1, 1, LEDGER_HEAD.length).getValues()[0];
+    LEDGER_HEAD.forEach(function (t, i) {
+      if (head[i] === '' && i >= 16) sh.getRange(1, i + 1).setValue(t).setFontWeight('bold').setBackground(THEME.surface).setWrap(true);
+    });
+    return sh;
+  }
   sh = ss.insertSheet(CFG.LEDGER_TAB);
   sh.getRange(1, 1, 1, LEDGER_HEAD.length).setValues([LEDGER_HEAD]).setFontWeight('bold').setBackground(THEME.surface).setWrap(true)
     .setVerticalAlignment('middle');
@@ -902,7 +911,7 @@ function ledgerTab_(ss) {
   sh.setRowHeight(1, 34);
   sh.setTabColor(THEME.success);
   sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), LEDGER_HEAD.length).setFontFamily(THEME.font).setFontSize(10);
-  [84, 40, 110, 92, 110, 170, 56, 70, 60, 70, 60, 70, 70, 160, 60, 60].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  [84, 40, 110, 92, 110, 170, 56, 70, 60, 70, 60, 70, 70, 160, 60, 60, 70].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.hideColumns(LG.ca_id + 1, 2);
   return sh;
 }
@@ -940,7 +949,7 @@ function manualLedgerLines_(ss, since) {
         parsePeople_(row[c[rl[0]] - 1]).forEach(function (p) {
           const min = p.min == null ? dur : p.min;
           out.push([dateSerial_(date), thuOf_(date), name, ca, p.name, '', rl[1], min, 0, 0, 0, min / 60, 'Gõ tay',
-            'Dòng ' + (first + i) + ' tab ' + name, 'tay:' + name + ':' + (first + i), 'tay:' + p.name.toLowerCase()]);
+            'Dòng ' + (first + i) + ' tab ' + name, 'tay:' + name + ':' + (first + i), 'tay:' + p.name.toLowerCase(), '']);
         });
       });
     });
@@ -975,7 +984,7 @@ function updateLedger_(ss, rows, window) {
     r.pay.forEach(function (p) {
       data.push([dateSerial_(r.date), thuOf_(r.date), tabNameOf_(r), (r.planStart || r.start) + '–' + (r.planEnd || r.end), p.name, p.fullName,
         p.role === 'host' ? 'Host' : 'Trợ', p.baseMinutes, p.otMinutes || '', p.earlyMinutes || '', p.lateMinutes || '',
-        p.minutes / 60, 'App', r.state === 'excluded' ? 'Ca bị loại khỏi báo cáo (vẫn tính công như app)' : '', r.id, p.pid]);
+        p.minutes / 60, 'App', r.state === 'excluded' ? 'Ca bị loại khỏi báo cáo (vẫn tính công như app)' : '', r.id, p.pid, p.nightMinutes || '']);
     });
   });
   // Dòng gõ tay: chỉ từ ngày đầu tiên app có dữ liệu trong sổ (bản sao file cũ có cả năm dòng tay — không kéo vào).
@@ -1011,33 +1020,10 @@ function ledgerByMonth_(ss) {
   return out;
 }
 
-const TS_TAIL = ['Tổng giờ công', 'Giờ host', 'Giờ trợ', 'OT (giờ)', 'KT sớm (giờ)', 'Trễ (lần)', 'Đơn giá host/giờ', 'Đơn giá trợ/giờ',
-  'Thành tiền', 'Xác nhận', 'Ghi chú kế toán', 'pid'];
+// Bảng tháng CHỈ GIỜ (06/12): bỏ Đơn giá / Thành tiền / tab "Đơn giá" — file gửi cả cho talent. Mỗi dòng = một người × một vai.
+const TS_TAIL = ['Giờ công', 'Giờ đêm', 'OT (giờ)', 'KT sớm (giờ)', 'Trễ (lần)', 'Xác nhận', 'Ghi chú kế toán', 'pid'];
 const tsName_ = function (ym) { return 'Công ' + ym.slice(5, 7) + '/' + ym.slice(0, 4); };
 const lockKey_ = function (ym) { return 'LOCK_' + ym; };
-
-/** Tab Đơn giá: thêm người mới (theo pid), KHÔNG đụng đơn giá đã nhập. */
-function ensurePrices_(ss, people) {
-  let sh = ss.getSheetByName(CFG.PRICE_TAB);
-  if (!sh) {
-    sh = ss.insertSheet(CFG.PRICE_TAB);
-    sh.getRange(1, 1, 1, 6).setValues([['pid', 'Họ tên', 'Tên gọi', 'Đơn giá host / giờ', 'Đơn giá trợ / giờ', 'Ghi chú']])
-      .setFontWeight('bold').setBackground(THEME.surface);
-    sh.setFrozenRows(1);
-    sh.hideColumns(1);
-    sh.setTabColor(THEME.warning);
-    [60, 190, 110, 130, 130, 240].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
-    sh.getRange(1, 1, Math.max(sh.getMaxRows(), 2), 6).setFontFamily(THEME.font).setFontSize(10);
-  }
-  const have = {};
-  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().forEach(function (r) { have[r[0]] = true; });
-  const add = people.filter(function (p) { return !have[p.pid]; }).map(function (p) { return [p.pid, p.full || '', p.name, '', '', '']; });
-  if (add.length) {
-    const start = sh.getLastRow() + 1;
-    sh.getRange(start, 1, add.length, 6).setValues(add);
-    sh.getRange(start, 4, add.length, 2).setBackground('#fff7d6').setNumberFormat('#,##0');
-  }
-}
 
 /** Dựng mọi bảng công tháng có trong sổ (tháng đã chốt: chỉ ghi độ lệch so với app). */
 function buildTimesheets_(ss) {
@@ -1071,13 +1057,19 @@ function renderTimesheet_(ss, ym, items) {
   const col = function (label) { return FIX + days + TS_TAIL.indexOf(label) + 1; };
   const HEAD = 6; // dòng tiêu đề thứ 2 (thứ trong tuần)
 
-  // Giữ ô kế toán đã nhập (Xác nhận, Ghi chú) theo pid trước khi vẽ lại.
+  // Giữ ô kế toán đã nhập (Xác nhận, Ghi chú) theo pid trước khi vẽ lại. Tìm cột theo TÊN ở dòng tiêu đề (không theo vị trí) —
+  // bảng dựng bằng bản script cũ có thứ tự cột khác. Người 2 vai: ô nằm ở dòng đầu (Host) mang pid gốc.
   const kept = {};
-  if (sh && sh.getLastRow() > HEAD && sh.getLastColumn() >= W) {
-    sh.getRange(HEAD + 1, 1, sh.getLastRow() - HEAD, W).getValues().forEach(function (r) {
-      const pid = r[col('pid') - 1];
-      if (pid) kept[pid] = { ok: r[col('Xác nhận') - 1] === true, note: r[col('Ghi chú kế toán') - 1] };
-    });
+  if (sh && sh.getLastRow() > HEAD) {
+    const lc = sh.getLastColumn();
+    const hdr = sh.getRange(5, 1, 1, lc).getValues()[0].map(String);
+    const cPid = hdr.indexOf('pid'), cOk = hdr.indexOf('Xác nhận'), cNote = hdr.indexOf('Ghi chú kế toán');
+    if (cPid >= 0) {
+      sh.getRange(HEAD + 1, 1, sh.getLastRow() - HEAD, lc).getValues().forEach(function (r) {
+        const pid = r[cPid];
+        if (pid && !kept[pid]) kept[pid] = { ok: cOk >= 0 && r[cOk] === true, note: cNote >= 0 ? r[cNote] : '' };
+      });
+    }
   }
   if (!sh) {
     sh = ss.insertSheet(name);
@@ -1086,25 +1078,30 @@ function renderTimesheet_(ss, ym, items) {
   }
   if (sh.getMaxColumns() < W) sh.insertColumnsAfter(sh.getMaxColumns(), W - sh.getMaxColumns());
   const maxR = Math.max(sh.getMaxRows(), 120);
-  sh.getRange(1, 1, maxR, W).breakApart().clear();
-  sh.getRange(1, 1, maxR, W).clearDataValidations();
+  const maxC = Math.max(sh.getMaxColumns(), sh.getLastColumn(), W);
+  // Xoá cả phần cột thừa của bố cục cũ (Đơn giá / Thành tiền nằm xa hơn W).
+  try { sh.getRange(1, 1, maxR, maxC).breakApart().clear(); } catch (e) { sh.getRange(1, 1, maxR, W).breakApart().clear(); }
+  sh.getRange(1, 1, maxR, maxC).clearDataValidations();
+  try { if (sh.getMaxColumns() > W) sh.showColumns(W + 1, sh.getMaxColumns() - W); } catch (e) { /* bỏ qua */ }
   sh.getRange(1, 1, maxR, W).setFontFamily(THEME.font).setFontSize(10).setVerticalAlignment('middle');
 
-  // Gom theo người.
+  // Gom theo người, rồi theo vai trong người.
   const P = {};
   items.forEach(function (x) {
     const l = x.line;
     const pid = l[LG.pid];
-    const o = P[pid] || (P[pid] = { pid: pid, name: l[LG.name], full: l[LG.full], roles: {}, ca: {}, day: {}, host: 0, tro: 0, ot: 0, early: 0, late: 0, manual: false });
+    const o = P[pid] || (P[pid] = { pid: pid, name: l[LG.name], full: l[LG.full], roles: {}, manual: false });
+    const role = l[LG.role] === 'Host' ? 'Host' : 'Trợ';
+    const v = o.roles[role] || (o.roles[role] = { ca: {}, day: {}, h: 0, night: 0, ot: 0, early: 0, late: 0 });
     const h = Number(l[LG.hours]) || 0;
     const d = Number(x.date.slice(8, 10));
-    o.roles[l[LG.role]] = true;
-    o.ca[l[LG.ca_id]] = true;
-    o.day[d] = (o.day[d] || 0) + h;
-    if (l[LG.role] === 'Host') o.host += h; else o.tro += h;
-    o.ot += (Number(l[LG.ot]) || 0) / 60;
-    o.early += (Number(l[LG.early]) || 0) / 60;
-    if (Number(l[LG.late]) > 0) o.late += 1;
+    v.ca[l[LG.ca_id]] = true;
+    v.day[d] = (v.day[d] || 0) + h;
+    v.h += h;
+    v.night += (Number(l[LG.night]) || 0) / 60;
+    v.ot += (Number(l[LG.ot]) || 0) / 60;
+    v.early += (Number(l[LG.early]) || 0) / 60;
+    if (Number(l[LG.late]) > 0) v.late += 1;
     if (l[LG.src] === 'Gõ tay') o.manual = true;
     if (!o.full && l[LG.full]) o.full = l[LG.full];
   });
@@ -1112,14 +1109,22 @@ function renderTimesheet_(ss, ym, items) {
     const ra = a.roles.Host ? 0 : 1, rb = b.roles.Host ? 0 : 1;
     return ra - rb || String(a.full || a.name).localeCompare(String(b.full || b.name), 'vi');
   });
-  ensurePrices_(ss, people);
+  // Dòng bảng: người 1 vai = 1 dòng (khoá pid); người 2 vai = dòng Host (khoá pid, giữ ô kế toán) + dòng Trợ (khoá pid|Trợ).
+  const rows = [];
+  people.forEach(function (o, i) {
+    const roles = ['Host', 'Trợ'].filter(function (r) { return o.roles[r]; });
+    roles.forEach(function (role, k) {
+      rows.push({ o: o, stt: i + 1, role: role, v: o.roles[role], first: k === 0, span: roles.length, key: k === 0 ? o.pid : o.pid + '|' + role });
+    });
+  });
 
   const r2 = function (v) { return Math.round(v * 100) / 100; };
   const tz = ss.getSpreadsheetTimeZone();
   // Tiêu đề
   sh.getRange(1, 1).setValue('BẢNG CHẤM CÔNG LIVESTREAM — ' + monthLabel_(ym).toLocaleUpperCase()).setFontSize(15).setFontWeight('bold');
   sh.getRange(2, 1).setValue('Kỳ công: 01/' + ('0' + m).slice(-2) + '/' + y + ' – ' + days + '/' + ('0' + m).slice(-2) + '/' + y +
-    ' · Đơn vị: giờ · Giờ công = giờ ca theo lịch + OT − kết thúc sớm − trễ (luật tính lương trên app; ca đổi người: mỗi người theo đoạn giờ của mình).')
+    ' · Đơn vị: giờ · Giờ công = giờ ca theo lịch + OT − kết thúc sớm − trễ (ca đổi người: mỗi người theo đoạn giờ của mình) · ' +
+    'Làm cả host lẫn trợ: 2 dòng, giờ từng vai riêng · Giờ đêm = phần giờ làm host sau 00:00 / trợ sau 23:00 (đã nằm trong Giờ công).')
     .setFontColor(THEME.faint).setFontSize(9);
   sh.getRange(3, 1).setValue('Trạng thái: ĐANG MỞ — tự cập nhật mỗi lần đồng bộ · cập nhật ' + Utilities.formatDate(new Date(), tz, 'HH:mm dd/MM/yyyy') +
     ' · Chốt: LiveOps ▸ Chốt bảng công tháng…').setFontColor(THEME.warning).setFontWeight('bold').setFontSize(9);
@@ -1135,42 +1140,30 @@ function renderTimesheet_(ss, ym, items) {
 
   // Dữ liệu
   const top = HEAD + 1;
-  const n = people.length;
+  const n = rows.length;
   if (n) {
-    const vals = people.map(function (o, i) {
-      const line = [i + 1, o.full || o.name, o.name, o.roles.Host && o.roles['Trợ'] ? 'Host + Trợ' : o.roles.Host ? 'Host' : 'Trợ', Object.keys(o.ca).length];
-      for (let d = 1; d <= days; d++) line.push(o.day[d] ? r2(o.day[d]) : '');
-      line.push(r2(o.host + o.tro), r2(o.host), r2(o.tro), o.ot ? r2(o.ot) : '', o.early ? r2(o.early) : '', o.late || '', '', '', '', false,
-        kept[o.pid] && kept[o.pid].note ? kept[o.pid].note : (o.manual ? 'Có ca gõ tay (lúc app lỗi) — kiểm lại' : ''), o.pid);
+    const vals = rows.map(function (x) {
+      const o = x.o, v = x.v, k = kept[o.pid];
+      const line = [x.first ? x.stt : '', x.first ? o.full || o.name : '', x.first ? o.name : '', x.role, Object.keys(v.ca).length];
+      for (let d = 1; d <= days; d++) line.push(v.day[d] ? r2(v.day[d]) : '');
+      line.push(r2(v.h), v.night ? r2(v.night) : '', v.ot ? r2(v.ot) : '', v.early ? r2(v.early) : '', v.late || '',
+        x.first ? !!(k && k.ok) : '',
+        x.first ? (k && k.note ? k.note : (o.manual ? 'Có ca gõ tay (lúc app lỗi) — kiểm lại' : '')) : '',
+        x.key);
       return line;
     });
     sh.getRange(top, 1, n, W).setValues(vals);
-    // Đơn giá + thành tiền = CÔNG THỨC (kế toán sửa Đơn giá là tiền tự đổi, không cần đồng bộ).
-    const pidL = colLetter_(col('pid')), hostL = colLetter_(col('Giờ host')), troL = colLetter_(col('Giờ trợ'));
-    const rhL = colLetter_(col('Đơn giá host/giờ')), rtL = colLetter_(col('Đơn giá trợ/giờ'));
-    const price = "'" + CFG.PRICE_TAB + "'!$A:$E";
-    sh.getRange(top, col('Đơn giá host/giờ'), n, 3).setFormulas(people.map(function (_o, i) {
-      const r = top + i;
-      return [
-        fx_('=IFERROR(VLOOKUP($' + pidL + r + ',' + price + ',4,0),"")'),
-        fx_('=IFERROR(VLOOKUP($' + pidL + r + ',' + price + ',5,0),"")'),
-        fx_('=IF(COUNT(' + rhL + r + ',' + rtL + r + ')=0,"",N(' + rhL + r + ')*' + hostL + r + '+N(' + rtL + r + ')*' + troL + r + ')')
-      ];
-    }));
-    const okRange = sh.getRange(top, col('Xác nhận'), n, 1);
-    okRange.insertCheckboxes();
-    okRange.setValues(people.map(function (o) { return [!!(kept[o.pid] && kept[o.pid].ok)]; }));
-    // Nền: cuối tuần xám, ngày có công xanh nhạt, dòng gõ tay vàng ở cột tên.
+    // Nền: cuối tuần xám, ngày có công xanh nhạt; vằn theo NGƯỜI (2 dòng của một người cùng màu).
     const bg = vals.map(function (line, i) {
       const out = [];
       for (let c = 1; c <= W; c++) {
-        let b = i % 2 ? THEME.zebra : null;
+        let b = rows[i].stt % 2 ? null : THEME.zebra;
         if (c > FIX && c <= FIX + days) {
           const wk = h6[c - 1];
           if (wk === 'T7' || wk === 'CN') b = THEME.surface;
           if (line[c - 1] !== '') b = '#e3f2ea';
         }
-        if (c === col('Tổng giờ công')) b = '#e8eefc';
+        if (c === col('Giờ công')) b = '#e8eefc';
         if (c === col('Ghi chú kế toán') || c === col('Xác nhận')) b = '#fff7d6';
         out.push(b);
       }
@@ -1178,39 +1171,52 @@ function renderTimesheet_(ss, ym, items) {
     });
     sh.getRange(top, 1, n, W).setBackgrounds(bg).setBorder(true, true, true, true, true, true, THEME.border, SpreadsheetApp.BorderStyle.SOLID);
     sh.getRange(top, FIX + 1, n, days).setNumberFormat('0.0#').setHorizontalAlignment('center').setFontSize(9);
-    sh.getRange(top, col('Tổng giờ công'), n, 6).setNumberFormat('#,##0.0#').setHorizontalAlignment('right');
-    sh.getRange(top, col('Tổng giờ công'), n, 1).setFontWeight('bold');
-    sh.getRange(top, col('Đơn giá host/giờ'), n, 3).setNumberFormat('#,##0').setHorizontalAlignment('right');
-    sh.getRange(top, col('Thành tiền'), n, 1).setFontWeight('bold');
+    sh.getRange(top, col('Giờ công'), n, 4).setNumberFormat('#,##0.0#').setHorizontalAlignment('right');
+    sh.getRange(top, col('Giờ công'), n, 1).setFontWeight('bold');
     sh.getRange(top, 1, n, 1).setHorizontalAlignment('center');
     sh.getRange(top, 4, n, 2).setHorizontalAlignment('center');
+    // Người 2 vai: gộp dọc STT / Họ tên / Tên gọi và ô kế toán; ô tick chỉ ở dòng đầu.
+    const ticks = [];
+    rows.forEach(function (x, i) {
+      if (!x.first) return;
+      const r = top + i;
+      ticks.push(colLetter_(col('Xác nhận')) + r);
+      if (x.span > 1) {
+        sh.getRange(r, 1, x.span, 3).mergeVertically();
+        sh.getRange(r, col('Xác nhận'), x.span, 2).mergeVertically();
+      }
+    });
+    if (ticks.length) {
+      sh.getRangeList(ticks).insertCheckboxes(); // insertCheckboxes đặt mọi ô = false ⇒ ghi lại giá trị giữ được ngay sau
+      sh.getRange(top, col('Xác nhận'), n, 1).setValues(vals.map(function (line) { return [line[col('Xác nhận') - 1]]; }));
+    }
   }
   // Dòng cộng
   const tr = top + n;
   const totals = ['', 'TỔNG CỘNG', '', '', ''];
-  for (let d = 1; d <= days; d++) totals.push(r2(people.reduce(function (a, o) { return a + (o.day[d] || 0); }, 0)) || '');
+  for (let d = 1; d <= days; d++) totals.push(r2(rows.reduce(function (a, x) { return a + (x.v.day[d] || 0); }, 0)) || '');
   // Cộng số CHƯA làm tròn rồi mới làm tròn (làm tròn từng phần rồi cộng lệch 0,01 giờ so với app).
-  const tH = people.reduce(function (a, o) { return a + o.host; }, 0), tT = people.reduce(function (a, o) { return a + o.tro; }, 0);
-  totals.push(r2(tH + tT), r2(tH), r2(tT), '', '', '', '', '', '', '', '', '');
+  const sum = function (f) { return rows.reduce(function (a, x) { return a + f(x.v); }, 0); };
+  const tN = sum(function (v) { return v.night; });
+  totals.push(r2(sum(function (v) { return v.h; })), tN ? r2(tN) : '', '', '', '', '', '', '');
   sh.getRange(tr, 1, 1, W).setValues([totals]).setFontWeight('bold').setBackground('#e8eefc')
     .setBorder(true, null, true, null, null, null, THEME.text, SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
   sh.getRange(tr, FIX + 1, 1, days).setNumberFormat('0.#').setHorizontalAlignment('center').setFontSize(8);
-  sh.getRange(tr, col('Tổng giờ công'), 1, 3).setNumberFormat('#,##0.0#');
-  if (n) sh.getRange(tr, col('Thành tiền')).setFormula(fx_('=SUM(' + colLetter_(col('Thành tiền')) + top + ':' + colLetter_(col('Thành tiền')) + (tr - 1) + ')')).setNumberFormat('#,##0');
+  sh.getRange(tr, col('Giờ công'), 1, 2).setNumberFormat('#,##0.0#');
 
   // Ghi chú + ký duyệt
-  sh.getRange(tr + 2, 1).setValue('Ghi chú: ô xanh = ngày có công (giờ). Ô vàng = kế toán nhập (đơn giá ở tab "' + CFG.PRICE_TAB + '", Xác nhận, Ghi chú). ' +
+  sh.getRange(tr + 2, 1).setValue('Ghi chú: ô xanh = ngày có công (giờ). Ô vàng = Xác nhận / Ghi chú. ' +
     'Chi tiết từng ca: tab "' + CFG.LEDGER_TAB + '" (lọc theo tên / ngày).').setFontColor(THEME.faint).setFontSize(9);
-  const sign = [['NGƯỜI LẬP BIỂU', 2], ['KẾ TOÁN', FIX + Math.floor(days / 2) - 2], ['GIÁM ĐỐC DUYỆT', col('Đơn giá host/giờ')]];
+  const sign = [['NGƯỜI LẬP BIỂU', 2], ['KẾ TOÁN', FIX + Math.floor(days / 2) - 2], ['GIÁM ĐỐC DUYỆT', col('KT sớm (giờ)')]];
   sign.forEach(function (x) {
     sh.getRange(tr + 4, x[1]).setValue(x[0]).setFontWeight('bold').setHorizontalAlignment('left');
     sh.getRange(tr + 5, x[1]).setValue('(Ký, ghi rõ họ tên)').setFontColor(THEME.faint).setFontSize(9);
   });
 
   // Khung + cố định
-  sh.setColumnWidth(1, 40); sh.setColumnWidth(2, 180); sh.setColumnWidth(3, 90); sh.setColumnWidth(4, 78); sh.setColumnWidth(5, 50);
+  sh.setColumnWidth(1, 40); sh.setColumnWidth(2, 180); sh.setColumnWidth(3, 90); sh.setColumnWidth(4, 56); sh.setColumnWidth(5, 50);
   for (let d = 1; d <= days; d++) sh.setColumnWidth(FIX + d, 34);
-  [74, 62, 62, 58, 64, 54, 96, 96, 120, 70, 220, 40].forEach(function (w, i) { sh.setColumnWidth(FIX + days + 1 + i, w); });
+  [74, 70, 62, 64, 54, 70, 220, 40].forEach(function (w, i) { sh.setColumnWidth(FIX + days + 1 + i, w); });
   sh.setRowHeight(5, 22); sh.setRowHeight(6, 20);
   sh.setFrozenRows(HEAD);
   sh.setFrozenColumns(3);

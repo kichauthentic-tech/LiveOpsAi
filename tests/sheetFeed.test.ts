@@ -130,6 +130,21 @@ describe("server: giờ công từng người (tab Chấm công) — chép luậ
     const lines = toSheetRow(session(), rep({ early_leave_minutes: 15 }), segs, tmap).pay;
     expect(lines.map((l) => [l.name, l.role, l.minutes])).toEqual([["Thy", "host", 120], ["Minh Nhật", "host", 45], ["T.Vy", "co_host", 165]]);
   });
+  test("OT đêm (chỉ GIỜ, như pnl.ts): host sau 00:00, trợ sau 23:00, theo giờ làm thật; ca trước 01/12 không tính", () => {
+    const night = session({ date: "2026-12-02", start_time: "22:00:00", end_time: "01:00:00" });
+    const lines = toSheetRow(night, rep({ ot_minutes: 30 }), [], tmap).pay; // làm thật 22:00 → 01:30
+    expect(lines.map((l) => [l.role, l.minutes, l.nightMinutes])).toEqual([["host", 210, 90], ["co_host", 210, 150]]);
+    const late = toSheetRow(night, rep({ late_minutes: 70, early_leave_minutes: 30 }), [], tmap).pay; // 23:10 → 00:30
+    expect(late.map((l) => l.nightMinutes)).toEqual([30, 80]);
+    const segs: FeedSegment[] = [
+      { session_id: night.id, talent_id: "h1", role: "host", from_min: 0, to_min: 120 },
+      { session_id: night.id, talent_id: "h2", role: "host", from_min: 120, to_min: 180 }
+    ];
+    const seg = toSheetRow(night, rep({ ot_minutes: 30 }), segs, tmap).pay;
+    expect(seg.map((l) => [l.name, l.nightMinutes])).toEqual([["Thy", 0], ["Minh Nhật", 90], ["T.Vy", 150]]);
+    const nov = toSheetRow(session({ date: "2026-11-30", start_time: "22:00:00", end_time: "01:00:00" }), rep(), [], tmap).pay;
+    expect(nov.map((l) => l.nightMinutes)).toEqual([0, 0]);
+  });
   test("không tính công: huỷ, chưa diễn ra, nạp bù, chưa có bằng chứng live; ca bị LOẠI khỏi báo cáo vẫn tính công (như app)", () => {
     expect(toSheetRow(session({ status: "Cancelled" }), undefined, [], tmap).pay).toEqual([]);
     expect(toSheetRow(session({ status: "Upcoming" }), undefined, [], tmap).pay).toEqual([]);
@@ -540,48 +555,85 @@ describe("Apps Script: Chấm công (sổ công + bảng tháng cho kế toán)"
   const tsRow = (d: unknown[][], nick: string) => d.find((r) => r[2] === nick)!;
   const H5 = (d: unknown[][]) => d[4];
 
-  test("sổ công 1 dòng / người / vai / ca; bảng Công 11/2026 có giờ theo ngày, tổng, công thức đơn giá theo vùng VN", () => {
-    const g = makeGas([resp(rowsV1())]);
+  // Ca C: T.Vy (thường làm trợ) đứng HOST ⇒ T.Vy làm cả 2 vai trong tháng.
+  const C = "00000000-0000-0000-0000-000000000403";
+  const rowC = () => toSheetRow(session({ id: C, date: "2026-11-22", host_id: "c1", host_name: "Nguyễn Thị Vy", co_host_id: null, co_host_name: null }), rep({ session_id: C }), [], tmap);
+  const roleRows = (d: unknown[][]) => {
+    // Dòng thứ 2 của người 2 vai để trống tên (ô gộp) ⇒ gắn với tên dòng trên.
+    let cur = "";
+    return d.slice(6).map((r) => { if (r[2]) cur = String(r[2]); return { nick: cur, r }; }).filter((x) => x.r[3] === "Host" || x.r[3] === "Trợ");
+  };
+  const roleRow = (d: unknown[][], nick: string, role: string) => roleRows(d).find((x) => x.nick === nick && x.r[3] === role)!.r;
+
+  test("sổ công 1 dòng / người / vai / ca; bảng Công 11/2026: giờ theo ngày, người 2 vai tách 2 dòng Host / Trợ, KHÔNG có đơn giá", () => {
+    const g = makeGas([resp([...rowsV1(), rowC()])]);
     g.run("runSync_('full')");
     const ledger = g.ss.getSheetByName("Chấm công · chi tiết")!.dump().filter((r) => r.some((x) => x !== "" && x !== undefined));
-    expect(ledger.length - 1).toBe(5); // A: Thy + T.Vy; B: Thy, Minh Nhật, T.Vy
+    expect(ledger.length - 1).toBe(6); // A: Thy + T.Vy; B: Thy, Minh Nhật, T.Vy; C: T.Vy host
+    expect(ledger[0][16]).toBe("Giờ đêm (phút)");
     const ts = g.ss.getSheetByName("Công 11/2026")!.dump();
     const head = H5(ts);
     const dayCol = (d: number) => head.indexOf(d);
     const thy = tsRow(ts, "Thy");
     expect(thy[1]).toBe("Trần Ngọc Bảo Thy");
+    expect(thy[3]).toBe("Host");
     expect(thy[dayCol(20)]).toBe(3.5); // 3h + OT 30'
     expect(thy[dayCol(21)]).toBe(2);
-    expect(thy[head.indexOf("Tổng giờ công")]).toBe(5.5);
+    expect(thy[head.indexOf("Giờ công")]).toBe(5.5);
     expect(tsRow(ts, "Minh Nhật")[dayCol(21)]).toBe(1);
-    expect(tsRow(ts, "T.Vy")[head.indexOf("Giờ trợ")]).toBe(6.5);
-    expect(String(thy[head.indexOf("Thành tiền")])).toMatch(/^=IF\(COUNT\([A-Z]+\d+;[A-Z]+\d+\)=0;"";N\(/);
-    expect(String(thy[head.indexOf("Đơn giá host/giờ")])).toContain("'Đơn giá'!$A:$E;4;0");
-    // A: Thy 3,5 + T.Vy 3,5 (OT tính cho cả host lẫn trợ như app); B: Thy 2 + Minh Nhật 1 + T.Vy 3.
-    expect(ts.find((r) => r[1] === "TỔNG CỘNG")![head.indexOf("Tổng giờ công")]).toBe(13);
-    // Tab Đơn giá có đủ người (pid), chờ kế toán nhập.
-    const price = g.ss.getSheetByName("Đơn giá")!.dump().filter((r) => r[0]);
-    expect(price.map((r) => r[2]).slice(1).sort()).toEqual(["Minh Nhật", "T.Vy", "Thy"]);
+    // T.Vy: dòng Host chỉ ca C (22/11), dòng Trợ ca A + B — mỗi dòng ô ngày + giờ + số ca riêng.
+    const vyH = roleRow(ts, "T.Vy", "Host"), vyT = roleRow(ts, "T.Vy", "Trợ");
+    expect([vyH[4], vyH[dayCol(22)], vyH[dayCol(20)], vyH[head.indexOf("Giờ công")]]).toEqual([1, 3, "", 3]);
+    expect([vyT[4], vyT[dayCol(20)], vyT[dayCol(22)], vyT[head.indexOf("Giờ công")]]).toEqual([2, 3.5, "", 6.5]);
+    expect(vyT[1]).toBe(""); // ô tên gộp với dòng Host
+    expect(roleRows(ts).filter((x) => x.nick === "T.Vy")).toHaveLength(2);
+    // Không còn cột / tab tiền.
+    expect(head.some((h) => /Đơn giá|Thành tiền/.test(String(h)))).toBe(false);
+    expect(g.ss.getSheetByName("Đơn giá")).toBeNull();
+    expect(ts.flat().some((x) => /Đơn giá|Thành tiền|VLOOKUP/.test(String(x)))).toBe(false);
+    // A: Thy 3,5 + T.Vy 3,5; B: Thy 2 + Minh Nhật 1 + T.Vy 3; C: T.Vy 3.
+    expect(ts.find((r) => r[1] === "TỔNG CỘNG")![head.indexOf("Giờ công")]).toBe(16);
   });
 
-  test("ô kế toán (Xác nhận, Ghi chú) giữ nguyên khi bảng dựng lại; đơn giá đã nhập không bị ghi đè", () => {
-    const g = makeGas([resp(rowsV1()), resp([toSheetRow(session({ id: A, date: "2026-11-20" }), rep({ session_id: A }), [], tmap)])]);
+  test("OT đêm vào sổ công (phút) và bảng tháng (giờ) theo từng vai", () => {
+    const D = "00000000-0000-0000-0000-000000000404";
+    const night = toSheetRow(session({ id: D, date: "2026-12-02", start_time: "22:00:00", end_time: "01:00:00" }), rep({ session_id: D }), [], tmap);
+    const g = makeGas([resp([night])]);
+    g.run("runSync_('full')");
+    const ts = g.ss.getSheetByName("Công 12/2026")!.dump();
+    const head = H5(ts);
+    expect(tsRow(ts, "Thy")[head.indexOf("Giờ đêm")]).toBe(1); // 00:00 → 01:00
+    expect(tsRow(ts, "T.Vy")[head.indexOf("Giờ đêm")]).toBe(2); // 23:00 → 01:00
+    expect(ts.find((r) => r[1] === "TỔNG CỘNG")![head.indexOf("Giờ đêm")]).toBe(3);
+  });
+
+  test("ô kế toán (Xác nhận, Ghi chú) giữ nguyên khi bảng dựng lại — cả từ bảng bố cục CŨ (có Đơn giá) sang bố cục mới", () => {
+    const g = makeGas([resp(rowsV1()), resp([toSheetRow(session({ id: A, date: "2026-11-20" }), rep({ session_id: A }), [], tmap), rowC()])]);
     g.run("runSync_('full')");
     const sh = g.ss.getSheetByName("Công 11/2026")!;
-    const head = H5(sh.dump());
+    // Giả bố cục cũ: dời cột Xác nhận / Ghi chú / pid sang vị trí của bản cũ (sau Đơn giá, Thành tiền).
+    const old = ["Tổng giờ công", "Giờ host", "Giờ trợ", "OT (giờ)", "KT sớm (giờ)", "Trễ (lần)", "Đơn giá host/giờ", "Đơn giá trợ/giờ", "Thành tiền", "Xác nhận", "Ghi chú kế toán", "pid"];
+    const base = 5 + 30;
+    const pids = sh.dump().slice(6).map((r) => r[H5(sh.dump()).indexOf("pid")]);
+    sh.getRange(5, base + 1, 1, old.length).setValues([old]);
+    sh.getRange(7, base + 1, pids.length, old.length).setValues(pids.map((p) => [...Array(11).fill(""), p]));
     const r = sh.dump().findIndex((x) => x[2] === "Thy") + 1;
-    sh.getRange(r, head.indexOf("Xác nhận") + 1).setValue(true);
-    sh.getRange(r, head.indexOf("Ghi chú kế toán") + 1).setValue("đã đối chiếu Zalo");
-    const price = g.ss.getSheetByName("Đơn giá")!;
-    const pr = price.dump().findIndex((x) => x[2] === "Thy") + 1;
-    price.getRange(pr, 4).setValue(120000);
-    g.run("runSync_('delta')"); // ca A bỏ OT ⇒ bảng dựng lại
+    const vyRow = sh.dump().findIndex((x) => x[2] === "T.Vy") + 1;
+    sh.getRange(r, base + 10).setValue(true);
+    sh.getRange(r, base + 11).setValue("đã đối chiếu Zalo");
+    sh.getRange(vyRow, base + 11).setValue("thiếu 1 ca");
+    g.run("runSync_('delta')"); // ca A bỏ OT + T.Vy có thêm vai host ⇒ bảng dựng lại
     const after = sh.dump();
+    const head = H5(after);
     const thy = tsRow(after, "Thy");
     expect(thy[head.indexOf("Xác nhận")]).toBe(true);
     expect(thy[head.indexOf("Ghi chú kế toán")]).toBe("đã đối chiếu Zalo");
-    expect(thy[head.indexOf("Tổng giờ công")]).toBe(5);
-    expect(price.dump()[pr - 1][3]).toBe(120000);
+    expect(thy[head.indexOf("Giờ công")]).toBe(5);
+    // T.Vy nay 2 dòng: ghi chú nằm ở dòng đầu (Host), dòng Trợ trống.
+    expect(roleRow(after, "T.Vy", "Host")[head.indexOf("Ghi chú kế toán")]).toBe("thiếu 1 ca");
+    expect(roleRow(after, "T.Vy", "Trợ")[head.indexOf("Ghi chú kế toán")]).toBe("");
+    // Phần cột thừa của bố cục cũ đã xoá sạch (không còn chữ "Thành tiền" nào).
+    expect(after.flat().some((x) => /Đơn giá|Thành tiền/.test(String(x)))).toBe(false);
   });
 
   test("tháng đã chốt không dựng lại — chỉ ghi lệch so với app ở dòng 3", () => {
@@ -590,7 +642,7 @@ describe("Apps Script: Chấm công (sổ công + bảng tháng cho kế toán)"
     g.props.set("LOCK_2026-11", "2026-12-02T00:00:00Z|13");
     g.run("runSync_('delta')");
     const ts = g.ss.getSheetByName("Công 11/2026")!.dump();
-    expect(tsRow(ts, "Thy")[H5(ts).indexOf("Tổng giờ công")]).toBe(5.5); // giữ số lúc chốt
+    expect(tsRow(ts, "Thy")[H5(ts).indexOf("Giờ công")]).toBe(5.5); // giữ số lúc chốt
     expect(String(ts[2][7])).toContain("lệch -1 giờ");
   });
 

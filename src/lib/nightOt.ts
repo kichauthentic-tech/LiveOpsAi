@@ -9,7 +9,8 @@
 // Chỉ áp khi người đó ăn rate THEO GIỜ (rate/phiên hay override tay ở Finance là số cố định cả ca — không cộng).
 // Áp từ ca ngày NIGHT_OT_FROM_DATE: lương các tháng trước đã chốt ngoài app, không tính lại.
 
-import type { StaffRole } from "./staffSegments";
+// Vai chép y StaffRole (lib/staffSegments.ts) — không import để file này không kéo staffSegments/dateUtils vào bundle server (sheetFeed).
+type StaffRole = "host" | "co_host";
 
 export const NIGHT_OT_FROM_DATE = "2026-12-01";
 

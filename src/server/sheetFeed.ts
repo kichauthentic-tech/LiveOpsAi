@@ -1,6 +1,7 @@
 import type express from "express";
 import crypto from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { nightMinutesOfShift, nightOtApplies } from "../lib/nightOt.js";
 
 // Bản sao Working File trên Google Sheet (01/12/2026) — lưới an toàn 1–2 tháng đầu: app lỗi thì team gõ tiếp ở sheet, cần tra nhanh
 // thì mở sheet. Chỉ MỘT CHIỀU app → sheet; sheet tự KÉO (Apps Script `scripts/sheets/WorkingFileSync.gs`, trigger 15 phút + menu),
@@ -133,6 +134,9 @@ export interface PayLine {
   otMinutes: number;
   earlyMinutes: number;
   lateMinutes: number;
+  /** Phút rơi vào khung OT đêm của vai (lib/nightOt.ts: host sau 00:00, trợ sau 23:00), chỉ ca từ NIGHT_OT_FROM_DATE.
+   *  Sheet chỉ ghi GIỜ — không có rate/% (file gửi cho talent). */
+  nightMinutes: number;
 }
 
 /** Giờ:phút theo giờ Việt Nam của một mốc timestamptz. */
@@ -213,7 +217,13 @@ export function payLines(s: FeedSession, report: FeedReport | undefined, segs: F
   const adj = ot - early - late;
   const own = segs.filter((g) => g.session_id === s.id);
   const out: PayLine[] = [];
-  const line = (pid: string, role: PayLine["role"], base: number, atEnd: boolean, fallback: string | null): PayLine => ({
+  // OT đêm: chép pnl.ts — khoảng làm thật của ca = [trễ, hết ca + OT − off sớm] tính từ giờ bắt đầu theo lịch.
+  const workFrom = late;
+  const workTo = dur + ot - early;
+  const startClock = s.start_time.slice(0, 5);
+  const nightOn = nightOtApplies(s.date);
+  const night = (role: PayLine["role"], from: number, to: number) => (nightOn ? nightMinutesOfShift(role, startClock, from, to) : 0);
+  const line = (pid: string, role: PayLine["role"], base: number, atEnd: boolean, fallback: string | null, nightMin: number): PayLine => ({
     pid,
     name: nameOf(talents.get(pid), fallback),
     fullName: (talents.get(pid)?.name ?? fallback ?? "").trim(),
@@ -222,23 +232,26 @@ export function payLines(s: FeedSession, report: FeedReport | undefined, segs: F
     baseMinutes: base,
     otMinutes: atEnd ? ot : 0,
     earlyMinutes: atEnd ? early : 0,
-    lateMinutes: atEnd ? late : 0
+    lateMinutes: atEnd ? late : 0,
+    nightMinutes: nightMin
   });
   for (const role of ["host", "co_host"] as const) {
     const roleSegs = own.filter((g) => g.role === role);
     if (roleSegs.length === 0) {
       const id = role === "host" ? s.host_id : s.co_host_id;
-      if (id && dur > 0) out.push(line(id, role, dur, true, role === "host" ? s.host_name : s.co_host_name));
+      if (id && dur > 0) out.push(line(id, role, dur, true, role === "host" ? s.host_name : s.co_host_name, night(role, workFrom, workTo)));
       continue;
     }
-    const byPerson = new Map<string, { minutes: number; atEnd: boolean }>();
+    const byPerson = new Map<string, { minutes: number; atEnd: boolean; night: number }>();
     for (const g of roleSegs) {
-      const cur = byPerson.get(g.talent_id) ?? { minutes: 0, atEnd: false };
+      const cur = byPerson.get(g.talent_id) ?? { minutes: 0, atEnd: false, night: 0 };
       cur.minutes += g.to_min - g.from_min;
+      // Đoạn đầu ca lùi theo trễ, đoạn cuối ca kéo theo OT − off sớm (như pnl.ts).
+      cur.night += night(role, g.from_min <= 0 ? workFrom : g.from_min, g.to_min >= dur ? workTo : g.to_min);
       if (g.to_min >= dur) cur.atEnd = true;
       byPerson.set(g.talent_id, cur);
     }
-    for (const [pid, v] of byPerson) out.push(line(pid, role, v.minutes, v.atEnd, null));
+    for (const [pid, v] of byPerson) out.push(line(pid, role, v.minutes, v.atEnd, null, v.night));
   }
   return out;
 }

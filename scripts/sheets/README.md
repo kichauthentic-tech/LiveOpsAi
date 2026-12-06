@@ -63,25 +63,31 @@ có số, ca huỷ; mỗi sàn một khối, dòng cộng chỉ cộng ca + gi�
 thanh so với host cao nhất cùng kênh, số lần trễ; (3) giờ làm theo người (host + trợ, mọi kênh). Tính từ chính dữ liệu trên
 sheet, nên lúc app lỗi dòng gõ tay vẫn được cộng. Ca đổi người giữa ca: GMV chia theo giờ (≈) — số chính thức xem app.
 
-## Chấm công (cho kế toán)
+## Chấm công (chỉ GIỜ — file gửi được cho talent)
 
-Khuôn "Bảng chấm công" (mẫu 01a-LĐTL) nhưng đơn vị là **giờ** (host/trợ ăn lương theo giờ):
+Khuôn "Bảng chấm công" (mẫu 01a-LĐTL) nhưng đơn vị là **giờ**. Từ 06/12 **không có đơn giá / thành tiền / tab "Đơn giá"**
+(file gửi cả cho talent — bảo mật rate); kế toán tính tiền ngoài file.
 
 | Tab | Dùng để |
 |---|---|
-| **Công MM/YYYY** (mỗi tháng một tab) | Người × ngày 1…31 (ô xanh = ngày có công, T7/CN nền xám) · Số ca · Tổng giờ công · Giờ host / trợ · OT · Kết thúc sớm · Trễ (lần) · Đơn giá + Thành tiền (công thức) · **Xác nhận** (ô tick) · **Ghi chú kế toán** · dòng Tổng cộng · khung ký Người lập biểu / Kế toán / Giám đốc |
-| **Chấm công · chi tiết** | Sổ công: 1 dòng / người / vai / ca (ngày, kênh, ca theo lịch, phút, OT, sớm, trễ, giờ công, nguồn App / Gõ tay). Có bộ lọc — kế toán lọc theo tên để đối chiếu từng ca. |
-| **Đơn giá** | Kế toán nhập đơn giá host/giờ và trợ/giờ (ô vàng). Script chỉ thêm người mới, không sửa số đã nhập. Sửa đơn giá ⇒ Thành tiền đổi ngay. |
+| **Công MM/YYYY** (mỗi tháng một tab, dựng lại từ sổ công mỗi lần đồng bộ) | Mỗi dòng = **một người × một vai**: người làm cả host lẫn trợ trong tháng có **2 dòng liền nhau (Host, Trợ)** — ô ngày 1…31, Số ca, Giờ công, Giờ đêm, OT, Kết thúc sớm, Trễ của TỪNG vai; STT / Họ tên / Tên gọi / Xác nhận / Ghi chú gộp dọc. Người một vai: 1 dòng. Dòng Tổng cộng · khung ký Người lập biểu / Kế toán / Giám đốc |
+| **Chấm công · chi tiết** | Sổ công = NƠI LƯU: 1 dòng / người / vai / ca (ngày, kênh, ca theo lịch, phút, OT, sớm, trễ, giờ công, nguồn App / Gõ tay, Giờ đêm (phút) — cột cuối). Có bộ lọc. |
 
 - **Giờ công = giờ ca theo LỊCH + OT − kết thúc sớm − trễ**; ca đổi người: mỗi người theo đoạn giờ của mình, OT/sớm/trễ tính cho
   người đứng tới cuối ca. Đúng luật tính lương của app (server chép `computeSessionPnl`) — đối chiếu T11: 401 ca, 38 người,
   2.116,62 giờ, **khớp app tới từng phút**. Ca huỷ / chưa diễn ra / nạp bù không tính; ca bị loại khỏi báo cáo vẫn tính (như app).
-- App không gửi lương / rate ra sheet — đơn giá do kế toán nhập.
+- **Giờ đêm** = phần Giờ công rơi vào khung đêm của vai: host sau 00:00, trợ sau 23:00 (tới 06:00), theo giờ làm thật
+  (trễ / OT / kết thúc sớm), chỉ ca từ 01/12/2026 — chép `lib/nightOt.ts`. Đã NẰM TRONG Giờ công (không cộng thêm); % phụ cấp
+  không ghi ra sheet. Đối chiếu 01/11→06/12: 930 dòng công khớp app 0 lệch (giờ công + phút đêm).
+- App không gửi lương / rate ra sheet.
 - Ca **gõ tay** lúc app lỗi cũng vào sổ công (nguồn "Gõ tay", giờ = bắt đầu → kết thúc trên dòng) và bảng tháng ghi chú
   "Có ca gõ tay — kiểm lại".
 - **LiveOps ▸ Chốt bảng công tháng…** (nhập `11/2026`): khoá tab tháng đó — không dựng lại nữa, bảo vệ tab; ca sửa trên app sau
   chốt chỉ hiện "app hiện lệch ±x giờ" ở dòng 3. **Mở chốt bảng công…** để mở lại.
-- Ô Xác nhận / Ghi chú kế toán được giữ khi bảng tự dựng lại (theo người).
+- Ô Xác nhận / Ghi chú kế toán được giữ khi bảng tự dựng lại (theo người; tìm cột theo tên tiêu đề nên bảng bố cục cũ có Đơn giá
+  chuyển sang bố cục mới vẫn giữ). Người 2 vai: ô nằm ở dòng Host.
+- **Cập nhật script 06/12:** (sau khi server mới đã deploy) dán lại `WorkingFileSync.gs` vào Apps Script → **Đồng bộ lại cả tháng…**
+  nhập `2026-12` (ca T12 đã có trong sổ lấy lại phút đêm; T11 không có). Script mới chạy được với server cũ (Giờ đêm trống). Tab **Đơn giá** cũ script KHÔNG xoá (dữ liệu kế toán nhập) — tự xoá tay trước khi gửi file cho talent.
 
 ## Luật ghi
 
