@@ -41,24 +41,6 @@ export const IdxCell: React.FC<{ index: number; weak?: boolean }> = ({ index, we
   );
 };
 
-/** Đổi chỉ số (điểm) so kỳ trước; "mới" khi kỳ trước không có. */
-export const IdxDelta: React.FC<{ cur: { index: number; n: number }; prev: { index: number; n: number } | undefined; weakAt?: number }> = ({ cur, prev, weakAt = 5 }) => {
-  if (!prev) return <span className="text-[var(--text-faint)]" title="Kỳ trước không có ca">mới</span>;
-  const x = cur.index - prev.index, weak = cur.n < weakAt || prev.n < weakAt;
-  const cls = weak || Math.abs(x) < 3 ? "text-[var(--text-faint)]" : x > 0 ? "text-emerald-400" : "text-rose-400";
-  return (
-    <span className="whitespace-nowrap" title={`Kỳ trước: chỉ số ${prev.index}, ${prev.n} ca${weak ? " · dưới 5 ca một bên nên chưa kết luận" : ""}`}>
-      <span className={`font-bold ${cls}`}>{x >= 0 ? "▲ +" : "▼ −"}{Math.abs(x)}</span> <span className="text-[var(--text-faint)]">({prev.index})</span>
-    </span>
-  );
-};
-
-/**
- * Chú giải "chỉ số 100" — audit chữ 13/11: câu này lặp ở 6 khối (host, cặp, khung giờ, độ dài ca, toàn sàn). Nói MỘT
- * lần ở đây, các khối gắn vào `info` của tiêu đề thay vì viết lại dưới mỗi khối.
- */
-export const IDX_NOTE = "Chỉ số 100 = GMV/giờ trung bình của chính kênh đó, nên quy mô brand không làm lệch so sánh.";
-
 export const TH = "px-3 py-2 text-2xs font-semibold text-[var(--text-faint)] whitespace-nowrap text-right first:text-left";
 export const TD = "px-3 py-2 text-right tabular-nums whitespace-nowrap first:text-left";
 

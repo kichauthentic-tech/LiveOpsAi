@@ -92,7 +92,7 @@ const SINGLE_PLATFORM_FILES: Record<string, string> = {
   "lib/sku/skuHistory.ts": "mỗi SkuHistory dựng từ file Sản Phẩm của MỘT sàn (buildSkuHistory nhận `platform`); cộng theo kỳ trong cùng sàn",
   "lib/dailyTargetBrief.ts": "Bản tin target ngày: monthActual cộng theo TỪNG kênh brand × sàn (khoá `brand|platform`), tổng ngày tách TikTok/Shopee",
   "lib/performance/periodCompare.ts": "Dashboard so cùng kỳ: aggregate gọi assertOnePlatform; channelGph/indexBy chia theo TỪNG kênh brand × sàn",
-  "components/dashboard/period/PlatformTab.tsx": "tab Toàn sàn nhận ca của MỘT sàn (AgencyDashboard lọc platformOf trước khi truyền)",
+  "components/dashboard/period/periodCharts.tsx": "CumChart / CampTable nhận ca của MỘT sàn (AllAccounts lọc platformOf, BrandTab truyền ca của một kênh)",
   "lib/performance/channelCard.ts": "buildChannelCard có assertOnePlatform; monthlyTrend / GMV tháng cộng ca của MỘT kênh brand × sàn",
   "lib/performance/controlRoom.ts": "Phòng Điều Hành: mọi hàm nhận ca của MỘT kênh brand × sàn và gọi assertOnePlatform trước khi cộng",
   "components/OpsMonthView.tsx": "lịch sử tháng cộng trên `c.sessions` — ca của một kênh brand × sàn (lọc platformOf ở chỗ dựng kênh)",

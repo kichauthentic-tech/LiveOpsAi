@@ -14,7 +14,7 @@ import { InfoDot } from "../../common/InfoDot";
 import { TONE_VAR, toneOfPct } from "../../runrate/parts";
 import { Card, chartColor, ddmm, money, pct } from "../shared";
 import { BridgeLines, DifficultyCell } from "./bridgeParts";
-import { CumChart } from "./PlatformTab";
+import { CumChart } from "./periodCharts";
 
 // Trang "Tất cả account" của Dashboard (đề xuất 06/12/2026, user chốt — thay hai tab Tổng quan account + Toàn sàn): dải số theo sàn
 // (mỗi sàn tính riêng, không cộng chéo), bảng một dòng mỗi kênh brand × sàn, rồi luỹ kế các brand theo sàn. Mỗi cột trả lời một câu:

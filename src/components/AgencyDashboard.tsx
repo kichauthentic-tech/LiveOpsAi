@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Download, LayoutDashboard } from "lucide-react";
-import type { TermsPeriod } from "../lib/commercial/terms";
-import type { Brand, BrandChannel, BrandPlatformRate, BrandPlatformRateHistoryEntry, LiveSession, SessionFinance, ShiftSlot, Talent, TalentRateHistoryEntry, UserRole } from "../types";
+import type { Brand, BrandChannel, LiveSession, ShiftSlot, UserRole } from "../types";
 import { monthEndOf, prevMonthOf } from "../lib/performance/ceoBrief";
 import type { EngineParams } from "../lib/scheduling/engineParams";
 import { LANDING_LABEL } from "../lib/performance/forecastCone";
@@ -61,13 +60,6 @@ export interface AgencyDashboardProps {
   onPickPlatform?: (p: ReportPlatform) => void;
   /** Workspace brand (ops): khoá vào một brand — chỉ tab Brand, không có hàng chọn brand. */
   lockBrandId?: string;
-  /** Không còn dùng từ 06/12 (khối "Lãi gộp mỗi giờ" chuyển sang P&L) — App vẫn truyền, giữ để không đổi chữ ký. */
-  talents: Talent[];
-  financeRecords: SessionFinance[];
-  brandPlatformRates: BrandPlatformRate[];
-  brandPlatformRateHistory: BrandPlatformRateHistoryEntry[];
-  termPeriods?: TermsPeriod[];
-  talentRateHistory: TalentRateHistoryEntry[];
 }
 
 // Trạng thái kế hoạch tháng này, cam kết, hợp đồng (useChannelCards) — nạp trước trong lúc chờ đợt nạp chung.

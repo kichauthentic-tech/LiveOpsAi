@@ -202,32 +202,6 @@ export function byWeekday(sessions: LiveSession[]): PerfRow[] {
   return rows.sort((a, b) => ((Number(a.key) + 6) % 7) - ((Number(b.key) + 6) % 7));
 }
 
-// Ô hiệu suất cho lưới host × thứ — thứ mà việc sắp lịch thật sự cần: "host này mạnh nhất vào thứ mấy".
-export interface HostWeekdayCell {
-  hostId: string;
-  weekday: number;
-  gmvPerHour: number;
-  sessionCount: number;
-}
-
-export function hostWeekdayGrid(sessions: LiveSession[]): HostWeekdayCell[] {
-  const acc = new Map<string, PerfTotals>();
-  for (const s of expandHostPortions(sessions)) {
-    // Cùng công thức khoá với byHost() để lưới khớp đúng dòng xếp hạng.
-    const k = `${hostKey(s)}::${weekdayOf(s.date)}`;
-    acc.set(k, addTo(acc.get(k) ?? emptyKeyCounts(), s));
-  }
-  return [...acc.entries()].map(([k, t]) => {
-    const [hostId, wd] = k.split("::");
-    return {
-      hostId,
-      weekday: Number(wd),
-      gmvPerHour: t.hours > 0 ? t.gmv / t.hours : 0,
-      sessionCount: t.sessions
-    };
-  });
-}
-
 // Host tách ngày thường + TỪNG camp (D-Day / Mid-Month / Pay Day riêng) để so với nhau (report tháng,
 // theo deck Crocs). Luật chia đã chốt với user 2026-09-26: GMV của ca tính TRỌN cho host; trợ live
 // không nhận GMV, chỉ được ghi giờ live — nên giờ trợ để riêng một cột, không cộng vào giờ host (cộng

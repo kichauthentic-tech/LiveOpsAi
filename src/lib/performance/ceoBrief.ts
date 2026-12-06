@@ -1,6 +1,6 @@
 import { LiveSession, ShiftSlot } from "../../types";
 import { addDays, eachDay } from "../dateUtils";
-import { isPnlSession, sessionDurationHours } from "../pnl";
+import { sessionDurationHours } from "../pnl";
 import { CampDayBucket, CampOverrides, CAMP_DAY_BUCKET_ORDER, resolveCampBucketType } from "../campaignDays";
 import { isCountable, sessionHours } from "./hostPerformance";
 import { keyMetricsOfSessions, type KeyMetrics } from "../report/keyMetrics";
@@ -46,15 +46,6 @@ export function lastDataDate(sessions: LiveSession[], today: string): string | n
 // Cộng số
 // ---------------------------------------------------------------------------
 
-export interface PnlResult {
-  revenue: number;
-  cost: number;
-  profit: number;
-  /** Rỗng = ca này đủ dữ liệu để tính tiền. */
-  missing: string[];
-}
-export type PnlFn = (s: LiveSession) => PnlResult;
-
 /** Key Metrics (lib/report/keyMetrics.ts) — cùng hàm với Report Tháng/Tuần, Dashboard, Hiệu Suất Host. Tỷ lệ là giá trị %. */
 export type Totals = KeyMetrics;
 
@@ -62,59 +53,6 @@ export type Totals = KeyMetrics;
 export function totalsOf(sessions: LiveSession[]): Totals {
   return keyMetricsOfSessions(sessions.filter(isCountable), sessionHours);
 }
-
-export interface FinanceTotals {
-  /** Ca đã chạy (Completed) trong phạm vi — cùng luật isPnlSession với Finance & P&L, cộng thêm ca nạp bù. */
-  sessions: number;
-  /** Trong `sessions`, bao nhiêu ca là nạp bù — Finance & P&L không tính những ca này. */
-  backfill: number;
-  /** Ca đủ dữ liệu để tính tiền — mọi con số tiền bên dưới CHỈ cộng từ những ca này. */
-  priced: number;
-  /** Giờ của các ca đã tính được tiền — mẫu số "mỗi giờ". */
-  pricedHours: number;
-  revenue: number;
-  cost: number;
-  profit: number;
-  margin: number | null;
-  profitableSessions: number;
-  days: number;
-  profitableDays: number;
-  /** Lý do thiếu → số ca. */
-  missing: Map<string, number>;
-  byDay: Map<string, number>;
-}
-
-export function financeOf(sessions: LiveSession[], pnl: PnlFn): FinanceTotals {
-  const f: FinanceTotals = { sessions: 0, backfill: 0, priced: 0, pricedHours: 0, revenue: 0, cost: 0, profit: 0, margin: null, profitableSessions: 0, days: 0, profitableDays: 0, missing: new Map(), byDay: new Map() };
-  const unpricedDays = new Set<string>();
-  for (const s of sessions) {
-    // Cùng luật với Finance & P&L (isPnlSession) — ca đã chạy mà GMV = 0 vẫn có chi phí host/phòng. Khác Finance
-    // đúng một điểm có chủ ý: ca nạp bù được tính, màn CEO cần thấy cả lịch sử.
-    if (!isPnlSession(s, { includeBackfill: true })) continue;
-    f.sessions++;
-    if (s.isBackfill) f.backfill++;
-    const r = pnl(s);
-    if (r.missing.length > 0) {
-      for (const m of r.missing) f.missing.set(m, (f.missing.get(m) ?? 0) + 1);
-      unpricedDays.add(s.date);
-      continue;
-    }
-    f.priced++;
-    f.pricedHours += sessionHours(s);
-    f.revenue += r.revenue;
-    f.cost += r.cost;
-    f.profit += r.profit;
-    if (r.profit > 0) f.profitableSessions++;
-    f.byDay.set(s.date, (f.byDay.get(s.date) ?? 0) + r.profit);
-  }
-  // Ngày còn ca chưa tính được tiền thì không kết luận ngày đó lãi hay lỗ.
-  for (const d of unpricedDays) f.byDay.delete(d);
-  f.days = f.byDay.size;
-  for (const v of f.byDay.values()) if (v > 0) f.profitableDays++;
-  f.margin = f.revenue > 0 ? f.profit / f.revenue : null;
-  return f;
-}
-
 
 // ---------------------------------------------------------------------------
 // Target, run-rate, dự phóng tháng

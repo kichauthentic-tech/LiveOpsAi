@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { agencyTodos, buildChannelCard, monthlyTrend, shownThroughOf, stableSinceOf, type ChannelCard } from "../src/lib/performance/channelCard";
+import { buildChannelCard, monthlyTrend, shownThroughOf, stableSinceOf } from "../src/lib/performance/channelCard";
 import { dataCoverage } from "../src/lib/performance/channelHealth";
 import { planRunRate } from "../src/lib/performance/planRunRate";
 import { buildAccountRunRate, resolveAsOf } from "../src/lib/performance/runRateUpdate";
@@ -134,21 +134,6 @@ describe("monthlyTrend — GMV/giờ 5 tháng", () => {
   });
 });
 
-describe("agencyTodos — chỉ việc từ dự báo (23/10)", () => {
-  const base = (over: Partial<ChannelCard>): ChannelCard =>
-    ({ key: "k", brandId: "b", brandName: "B", platform: "TikTok", name: "B", month: "2026-10", state: "live", target: 100e6, forecast: { p50: 80e6, lo: 70e6, hi: 90e6 }, landing: { key: "short", pHit: 0 }, coverage: { missingSessions: 0, oldestMissing: null }, commitment: null, ...over }) as unknown as ChannelCard;
-  test("báo hụt có; up số / kế hoạch tháng sau / kênh không chạy không lặp lại Bảng Vận Hành", () => {
-    const cards = [
-      base({ key: "a", name: "Franklin", coverage: { missingSessions: 2, oldestMissing: "2026-10-19" } as never }),
-      base({ key: "b", name: "VERA", landing: { key: "safe", pHit: 0.9 } }),
-      base({ key: "c", name: "JOCKEY Shopee", state: "off", landing: null, forecast: null, target: null })
-    ];
-    expect(agencyTodos(cards)).toEqual([{ tone: "bad", text: "Báo sớm brand: 1 kênh dự báo hụt target" }]);
-    expect(agencyTodos([cards[1]])).toEqual([]);
-  });
-});
-
-// Canh: một thang nhãn cho cả app, và không màn nào tự dựng kết luận kênh ngoài chỗ đã duyệt.
 describe("một thang nhãn, một chỗ tính (21/10)", () => {
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => {

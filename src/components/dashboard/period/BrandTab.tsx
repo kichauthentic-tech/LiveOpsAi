@@ -19,8 +19,8 @@ import { Card, chartColor, ddmm, money, pct, WEEKDAY, weekdayIdx } from "../shar
 import { CumulativeChart, CumulativeLegend, DayBars, DayBarsLegend, RunRateGauge, TONE_VAR, toneOfPct } from "../../runrate/parts";
 import { SHIFT_STATE_LABEL } from "../../../lib/performance/runRateUpdate";
 import type { AccountVM } from "../../runrate/types";
-import { CampTable, CumChart } from "./PlatformTab";
-import { SlotTable } from "./opsBlocks";
+import { CampTable, CumChart } from "./periodCharts";
+import { SlotTable } from "./SlotTable";
 import { useBrandFiles } from "./useBrandFiles";
 import { ForecastHistory, SlotSuggestions, TreeSection } from "./brandExtras";
 import { BridgeCard } from "./bridgeParts";

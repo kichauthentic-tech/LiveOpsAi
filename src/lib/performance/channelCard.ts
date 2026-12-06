@@ -316,20 +316,3 @@ export function buildChannelCard(x: ChannelCardInput): ChannelCard {
     bucketOf
   };
 }
-
-// ---------------------------------------------------------------------------
-// Việc của màn sếp — dựng từ các thẻ, không có luật số riêng. 23/10 (audit trùng màn): chỉ giữ việc mà CHỈ dự báo biết (báo sớm brand
-// kênh sẽ hụt). Up số ca, chốt kế hoạch tháng sau, giờ cam kết chưa xếp, kênh chưa có kế hoạch đã có ở Bảng Vận Hành (Việc cần làm +
-// Việc lập kế hoạch ca) và ô "Ca chưa có số" ngay trên — Dashboard chỉ dẫn sang đó, không liệt kê lại.
-// ---------------------------------------------------------------------------
-
-export interface AgencyTodo {
-  tone: "bad" | "warn" | "info";
-  text: string;
-}
-
-export function agencyTodos(cards: ChannelCard[]): AgencyTodo[] {
-  const short = cards.filter((c) => c.landing && (c.landing.key === "short" || c.landing.key === "unlikely") && c.forecast && c.target);
-  // Tên kênh đã nằm ngay trên ở thẻ run-rate (dòng đỏ/vàng) — không liệt kê lại (22/10).
-  return short.length > 0 ? [{ tone: "bad", text: `Báo sớm brand: ${short.length} kênh dự báo hụt target` }] : [];
-}

@@ -2445,12 +2445,6 @@ export default function App() {
                     currentRole={currentRole}
                     onNavigate={setActiveTab}
                     onOpenMonthPlan={(brandId, platform) => openMonthPlanFor(brandId, platform)}
-                    talents={talents}
-                    financeRecords={financeRecords}
-                    brandPlatformRates={brandPlatformRates}
-                    brandPlatformRateHistory={brandPlatformRateHistory}
-                    termPeriods={termsPeriods}
-                    talentRateHistory={talentRateHistory}
                   />
                 )}
 
@@ -2480,11 +2474,6 @@ export default function App() {
                     engineParams={engineParams}
                     currentRole={currentRole}
                     brandChannels={channels}
-                    talents={talents}
-                    financeRecords={financeRecords}
-                    brandPlatformRates={brandPlatformRates}
-                    brandPlatformRateHistory={brandPlatformRateHistory}
-                    talentRateHistory={talentRateHistory}
                     onOpenMonthPlan={(brandId, platform) => openMonthPlanFor(brandId, platform)}
                     onNavigate={(tab) => { setWorkspace({ type: "agency" }); setActiveTab(tab); }}
                     onOpenReport={() => setActiveTab("brand_monthly_report")}

@@ -3,16 +3,13 @@
 import { describe, expect, test } from "vitest";
 import {
   aggregate,
-  coRows,
   hostRows,
   indexBy,
   isWeak,
   lateMinutes,
-  pairRows,
   LATE_MAX_MIN,
   ranIn,
   resolvePeriod,
-  shiftLenOf,
   shiftMonth,
   slotOf
 } from "../src/lib/performance/periodCompare";
@@ -98,10 +95,10 @@ describe("chỉ số so với chính kênh", () => {
   // toàn là CROCS; chia cho chính kênh thì cả hai nhóm = 100.
   const big = [1, 2, 3].map((d) => ca(`2026-10-0${d}`, { brandId: "crocs", startTime: "18:00", endTime: "23:00", liveDurationMinutes: 300, actualGmv: 100_000_000 }));
   const small = [1, 2, 3].map((d) => ca(`2026-10-0${d}`, { brandId: "vera", startTime: "10:00", endTime: "12:00", liveDurationMinutes: 120, actualGmv: 4_000_000 }));
-  test("độ dài ca không bị cơ cấu brand làm lệch", () => {
-    const m = indexBy([...big, ...small], shiftLenOf);
-    expect(m.get(3)?.index).toBe(100);
-    expect(m.get(0)?.index).toBe(100);
+  test("khung giờ không bị cơ cấu brand làm lệch", () => {
+    const m = indexBy([...big, ...small], slotOf);
+    expect(m.get(5)?.index).toBe(100);
+    expect(m.get(1)?.index).toBe(100);
   });
   test("khung giờ bắt đầu", () => {
     expect(slotOf(big[0])).toBe(5);
@@ -109,8 +106,8 @@ describe("chỉ số so với chính kênh", () => {
   });
 });
 
-describe("đội live", () => {
-  test("host: chỉ ca làm host; trợ live: chỉ giờ, tính cả ca chưa có số", () => {
+describe("host", () => {
+  test("host: chỉ ca làm host", () => {
     const xs = [
       ca("2026-10-01", { hostId: "a", hostName: "An", coHostId: "b", coHostName: "Bình", actualGmv: 60_000_000 }),
       ca("2026-10-02", { hostId: "a", hostName: "An", coHostId: "b", coHostName: "Bình", actualGmv: 0, totalViews: 0, totalOrders: 0, dataSource: "manual" }),
@@ -121,9 +118,6 @@ describe("đội live", () => {
     const an = hosts.find((h) => h.id === "a")!;
     expect(an.n).toBe(1);
     expect(an.gmv).toBe(60_000_000);
-    const cos = coRows(xs);
-    expect(cos.find((c) => c.id === "b")).toMatchObject({ n: 2, hours: 6 });
-    expect(cos.find((c) => c.id === "a")).toMatchObject({ n: 1, hours: 3 });
   });
   test("đổi host giữa ca: GMV chia theo giờ đứng", () => {
     const s = ca("2026-10-01", {
@@ -138,17 +132,3 @@ describe("đội live", () => {
     expect(hosts.find((h) => h.id === "c")!.gmv).toBeCloseTo(30_000_000);
   });
 });
-
-describe("cặp host + trợ live", () => {
-  test("chỉ ca một host + một trợ cả ca; đổi người giữa ca không vào cặp", () => {
-    const xs = [
-      ca("2026-10-01", { hostId: "a", hostName: "An", coHostId: "b", coHostName: "Bình" }),
-      ca("2026-10-02", { hostId: "a", hostName: "An", coHostId: "b", coHostName: "Bình" }),
-      ca("2026-10-03", { hostId: "a", hostName: "An", coHostId: "b", coHostName: "Bình", staffSegments: [{ talentId: "a", talentName: "An", role: "host", fromMin: 0, toMin: 90 }, { talentId: "c", talentName: "Chi", role: "host", fromMin: 90, toMin: 180 }] })
-    ];
-    const rows = pairRows(xs);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: "a|b", name: "An + Bình", n: 2 });
-  });
-});
-

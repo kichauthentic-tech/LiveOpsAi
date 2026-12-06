@@ -2,7 +2,6 @@
 // Chạy: npx vitest run tests/ceoBrief.test.ts
 import { describe, expect, test } from "vitest";
 import {
-  financeOf,
   lastDataDate,
   monthOutlook,
   monthTargetOf,
@@ -85,16 +84,6 @@ describe("monthOutlook — dự phóng theo lịch", () => {
     expect(o.expectedToDate).toBeCloseTo(30_000_000);
     expect(o.runRate).toBeCloseTo(3);
     expect(o.remainingDays).toBe(21); // 10 → 30, tính cả hôm nay
-  });
-});
-
-describe("financeOf", () => {
-  test("chỉ cộng ca đủ dữ liệu; ngày còn ca thiếu không kết luận lãi/lỗ", () => {
-    const s = [ca("2026-09-01"), ca("2026-09-01", { hostId: "" }), ca("2026-09-02"), ca("2026-09-03", { actualGmv: 1_000_000 })];
-    const f = financeOf(s, (x) => (x.hostId ? { revenue: x.actualGmv * 0.1, cost: 2_000_000, profit: x.actualGmv * 0.1 - 2_000_000, missing: [] } : { revenue: 0, cost: 0, profit: 0, missing: ["host_rate"] }));
-    expect([f.sessions, f.priced, f.profitableSessions]).toEqual([4, 3, 2]);
-    expect([f.days, f.profitableDays]).toEqual([2, 1]);
-    expect(f.missing.get("host_rate")).toBe(1);
   });
 });
 

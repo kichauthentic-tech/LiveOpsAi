@@ -1,7 +1,7 @@
 // Tổng quan account (24/10/2026) — lib/performance/accountOverview.ts: một dòng mỗi kênh, đọc từ thẻ kênh, xếp theo rủi ro.
 // Chạy: npx vitest run tests/accountOverview.test.ts
 import { describe, expect, test } from "vitest";
-import { accountActions, accountRow, landingText, platformPace, sortAccounts } from "../src/lib/performance/accountOverview";
+import { accountRow, landingText, platformPace, sortAccounts } from "../src/lib/performance/accountOverview";
 import type { ChannelCard } from "../src/lib/performance/channelCard";
 import type { LiveSession } from "../src/types";
 
@@ -101,19 +101,5 @@ describe("sortAccounts + platformPace", () => {
   test("landingText: một câu cho mọi màn", () => {
     expect(landingText(card({ landing: { key: "likely", pHit: 0.004 } }))).toBe("Sát target · xác suất đạt ≈ 0%");
     expect(landingText(card({ landing: null }))).toBeNull();
-  });
-});
-
-describe("accountActions — chỉ ghép số đã có trên dòng", () => {
-  const fmt = (v: number) => `${Math.round(v / 1e6)}M`;
-  test("vượt giới hạn: báo brand + điều chỉnh target; còn giờ cam kết; ca chưa có số liệu", () => {
-    const a = accountActions(accountRow(card()), "2026-10-23", fmt, {});
-    expect(a[0]).toBe("Cần thêm +321% giờ, vượt giới hạn +30%: thêm tối đa ~20 giờ chỉ đưa dự báo lên ~385M (59% target). Báo brand sớm và đề xuất điều chỉnh target.");
-    expect(a).toContain("Còn 40 giờ cam kết chưa xếp lịch live.");
-    expect(a).toContain("Cập nhật số liệu 1 ca đã live còn thiếu để dự báo chính xác hơn.");
-  });
-  test("chưa có lịch: giờ live mỗi ngày còn lại", () => {
-    const a = accountActions(accountRow(card({ state: "off", planStatus: "none", target: null, pace: null, forecast: null, landing: null, coverage: { completeThrough: null, missingSessions: 0, oldestMissing: null }, commitment: { committedHours: 180, deliveredHours: 0, scheduledHours: 0, gapHours: 180 } })), "2026-10-23", fmt, {});
-    expect(a[0]).toContain("còn 9 ngày (~20 giờ live/ngày)");
   });
 });

@@ -155,9 +155,6 @@ test("Dashboard agency: khối không tính được thì không chiếm chỗ n
   const card = readFileSync(join(SRC, "components/dashboard/ChannelCardView.tsx"), "utf8");
   expect(card).toMatch(/Chưa có target/);
   expect(card).toMatch(/c\.newChannel \? "Chưa có dự báo"/);
-  // Lãi gộp mỗi giờ (22/10): chưa tính được tiền ca nào thì không dựng khối (không ô "Chưa tính được" chiếm chỗ).
-  const ops = readFileSync(join(SRC, "components/dashboard/period/opsBlocks.tsx"), "utf8");
-  expect(ops).toMatch(/if \(!c \|\| c\.priced === 0\) return null;/);
 });
 
 test("Dashboard agency: mỗi kênh MỘT kết luận (một thang nhãn kèm %), không còn hàng Hôm qua/Hôm nay và bảng xếp host thô qua brand", () => {
@@ -167,11 +164,10 @@ test("Dashboard agency: mỗi kênh MỘT kết luận (một thang nhãn kèm %
   const ov = readFileSync(join(SRC, "lib/performance/accountOverview.ts"), "utf8");
   expect(ov).toMatch(/\$\{LANDING_LABEL\[l\.key\]\} · xác suất đạt/);
   expect(card).not.toMatch(/Dự phóng ÷ target|tiến độ/);
-  // Đội live tách vai (22/10): host xếp bằng chỉ số so với CHÍNH kênh (GMV/giờ kênh), trợ live chỉ ca + giờ — không xếp GMV/giờ thô qua brand.
+  // Host xếp bằng chỉ số so với CHÍNH kênh (GMV/giờ kênh) — không xếp GMV/giờ thô qua brand. (Trợ live: Review Đội Live, 06/12.)
   const pc = readFileSync(join(SRC, "lib/performance/periodCompare.ts"), "utf8");
   expect(pc).toMatch(/flatMap\(hostPortions\)/);
-  expect(pc).toMatch(/segmentsOfRole\(s, "co_host"\)/);
-  for (const f of ["components/AgencyDashboard.tsx", "components/dashboard/period/PlatformTab.tsx", "components/dashboard/period/BrandTab.tsx"]) {
+  for (const f of ["components/AgencyDashboard.tsx", "components/dashboard/period/AllAccounts.tsx", "components/dashboard/period/BrandTab.tsx"]) {
     expect(readFileSync(join(SRC, f), "utf8"), f).not.toMatch(/"Hôm qua"|"Hôm nay"/);
   }
 });

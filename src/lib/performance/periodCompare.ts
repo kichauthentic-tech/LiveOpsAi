@@ -221,7 +221,7 @@ export function indexBy<K>(sessions: LiveSession[], keyOf: (s: LiveSession) => K
 }
 
 // ---------------------------------------------------------------------------
-// Đội live: host (GMV) và trợ live (giờ)
+// Host (GMV) — Kế Toán dùng
 // ---------------------------------------------------------------------------
 
 export interface HostRow extends IndexCell {
@@ -249,66 +249,11 @@ export function hostRows(ran: LiveSession[]): HostRow[] {
   return [...cells].map(([id, c]) => ({ ...c, id, name: names.get(id)?.name || "Chưa gán tên", brandIds: [...(names.get(id)?.brands ?? [])] })).sort((a, b) => b.hours - a.hours);
 }
 
-export interface CoRow {
-  id: string;
-  name: string;
-  /** Ca có mặt (đã chạy, có số hay chưa). */
-  n: number;
-  hours: number;
-  brandIds: string[];
-}
-
-/** Trợ live — chỉ ca và giờ (tính cả ca chưa có số: giờ vẫn là giờ làm). Ca đổi trợ giữa chừng tính đúng phút từng người. */
-export function coRows(ran: LiveSession[]): CoRow[] {
-  const acc = new Map<string, CoRow & { b: Set<string> }>();
-  for (const s of ran) {
-    const total = sessionHours(s);
-    const segs = segmentsOfRole(s, "co_host");
-    const mins = segs.reduce((a, g) => a + (g.toMin - g.fromMin), 0);
-    for (const g of segs) {
-      const o = acc.get(g.talentId) ?? { id: g.talentId, name: g.talentName, n: 0, hours: 0, brandIds: [], b: new Set<string>() };
-      o.n++;
-      o.hours += mins > 0 ? (total * (g.toMin - g.fromMin)) / mins : 0;
-      o.b.add(s.brandId);
-      if (!o.name && g.talentName) o.name = g.talentName;
-      acc.set(g.talentId, o);
-    }
-  }
-  return [...acc.values()].map(({ b, ...r }) => ({ ...r, brandIds: [...b] })).sort((a, b) => b.hours - a.hours);
-}
-
-/** Cặp host + trợ live chạy chung (ca không đổi người giữa chừng) — chỉ số so với chính kênh, như host. */
-export function pairRows(ran: LiveSession[]): (IndexCell & { id: string; name: string; brandIds: string[] })[] {
-  const base = channelGph(ran);
-  const meta = new Map<string, { name: string; brands: Set<string> }>();
-  const cells = indexBy(ran, (s) => {
-    const h = segmentsOfRole(s, "host"), c = segmentsOfRole(s, "co_host");
-    if (h.length !== 1 || c.length !== 1) return null;
-    const k = `${h[0].talentId}|${c[0].talentId}`;
-    const o = meta.get(k) ?? { name: `${h[0].talentName || "?"} + ${c[0].talentName || "?"}`, brands: new Set<string>() };
-    o.brands.add(s.brandId);
-    meta.set(k, o);
-    return k;
-  }, base);
-  return [...cells].map(([id, c]) => ({ ...c, id, name: meta.get(id)!.name, brandIds: [...meta.get(id)!.brands] })).sort((a, b) => b.hours - a.hours);
-}
-
 // ---------------------------------------------------------------------------
-// Cách xếp ca: khung giờ bắt đầu, độ dài ca, lưới thứ × giờ
+// Khung giờ bắt đầu ca
 // ---------------------------------------------------------------------------
 
 export const SLOT_BLOCKS: [number, number][] = [[0, 10], [10, 12], [12, 14], [14, 16], [16, 18], [18, 20], [20, 22], [22, 24]];
 export const slotLabel = ([a, b]: [number, number]) => (a === 0 ? "Trước 10h" : b === 24 ? "Từ 22h" : `${String(a).padStart(2, "0")}–${b}h`);
 const startHour = (s: LiveSession) => Number(s.startTime.slice(0, 2));
 export const slotOf = (s: LiveSession) => SLOT_BLOCKS.findIndex(([a, b]) => startHour(s) >= a && startHour(s) < b);
-
-export const SHIFT_LEN_LABELS = ["Dưới 2,5 giờ", "2,5–3,5 giờ", "3,5–4,5 giờ", "Từ 4,5 giờ"];
-/** Độ dài theo giờ XẾP (không theo giờ live thật — ca bị ngắt không đổi nhóm). */
-export function shiftLenOf(s: LiveSession): number {
-  const [a, b] = sessionWindowMs(s);
-  const m = (b - a) / 60000;
-  return m < 150 ? 0 : m < 210 ? 1 : m < 270 ? 2 : 3;
-}
-
-/** Thứ (0 = Thứ 2) × khung 2 giờ theo giờ bắt đầu. */
-export const heatKeyOf = (s: LiveSession) => `${(new Date(`${s.date}T00:00:00Z`).getUTCDay() + 6) % 7}|${Math.floor(startHour(s) / 2)}`;

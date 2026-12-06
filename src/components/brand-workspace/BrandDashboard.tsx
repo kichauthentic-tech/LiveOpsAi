@@ -1,4 +1,4 @@
-import type { Brand, BrandChannel, BrandPlatformRate, BrandPlatformRateHistoryEntry, LiveSession, SessionFinance, ShiftSlot, Talent, TalentRateHistoryEntry, UserRole } from "../../types";
+import type { Brand, BrandChannel, LiveSession, ShiftSlot, UserRole } from "../../types";
 import type { EngineParams } from "../../lib/scheduling/engineParams";
 import type { TabPrefetchCtx } from "../../lib/db/prefetch";
 import { todayVn } from "../../lib/performance/brandCommitment";
@@ -21,11 +21,6 @@ interface BrandDashboardProps {
   engineParams: EngineParams;
   currentRole: UserRole;
   brandChannels: BrandChannel[];
-  talents: Talent[];
-  financeRecords: SessionFinance[];
-  brandPlatformRates: BrandPlatformRate[];
-  brandPlatformRateHistory: BrandPlatformRateHistoryEntry[];
-  talentRateHistory: TalentRateHistoryEntry[];
   onOpenMonthPlan: (brandId: string, platform: ReportPlatform) => void;
   onNavigate: (tab: string) => void;
   /** Cổng brand: mở Report Tháng. */
@@ -51,11 +46,6 @@ export default function BrandDashboard(p: BrandDashboardProps) {
       shiftSlots={p.shiftSlots}
       engineParams={p.engineParams}
       currentRole={p.currentRole}
-      talents={p.talents}
-      financeRecords={p.financeRecords}
-      brandPlatformRates={p.brandPlatformRates}
-      brandPlatformRateHistory={p.brandPlatformRateHistory}
-      talentRateHistory={p.talentRateHistory}
       onOpenMonthPlan={p.onOpenMonthPlan}
       onNavigate={p.onNavigate}
     />
