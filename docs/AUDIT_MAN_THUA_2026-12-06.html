@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit màn thừa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: một bản audit để chốt, đọc trong 1 phút
+   IDEA chính cái sidebar của app, in ra như sổ kiểm kê: mỗi mục một vạch lượt mở + con dấu Giữ/Bỏ/Gộp
+   PICTURE bản đồ menu: thanh lượt mở 30 ngày chia theo ai mở, dấu quyết định ở cuối dòng
+   COLOUR nền trắng, mực #10223a, dải trời #4fb3e8, cam #ff7a1a cho chỗ bỏ
+   TYPE Outfit 600 + Inter
+   LAYOUT dải màu trên cùng có kết luận + 3 số; bản đồ menu full width; dưới là thẻ từng nhóm quyết định */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#5b6b80,#93a4b8);--line:light-dark(#e3e9f0,#1e2f45);--sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#0b2a44,#e9f6ff);--org:#ff7a1a;--me:light-dark(#9fb3c8,#4a6380);--col:light-dark(#4fb3e8,#4fb3e8);--ops:light-dark(#10223a,#e6eef7);--card:light-dark(#f5f8fb,#102036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}
+h3{font-size:18px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+.top p{max-width:62ch;margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px 28px;margin-top:26px}
+.kpi b{display:block;font:700 clamp(30px,4vw,42px)/1 Outfit,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.grp{font:600 14px Outfit,sans-serif;color:var(--mute);padding:16px 0 4px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(9em,13em) minmax(0,1fr) 7.2em;gap:4px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.nm{font-weight:600;font-size:15px}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px;line-height:1.35}
+.bar{display:flex;align-items:center;gap:8px}
+.bar .t{display:flex;height:14px;border-radius:2px;overflow:hidden;flex:0 0 auto}
+.bar .t i{display:block;height:100%}
+.bar em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.v{justify-self:end;font:600 13px Inter,sans-serif;padding:4px 9px;border-radius:4px;white-space:nowrap;border:1.5px solid transparent}
+.v.keep{color:var(--mute);border-color:var(--line)}
+.v.drop{background:var(--org);color:#1b0c00}
+.v.merge{border-color:var(--org);color:var(--org)}
+.v.ask{border-color:var(--sky);color:var(--ink);background:color-mix(in srgb,var(--sky) 18%,transparent)}
+.row.hit .nm{color:var(--ink)}
+.row:not(.hit) .nm{color:color-mix(in srgb,var(--ink) 78%,var(--bg))}
+.why{grid-column:2/4;font-size:14px;color:var(--mute);margin-top:-2px}
+.row.hit .why{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border-radius:8px;padding:16px 18px}
+.card h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card h3 span{font:600 13px Inter,sans-serif;color:var(--org);white-space:nowrap}
+.card p{margin:6px 0 0;font-size:15px}
+.card .ev{color:var(--mute);font-size:14px}
+.sec{border-top:1px solid var(--line)}
+.q{counter-reset:q;display:grid;gap:12px;margin-top:14px;padding:0;list-style:none}
+.q li{background:var(--card);border-radius:8px;padding:14px 18px 14px 52px;position:relative}
+.q li::before{counter-increment:q;content:counter(q);position:absolute;left:16px;top:13px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/24px Outfit,sans-serif;text-align:center}
+.q b{display:block}
+.q span{color:var(--mute);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tags code{font:13px ui-monospace,Menlo,monospace;background:var(--card);padding:3px 7px;border-radius:4px}
+details{margin-top:10px;color:var(--mute);font-size:15px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
+details li{margin:4px 0}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) auto}.bar{grid-column:1/3;order:3}.why{grid-column:1/3;order:4}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Bỏ 3 màn, gọn 6 màn, giữ phần còn lại</h1>
+<p>Đo trên DB thật (06/11–06/12): 46 talent, 3 ops, 3 admin dùng app. Các màn đề xuất bỏ đều có <b>0 dòng dữ liệu</b> hoặc chức năng chính <b>chưa từng được bấm</b> — không phải chỉ “ít người mở”.</p>
+<div class="kpis">
+ <div class="kpi"><b>31 → 27</b><span>mục menu nội bộ (agency 20→18, brand 11→9); 26 nếu gộp Hiệu Suất Host</span></div>
+ <div class="kpi"><b>≈3.200</b><span>dòng code bỏ được (~6% code giao diện)</span></div>
+ <div class="kpi"><b>12</b><span>bảng DB trống, xoá được sau khi gỡ code</span></div>
+</div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<h2>Bản đồ menu: ai mở màn nào trong 30 ngày</h2>
+<p class="lede">Mỗi dòng là một mục sidebar, theo đúng thứ tự trong app. Thanh = số lượt mở. Lượt của anh gồm cả các phiên Claude kiểm thử (cùng tài khoản), nên phần xám dài hơn thực tế; phần xanh và đen là người khác dùng thật.</p>
+<div class="legend"><span><i style="background:var(--me)"></i>Anh (tuananh1902)</span><span><i style="background:var(--col)"></i>2 admin đồng nghiệp</span><span><i style="background:var(--ops)"></i>3 ops</span></div>
+<div id="map"></div>
+<p class="note">Talent (4 tab của app talent): 46 người, 6.010 lượt — giữ nguyên, không đụng.</p>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>Bỏ hẳn 3 màn</h2>
+<p class="lede">Chức năng chính của màn chưa từng được dùng, hoặc đã có màn khác làm thay.</p>
+<div class="cards" id="drop"></div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>Gọn 6 chỗ bên trong màn đang dùng</h2>
+<p class="lede">Màn vẫn giữ; chỉ cắt khối/tab không có dữ liệu hoặc trùng việc với màn khác.</p>
+<div class="cards" id="trim"></div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>4 chỗ cần anh chốt</h2>
+<p class="lede">Số liệu không đủ để tự kết luận — chỉ anh biết có định dùng tiếp không.</p>
+<ol class="q" id="ask"></ol>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>Dọn kèm (không ai thấy, chỉ nhẹ code)</h2>
+<p>~93 hàm không màn nào gọi (<code>npm run audit:dead</code>), và 12 bảng DB 0 dòng — xoá theo khuôn 0132 (đếm lại dòng trên production, bảng còn dòng thì migration tự dừng):</p>
+<div class="tags" id="tables"></div>
+<p class="note">Không đụng: cấu trúc menu 5 nhóm hiện tại, quyền theo role, các màn talent. Khác đề xuất gom “5 nơi làm việc” 15/11 anh đã huỷ — lần này chỉ rút mục không ai dùng, không xếp lại menu.</p>
+<details><summary>Cách đo</summary><ul>
+<li>Lượt mở: bảng <code>ui_tab_views</code> 06/11–06/12, tách theo từng tài khoản (chỉ ghi tab cấp menu — khối con trong màn không đo được, nên khối con chỉ xét theo dữ liệu).</li>
+<li>Dữ liệu: đếm dòng ~75 bảng + ngày ghi gần nhất, chỉ đọc (service role, không ghi gì).</li>
+<li>Code: dò từng tab ở <code>App.tsx</code> / <code>appNav.ts</code>, đếm dòng component + lib + route server đi kèm; <code>scripts/find-dead-code.mjs</code>.</li>
+<li>Đã soát lịch sử quyết định (WORKSPACE, memory) để không đề xuất lại thứ anh đã bác: bundle/giỏ tối ưu, gom 5 hub, tách inhouse.</li>
+<li>Chưa mở từng màn trên trình duyệt (không có phiên admin) — kết luận dựa trên code + dữ liệu.</li>
+</ul></details>
+</div></section>
+
+<script>
+{
+const R=[
+["","Dashboard",184,26,17,"keep","3/3 ops mở"],
+["Kế hoạch","Kế Hoạch Tháng",305,44,0,"keep","23 kế hoạch · 1.700 ô ca"],
+["Kế hoạch","Điều Phối Lịch Live",418,110,0,"keep","màn mở nhiều nhất · 443 lần đổi người có ghi"],
+["Kế hoạch","Ca thiếu người",13,19,0,"keep","mới 01/12, cả 3 admin đã dùng"],
+["Vận hành hằng ngày","Bảng Vận Hành",263,35,37,"keep","6 người dùng"],
+["Vận hành hằng ngày","Lịch & Studio",295,26,59,"keep","màn ops mở nhiều nhất"],
+["Vận hành hằng ngày","Sổ Ca",82,3,8,"keep",""],
+["Phân tích","Báo Cáo Tuần",26,4,2,"keep",""],
+["Phân tích","Hiệu Suất Host",36,3,4,"ask","xếp hạng host trùng giải “Host hiệu suất” ở Leader Board"],
+["Phân tích","Leader Board",36,1,5,"keep",""],
+["Phân tích","Toàn Cảnh Brand",29,1,6,"keep","ops mở; nút Phát hành report mới dùng 1 lần (T7)"],
+["Nguồn lực & khách hàng","Talent Pool",94,1,0,"merge","bỏ khối AI ghép host"],
+["Nguồn lực & khách hàng","Studios & Gear",19,0,3,"merge","0 thiết bị từng nhập ⇒ chỉ còn danh sách phòng"],
+["Nguồn lực & khách hàng","CRM",133,0,0,"keep",""],
+["Nguồn lực & khách hàng","TikTok API",3,0,0,"drop","0 kết nối, 0 webhook — nhãn “Chưa dùng” từ tháng 9"],
+["Quản trị","P&L",10,0,0,"keep","mới 06/12"],
+["Quản trị","Finance",32,1,0,"drop","“Duyệt bảng lương” 0 lần từ trước tới nay; tiền từng ca đã có ở P&L"],
+["Quản trị","Kế Toán",32,0,0,"keep","thu phí brand — khác lãi gộp của P&L"],
+["Quản trị","Phân Quyền & Role",61,0,0,"keep",""],
+["Quản trị","AI Training Center",45,0,0,"merge","bỏ tab Prompt AI (đi cùng AI ghép host)"],
+["Workspace brand","Dashboard",191,36,0,"keep",""],
+["Workspace brand","Lịch Vận Hành",90,42,0,"keep",""],
+["Workspace brand","Sổ Ca",19,12,0,"keep","cùng code Sổ Ca agency, không tốn thêm"],
+["Workspace brand","Kế Hoạch Tháng Sau",14,18,0,"ask","nút “Brand xác nhận” 0/23 kế hoạch, nhưng đồng nghiệp mở 18 lượt để xem"],
+["Workspace brand","Sản phẩm lên live",25,9,0,"keep","1.763 SKU nhập 01/12"],
+["Workspace brand","Giỏ live đề xuất",16,5,0,"drop","0/1.763 SKU từng được ghim vào giỏ"],
+["Workspace brand","Report Tháng",317,9,0,"merge","bỏ chế độ “Tuần” — Báo Cáo Tuần đã làm"],
+["Workspace brand","Affiliate",27,0,0,"merge","bỏ phần lập kế hoạch + chốt gửi brand"],
+["Workspace brand","Hợp Đồng",12,0,0,"merge","ẩn với nội bộ — chỉ để role brand (chưa có brand thật)"],
+["Workspace brand","Nhập Ads",21,0,0,"keep","dán số 29/11"],
+["Workspace brand","Dữ Liệu Gốc",122,0,0,"keep","176 lô file"]
+];
+const VL={keep:"Giữ",drop:"Bỏ",merge:"Gọn",ask:"Anh chốt"};
+const max=Math.max(...R.map(r=>r[2]+r[3]+r[4]));
+let g=null,h="";
+for(const [grp,n,me,col,ops,v,why] of R){
+ if(grp!==g){g=grp;h+=`<div class="grp">${grp||"Đầu menu"}</div>`}
+ const tot=me+col+ops,w=x=>(x/max*100).toFixed(2);
+ h+=`<div class="row${v!=="keep"?" hit":""}"><div class="nm">${n}</div><div class="bar"><span class="t" style="width:${w(tot)}%"><i style="width:${(me/tot*100)||0}%;background:var(--me)"></i><i style="width:${(col/tot*100)||0}%;background:var(--col)"></i><i style="width:${(ops/tot*100)||0}%;background:var(--ops)"></i></span><em>${tot}</em></div><span class="v ${v}">${VL[v]}</span>${why?`<div class="why">${why}</div>`:""}</div>`;
+}
+document.getElementById("map").innerHTML=h;
+
+const D=[
+["TikTok API","−460 dòng","0 kết nối shop, 0 sự kiện webhook từ khi dựng. Vẫn chờ TikTok cấp quyền Partner Center.","Bỏ khỏi menu và gỡ trang; giữ bản ghi kỹ thuật để dựng lại khi có quyền."],
+["Finance","−650 dòng","Nút “Duyệt bảng lương” chưa từng được bấm (bảng duyệt 0 dòng). Danh sách tiền từng ca giờ trùng P&L › Từng ca.","Bỏ; trainer (đang được xem Finance chỉ đọc) hiện có 0 tài khoản."],
+["Giỏ live đề xuất","−230 dòng","Chưa SKU nào từng được ghim vào giỏ (0/1.763). Phần bundle anh đã huỷ 05/11 — “người tự làm”.","Bỏ tab; danh mục SKU + hiệu suất vẫn ở Sản phẩm lên live."]
+];
+document.getElementById("drop").innerHTML=D.map(([t,l,ev,act])=>`<div class="card"><h3>${t}<span>${l}</span></h3><p class="ev">${ev}</p><p>${act}</p></div>`).join("");
+
+const T=[
+["Report Tháng › chế độ “Tuần”","−490 dòng","Báo Cáo Tuần (17/11) đã có từng account, target/ngày, ca đáng lưu ý.","Bỏ nút Tháng/Tuần; report chỉ còn tháng."],
+["Affiliate › lập kế hoạch + chốt gửi brand","−450 dòng","Chốt được 2 tháng, lần cuối 07/10; bảng kế hoạch cũ 0 dòng. Số thực T9–T12 vẫn nhập đều.","Giữ bảng số thực, bỏ phần kế hoạch."],
+["Talent Pool › AI ghép host + AI Training › Prompt AI","−400 dòng","Xếp người đã chuyển hết sang Điều Phối; prompt duy nhất sửa lần cuối 27/07.","Bỏ khối gợi ý AI, tab Prompt và route server đi kèm."],
+["Studios & Gear › thiết bị","−360 dòng","0 thiết bị từng nhập. 7 phòng = 7 kênh, đều “Sẵn sàng”.","Đổi tên “Phòng live”, chỉ còn danh sách phòng."],
+["Dashboard brand › Gửi bản tin cho brand","−150 dòng","0 bản tin từng gửi.","Bỏ khối soạn bản tin."],
+["Hợp Đồng (workspace brand)","ẩn 1 mục","Màn chỉ đọc cho khách; tài khoản role brand duy nhất là tài khoản test. Nội bộ xem hợp đồng ở CRM.","Ẩn khỏi menu khi ops/admin vào workspace brand; role brand vẫn thấy."]
+];
+document.getElementById("trim").innerHTML=T.map(([t,l,ev,act])=>`<div class="card"><h3>${t}<span>${l}</span></h3><p class="ev">${ev}</p><p>${act}</p></div>`).join("");
+
+const A=[
+["Gộp Hiệu Suất Host vào Leader Board?","Hai màn cùng xếp hạng host; cả 3 ops đều mở cả hai (4 + 5 lượt). Gộp = Leader Board thêm tab “Xếp hạng”, menu bớt 1 mục."],
+["Kế Hoạch Tháng Sau (workspace brand): giữ để xem, hay bỏ?","Nút xác nhận của brand chưa từng dùng, nhưng đồng nghiệp admin mở 18 lượt — có thể đang dùng để xem lịch tháng sau theo brand. Nếu chỉ để xem thì Kế Hoạch Tháng đã có."],
+["Action plan trong Report Tháng: còn làm không?","Chỉ report T9 có 9 việc; T10 và T11 trống. Bỏ thì report gọn 1 khối và trang “Tháng sau” ngắn lại."],
+["Bảng Vận Hành › “Cả tháng” (sa bàn thêm ca, Hỏi số liệu) và mốc “Mở lịch 2 đợt” ở Điều Phối","App không ghi dấu khi bấm khối con nên không đo được; mốc 2 đợt chưa từng được đặt (0 dòng). Anh có dùng không?"]
+];
+document.getElementById("ask").innerHTML=A.map(([b,s])=>`<li><b>${b}</b><span>${s}</span></li>`).join("");
+
+const TB=["session_finance","equipments","tiktok_shop_connections","tiktok_webhook_events","brand_bulletins","brand_affiliate_plans","brand_inhouse_rooms","brand_talent_rules","recurring_shift_templates","talent_schedule_rules","talent_month_commitments","session_drafts"];
+document.getElementById("tables").innerHTML=TB.map(t=>`<code>${t}</code>`).join("");
+}
+</script>
+</body>
+</html>

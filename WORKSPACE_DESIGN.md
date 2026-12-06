@@ -498,6 +498,12 @@
 
 ## 2. Việc còn treo
 
+**Audit màn thừa 06/12 — CHỜ USER CHỌN, chưa build gì.** Hai trang: lớp 1 (bỏ menu) [docs/AUDIT_MAN_THUA_2026-12-06.html](docs/AUDIT_MAN_THUA_2026-12-06.html) · lớp 2 (khối bên trong màn) [docs/AUDIT_MAN_THUA_LOP2_2026-12-06.html](docs/AUDIT_MAN_THUA_LOP2_2026-12-06.html).
+- Lớp 1: bỏ TikTok API, Finance, Giỏ live đề xuất; gọn Report "Tuần", Affiliate lập kế hoạch+chốt, AI ghép host + tab Prompt AI, thiết bị Studios, BulletinComposer, ẩn Hợp Đồng brand với ops (≈3.200 dòng, 12 bảng trống).
+- Lớp 2: bỏ KHT "ngày không live" (blackout 0/23), hạn đăng ký/mốc 2 đợt (0/1.379 ca), đổi ca hai chiều (kind swap 0/23), ô ngành hàng/avatar Talent Pool, CRM người đại diện/SĐT/email/KAM, "Quyền riêng" Phân Quyền, link ảnh Tài khoản, dải khuyến mãi Lịch brand (promo_schemes 1 dòng; cả hệ số dự báo), cột SKU Giá gốc/Xả kho/Chủ lực, nhãn inhouse Nạp bù; 6 file chết (report/ActionPlan, BrandPages, HostPerformancePanel, reportTerms, talent/TalentSessionCard, lib/scheduling/nextShift). Gọn: Dashboard "Lãi gộp mỗi giờ" + Kế Toán Lãi gộp → P&L; bảng giờ người ở Bảng Vận Hành Cả tháng → Điều Phối; thông báo `handover_due` (548 gửi/4 đọc). 98 cột DB không có dữ liệu (xoá sau khi gỡ code, khuôn 0132; created_by/imported_by/updated_by là lỗi quên ghi — sửa, không xoá).
+- Câu hỏi còn mở: lớp 1 — gộp Hiệu Suất Host vào Leader Board; Kế Hoạch Tháng Sau brand; Action plan Report; sa bàn/Hỏi số liệu ở Cả tháng. Lớp 2 — 5 cột trống lưới luật người; chế độ "Khối lượng talent" Lịch & Studio; khối phân tích Dashboard; cả khối Nạp bù.
+- Build theo đợt, mỗi đợt một phiên; xong thì ghi vào §3 "Đã gỡ khỏi app".
+
 **Cần user làm:**
 - **0245** (06/12): chạy `supabase/migrations/0245_planned_staff_cost_night_ot.sql` — thay RPC công dự kiến cho có OT đêm (mốc hoà vốn ca đêm). Chưa chạy thì mốc ca đêm chỉ thiếu phần OT, không lỗi.
 - ~~0244~~ (đã chạy 06/12, verified: mốc hoà vốn ở Bảng Vận Hành).

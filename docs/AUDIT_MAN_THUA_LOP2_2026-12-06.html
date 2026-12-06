@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit màn thừa — lớp 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: một bản audit để chốt, đọc trong 1 phút
+   IDEA chính cái sidebar của app, in ra như sổ kiểm kê: mỗi mục một vạch lượt mở + con dấu Giữ/Bỏ/Gộp
+   PICTURE bản đồ menu: thanh lượt mở 30 ngày chia theo ai mở, dấu quyết định ở cuối dòng
+   COLOUR nền trắng, mực #10223a, dải trời #4fb3e8, cam #ff7a1a cho chỗ bỏ
+   TYPE Outfit 600 + Inter
+   LAYOUT dải màu trên cùng có kết luận + 3 số; bản đồ menu full width; dưới là thẻ từng nhóm quyết định */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--mute:light-dark(#5b6b80,#93a4b8);--line:light-dark(#e3e9f0,#1e2f45);--sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#0b2a44,#e9f6ff);--org:#ff7a1a;--me:light-dark(#9fb3c8,#4a6380);--col:light-dark(#4fb3e8,#4fb3e8);--ops:light-dark(#10223a,#e6eef7);--card:light-dark(#f5f8fb,#102036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:6px}
+h3{font-size:18px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+.top p{max-width:62ch;margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px 28px;margin-top:26px}
+.kpi b{display:block;font:700 clamp(30px,4vw,42px)/1 Outfit,sans-serif;white-space:nowrap}
+.kpi span{font-size:14px}
+.lede{color:var(--mute);margin:0 0 18px;max-width:70ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.grp{font:600 14px Outfit,sans-serif;color:var(--mute);padding:16px 0 4px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:minmax(9em,13em) minmax(0,1fr) 7.2em;gap:4px 14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.nm{font-weight:600;font-size:15px}
+.nm small{display:block;font-weight:400;color:var(--mute);font-size:13px;line-height:1.35}
+.bar{display:flex;align-items:center;gap:8px}
+.bar .t{display:flex;height:14px;border-radius:2px;overflow:hidden;flex:0 0 auto}
+.bar .t i{display:block;height:100%}
+.bar em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.v{justify-self:end;font:600 13px Inter,sans-serif;padding:4px 9px;border-radius:4px;white-space:nowrap;border:1.5px solid transparent}
+.v.keep{color:var(--mute);border-color:var(--line)}
+.v.drop{background:var(--org);color:#1b0c00}
+.v.merge{border-color:var(--org);color:var(--org)}
+.v.ask{border-color:var(--sky);color:var(--ink);background:color-mix(in srgb,var(--sky) 18%,transparent)}
+.row.hit .nm{color:var(--ink)}
+.row:not(.hit) .nm{color:color-mix(in srgb,var(--ink) 78%,var(--bg))}
+.why{grid-column:2/4;font-size:14px;color:var(--mute);margin-top:-2px}
+.row.hit .why{color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19em),1fr));gap:14px;margin-top:16px}
+.card{background:var(--card);border-radius:8px;padding:16px 18px}
+.card h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.card h3 span{font:600 13px Inter,sans-serif;color:var(--org);white-space:nowrap}
+.card p{margin:6px 0 0;font-size:15px}
+.card .ev{color:var(--mute);font-size:14px}
+.sec{border-top:1px solid var(--line)}
+.q{counter-reset:q;display:grid;gap:12px;margin-top:14px;padding:0;list-style:none}
+.q li{background:var(--card);border-radius:8px;padding:14px 18px 14px 52px;position:relative}
+.q li::before{counter-increment:q;content:counter(q);position:absolute;left:16px;top:13px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 14px/24px Outfit,sans-serif;text-align:center}
+.q b{display:block}
+.q span{color:var(--mute);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tags code{font:13px ui-monospace,Menlo,monospace;background:var(--card);padding:3px 7px;border-radius:4px}
+details{margin-top:10px;color:var(--mute);font-size:15px}
+summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:44px;display:flex;align-items:center}
+details li{margin:4px 0}
+.note{font-size:14px;color:var(--mute);margin-top:12px}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr) auto}.bar{grid-column:1/3;order:3}.why{grid-column:1/3;order:4}}
+</style>
+</head><body>
+<style>
+/* lớp 2: thêm thước đo "đã dùng / tổng" cho từng khối con */
+.row{grid-template-columns:minmax(10em,17em) minmax(0,1fr) 7.2em}
+.meter{display:flex;align-items:center;gap:10px}
+.meter .t{position:relative;flex:0 0 min(46%,15em);height:12px;border-radius:2px;background:var(--line);overflow:hidden}
+.meter .t i{position:absolute;inset:0 auto 0 0;background:var(--org)}
+.meter .t.ok i{background:var(--sky)}
+.meter em{font-style:normal;font-size:13px;color:var(--mute);white-space:nowrap}
+.meter .dup{font-size:13px;color:var(--ink);border:1.5px dashed var(--org);border-radius:4px;padding:1px 8px;line-height:1.35;max-width:100%}
+.menu{font:600 16px Outfit,sans-serif;padding:18px 0 2px;display:flex;gap:10px;align-items:baseline}
+.menu small{font:400 13px Inter,sans-serif;color:var(--mute)}
+.grpband{font:600 13px Outfit,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:22px;border-bottom:2px solid var(--ink);padding-bottom:4px}
+.l1{font-size:14px;color:var(--mute);margin:4px 0 0}
+</style>
+<header class="band top"><div class="wrap">
+<h1>Bên trong các màn còn giữ: bỏ 10 khối, gọn 4 khối, hỏi anh 4 chỗ</h1>
+<p>Lớp 2 của audit 06/12. Mình đi từng màn, liệt kê các khối con, rồi đếm xem ô nhập hoặc nút của từng khối đã ghi được bao nhiêu dòng dữ liệu thật. Khối chỉ bị đề xuất bỏ khi <b>chưa ai dùng</b> (riêng dải khuyến mãi: đúng 1 lần).</p>
+<div class="kpis">
+ <div class="kpi"><b>≈2.600</b><span>dòng code bỏ được (cộng thêm ≈3.200 dòng của lớp 1)</span></div>
+ <div class="kpi"><b>6</b><span>file code không màn nào gọi tới (≈970 dòng)</span></div>
+ <div class="kpi"><b>98</b><span>cột DB ở 22 bảng chưa từng có dữ liệu</span></div>
+</div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<h2>Từng màn, từng khối</h2>
+<p class="lede">Thanh cam = phần đã dùng trên tổng (vd 0 / 1.763 SKU). Ô viền đứt = khối trùng số với màn khác. Chỉ liệt kê khối có vấn đề; khối không ghi ở đây là giữ nguyên.</p>
+<div class="legend"><span><span class="v drop">Bỏ</span> chưa từng dùng</span><span><span class="v merge">Gọn</span> trùng chỗ khác</span><span><span class="v ask">Hỏi anh</span> số liệu không đủ để quyết</span></div>
+<div id="map"></div>
+<p class="note">Không có gì mới ở: Ca thiếu người, Sổ Ca, Báo Cáo Tuần, Leader Board, Toàn Cảnh Brand, Nhập Ads, P&amp;L (mới làm 06/12), 4 tab của talent. Các khối đã nằm trong đề xuất lớp 1 (TikTok API, Finance, Giỏ live, chế độ "Tuần", Affiliate lập kế hoạch, AI ghép host, thiết bị studio, bản tin brand) không lặp lại ở đây.</p>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>4 chỗ cần anh chốt</h2>
+<ol class="q">
+ <li><b>Lưới "Luật đặt giờ từng người" (Điều Phối): bỏ 5 cột chưa ai điền?</b><span>Mới có 3 người được đặt luật. Ba cột "Ca đêm", "Cả brand", "làn sàn" đã có người điền. Năm cột "Trần tháng", "Nửa đầu", "Trần giờ vai", "Loại ngày", "Ghi chú" đang trống, nhưng lưới mới làm từ 20–25/11 nên có thể chưa tới lúc cần.</span></li>
+ <li><b>Lịch &amp; Studio: giữ chế độ "Khối lượng talent"?</b><span>Đây là chỗ thứ 3 xem giờ từng người, sau Điều Phối "Khối lượng nhân sự" và Kế Toán "Đối chiếu giờ". Ops mở Lịch &amp; Studio 59 lượt nhưng app không ghi chế độ nào được mở.</span></li>
+ <li><b>Dashboard: dời các khối phân tích ra khỏi Dashboard?</b><span>Tab Brand vẫn còn "Nguyên nhân và hành động đề xuất", "Đề xuất tối ưu", "Phương án", "Dự báo qua từng ngày". Ngày 25/10 anh muốn Dashboard chỉ còn số, nhưng việc tách ra chưa được duyệt nên chưa làm.</span></li>
+ <li><b>Dữ Liệu Gốc: giữ cả khối "Nạp bù ca từ file"?</b><span>Khối này đã sinh 1.200 ca lịch sử T6–T10. Từ tháng 11 tới nay chưa sinh ca nào, vì số liệu giờ vào qua giao ca. Có thể giữ làm lưới an toàn, hoặc gập lại.</span></li>
+</ol>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<h2>Dọn DB sau khi gỡ code</h2>
+<p class="lede">98 cột chưa từng có dữ liệu, chủ yếu là ô của các form cũ đã bỏ trên giao diện nhưng còn trong bảng. Xoá bằng một migration theo khuôn 0132 (dừng nếu cột có dữ liệu).</p>
+<div class="cards">
+ <div class="card"><h3>Report ca cũ <span>18 cột</span></h3><p class="ev">live_session_reports: GMV, impression, CTOR, coin, link dashboard… gõ tay kiểu cũ. Số ca giờ lấy từ file sàn.</p></div>
+ <div class="card"><h3>Report Tháng cũ <span>24 cột</span></h3><p class="ev">brand_monthly_reports: target, 3 đợt camp, ghi chú khuyến mãi/khách hàng, tóm tắt… của form report trước tháng 10.</p></div>
+ <div class="card"><h3>Hồ sơ talent mẫu <span>10 cột</span></h3><p class="ev">talents: điểm, CTR, CVR, tổng GMV, ngành hàng, avatar… từ thời dữ liệu mẫu. Số thật giờ tính từ ca.</p></div>
+ <div class="card"><h3>Còn lại <span>46 cột</span></h3><p class="ev">SKU 6, kế hoạch tháng 5, luật người 5, brand 4, ca 4, profile 3, phí tháng 3… Riêng 4 cột "ai làm" (created_by, imported_by, updated_by) code quên ghi, nên sửa cho ghi chứ không xoá.</p></div>
+</div>
+</div></section>
+
+<section class="band sec"><div class="wrap">
+<details><summary>Cách đo và giới hạn</summary>
+<ul>
+ <li>Đếm số dòng và từng cột của 91 bảng trên DB thật (chỉ đọc, service role) đến 06/12. "Đã dùng" = ô có giá trị khác rỗng/0/false.</li>
+ <li>Khối con lấy từ code của từng màn (khung giao diện, menu "Thêm", form, chế độ xem). Có mở app thật bằng phiên admin để đối chiếu, không bấm lưu.</li>
+ <li>App chỉ ghi lượt mở tab, không ghi lượt bấm vào khối bên trong. Vì vậy khối chỉ hiển thị (không ghi dữ liệu) không đo được: những khối đó chỉ được xếp "Gọn" khi trùng số với màn khác, hoặc đưa vào "Hỏi anh".</li>
+ <li>File chết = file không được import từ app, server hay API (2 trong số đó chỉ còn test gọi).</li>
+ <li>Thông báo: đếm 30 ngày (06/11–06/12) số đã gửi và số có read_at.</li>
+</ul></details>
+</div></section>
+
+<script>
+const D=[
+ ["Kế hoạch",[
+  ["Kế Hoạch Tháng",[
+   {n:"Nút “ngày không live” trên lưới",u:0,t:23,unit:"kế hoạch",v:"drop",w:"Chưa kế hoạch nào chặn ngày; muốn nghỉ ngày nào thì chỉ cần không xếp ca."}
+  ]],
+  ["Điều Phối Lịch Live",[
+   {n:"Hạn đăng ký + mốc “Mở lịch 2 đợt”",u:0,t:1379,unit:"ca có hạn",v:"drop",w:"Chưa ca, tuần (0/5) hay tháng nào được đặt hạn. Lớp 1 để là câu hỏi; giờ đủ số để bỏ."},
+   {n:"5 cột trống của lưới luật từng người",u:0,t:3,unit:"người có luật",v:"ask",w:"Xem câu hỏi 1."}
+  ]]
+ ]],
+ ["Vận hành",[
+  ["Bảng Vận Hành › Cả tháng",[
+   {n:"Bảng giờ từng người",dup:"trùng Điều Phối › Khối lượng nhân sự",v:"merge",w:"Cùng số giờ tuần/tháng của từng người, ngưỡng mệt cũng giống."}
+  ]],
+  ["Lịch & Studio",[
+   {n:"Đổi ca hai chiều (“Đổi lấy ca này”)",u:0,t:23,unit:"yêu cầu",v:"drop",w:"Cả 23 yêu cầu từ 10/11 đều là nhường ca, chưa ai đổi ca qua lại. Giữ nhường ca."},
+   {n:"Chế độ “Khối lượng talent”",dup:"chỗ thứ 3 xem giờ người",v:"ask",w:"Xem câu hỏi 2."}
+  ]]
+ ]],
+ ["Phân tích",[
+  ["Dashboard",[
+   {n:"Toàn sàn › “Lãi gộp mỗi giờ”",dup:"trùng P&L › Khung giờ",v:"merge",w:"P&L làm 06/12 đã có lãi theo khung giờ; một số chỉ nên nằm một chỗ."},
+   {n:"Tab Brand › khối phân tích",dup:"lời giải thích, không phải số",v:"ask",w:"Xem câu hỏi 3."}
+  ]]
+ ]],
+ ["Nguồn lực & quản trị",[
+  ["Talent Pool",[
+   {n:"Ô “Ngành hàng hợp”, “URL ảnh đại diện”",u:0,t:57,unit:"talent",v:"drop",w:"57 hồ sơ, chưa ai điền hai ô này."}
+  ]],
+  ["CRM",[
+   {n:"Người đại diện, SĐT, email, KAM phụ trách",u:0,t:4,unit:"brand",v:"drop",w:"Cả 4 brand đều để trống. Đầu mối brand đang nằm ngoài app."}
+  ]],
+  ["Kế Toán",[
+   {n:"Ô + cột “Lãi gộp”",dup:"trùng P&L › Tổng quan",v:"merge",w:"Hai màn cho cùng một con số lãi gộp. Kế Toán giữ doanh thu, công talent, đối chiếu giờ."}
+  ]],
+  ["Phân Quyền",[
+   {n:"“Quyền riêng” cho từng tài khoản",u:0,t:60,unit:"tài khoản",v:"drop",w:"Chưa tài khoản nào có quyền riêng; mọi người dùng quyền theo vai trò."}
+  ]],
+  ["Tài khoản (mọi người)",[
+   {n:"Ô “Link ảnh đại diện”",u:0,t:60,unit:"tài khoản",v:"drop",w:"Chưa ai dán link ảnh."}
+  ]]
+ ]],
+ ["Workspace brand",[
+  ["Lịch Vận Hành",[
+   {n:"Dải “Chương trình khuyến mãi” theo tuần/ngày",dup:"cả app mới có 1 chương trình (03/11)",v:"drop",w:"Scheme T12 làm bằng file Excel. Bỏ luôn hệ số “ngày có khuyến mãi” trong dự báo (≈700 dòng)."}
+  ]],
+  ["Sản phẩm lên live",[
+   {n:"Cột “Giá gốc”, “Xả kho %”, “Chủ lực”",u:0,t:1763,unit:"SKU",v:"drop",w:"1.763 SKU, chưa SKU nào có ba ô này. “Giá deal” có 1.223 SKU, giữ."}
+  ]],
+  ["Dữ Liệu Gốc",[
+   {n:"Nạp bù › phân loại “brand tự live”",dup:"0 phòng từng được gắn nhãn",v:"drop",w:"Chưa phòng nào được gắn nhãn này. Phần tách live inhouse đã huỷ từ 27/10."},
+   {n:"Cả khối “Nạp bù ca từ file”",dup:"0 ca từ 11/2026 (1.200 ca trước đó)",v:"ask",w:"Xem câu hỏi 4."}
+  ]],
+  ["Report Tháng",[
+   {n:"4 file không màn nào gọi",dup:"ActionPlan cũ, BrandPages, HostPerformancePanel, reportTerms",v:"drop",w:"≈870 dòng còn sót lại sau các đợt làm lại report."}
+  ]]
+ ]],
+ ["Chung",[
+  ["Chuông thông báo",[
+   {n:"Thông báo “Đến giờ giao ca”",u:4,t:548,unit:"đã đọc / đã gửi",v:"merge",w:"Gửi 548 lần trong 30 ngày, 4 lần được mở (0,7%), làm chuông đầy tin. Ca cần giao đã hiện ở “Ca của tôi”. Cần 1 migration."},
+   {n:"File thẻ ca + gợi ý ca kế tiếp",dup:"TalentSessionCard, nextShift",v:"drop",w:"≈100 dòng, không màn nào gọi."}
+  ]]
+ ]]
+];
+const fmt=n=>n.toLocaleString("vi-VN");
+const lab={drop:"Bỏ",merge:"Gọn",ask:"Hỏi anh"};
+const el=document.getElementById("map");
+el.innerHTML=D.map(([g,menus])=>`<div class="grpband">${g}</div>`+menus.map(([m,items])=>`<div class="menu">${m}</div>`+items.map(x=>{
+ const meter=x.dup?`<div class="meter"><span class="dup" title="${x.dup}">${x.dup}</span></div>`
+  :`<div class="meter"><span class="t${x.ok?" ok":""}" role="img" aria-label="${x.u} trên ${x.t}"><i style="width:${x.ok?100:Math.max(x.u/x.t*100,0)}%"></i></span><em><b>${fmt(x.u)}</b> / ${fmt(x.t)} ${x.unit}</em></div>`;
+ return `<div class="row hit"><div class="nm">${x.n}</div>${meter}<span class="v ${x.v}">${lab[x.v]}</span><div class="why">${x.w}</div></div>`;}).join("")).join("")).join("");
+</script>
+</body></html>
