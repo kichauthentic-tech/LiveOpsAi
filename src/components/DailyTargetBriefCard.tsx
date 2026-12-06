@@ -12,7 +12,7 @@ import type { ReportPlatform } from "../lib/reportPlatform";
 
 // Bản tin target ngày (03/11): sếp cần mỗi ngày một trang cho team live biết phiên nào cần đạt bao nhiêu để chạy số.
 // Cùng nguồn target với Kế Hoạch Tháng (planTargetOf) — không nhập thêm ở đây. "Chép tin Zalo" ra đúng các số trên màn.
-export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: string; brands: Brand[]; /** Ca đang chọn ở phễu benchmark + bộ đổi: bấm chip ⇒ phễu bên dưới chuyển sang ca đó. */ pickedId?: string; onPick?: (id: string) => void; /** Mốc hoà vốn theo account cả tháng (lib/breakEven.ts) — chỉ account % NMV; KHÔNG vào tin Zalo. */ accountBreakEvenOf?: (brandId: string, platform: ReportPlatform) => AccountBreakEven | undefined }> = ({ sessions, date, brands, pickedId, onPick, accountBreakEvenOf }) => {
+export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: string; brands: Brand[]; /** Ca đang chọn ở phễu benchmark + bộ đổi: bấm chip ⇒ phễu bên dưới chuyển sang ca đó. */ pickedId?: string; onPick?: (id: string) => void; /** Mốc hoà vốn theo account cả tháng (lib/breakEven.ts) — chỉ account % NMV; KHÔNG vào tin Zalo. */ accountBreakEvenOf?: (brandId: string, platform: ReportPlatform) => AccountBreakEven | undefined; /** Mốc hoà vốn từng ca — dòng "Hoà vốn" dưới Target trên thẻ ca. */ sessionBreakEvenOf?: (sessionId: string) => number | undefined }> = ({ sessions, date, brands, pickedId, onPick, accountBreakEvenOf, sessionBreakEvenOf }) => {
   const brief = useMemo(() => buildDailyTargetBrief(sessions, date), [sessions, date]);
   const [msg, setMsg] = useState("");
   const copy = async () => {
@@ -69,6 +69,7 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
                         endTime={s.endTime}
                         meta={buildSessionMeta(s)}
                         targetGmv={s.targetGmv}
+                        breakEvenGmv={sessionBreakEvenOf?.(s.id)}
                         tone={SESSION_TONE[s.status]}
                         className={pickedId === s.id ? "ring-2 ring-[var(--accent)]" : ""}
                         tooltip={onPick ? "Bấm để xem phễu benchmark của ca này" : undefined}

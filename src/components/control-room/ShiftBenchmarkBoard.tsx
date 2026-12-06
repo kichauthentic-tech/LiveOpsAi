@@ -205,6 +205,14 @@ export const ShiftBenchmarkBoard: React.FC<{
   return <Body groups={groups} g={g} sessions={sessions} today={today} brands={brands} onPick={onPick ?? setInner} hideChips={hideChips} be={breakEvenOf?.(g.session.id)} />;
 };
 
+/** Ô số của dải hoà vốn đầu phễu (06/12): hai ô hoà vốn viền màu nhấn, ô target viền thường. */
+const BeTile: React.FC<{ label: string; value: string; accent?: boolean }> = ({ label, value, accent }) => (
+  <div className={`rounded-xl px-2 py-2 text-center min-w-0 ${accent ? "border-2 border-[var(--accent)] bg-[var(--accent)]/10" : "border border-[var(--border)]"}`}>
+    <p className="text-2xs font-medium text-[var(--text-muted)] leading-tight">{label}</p>
+    <p className={`text-lg sm:text-xl font-black tabular-nums ${accent ? "text-[var(--accent-text)]" : "text-[var(--text)]"}`}>{value}</p>
+  </div>
+);
+
 const monthsBack = (today: string, n: number) => {
   const [y, m] = today.split("-").map(Number);
   return Array.from({ length: n }, (_, i) => { const d = new Date(y, m - 1 - i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
@@ -359,10 +367,11 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
     <section id="shift-benchmark" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 scroll-mt-4" aria-label="Benchmark theo ca">
       <h2 className="text-sm font-black text-[var(--text)] flex items-center gap-2"><Gauge className="w-4 h-4 text-[var(--accent-text)]" aria-hidden />Phễu benchmark ca{hideChips && <span className="font-bold text-[var(--text-muted)]"> · {g.brandName} {g.platform} {g.session.startTime}–{g.session.endTime}</span>}</h2>
       {be && (
-        <p className="text-xs text-[var(--text-muted)] flex flex-wrap items-baseline gap-x-3 gap-y-1" title="GMV để doanh thu agency của ca = công host + trợ đã xếp (dự kiến theo giờ lịch). Chỉ là mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
-          <span>Hoà vốn ca này <b className="text-[var(--accent-text)] tabular-nums">{fmtVndShort(be.gmv)}</b> cả ca · <b className="text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}</b>/giờ</span>
-          <span>sau {Math.floor(hours)} giờ{hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}: <b className="text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour * hours)}</b></span>
-        </p>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp (dự kiến theo giờ lịch). Mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
+          <BeTile label="Hoà vốn cả ca" value={fmtVndShort(be.gmv)} accent />
+          <BeTile label={`Hoà vốn sau ${Math.floor(hours)} giờ${hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}`} value={fmtVndShort(be.perHour * hours)} accent />
+          <BeTile label="Target ca" value={g.session.targetGmv ? fmtVndShort(g.session.targetGmv) : "—"} />
+        </div>
       )}
       {!hideChips && <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" role="group" aria-label="Ca hôm nay">
         {groups.map((x) => {

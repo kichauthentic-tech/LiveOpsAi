@@ -588,7 +588,7 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
 
       {isOps && (
         <div hidden={view !== "day"} className="space-y-4">
-          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={accountBreakEvenOf} /></div>
+          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={accountBreakEvenOf} sessionBreakEvenOf={(id) => breakEvenOf(id)?.gmv} /></div>
           <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={breakEvenOf} />
         </div>
       )}

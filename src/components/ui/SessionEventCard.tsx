@@ -49,6 +49,8 @@ interface SessionEventCardProps {
   meta?: SessionCardMeta[];
   /** Target GMV — viên thuốc màu riêng cuối thẻ. Không truyền = không hiện (ca chờ đăng ký chưa có target, role brand). */
   targetGmv?: number;
+  /** GMV hoà vốn cả ca (lib/breakEven.ts, chỉ account % NMV) — dòng "Hoà vốn" ngay dưới Target. Không truyền = không hiện. */
+  breakEvenGmv?: number;
   /** Trạng thái: live | completed (tích xanh) | cancelled (X đỏ, giờ gạch, mờ) | pending (đồng hồ, kèm viền đứt) | upcoming (không dấu). */
   tone?: SessionCardTone;
   /** Ca chờ đăng ký: viền đứt + nền nhạt hơn để phân biệt với phiên đã chốt cùng brand. */
@@ -104,6 +106,7 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
   platform,
   meta = [],
   targetGmv,
+  breakEvenGmv,
   tone = "upcoming",
   pending,
   dragging,
@@ -200,6 +203,12 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
                 </span>
               )
             )}
+          </div>
+        )}
+        {!!breakEvenGmv && (
+          <div className="sc-be" title={`GMV để doanh thu agency của ca = công host + trợ đã xếp: ${fmtVndFull(breakEvenGmv)}. Mức tham chiếu, không phải target.`}>
+            <span>Hoà vốn</span>
+            <b>{fmtVndShort(breakEvenGmv)}</b>
           </div>
         )}
       </div>

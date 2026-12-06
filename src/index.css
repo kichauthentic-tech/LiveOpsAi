@@ -876,6 +876,12 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 @container (min-width: 460px) {
   .sc-brief .sc .sc-foot { padding: 3px 10px; border-radius: 8px; flex: none; }
 }
+/* Hoà vốn (06/12): dòng trắng chữ màu nhấn ngay dưới dải Target của thẻ ca — chỉ account % NMV. */
+.sc-be { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--accent-text); }
+.sc-be > b { font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.sc-brief .sc-be { margin: 0 -7px; padding: 4px 7px; background: var(--surface); border-top: 1px solid var(--border); }
+.sc-brief .sc-be > b { font-size: 15px; }
+@container (min-width: 460px) { .sc-brief .sc .sc-be { margin: 4px 0 0; border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; } }
 .sc-brief-day { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 12px; border-radius: 10px; background: var(--accent); color: var(--accent-contrast); white-space: nowrap; }
 .sc-brief-day > span { font-size: 12px; font-weight: 700; }
 .sc-brief-day > b { font-size: 22px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
