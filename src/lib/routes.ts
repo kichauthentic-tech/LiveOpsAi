@@ -27,6 +27,7 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   studios: "studios",
   crm: "crm",
   tiktok_api: "tiktok-api",
+  pnl: "pnl",
   finance: "finance",
   accounting: "ke-toan",
   user_settings: "phan-quyen",

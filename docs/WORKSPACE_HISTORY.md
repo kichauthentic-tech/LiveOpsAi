@@ -6773,3 +6773,24 @@ Bước 1 của P&L cả agency. Đề xuất https://claude.ai/artifact/RHsutJD
 **0242 mô phỏng (Postgres tạm, bản sao brands / rates / live_sessions / brand_contracts / brand_service_terms):** lần 1 `UPDATE 8` (giờ/GMV cam kết vào bản), `INSERT 5` bản lịch sử — CROCS TikTok 01/06–31/08 %NMV 9 (214 ca), VERA Shopee 01/06–02/09 16% (196 ca), VERA TikTok 01/06–31/10 16% (378 ca), Franklin TikTok 06/08–31/10 750K/giờ (135 ca), Franklin Shopee 08/10–31/10 750K/giờ (31 ca); FUJIWA không có ca trước điều khoản. Lần 2: 0 dòng đổi. Đường cũ trong `pnl.ts` = `brandRateAtDate ?? currentBrandRate` × billing_model hiện tại; lịch sử giá trước ngày điều khoản chỉ có Franklin 06/10 (750K) và VERA TikTok 29–31/10 (16%) ⇒ bằng giá hiện tại ⇒ doanh thu tháng cũ không đổi. Công thức `sessionFee` (giờ theo lịch × đơn giá; NMV = GMV × (1 − %hoàn) × %) trùng công thức cũ.
 
 **Việc user tự chạy:** `node scratchpad/crm_fix/fix_franklin_rule.cjs --apply` (backup scratchpad/backup/franklin_tiktok_rule_20261205.json); migration 0242; khai GMV cam kết cho 6 hợp đồng; xem lại FUJIWA T12 450 và các tháng sửa riêng có GMV = target.
+
+## Menu P&L (2026-12-06)
+
+**User:** "làm 1 nơi để tracking pnl, đề xuất dashboard pnl chuẩn chỉnh chuyên nghiệp". Chốt: (1) menu riêng «P&L»; (2) chỉ lãi gộp như hiện tại (doanh thu agency − công host + trợ; không chi phí cố định, không migration); (3) CEO + admin. Sau đó xin thêm đào sâu: lọc từng brand, xem từng ca trên biểu đồ / lịch, từng ngày, khung giờ, campaign, và mọi phân tích cần follow. Bản v2 mock làm user hiểu lầm là bỏ Tổng quan — user: "kêu build thêm chứ không phải bỏ cái kia"; thêm line chart so sánh P&L giữa các brand. Duyệt v3 ("Duyệt, build luôn").
+
+**Mock đã duyệt:** `scratchpad/demo/pnl_v3.html` + `pnl_deep_data.json` (dữ liệu từ `scratchpad/pnl_audit/build_deep.py`, dump DB chỉ đọc). Gửi qua SendUserFile vì publish artifact bị bộ phân loại chặn (số tài chính công ty).
+
+**Số đo (dump DB 06/12, lib mới chạy trên dump — `scratchpad/pnl_audit/lib.test.ts`):** T10 lãi 322,9M · T11 526M · T12 47,7M đến 05/12, dự báo 561,9M — trùng `buildOpsProfit` từng đồng (cả dự báo). Trên app (dev :3100, DB sống 06/12): T12 dự báo 558,9M (lịch đổi sau dump), T11 526M, T10 322,9M; Finance cùng tháng 47.655.432 = P&L 47,7M; Kế Toán 47,88M (khác vì Kế Toán đổi doanh thu % NMV theo hoàn thật). Backtest dự báo cả tháng (cắt ngày 8/15/22, T10–T11): sai số tuyệt đối bình quân ~12% (cách chia đều theo ngày ~24%) ⇒ dải ±12%.
+
+**Công thức (không có công thức tiền mới):**
+- Ca đã live: `computeSessionPnl`, chỉ ca `missingInputs` rỗng; ca sàn chỉ lịch (Website) bỏ — thiếu bước này dự báo CROCS T12 lệch 206,6M vs 189,4M.
+- Ca chưa live (Upcoming, từ hôm nay) và ca huỷ: `estimateSession` — theo giờ = giá × giờ lịch; % NMV = GMV/giờ dự báo (30 ngày trước "hôm nay" của tháng; tháng đã qua dùng ngày đầu tháng sau) × giờ × % × (1 − hoàn). Công = người đã xếp có rate, không thì công/giờ bình quân account (dồn vào cột host). Ca huỷ của account theo giờ: giả định brand không trả.
+- Kế hoạch: % NMV = target GMV tháng (Kế Hoạch Tháng) × % × (1 − hoàn) − công mọi ca trong lịch (gồm ca huỷ); theo giờ = giá × giờ mọi ca − công. Target từng ca trong DB đang = 0 (T11 0/495) nên chỉ so theo account-tháng. T11: kế hoạch 638M vs thực tế 526M; 90 ca huỷ ≈ 95–97M lãi mất.
+- Lãi đổi vì đâu: số giờ = (h1 − h0)(r0 − c0); doanh thu/giờ = h1(r1 − r0); công/giờ = −h1(c1 − c0); cộng = Δ lãi. Tháng đang chạy thì so hai tháng đã đóng gần nhất.
+- KPI tháng đang chạy so tháng trước CÙNG số ngày (tới ngày cuối có ca đã live).
+
+**Gỡ:** `OpsProfitPanel` (Finance, đổi tên menu "Finance"), tab P&L Kế Toán (`PnlStatementView.tsx`, `lib/accounting/pnlStatement.ts`, `tests/pnlStatement.test.ts`). `otHourOf` sống tiếp trong phiếu P&L từng ca.
+
+**Không đưa vào (đã đo/đã chốt):** xếp hạng host theo lãi (thứ hạng tháng này không dự báo tháng sau, Spearman −0,04), kế hoạch theo từng ca (target ca = 0), lãi theo SKU (không có dữ liệu), thưởng/Ads/studio/lương VP (Kế Toán).
+
+**Bẫy verify:** cổng :3101/:62131 mở trang đăng nhập (phiên admin chỉ có ở origin :3100 — server dev của phiên khác cùng thư mục, có HMR nên chạy code mới). Đổi tháng bằng nút "Tháng trước" (ref), không click toạ độ.

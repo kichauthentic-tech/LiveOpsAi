@@ -44,6 +44,8 @@ export interface AccountProfit {
   upcoming: { sessions: number; hours: number; revenue: number; cost: number };
   /** Lãi dự kiến cả tháng = lãi đã có + (doanh thu − công) của phiên còn lại. */
   forecastProfit: number;
+  /** GMV/giờ dùng cho phiên chưa live (model nmv): 30 ngày gần nhất của account, không có thì GMV/giờ đã live trong tháng. */
+  forecastGmvPerHour: number;
 }
 
 export interface OpsProfit {
@@ -108,7 +110,8 @@ export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
         costPerHour: 0, gmvPerHour: 0,
         revPerGmv: pct ? (pct.pct / 100) * (pct.basis === "gmv" ? 1 : 1 - returnRate / 100) : 0,
         upcoming: { sessions: 0, hours: 0, revenue: 0, cost: 0 },
-        forecastProfit: 0
+        forecastProfit: 0,
+        forecastGmvPerHour: 0
       };
       map.set(key, a);
     }
@@ -137,19 +140,13 @@ export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
     a.gmvPerHour = a.hours > 0 ? a.gmv / a.hours : 0;
   }
 
+  for (const a of map.values()) a.forecastGmvPerHour = recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
+
   for (const r of input.upcoming) {
     if (isScheduleOnly(r.session)) continue;
     const a = get(r.session);
-    const hours = sessionDurationHours(r.session.startTime, r.session.endTime);
-    // Công: người đã xếp có rate thì theo rate của họ; chưa xếp / thiếu rate thì theo công bình quân/giờ của account.
-    const staffCost = r.hostPayout + r.coHostPayout;
-    const cost = r.missingInputs.length === 0 && staffCost > 0 ? staffCost : a.costPerHour * hours;
-    let revenue: number;
-    if (a.model === "hourly") revenue = r.grossAgencyRev;
-    else {
-      const gph = recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
-      revenue = gph * hours * a.revPerGmv;
-    }
+    if (!a.forecastGmvPerHour) a.forecastGmvPerHour = recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
+    const { hours, revenue, cost } = estimateSession(r, a);
     a.upcoming.sessions += 1;
     a.upcoming.hours += hours;
     a.upcoming.revenue += revenue;
@@ -172,6 +169,24 @@ export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
     sessions: sum((a) => a.sessions),
     missing: sum((a) => a.missing)
   };
+}
+
+/**
+ * Doanh thu + công ƯỚC TÍNH của một phiên chưa live (hoặc phiên đã huỷ — "lãi mất"), theo đúng luật của dự kiến cả tháng:
+ * theo giờ = giá × giờ lịch; % NMV = GMV/giờ dự kiến × giờ × % × (1 − % hoàn). Công: người đã xếp có rate thì theo rate của họ,
+ * chưa xếp / thiếu rate thì công bình quân/giờ của account. MỘT hàm cho cả Lãi ca live lẫn màn P&L (WORKSPACE §5.5).
+ */
+export function estimateSession(r: SessionPnl, a: AccountProfit): { hours: number; gmv: number; revenue: number; cost: number; host: number; coHost: number } {
+  const hours = sessionDurationHours(r.session.startTime, r.session.endTime);
+  const staffCost = r.hostPayout + r.coHostPayout;
+  const byStaff = r.missingInputs.length === 0 && staffCost > 0;
+  // Chưa xếp người / thiếu rate: cả phần công bình quân tính vào cột host (không đoán tách host/trợ).
+  const host = byStaff ? r.hostPayout : a.costPerHour * hours;
+  const coHost = byStaff ? r.coHostPayout : 0;
+  const cost = host + coHost;
+  if (a.model === "hourly") return { hours, gmv: 0, revenue: r.grossAgencyRev, cost, host, coHost };
+  const gmv = a.forecastGmvPerHour * hours;
+  return { hours, gmv, revenue: gmv * a.revPerGmv, cost, host, coHost };
 }
 
 /** Một giờ OT của account: tốn bao nhiêu công, và (theo giờ) brand trả bao nhiêu / (% NMV) cần bao nhiêu GMV để không lỗ. */

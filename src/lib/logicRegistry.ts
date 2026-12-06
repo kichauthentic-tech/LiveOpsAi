@@ -263,14 +263,14 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
   {
     id: "talent_pay",
     title: "Lương talent & P&L ca",
-    usedIn: "Finance, Kế Toán, Talent Pool, tab Tôi",
+    usedIn: "P&L, Finance, Kế Toán, Talent Pool, tab Tôi",
     summary: "Công = rate/giờ × giờ (hoặc rate/phiên). Không hoa hồng GMV.",
     rules: [
       { kind: "hard", text: "Rate theo giờ > 0 thắng rate theo phiên; rate lấy tại NGÀY ca diễn ra", where: "pnl.ts, talentRate.ts" },
       { kind: "hard", text: "Không có hoa hồng theo GMV cho talent (user chốt 06/10)", where: "pnl.ts, talentRate.ts" },
       { kind: "hard", text: "Trợ live được trả công riêng; ưu tiên rate trợ", where: "pnl.ts (audit 18/09)" },
       { kind: "hard", text: "Ca qua đêm cộng 24h; start = end ra 0 giờ", where: "pnl.ts" },
-      { kind: "info", text: "P&L tháng chỉ TRÌNH BÀY lại MonthClose; kèm độ phủ ca tính được", where: "accounting/pnlStatement.ts" }
+      { kind: "info", text: "Menu P&L chỉ GOM lãi gộp từng ca (computeSessionPnl + buildOpsProfit), không công thức tiền mới", where: "pnlDashboard.ts" }
     ]
   },
   {

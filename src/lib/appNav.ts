@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, LayoutGrid, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, LayoutGrid, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -189,8 +189,13 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
         // `view_financials` togglable, ceo có thể lỡ bật cho operations qua Ma Trận). Toàn bộ
         // dữ liệu Finance & HR (lương/hoa hồng/chi phí) giờ chỉ ceo/admin biết được.
         // Trainer (user chốt 13/10) xem Finance để xếp người theo chi phí — chỉ đọc (ghi session_finance vẫn ceo/admin ở RLS).
+        // P&L (06/12): một chỗ theo dõi lãi gộp — tổng quan, so sánh account, lịch, từng ca, khung giờ, campaign. Chỉ ceo/admin.
+        ...(currentRole === "ceo" || currentRole === "admin"
+          ? [{ id: "pnl", label: "P&L", icon: LineChart, perm: undefined }]
+          : []),
+        // Finance (06/12 bỏ "& P&L" khỏi tên — khối lãi đã sang menu P&L): danh sách tiền từng ca, duyệt ca, theo kênh.
         ...(currentRole === "ceo" || currentRole === "admin" || currentRole === "trainer"
-          ? [{ id: "finance", label: "Finance & P&L", icon: DollarSign, perm: undefined }]
+          ? [{ id: "finance", label: "Finance", icon: DollarSign, perm: undefined }]
           : []),
         // Kế Toán (23/10, K1): số tháng để đối chiếu sổ sách — chỉ ceo/admin (tiền lương/doanh thu), role kế toán riêng để K2.
         ...(currentRole === "ceo" || currentRole === "admin"

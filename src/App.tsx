@@ -107,6 +107,7 @@ const CrmProjects = lazyNamed(() => import("./components/CrmProjects"), "CrmProj
 const TikTokApiAutomation = lazyNamed(() => import("./components/TikTokApiAutomation"), "TikTokApiAutomation");
 const FinanceHr = lazyNamed(() => import("./components/FinanceHr"), "FinanceHr");
 const Accounting = lazyNamed(() => import("./components/Accounting"), "Accounting");
+const PnlDashboard = lazyNamed(() => import("./components/pnl/PnlDashboard"), "PnlDashboard");
 const UserRoleSettings = lazyNamed(() => import("./components/UserRoleSettings"), "UserRoleSettings");
 const AiTrainingCenter = lazyNamed(() => import("./components/AiTrainingCenter"), "AiTrainingCenter");
 const AiTrainingHub = lazyNamed(() => import("./components/AiTrainingHub"), "AiTrainingHub");
@@ -172,6 +173,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   tiktok_api: [TikTokApiAutomation],
   finance: [FinanceHr],
   accounting: [Accounting],
+  pnl: [PnlDashboard],
   ai_training: [AiTrainingHub, AiTrainingCenter, LogicRegistryCard, RuleComplianceCard, LaneMixCard, EngineTrainingPanel],
   user_settings: [UserRoleSettings],
   account_settings: [AccountSettings]
@@ -2720,6 +2722,19 @@ export default function App() {
                   />
                 )}
 
+
+                {activeTab === "pnl" && (currentRole === "ceo" || currentRole === "admin") && (
+                  <PnlDashboard
+                    sessions={sessions}
+                    talents={talents}
+                    financeRecords={financeRecords}
+                    brands={brands}
+                    brandPlatformRates={brandPlatformRates}
+                    talentRateHistory={talentRateHistory}
+                    brandPlatformRateHistory={brandPlatformRateHistory}
+                    termPeriods={termsPeriods}
+                  />
+                )}
 
                 {activeTab === "accounting" && (currentRole === "ceo" || currentRole === "admin") && (
                   <Accounting

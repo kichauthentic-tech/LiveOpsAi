@@ -14,8 +14,6 @@ import type {
 import { PNL_MISSING_LABEL } from "../lib/pnl";
 import type { MonthFeeInputs, TermsPeriod } from "../lib/commercial/terms";
 import { AccountingFeeDetail } from "./AccountingFeeDetail";
-import { PnlStatementView } from "./PnlStatementView";
-import { buildDailyTrend, buildPnlStatement, buildPnlTrend } from "../lib/accounting/pnlStatement";
 import { shiftMonth } from "../lib/report/monthlySnapshot";
 import { HOUR_TOLERANCE, buildMonthClose, latestSettledReturnRates, monthEndOf, type ContractRevenueRow, type RevenueBasis, type ShopRefundMonth, type TalentPayRow } from "../lib/accounting/monthClose";
 import { fetchBrandContracts, fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
@@ -172,7 +170,6 @@ export const Accounting: React.FC<AccountingProps> = ({
   const [commitments, setCommitments] = useState<BrandMonthlyCommitment[]>([]);
   // Hoàn của cả shop theo tháng: tháng đang xem + 3 tháng trước (tháng trước để so, cả ba để lấy % hoàn thật đã chốt gần nhất).
   const [shopRefunds, setShopRefunds] = useState<{ month: string; byMonth: Record<string, Record<string, ShopRefundMonth | undefined>> } | null>(null);
-  const [view, setView] = useState<"pnl" | "detail">("pnl");
   const lookbackMonths = useMemo(() => [-5, -4, -3, -2, -1].map((d) => shiftMonth(month, d)), [month]);
 
   useEffect(() => {
@@ -252,21 +249,14 @@ export const Accounting: React.FC<AccountingProps> = ({
   }, [month, lookbackMonths, nmvBrandIds, showToast]);
 
   const ready = contracts != null && (nmvBrandIds.length === 0 || shopRefunds?.month === month);
-  const { close, prevClose, trend, daily } = useMemo(() => {
-    if (!ready) return { close: null, prevClose: null, trend: [], daily: { days: [], series: [] } };
+  const close = useMemo(() => {
+    if (!ready) return null;
     const byMonth = shopRefunds?.month === month ? shopRefunds.byMonth : {};
     const common = { today, sessions, talents, brands, financeRecords, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, contracts: contracts ?? [], commitments, termPeriods, monthFeeInputs };
     // % hoàn thật gần nhất đã chốt, chỉ lấy từ các tháng TRƯỚC tháng được tính (không tự lấy số của chính nó).
     const priorOf = (m: string) => latestSettledReturnRates([shiftMonth(m, -3), shiftMonth(m, -2), shiftMonth(m, -1)], today, byMonth);
-    const prevMonth = shiftMonth(month, -1);
-    const closeOf = (m: string) => buildMonthClose({ ...common, month: m, shopRefunds: byMonth[m] ?? {}, priorReturnRates: priorOf(m), adsSpendAuto: adsSpend[m] });
-    const cur = closeOf(month);
-    const prev = closeOf(prevMonth);
-    const older = [closeOf(shiftMonth(month, -2))]; // xu hướng chỉ so 3 tháng: tháng này, tháng trước, trước đó nữa
-    const three = [...older, prev, cur];
-    return { close: cur, prevClose: prev, trend: buildPnlTrend(three), daily: buildDailyTrend(cur) };
+    return buildMonthClose({ ...common, month, shopRefunds: byMonth[month] ?? {}, priorReturnRates: priorOf(month), adsSpendAuto: adsSpend[month] });
   }, [ready, month, today, sessions, talents, brands, financeRecords, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, contracts, commitments, shopRefunds, termPeriods, monthFeeInputs, adsSpend]);
-  const statement = useMemo(() => (close ? buildPnlStatement(close, prevClose ?? undefined) : null), [close, prevClose]);
 
   function exportXlsx() {
     if (!close) return;
@@ -394,25 +384,7 @@ export const Accounting: React.FC<AccountingProps> = ({
         <p role="status" className="text-sm text-[var(--text-muted)]">Đang nạp hợp đồng và dữ liệu tháng…</p>
       ) : (
         <>
-          <div role="tablist" aria-label="Chế độ xem" className="inline-flex gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs">
-            {([["pnl", "P&L"], ["detail", "Đối chiếu"]] as const).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={view === k}
-                onClick={() => setView(k)}
-                className={`px-3 py-1.5 rounded-lg border border-transparent min-h-[32px] transition-all ${view === k ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {view === "pnl" && statement && <PnlStatementView statement={statement} trend={trend} daily={daily} hasPrev={!!statement.prevTotal} onOpenDetail={() => setView("detail")} />}
-
-          {view === "detail" && (
-          <>
+          {/* P&L của Kế Toán chuyển sang menu P&L (06/12, components/pnl/PnlDashboard.tsx); ở đây còn Đối chiếu + Excel. */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile frame="card" label="Doanh thu" value={fmtVndFull(s.revenue)} hint={`tính được ${s.counted}/${s.total} ca`} />
             <StatTile frame="card" label="Công talent" value={fmtVndFull(s.talentPay)} hint="host + trợ live, ca tính được" />
@@ -578,8 +550,6 @@ export const Accounting: React.FC<AccountingProps> = ({
             people={close.assistants}
             empty="Tháng này chưa có công trợ live riêng."
           />
-          </>
-          )}
         </>
       )}
     </div>
