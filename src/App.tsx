@@ -30,7 +30,6 @@ import { fetchTalentRateHistory } from "./lib/db/talentRateHistory";
 import { fetchBrandPlatformRateHistory } from "./lib/db/brandPlatformRateHistory";
 import { createBrandSku, importBrandSkus, updateBrandSku, deleteBrandSku } from "./lib/db/brandSkus";
 import { createPromoScheme, updatePromoScheme, deletePromoScheme } from "./lib/db/promoSchemes";
-import { fetchAllMonthlyReports } from "./lib/db/monthlyReports";
 import { fetchBoostTargets, fetchLockedPlanTargets } from "./lib/db/monthPlans";
 import { errorMessage } from "./lib/errorMessage";
 import { requestShiftDropout } from "./lib/db/notifications";
@@ -121,7 +120,7 @@ const GlossaryDialog = lazyNamed(() => import("./components/GlossaryDialog"), "G
 const HostPerformance = lazyNamed(() => import("./components/HostPerformance"), "HostPerformance");
 const WeeklyReport = lazyNamed(() => import("./components/WeeklyReport"), "WeeklyReport");
 const Leaderboard = lazyNamed(() => import("./components/Leaderboard"), "Leaderboard");
-const BrandsOverview = lazyNamed(() => import("./components/BrandsOverview"), "BrandsOverview");
+const MonthClosePanel = lazyNamed(() => import("./components/MonthClosePanel"), "MonthClosePanel");
 const TalentShiftSignup = lazyNamed(() => import("./components/TalentShiftSignup"), "default");
 const TalentToday = lazyNamed(() => import("./components/talent/TalentToday"), "TalentToday");
 const OpsPlanningTodo = lazyNamed(() => import("./components/OpsPlanningTodo"), "default");
@@ -133,9 +132,11 @@ const OpenVacanciesBoard = lazyNamed(() => import("./components/OpenVacanciesBoa
 const AgencyDashboard = lazyNamed(() => import("./components/AgencyDashboard"), "AgencyDashboard");
 
 // Tab đã gộp (08/10: Hỗ Trợ Vận Hành → Bảng Vận Hành) — activeTab đã lưu ở localStorage không được rơi vào màn "Quyền Truy Cập Bị Hạn Chế".
-// Tab đã gộp: Hỗ Trợ Vận Hành → Bảng Vận Hành; Run-rate → Dashboard (22/10, tab "Tháng này"); Điều Phối Phát Hành → Toàn Cảnh Brand (23/10);
+// Tab đã gộp: Hỗ Trợ Vận Hành → Bảng Vận Hành; Run-rate → Dashboard (22/10, tab "Tháng này");
 // Phòng Điều Hành → Bảng Vận Hành chế độ "Cả tháng" (24/10 — `opsView`, link /phong-dieu-hanh vẫn mở đúng chế độ).
-const RENAMED_TABS: Record<string, string> = { ops_support: "calendar", run_rate: "agency_overview", report_publish_board: "brands_overview", control_room: "calendar" };
+// Toàn Cảnh Brand (+ Điều Phối Phát Hành đã gộp vào nó 23/10) → Bảng Vận Hành · Cả tháng (06/12): khối Chốt tháng chuyển sang đó.
+const MONTH_VIEW_TABS = new Set(["control_room", "brands_overview", "report_publish_board"]);
+const RENAMED_TABS: Record<string, string> = { ops_support: "calendar", run_rate: "agency_overview", report_publish_board: "calendar", brands_overview: "calendar", control_room: "calendar" };
 const renamedTab = (t: string) => RENAMED_TABS[t] ?? t;
 
 // Chunk của từng tab — để tải SONG SONG với đợt nạp dữ liệu (xem `preload` ở lib/lazyNamed.ts). Phải
@@ -154,7 +155,6 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   host_performance: [HostPerformance],
   weekly_report: [WeeklyReport],
   leaderboard: [Leaderboard],
-  brands_overview: [BrandsOverview],
   brand_dashboard: [BrandDashboard],
   brand_calendar: [BrandCalendar],
   brand_sessions: [SessionLedger],
@@ -189,7 +189,6 @@ const TAB_DATA_PREFETCH: Record<string, (ctx: TabPrefetchCtx) => Promise<void>> 
   brand_ads_report: (ctx) => import("./components/brand-workspace/BrandAdsReport").then((m) => m.prefetchBrandAdsReport(ctx)),
   calendar: (ctx) => import("./components/OpsPlanningTodo").then((m) => m.prefetchOpsPlanning(ctx)),
   month_plan: (ctx) => import("./components/MonthPlan").then((m) => m.prefetchMonthPlan(ctx)),
-  brands_overview: (ctx) => import("./components/BrandsOverview").then((m) => m.prefetchBrandsOverview(ctx)),
   crm: (ctx) => import("./components/CrmProjects").then((m) => m.prefetchCrm(ctx)),
   brand_commitment_view: (ctx) => import("./components/brand-workspace/BrandCommitmentView").then((m) => m.prefetchBrandCommitmentView(ctx)),
   brand_next_month_plan: (ctx) => import("./components/brand-workspace/BrandNextMonthPlan").then((m) => m.prefetchBrandNextMonthPlan(ctx)),
@@ -271,12 +270,12 @@ export default function App() {
   // Bảng Vận Hành ("calendar") và Lịch & Studio ("studio_calendar") là hai mục sidebar riêng (2026-10-07). Từ 24/10 `opsView` là chế
   // độ xem của Bảng Vận Hành: "Hôm nay & tuần" | "Cả tháng" (Phòng Điều Hành cũ — id/link cũ `control_room` mở thẳng "Cả tháng").
   const [opsView, setOpsView] = useState<OpsView>(() =>
-    (initialRoute ? initialRoute.tab : loadStorage("activeTab", "")) === "control_room" ? "month" : "day"
+    MONTH_VIEW_TABS.has(initialRoute ? initialRoute.tab ?? "" : loadStorage("activeTab", "")) ? "month" : "day"
   );
   // Mọi đường mở tab cũ "control_room" (nút "Mô phỏng thêm ca" ở Dashboard gọi thẳng setActiveTab, Back/Forward, navigateTo) đi qua MỘT chỗ:
   // đổi sang Bảng Vận Hành · Cả tháng trước khi vẽ (không lọt vào màn "Quyền truy cập bị hạn chế" — tab không còn trong menu).
   useLayoutEffect(() => {
-    if (activeTab !== "control_room") return;
+    if (!MONTH_VIEW_TABS.has(activeTab)) return;
     setOpsView("month");
     setActiveTab("calendar");
   }, [activeTab]);
@@ -392,7 +391,6 @@ export default function App() {
     phase1Error,
     setSessions,
     monthlyReports,
-    setMonthlyReports,
     shiftSlots,
     setShiftSlots,
     planTargetsBySlotId,
@@ -599,7 +597,7 @@ export default function App() {
   }, [talents, sessions]);
 
   // Đ10/0114: ca đã "loại khỏi báo cáo" bị chặn ĐÚNG MỘT LẦN ở đây. Mọi màn cộng số (Report Tháng,
-  // Hiệu Suất Host, cam kết giờ, P&L, Toàn Cảnh Brand…) nhận `activeSessions`, nên không màn nào
+  // Hiệu Suất Host, cam kết giờ, P&L, Chốt tháng…) nhận `activeSessions`, nên không màn nào
   // phải tự nhớ lọc — đúng loại lỗi sẽ quên ở màn thứ tư. Chỉ Sổ Ca nhận mảng thô (`sessions`) để
   // ops còn tìm lại và bỏ cờ; không có đường đó thì cờ là một chiều.
   // Màn SỐ LIỆU đọc `activeSessions`/`visibleSessions`: bỏ ca Website (sàn chỉ lịch, 20/11) — nó không có GMV/target và `platformOf`
@@ -2265,6 +2263,22 @@ export default function App() {
                       onViewChange={setOpsView}
                       monthView={isOpsRole ? (
                         <>
+                        {/* Chốt tháng (06/12, từ Toàn Cảnh Brand đã gỡ): mỗi sàn một bảng, mỗi kênh một dòng, ô Report mở trang Report Tháng
+                            (Phát hành / Thu hồi ở đó). Tới ngày 10 là chốt tháng trước ⇒ đứng đầu; sau đó là chuẩn bị tháng này ⇒ xuống cuối. */}
+                        {Number(todayVn().slice(8, 10)) <= 10 && agencyPlatforms.map((p) => (
+                          <MonthClosePanel
+                            key={p}
+                            platform={p}
+                            today={todayVn()}
+                            brands={brandsOn(p)}
+                            brandChannels={channels}
+                            sessions={visibleSessions}
+                            monthlyReports={monthlyReports}
+                            brandPlatformRates={brandPlatformRates}
+                            termPeriods={termsPeriods}
+                            onNavigate={navigateTo}
+                          />
+                        ))}
                         {/* Khối lập kế hoạch + cam kết giờ là việc THÁNG — 25/10 chuyển từ "Hôm nay & tuần" sang đây (audit 24/10, user chốt). */}
                         <OpsPlanningTodo
                           brands={visibleBrands}
@@ -2286,6 +2300,20 @@ export default function App() {
                           engineParams={engineParams}
                           onOpenRoster={rosterDoor}
                         />
+                        {Number(todayVn().slice(8, 10)) > 10 && agencyPlatforms.map((p) => (
+                          <MonthClosePanel
+                            key={p}
+                            platform={p}
+                            today={todayVn()}
+                            brands={brandsOn(p)}
+                            brandChannels={channels}
+                            sessions={visibleSessions}
+                            monthlyReports={monthlyReports}
+                            brandPlatformRates={brandPlatformRates}
+                            termPeriods={termsPeriods}
+                            onNavigate={navigateTo}
+                          />
+                        ))}
                         </>
                       ) : undefined}
                       requestRange={opsRangeRequest}
@@ -2437,24 +2465,6 @@ export default function App() {
                 )}
 
                 {activeTab === "leaderboard" && <Leaderboard sessions={visibleSessions} />}
-
-                {activeTab === "brands_overview" && (
-                  perPlatformBlocks((p) => <BrandsOverview
-                    key={p}
-                    platform={p}
-                    brands={brandsOn(p)}
-                    brandChannels={channels}
-                    sessions={visibleSessions}
-                    brandPlatformRates={brandPlatformRates}
-                    termPeriods={termsPeriods}
-                    monthlyReports={monthlyReports}
-                    planMonthTotals={planMonthTotals}
-                    onReportsChanged={() => {
-                      fetchAllMonthlyReports().then(setMonthlyReports).catch(() => {});
-                    }}
-                    onNavigate={navigateTo}
-                  />)
-                )}
 
                 {/* Brand Workspace (Giai đoạn A) — mọi tab dưới đây chỉ render khi effectiveWorkspace
                     đang scope theo đúng 1 brand; component con nhận thẳng brandId + data đã lọc sẵn

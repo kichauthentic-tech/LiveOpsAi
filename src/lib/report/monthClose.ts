@@ -10,7 +10,7 @@ import { isUnconfirmedPast } from "../sessionStatus";
 // "Chốt tháng" (audit Report Tháng 27/10, phương án B): mỗi kênh brand × sàn một dòng, mỗi đầu vào của report một ô — ca có số,
 // đối soát, các file Dữ Liệu Gốc phủ đủ ngày chưa, phiên affiliate, kế hoạch tháng sau, trạng thái report. Đo 27/10: 1/22 report
 // phát hành; CROCS T9 file shop dừng 22/09 trong khi deck làm tay đã có đủ tháng từ 01/10 — thiếu một chỗ nói "kênh nào thiếu
-// file nào, hạn khi nào". Hàm thuần; màn ở BrandsOverview (Toàn Cảnh Brand), chặn phát hành ở useReportPublish + BrandMonthlyReport.
+// file nào, hạn khi nào". Hàm thuần; màn ở MonthClosePanel (Bảng Vận Hành · Cả tháng từ 06/12), chặn phát hành ở BrandMonthlyReport.
 
 export type CloseState = "ok" | "partial" | "missing" | "optional" | "na";
 

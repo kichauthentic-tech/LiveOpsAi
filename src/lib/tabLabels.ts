@@ -17,7 +17,6 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
   weekly_report: "Báo Cáo Tuần",
   host_performance: "Hiệu Suất Host",
   leaderboard: "Leader Board",
-  brands_overview: "Toàn Cảnh Brand",
   talents: "Talent Pool",
   studios: "Studios & Gear",
   crm: "CRM",

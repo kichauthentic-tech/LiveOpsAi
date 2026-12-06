@@ -21,7 +21,7 @@ describe("tháng đã phát hành = đóng sổ (ops biết trước khi Lưu)",
   test("thông báo lỗi DB không còn nhắc màn đã gỡ", () => {
     const msg = errorMessage({ message: "Thu hồi report ở Điều Phối Phát Hành trước khi sửa" });
     expect(msg).not.toContain("Điều Phối Phát Hành");
-    expect(msg).toContain("Toàn Cảnh Brand");
+    expect(msg).toContain("Report Tháng");
   });
 });
 

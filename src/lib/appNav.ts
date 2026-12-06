@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, LayoutGrid, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -28,7 +28,6 @@ export const TAB_CHANNEL_SCOPE: Record<string, "all" | "one"> = {
   sessions: "all",
   host_performance: "all",
   weekly_report: "all",
-  brands_overview: "all",
   month_plan: "one",
   brand_dashboard: "one",
   brand_calendar: "all",
@@ -159,12 +158,10 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
               { id: "weekly_report", label: "Báo Cáo Tuần", icon: CalendarRange, perm: "manage_sessions" as PermissionKey },
               { id: "host_performance", label: "Hiệu Suất Host", icon: TrendingUp, perm: "manage_sessions" as PermissionKey },
               // Leader Board (06/11): ba giải host/trợ live theo từng account (Ca đạt target, Host hiệu suất, Trợ live xuất sắc).
-              { id: "leaderboard", label: "Leader Board", icon: Trophy, perm: "manage_sessions" as PermissionKey },
-              // Toàn Cảnh Brand (Đợt C/6, 2026-09-23): bảng trạng thái 4 brand cho 1 tháng — kế
-              // hoạch/cam kết/report/rate đọc thẳng từ DB, không phải widget KPI dự phóng kiểu
-              // Dashboard cũ (đã xoá 2026-09-13).
-              // 23/10: "Điều Phối Phát Hành" gộp vào đây (cột Report Tháng có nút Phát hành / Thu hồi); id cũ → brands_overview ở App.
-              { id: "brands_overview", label: "Toàn Cảnh Brand", icon: LayoutGrid, perm: "manage_sessions" as PermissionKey }
+              { id: "leaderboard", label: "Leader Board", icon: Trophy, perm: "manage_sessions" as PermissionKey }
+              // Toàn Cảnh Brand (23/09–06/12) đã gỡ: bảng trạng thái trùng Việc cần làm (giá, kế hoạch, report chưa phát hành),
+              // khối kế hoạch/cam kết của Bảng Vận Hành · Cả tháng và Dashboard (giờ, GMV). Khối "Chốt tháng" chuyển sang Bảng Vận Hành ·
+              // Cả tháng; Phát hành / Thu hồi ở trang Report Tháng. id/link cũ mở Bảng Vận Hành · Cả tháng (App: MONTH_VIEW_TABS).
             ]
           }
         ]),
@@ -176,7 +173,7 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
         { id: "studios", label: "Studios & Gear", icon: Building2, perm: "manage_studios_gear" as PermissionKey },
         { id: "crm", label: "CRM", icon: Briefcase, perm: "manage_crm_projects" as PermissionKey },
         // "Cam Kết Hợp Đồng" riêng đã gộp (06/10, user: nhập một chỗ): điều khoản hợp đồng + giá + phòng live ở CRM →
-        // "Hợp đồng & giá"; giờ cam kết của một tháng ở Kế Hoạch Tháng; tiến độ giao giờ ở Toàn Cảnh Brand / Nhân sự ca.
+        // "Hợp đồng & giá"; giờ cam kết của một tháng ở Kế Hoạch Tháng; tiến độ giao giờ ở Bảng Vận Hành · Cả tháng.
         // Badge "Chưa dùng": chờ TikTok cấp quyền (WORKSPACE_DESIGN §2) — người mới cần biết trước khi bấm.
         { id: "tiktok_api", label: "TikTok API", icon: Link2, perm: "manage_tiktok_api" as PermissionKey, badge: "Chưa dùng" },
       ],

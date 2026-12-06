@@ -10,12 +10,14 @@ import { fetchPlanStatuses } from "../lib/db/monthPlans";
 import { brandMonthKey, brandPlatformKey, channelTitle, platformOf, type ReportPlatform } from "../lib/reportPlatform";
 import { platformsOfBrand } from "../lib/channels";
 import { rememberBrandId } from "../lib/defaultBrand";
-import { CLOSE_COLUMNS, closeDeadline, closeRow, openCount, type CloseCell, type CloseState } from "../lib/report/monthClose";
+import { CLOSE_COLUMNS, closeDeadline, closeMonthFor, closeRow, openCount, type CloseCell, type CloseState } from "../lib/report/monthClose";
 import { errorMessage } from "../lib/errorMessage";
 import { BrandLogo } from "./ui/BrandLogo";
 
-// "Chốt tháng" ở Toàn Cảnh Brand (audit Report Tháng 27/10, phương án B): mỗi kênh của sàn đang xem một dòng, mỗi đầu vào của Report
-// Tháng một ô; ô chưa đủ là nút mở đúng chỗ nhập. Logic ở lib/report/monthClose.ts.
+// "Chốt tháng" (audit Report Tháng 27/10, phương án B): mỗi kênh của sàn một dòng, mỗi đầu vào của Report Tháng một ô; ô chưa đủ là
+// nút mở đúng chỗ nhập (ô Report mở trang Report Tháng — Phát hành / Thu hồi ở đó). Logic ở lib/report/monthClose.ts.
+// 06/12: màn Toàn Cảnh Brand gỡ (bảng trạng thái trùng Việc cần làm / Dashboard / khối kế hoạch) — khối này chuyển sang
+// Bảng Vận Hành · Cả tháng, tháng chốt tự chọn theo `closeMonthFor` (tới ngày 10 là tháng trước).
 
 const CELL_CLS: Record<CloseState, string> = {
   ok: "bg-emerald-950 text-emerald-300 border-emerald-800",
@@ -34,7 +36,8 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z
 
 interface Props {
   platform: ReportPlatform;
-  month: string;
+  /** Bỏ trống ⇒ tháng đang trong kỳ chốt (`closeMonthFor`: tới ngày 10 là tháng trước, sau đó tháng này). */
+  month?: string;
   today: string;
   brands: Brand[];
   brandChannels: BrandChannel[];
@@ -47,7 +50,8 @@ interface Props {
   onNavigate?: (tab: string, brandId?: string, platform?: ReportPlatform) => void;
 }
 
-export const MonthClosePanel: React.FC<Props> = ({ platform, month, today, brands, brandChannels, sessions, monthlyReports, brandPlatformRates = [], termPeriods = [], onNavigate }) => {
+export const MonthClosePanel: React.FC<Props> = ({ platform, month: monthProp, today, brands, brandChannels, sessions, monthlyReports, brandPlatformRates = [], termPeriods = [], onNavigate }) => {
+  const month = monthProp ?? closeMonthFor(today.slice(0, 7), today);
   const channelBrands = useMemo(
     () =>
       brands

@@ -6,10 +6,10 @@ export function errorMessage(e: unknown, fallback = "Đã có lỗi xảy ra."):
   return withCurrentScreenNames(rawErrorMessage(e, fallback));
 }
 
-// Trigger DB (0133/0138/0139) còn nhắc màn "Điều Phối Phát Hành" — màn này đã gộp vào Toàn Cảnh Brand (23/10).
+// Trigger DB (0133/0138/0139) còn nhắc màn "Điều Phối Phát Hành" — gộp vào Toàn Cảnh Brand 23/10, màn đó gỡ 06/12; Thu hồi ở trang Report Tháng.
 // Sửa chữ ở đây thay vì viết lại thân hàm SQL dài; mọi lỗi từ tầng dữ liệu đều đi qua errorMessage.
 function withCurrentScreenNames(text: string): string {
-  return text.replace(/Điều Phối Phát Hành/g, "Toàn Cảnh Brand (cột Report Tháng)");
+  return text.replace(/Điều Phối Phát Hành/g, "trang Report Tháng của brand");
 }
 
 function rawErrorMessage(e: unknown, fallback: string): string {

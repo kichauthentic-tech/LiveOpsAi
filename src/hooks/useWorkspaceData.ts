@@ -83,8 +83,7 @@ export const TABS_NEED_BRAND_SKUS = new Set(["brand_skus", "brand_live_basket"])
 const TABS_MAY_CHANGE_REPORTS = new Set([
   "brand_monthly_report",
   "brand_next_month_plan",
-  "month_plan",
-  "brands_overview"
+  "month_plan"
 ]);
 
 export interface WorkspaceDataInput {

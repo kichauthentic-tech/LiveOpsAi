@@ -305,17 +305,6 @@ test("Talent Pool: trình AI khớp nối gập lại và xếp sau danh sách",
 
 // ---- M7 nhóm màn còn lại (2026-09-30) ----
 
-test("Phát hành report (Toàn Cảnh Brand, gộp 23/10): không mời phát hành tháng không có gì để gửi", () => {
-  const hook = readFileSync(join(SRC, "hooks/useReportPublish.ts"), "utf8");
-  const src = readFileSync(join(SRC, "components/BrandsOverview.tsx"), "utf8");
-  // Số ca trong tháng là thứ quyết định report có gì để gửi.
-  expect(hook).toMatch(/const sessionCountFor = /);
-  expect(src).toMatch(/sessionCount=\{pub\.sessionCountFor\(/);
-  // Tháng không có ca và chưa ai tạo dòng report ⇒ không có nút xanh.
-  expect(src).toMatch(/const nothingToPublish = sessionCount === 0 && !report/);
-  expect(src).toMatch(/Không có gì để phát hành/);
-});
-
 // `PageIntro` bị xoá 14/11 (đợt cắt chữ): mô tả trang đã vào ⓘ của `PageHeader` từ 05/11, chỗ dùng cuối cùng
 // (Finance & P&L) chuyển sang `InfoDot` nên component không còn ai gọi. Ca test cũ canh vùng bấm của nó bỏ theo.
 
@@ -509,11 +498,12 @@ test("ca sinh từ Kế Hoạch Tháng giữ plan_id khi đọc/ghi DB", () => {
 test("Phát hành report: LUÔN hỏi, không chỉ khi còn ca chưa đối soát", () => {
   // Phát hành là hành động hướng ra ngoài (brand nhìn thấy report) và không rút lại được trong mắt
   // người nhận; "Thu hồi" thì chỉ nội bộ và hoàn tác được. Trước đây chỉ phát hành mới KHÔNG hỏi.
-  const src = readFileSync(join(SRC, "hooks/useReportPublish.ts"), "utf8");
+  // 06/12: nút Phát hành chỉ còn ở trang Report Tháng (Toàn Cảnh Brand + hook useReportPublish đã gỡ).
+  const src = readFileSync(join(SRC, "components/brand-workspace/BrandMonthlyReport.tsx"), "utf8");
   const body = src.slice(src.indexOf("const handlePublish"), src.indexOf("const handleUnpublish"));
   expect(body, "handlePublish phải await confirm").toMatch(/await confirm\(/);
-  // Lời hỏi không được nằm trong nhánh `if (unreconciled > 0)`.
-  expect(body, "confirm không được bị rào sau if (unreconciled > 0)").not.toMatch(/if \(unreconciled > 0\) \{[\s\S]*?await confirm\(/);
+  // Ca chưa đối soát chỉ là một dòng cảnh báo trong hộp hỏi — không phải điều kiện để hỏi.
+  expect(body, "confirm không được bị rào sau if (unreconciled…)").not.toMatch(/if \(unreconciled[^)]*\) \{[\s\S]*?await confirm\(/);
   expect(body).toMatch(/if \(!ok\) return;/);
 });
 

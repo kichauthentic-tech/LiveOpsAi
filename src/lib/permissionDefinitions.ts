@@ -11,7 +11,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     key: "manage_sessions",
     label: "Kế hoạch, ca và số liệu",
     category: "Vận hành",
-    description: "Mở Dashboard, Sổ Ca, Hiệu Suất Host và Toàn Cảnh Brand (gồm phát hành Report Tháng)."
+    description: "Mở Dashboard, Sổ Ca, Hiệu Suất Host, Báo Cáo Tuần, Leader Board và phát hành Report Tháng."
   },
   {
     key: "manage_month_plan",

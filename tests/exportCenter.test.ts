@@ -17,7 +17,6 @@ const read = (p: string) => readFileSync(join(SRC, p), "utf8");
 const REPORT_SCREENS: [string, string][] = [
   ["components/SessionLedger.tsx", "Sổ Ca — bảng ca gốc, agency + brand"],
   ["components/HostPerformance.tsx", "Hiệu Suất Host — 3 bảng ops dùng để xếp lịch"],
-  ["components/BrandsOverview.tsx", "Toàn Cảnh Brand — trạng thái từng brand trong tháng"],
   ["components/brand-workspace/MonthlyReportTabs.tsx", "Report Tháng — nhiều phần, 1 file nhiều sheet"],
   ["components/brand-workspace/BrandWeeklyReport.tsx", "Report Tuần"],
   ["components/brand-workspace/BrandCommitmentView.tsx", "Hợp Đồng (brand đọc)"],
@@ -56,13 +55,9 @@ test("exportXlsx chỉ nạp thư viện khi được gọi, và chống trùng 
   expect(src).toMatch(/usedNames/);
 });
 
-test("Toàn Cảnh Brand và Hiệu Suất Host xuất từ CÙNG dữ liệu bảng đang hiện", () => {
+test("Hiệu Suất Host xuất từ CÙNG dữ liệu bảng đang hiện", () => {
   // Lớp lỗi muốn chặn: tính lại số cho file xuất ⇒ sửa cột trên bảng mà quên sửa chỗ build file, hai
   // bên lệch nhau âm thầm. Bảng phải render TỪ cùng một mảng mà hàm xuất đọc.
-  const bo = read("components/BrandsOverview.tsx");
-  expect(bo, "BrandsOverview phải dựng `rows` một lần rồi cả bảng lẫn nút xuất đọc nó").toMatch(/const rows = useMemo\(/);
-  expect(bo).toMatch(/\{rows\.map\(/);
-  expect(bo).toMatch(/const out = rows\.map\(/);
   // Hiệu Suất Host: cả 3 bảng và 3 sheet đều đọc `hosts` / `weekdays` / `cellOf` đã memo sẵn.
   const hp = read("components/HostPerformance.tsx");
   expect(hp).toMatch(/const rank = hosts\.map\(/);
