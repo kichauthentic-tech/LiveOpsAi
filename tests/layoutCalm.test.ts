@@ -172,9 +172,9 @@ test("chữ viết hoa bằng CSS toàn app: chỉ còn chỗ nhận diện cố
 });
 
 test("Dashboard: mốc \"Dữ liệu đầy đủ đến\" nói MỘT chỗ (bỏ viên ở đầu trang lặp đúng dải/dòng ngay dưới)", () => {
-  // Agency (22/10): dòng trạng thái dưới thanh chọn kỳ — các tab không lặp lại. 24/10: tab Tổng quan account có dòng riêng (mọi sàn).
-  expect(read("components/AgencyDashboard.tsx").match(/Dữ liệu đầy đủ đến/g)).toHaveLength(2);
-  for (const f of ["PlatformTab", "BrandTab", "brandBelow", "opsBlocks", "OverviewTab"]) expect(read(`components/dashboard/period/${f}.tsx`), f).not.toMatch(/Dữ liệu đầy đủ đến|Số đủ tới/);
+  // Agency (22/10): dòng trạng thái dưới thanh chọn kỳ — các trang không lặp lại. 06/12: 2 trang dùng chung MỘT dòng ("Số đủ tới").
+  expect(read("components/AgencyDashboard.tsx").match(/Dữ liệu đầy đủ đến|Số đủ tới/g)).toHaveLength(1);
+  for (const f of ["PlatformTab", "BrandTab", "AllAccounts", "bridgeParts", "opsBlocks"]) expect(read(`components/dashboard/period/${f}.tsx`), f).not.toMatch(/Dữ liệu đầy đủ đến|Số đủ tới/);
   // Workspace brand (ops) = chính tab Brand (23/10) — không có dòng riêng.
   expect(read("components/brand-workspace/BrandDashboard.tsx")).not.toMatch(/Dữ liệu đầy đủ đến|Số đủ tới/);
 });

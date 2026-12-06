@@ -15,25 +15,26 @@ import { profileOf } from "../../../lib/platforms/profiles";
 import type { ReportPlatform } from "../../../lib/reportPlatform";
 import { fmtVndShort } from "../../../lib/format";
 import { TreeCard } from "../TreeCard";
-import { ChannelPlan } from "../ActionPlan";
 import { Card, ddmm, money, niceMax, pct } from "../shared";
 import type { ForecastSnapshot } from "../../../lib/db/forecastSnapshots";
 import { eachDay } from "../../../lib/dateUtils";
 import { monthEndOf } from "../../../lib/performance/ceoBrief";
 import type { BrandFiles } from "./useBrandFiles";
-import { BlockHead, Sect } from "./ui";
+import { BlockHead } from "./ui";
 
-// "Vì sao và nên làm gì" của tab Brand — chuyển từ màn Chi tiết kênh (21/10) khi gộp vào Dashboard (23/10). Chỉ tháng đang chạy, nút
-// Tháng. Cây GMV/giờ + phương án = thẻ kênh (MỘT lần tính); nhóm đối chứng shop + đề xuất đã thử lại = cùng hàm Report Tháng dùng.
+// Phần phân tích của trang Account (Dashboard). 06/12/2026 (đề xuất Dashboard gọn lại): bỏ mục "Nguyên nhân và hành động đề xuất" —
+// Phân rã GMV/giờ + nhóm đối chứng shop vào khối Năng suất (`TreeSection`), Đề xuất tối ưu vào khối Khung giờ (`SlotSuggestions`),
+// Phương án (ChannelPlan) đứng cạnh cầu "Đang thiếu vì đâu". Cây GMV/giờ = thẻ kênh (MỘT lần tính); nhóm đối chứng + quy tắc đã thử
+// lại = cùng hàm Report Tháng dùng.
 
 const num = (x: number | null | undefined, d = 0) => (x == null || !isFinite(x) ? "—" : x.toLocaleString("vi-VN", { maximumFractionDigits: d }));
 
-export const WhySection: React.FC<{ card: ChannelCard; sessions: LiveSession[]; platform: ReportPlatform; files: BrandFiles; today: string; onNavigate: (tab: string) => void }> = ({ card, sessions, platform, files, today, onNavigate }) => {
+/** Phân rã GMV/giờ ngày Daily + nhóm đối chứng shop — phần cuối của khối Năng suất (nút Tháng). */
+export const TreeSection: React.FC<{ card: ChannelCard; sessions: LiveSession[]; platform: ReportPlatform; files: BrandFiles }> = ({ card, sessions, platform, files }) => {
   const prof = profileOf(platform);
   const month = card.month;
   const bucketOf = card.bucketOf;
-  const through = card.shownThrough;
-  const win = useMemo(() => compareWindow(month, through), [month, through]);
+  const win = useMemo(() => compareWindow(month, card.shownThrough), [month, card.shownThrough]);
   const shopCur = files.shop.find((m) => m.month === month), shopPrev = files.shop.find((m) => m.month === win.prevStart.slice(0, 7));
   const control = useMemo(() => {
     if (!prof.hasShopAnalytics || !shopCur || !shopPrev) return [];
@@ -41,39 +42,33 @@ export const WhySection: React.FC<{ card: ChannelCard; sessions: LiveSession[]; 
     return controlGroup(shopPrev.days, shopCur.days, win, (d) => resolveCampBucketType(d), bucketOf, { prev: rows, cur: rows });
   }, [prof, shopCur, shopPrev, sessions, win, bucketOf]);
   return (
-    <>
-      <Sect nav="Nguyên nhân" title="Nguyên nhân và hành động đề xuất" sub="tháng đang chạy · cùng số với thẻ kênh" />
-      <Card>
-        <BlockHead title="Phân rã GMV/giờ · ngày Daily" />
-        <TreeCard tree={card.tree} platform={platform} />
-        {!prof.hasShopAnalytics ? null : control.length > 0 ? (
-          <ul className="text-xs text-[var(--text-muted)] space-y-1 mt-3">
-            <li className="text-[var(--text-faint)]">Nhóm đối chứng — live = ca agency, phần còn lại của shop = Total GMV trừ Seller LIVE; cùng cách tính với Report Tháng:</li>
-            {control.map((r) => {
-              const v = controlVerdict(r);
-              return (
-                <li key={r.key}>
-                  <b className="text-[var(--text)]">{controlLabel(r.key)}</b>: live {r.liveChg == null ? "—" : `${r.liveChg >= 0 ? "+" : "−"}${num(Math.abs(r.liveChg))}%`}, phần còn lại {r.restChg == null ? "—" : `${r.restChg >= 0 ? "+" : "−"}${num(Math.abs(r.restChg))}%`}
-                  {v && <> ⇒ <span className={v === "ops" ? "text-rose-300 font-bold" : ""}>{VERDICT_TEXT[v]}</span></>}
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="text-xs text-[var(--text-faint)] mt-3">Chưa có Shop Analytics tháng này và tháng trước ở Dữ Liệu Gốc — chưa so được với phần còn lại của shop.</p>
-        )}
-      </Card>
-      {card.plan && (
-        <ChannelPlan
-          o={card.outlook}
-          p={card.plan}
-          today={today}
-          extra={<button type="button" onClick={() => onNavigate("control_room")} className="min-h-[28px] px-2.5 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]">Mô phỏng thêm ca</button>}
-        />
+    <div>
+      <p className="text-xs font-bold text-[var(--text-muted)] mb-2">Phân rã {METRIC.gmvPerHour} · ngày Daily so tháng trước</p>
+      <TreeCard tree={card.tree} platform={platform} />
+      {!prof.hasShopAnalytics ? null : control.length > 0 ? (
+        <ul className="text-xs text-[var(--text-muted)] space-y-1 mt-3">
+          <li className="text-[var(--text-faint)]">Nhóm đối chứng — live = ca agency, phần còn lại của shop = Total GMV trừ Seller LIVE; cùng cách tính với Report Tháng:</li>
+          {control.map((r) => {
+            const v = controlVerdict(r);
+            return (
+              <li key={r.key}>
+                <b className="text-[var(--text)]">{controlLabel(r.key)}</b>: live {r.liveChg == null ? "—" : `${r.liveChg >= 0 ? "+" : "−"}${num(Math.abs(r.liveChg))}%`}, phần còn lại {r.restChg == null ? "—" : `${r.restChg >= 0 ? "+" : "−"}${num(Math.abs(r.restChg))}%`}
+                {v && <> ⇒ <span className={v === "ops" ? "text-rose-300 font-bold" : ""}>{VERDICT_TEXT[v]}</span></>}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-xs text-[var(--text-faint)] mt-3">Chưa có Shop Analytics tháng này và tháng trước ở Dữ Liệu Gốc — chưa so được với phần còn lại của shop.</p>
       )}
-      <Suggestions sessions={sessions} bucketOf={bucketOf} through={through} win={win} />
-    </>
+    </div>
   );
+};
+
+/** Đề xuất tối ưu khung giờ / ngày Campaign của một kênh — đứng dưới bảng Khung giờ. */
+export const SlotSuggestions: React.FC<{ card: ChannelCard; sessions: LiveSession[] }> = ({ card, sessions }) => {
+  const win = useMemo(() => compareWindow(card.month, card.shownThrough), [card.month, card.shownThrough]);
+  return <Suggestions sessions={sessions} bucketOf={card.bucketOf} through={card.shownThrough} win={win} />;
 };
 
 /** Đề xuất tối ưu — chỉ giữ quy tắc đã thử lại trên tháng cũ của chính brand (slotInsights). */

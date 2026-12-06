@@ -9,8 +9,7 @@ import { buildChannelCard } from "../src/lib/performance/channelCard";
 import { bulletinFromCard, bulletinText } from "../src/lib/brand/bulletin";
 import { CardPill } from "../src/components/dashboard/ChannelCardView";
 import { BrandPortal } from "../src/components/brand-workspace/BrandPortal";
-import { OverviewTab } from "../src/components/dashboard/period/OverviewTab";
-import { accountRow, platformPace } from "../src/lib/performance/accountOverview";
+import { AllAccounts } from "../src/components/dashboard/period/AllAccounts";
 import type { Brand } from "../src/types";
 import { todayVn } from "../src/lib/performance/brandCommitment";
 import { DEFAULT_ENGINE_PARAMS } from "../src/lib/scheduling/engineParams";
@@ -25,6 +24,7 @@ const ca = (date: string, gmv: number, extra: Partial<LiveSession> = {}): LiveSe
     totalViews: gmv > 0 ? 3_000 : 0, ctrAvg: 0, cvrAvg: 0, liveDurationMinutes: 180, ...extra
   }) as LiveSession;
 
+let worldSessions: LiveSession[] = [];
 function world() {
   const hist: LiveSession[] = [];
   for (let d = new Date("2026-08-01T00:00:00"); d < new Date("2026-10-01T00:00:00"); d.setDate(d.getDate() + 1)) hist.push(ca(d.toISOString().slice(0, 10), 15e6));
@@ -37,7 +37,8 @@ function world() {
     slots.push({ id: `ps${i}`, planId: "p", date, startTime: "11:00", endTime: "14:00", targetGmv: 24e6, expectedGmv: 0, slotId: `sh${i}`, note: "" });
   }
   const plan = { id: "p", brandId: "fr", month: "2026-10", platform: "TikTok", status: "locked", defaultSlotHours: 3, liveWindowStart: "09:00", liveWindowEnd: "24:00", maxSlotsPerDay: 4, notes: "", blackoutDates: [], targetGmv: 0, campRanges: {}, groupTargets: {}, shopTargetGmv: 0, adsBudget: 0 } as unknown as BrandMonthPlan;
-  return buildChannelCard({ brandId: "fr", brandName: "Franklin", platform: "TikTok", name: "Franklin", month: "2026-10", today: "2026-10-21", sessions: [...hist, ...oct], shiftSlots: shifts, plan, planSlots: slots, engineParams: DEFAULT_ENGINE_PARAMS });
+  worldSessions = [...hist, ...oct];
+  return buildChannelCard({ brandId: "fr", brandName: "Franklin", platform: "TikTok", name: "Franklin", month: "2026-10", today: "2026-10-21", sessions: worldSessions, shiftSlots: shifts, plan, planSlots: slots, engineParams: DEFAULT_ENGINE_PARAMS });
 }
 
 describe("CardPill", () => {
@@ -48,17 +49,20 @@ describe("CardPill", () => {
   });
 });
 
-describe("Dashboard agency = Tổng quan account (24/10)", () => {
-  test("một dòng mỗi kênh: nhãn + %, dự báo, khả năng bù, phân rã; không chữ cũ", () => {
+describe("Dashboard agency = trang Tất cả account (06/12)", () => {
+  test("một dòng mỗi kênh: run-rate, dự báo, thiếu vì đâu, target so với sức bán; không chữ cũ", () => {
     const c = world();
-    const html = renderToStaticMarkup(React.createElement(OverviewTab, {
-      rows: [accountRow(c)], summaries: [{ platform: "TikTok", pace: platformPace([c]), waiting: c.coverage.missingSessions }],
-      brands: [{ id: "fr", name: "Franklin", logo: "" } as Brand], loading: false, today: "2026-10-21", onOpenBrand: () => {}, onOpenMonthPlan: () => {}
+    const P = { key: "month", start: "2026-10-01", end: "2026-10-20", prevStart: "2026-09-01", prevEnd: "2026-09-20", mode: "mom", cut: false, noBase: false, isCurrentMonth: true } as const;
+    const html = renderToStaticMarkup(React.createElement(AllAccounts, {
+      cards: [c], platforms: ["TikTok"], brands: [{ id: "fr", name: "Franklin", logo: "" } as Brand], sessions: worldSessions, loading: false,
+      month: "2026-10", today: "2026-10-21", periodOf: () => P, onOpen: () => {}
     }));
-    expect(html).toMatch(/(Đạt target|Sát target|Rủi ro|Hụt target) · (xác suất đạt |dự báo thiếu ~)(\d+|≈ 0)%/);
+    expect(html).toMatch(/Run-rate tới nay/);
     expect(html).toMatch(/Dự báo cuối tháng/);
-    expect(html).toMatch(/Bù được|Không bù kịp|Đúng tiến độ/);
-    expect(html).not.toMatch(/Giữ nhịp|chạm target|dự kiến|Sẽ hụt|Khó đạt|NaN|undefined|Infinity/);
+    expect(html).toMatch(/Đang thiếu vì đâu/);
+    expect(html).toMatch(/Target so với sức bán/);
+    expect(html).toMatch(/Giờ live (thiếu|thêm)|Target (cao|thấp)|Năng suất|Vượt/);
+    expect(html).not.toMatch(/Hành động đề xuất|Nguồn số liệu|NaN|undefined|Infinity/);
   });
 });
 

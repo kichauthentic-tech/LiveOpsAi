@@ -20,16 +20,22 @@ import { CumulativeChart, CumulativeLegend, DayBars, DayBarsLegend, RunRateGauge
 import { SHIFT_STATE_LABEL } from "../../../lib/performance/runRateUpdate";
 import type { AccountVM } from "../../runrate/types";
 import { CampTable, CumChart } from "./PlatformTab";
-import { TeamSection } from "./brandBelow";
+import { SlotTable } from "./opsBlocks";
 import { useBrandFiles } from "./useBrandFiles";
-import { ForecastHistory, WhySection } from "./brandExtras";
+import { ForecastHistory, SlotSuggestions, TreeSection } from "./brandExtras";
+import { BridgeCard } from "./bridgeParts";
+import { ChannelPlan } from "../ActionPlan";
+import { targetBridge } from "../../../lib/performance/targetBridge";
 import type { ForecastSnapshot } from "../../../lib/db/forecastSnapshots";
 import { BulletinComposer } from "../../brand-workspace/BulletinComposer";
 import { BlockHead, rangeLabel, TD, Table } from "./ui";
 
-// Tab "Brand" của Dashboard (demo duyệt 22/10/2026). Tháng đang chạy: đồng hồ RUN-RATE (run-rate theo kế hoạch) + 2 ô nhỏ (% target
-// tháng, dự kiến cuối tháng) + 4 ô, rồi 4 nút xem (Tháng · Đợt campaign · Ngày · Ca); Key Metrics và phần dưới đi theo nút đang chọn
-// (lib/performance/brandLens.ts). Kỳ khác: biểu đồ luỹ kế + so theo loại ngày + Key Metrics theo kỳ. Số kênh = thẻ kênh (useChannelCards).
+// Trang "Account" của Dashboard (tab Brand cũ, demo duyệt 22/10/2026; gọn lại theo đề xuất 06/12/2026 user chốt). Từ trên xuống:
+//   ① đồng hồ RUN-RATE + 4 ô (giữ bố cục 22/10) · ② "Đang thiếu vì đâu" (lib/performance/targetBridge.ts) cạnh Phương án (phần còn
+//   lại, chỉ tháng đang chạy) · ③ 4 nút xem Tháng · Đợt campaign · Ngày · Ca (lib/performance/brandLens.ts) — "Dự báo qua từng ngày"
+//   là nút bật trong nút Tháng, "So theo loại ngày" nằm ở nút Đợt · ④ Năng suất = Key Metrics + Phễu LIVE + Phân rã GMV/giờ trong MỘT
+//   khối · ⑤ Khung giờ + Đề xuất tối ưu. Host / trợ live đã chuyển sang màn Review Đội Live. Tháng đã qua có kế hoạch chốt vẫn xem
+//   đủ như tháng đang chạy (trừ Phương án, bản tin); không có kế hoạch thì chỉ còn luỹ kế + so theo loại ngày. Số = thẻ kênh.
 
 const LENSES: { id: Lens; label: string; icon: React.ReactNode }[] = [
   { id: "month", label: "Tháng", icon: <CalendarDays className="w-4 h-4" /> },
@@ -57,7 +63,10 @@ export const BrandTab: React.FC<{
   const sessions = useMemo(() => platSessions.filter((s) => s.brandId === brand.id), [platSessions, brand.id]);
   const card = vm?.card ?? null;
   const r = vm?.report ?? null;
-  const live = P.isCurrentMonth && !!r && r.asOf != null;
+  const live = !!r && r.asOf != null;
+  const isCur = card ? card.month === today.slice(0, 7) : P.isCurrentMonth;
+  const [showFc, setShowFc] = useState(false);
+  const bridge = useMemo(() => (card?.rr && r?.asOf ? targetBridge(card.rr, r, sessions) : null), [card, r, sessions]);
   const [pick, setPick] = useState<LensPick>({ lens: "month", week: null, wave: "dday", day: null, shiftId: null });
   const lens: Lens = live ? pick.lens : "month";
   const files = useBrandFiles(brand.id, platform, P.end.slice(0, 7));
@@ -76,7 +85,7 @@ export const BrandTab: React.FC<{
   }, [live, r, weeks, waves, pick, ran, bucketOf, P, sessions]);
 
   const set = (p: Partial<LensPick>) => setPick((x) => ({ ...x, ...p }));
-  const teamScope = { cur: scope.cur, prev: scope.base.length || P.noBase ? scope.base : null, label: scope.label, prevLabel: scope.baseLabel };
+  const slotScope = { cur: scope.cur, prev: scope.base.length || P.noBase ? scope.base : null, label: scope.label, prevLabel: scope.baseLabel };
 
   return (
     <div className="space-y-5">
@@ -86,11 +95,24 @@ export const BrandTab: React.FC<{
         ))}
       </div>}
 
-      {P.isCurrentMonth ? (
+      {r || isCur ? (
         <>
           {r ? <RunRateHead vm={vm!} onNavigate={onNavigate} /> : <NoPlan vm={vm} brand={brand} platform={platform} onOpenMonthPlan={onOpenMonthPlan} />}
+          {live && bridge && (
+            <div className={`grid gap-4 items-start [&>*]:min-w-0 ${isCur && card?.plan ? "xl:grid-cols-2" : ""}`}>
+              <BridgeCard b={bridge} actual={r!.total.actual} targetToDate={r!.total.targetToDate} asOf={r!.asOf} />
+              {isCur && card?.plan && (
+                <ChannelPlan
+                  o={card.outlook}
+                  p={card.plan}
+                  today={today}
+                  extra={<button type="button" onClick={() => onNavigate("control_room")} className="min-h-[28px] px-2.5 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]">Mô phỏng thêm ca</button>}
+                />
+              )}
+            </div>
+          )}
           {/* Bản tin cho brand (cổng brand 0179) — một hàng gọn, không còn là khối lớn (user 22/10). */}
-          {card && card.state !== "off" && <BulletinComposer card={card} />}
+          {isCur && card && card.state !== "off" && <BulletinComposer card={card} />}
         </>
       ) : (
         <>
@@ -116,6 +138,7 @@ export const BrandTab: React.FC<{
                 title="Đã đạt so với target, luỹ kế theo ngày"
                 sub={`Nét liền dừng ở ngày có dữ liệu cuối (${ddmm(r.asOf!)})`}
                 info="Target tuần = target các ca đã xếp, cộng phần target tháng chưa xếp vào ca (chia theo tỷ lệ), nên các tuần cộng lại đúng bằng dòng cả tháng. Key Metrics của một tuần so với cùng ngày tháng trước."
+                right={isCur && ledger && card ? <button type="button" aria-pressed={showFc} onClick={() => setShowFc((x) => !x)} className={`text-xs font-bold px-3 py-1.5 rounded-lg border min-h-[30px] ${showFc ? "seg-on border-transparent" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>Dự báo qua từng ngày</button> : undefined}
               />
               <CumulativeChart r={r} color={chartColor(brand.name)} showPace={false} forecastEnd={card?.forecast?.p50 ?? null} />
               <CumulativeLegend color={chartColor(brand.name)} showPace={false} forecast={card?.forecast != null} />
@@ -123,12 +146,14 @@ export const BrandTab: React.FC<{
                 foot="Bấm một tuần để xem Key Metrics của tuần đó." />
             </Card>
           )}
+          {lens === "month" && showFc && isCur && card && ledger && <ForecastHistory card={card} rows={ledger} />}
           {lens === "wave" && (
             <Card>
               <BlockHead title="Theo loại ngày Campaign" sub={`Tính đến ngày có dữ liệu cuối (${ddmm(r.asOf!)})`} info="Bấm một dòng: Key Metrics và nhân sự live bên dưới đổi theo loại ngày đó." />
               <RowsTable kind="Loại ngày" rows={waves.rows} total={waves.total} selected={scope.wave ?? ""} onPick={(id) => id && set({ wave: id as CampDayBucket })} card={card} lastHead="Target còn lại" remaining totalClickable={false} wholePeriod />
             </Card>
           )}
+          {lens === "wave" && <CampTable platform={platform} sessions={sessions} P={P} />}
           {lens === "day" && (
             <Card>
               <BlockHead title="Từng ngày" sub="Cột = đã đạt · vạch = target ngày" info="Bấm một ngày: Key Metrics bên dưới đổi theo ngày đó."
@@ -141,20 +166,16 @@ export const BrandTab: React.FC<{
         </>
       )}
 
-      <KeyMetrics platform={platform} scope={scope} />
-      <ScopeFunnel platform={platform} scope={scope} sessions={sessions} />
+      <KeyMetrics platform={platform} scope={scope}>
+        <ScopeFunnel platform={platform} scope={scope} sessions={sessions} />
+        {live && lens === "month" && card && <TreeSection card={card} sessions={sessions} platform={platform} files={files} />}
+      </KeyMetrics>
 
-      {live && lens === "month" && card && ledger && <ForecastHistory card={card} rows={ledger} />}
-      {live && lens === "month" && card && <WhySection card={card} sessions={sessions} platform={platform} files={files} today={today} onNavigate={onNavigate} />}
-
-      {lens === "month" && (
+      {(lens === "month" || lens === "wave") && (
         <>
-          <TeamSection s={teamScope} brands={brands} />
+          <SlotTable s={slotScope} within={lens === "wave" ? "đợt" : "kỳ"} />
+          {lens === "month" && card && <SlotSuggestions card={card} sessions={sessions} />}
         </>
-      )}
-      {lens === "wave" && <TeamSection s={teamScope} brands={brands} wave={scope.wave ? (scope.wave === "daily" ? "ngày Daily" : WAVE_NAME[scope.wave]) : undefined} />}
-      {lens !== "month" && (
-        <BelowNote lens={lens} wave={scope.wave} day={pick.day ?? r?.asOf ?? null} onGo={(l) => set({ lens: l })} />
       )}
     </div>
   );
@@ -358,14 +379,15 @@ const ScopeFunnel: React.FC<{ platform: ReportPlatform; scope: LensScope; sessio
     return [{ key: "mtd", tab: scope.by, sub: `${scope.label} so với ${scope.baseLabel}`, funnel: funnel ? { ...funnel, windowTab: scope.label } : null, empty: funnel ? null : empty, note: null }];
   }, [platform, scope, sessions]);
   return (
-    <Card>
-      <BlockHead nav="Phễu" title="Phễu LIVE" />
+    <div>
+      <p className="text-xs font-bold text-[var(--text-muted)] mb-2">Phễu LIVE</p>
       <LiveFunnel views={views} />
-    </Card>
+    </div>
   );
 };
 
-const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope }> = ({ platform, scope }) => {
+/** Khối "Năng suất" (06/12: gộp Key Metrics + Phễu LIVE + Phân rã GMV/giờ) — `children` là phễu và phân rã, đứng dưới các chỉ số. */
+const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope; children?: React.ReactNode }> = ({ platform, scope, children }) => {
   const prof = profileOf(platform);
   const curGot = scope.cur.filter(isCountable), baseGot = scope.base.filter(isCountable);
   const c = prof.metrics.ofSessions(curGot, sessionHours), b = prof.metrics.ofSessions(baseGot, sessionHours);
@@ -389,7 +411,7 @@ const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope }> = ({ 
   };
   return (
     <Card>
-      <BlockHead nav="Key Metrics" title={`Key Metrics · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về bình quân mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} />
+      <BlockHead nav="Năng suất" title={`Năng suất · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về bình quân mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} />
       {curGot.length === 0 ? (
         <p className="text-sm text-[var(--text-muted)]">Không có ca có số liệu trong {scope.label}. Chọn ngày, đợt hoặc ca khác.</p>
       ) : (
@@ -405,29 +427,7 @@ const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope }> = ({ 
           {prof.metrics.coverageNotes(c).map((n) => <p key={n.text} className={`text-xs ${n.tone === "warn" ? "text-amber-300" : "text-[var(--text-faint)]"}`}>{n.text}</p>)}
         </div>
       )}
-    </Card>
-  );
-};
-
-// ---------------------------------------------------------------------------
-// Ở nút Đợt / Ngày / Ca: phần chỉ có số theo tháng thu lại một dòng
-// ---------------------------------------------------------------------------
-
-const BelowNote: React.FC<{ lens: Lens; wave?: CampDayBucket; day: string | null; onGo: (l: Lens) => void }> = ({ lens, wave, day, onGo }) => {
-  const back = <button type="button" onClick={() => onGo("month")} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] min-h-[30px]">Về nút Tháng</button>;
-  const w = wave ? (wave === "daily" ? "những ngày đó" : `các ngày ${WAVE_NAME[wave]}`) : "các ngày của đợt";
-  const note =
-    lens === "wave"
-      ? ["Shop, SKU, quảng cáo và khuyến mãi không tách được theo đợt", `File brand gửi chỉ có số liệu cả tháng. Muốn xem theo đợt cần brand xuất thêm file SKU riêng cho ${w}.`, back]
-      : lens === "day"
-        ? [`Ngày ${day ? ddmm(day) : ""}: chỉ xem số của ngày ở trên và Key Metrics`, "Một ngày chỉ 2–3 ca, quá ít để xếp hạng host hay so khung giờ. Host và trợ live từng ca ở nút Ca; shop, SKU, quảng cáo ở nút Tháng.", <><button type="button" onClick={() => onGo("shift")} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] min-h-[30px]">Xem các ca ngày này</button>{back}</>]
-        : ["Ca đang chọn: host, trợ live và số của ca ở bảng trên", "Nhân sự live, khung giờ, shop và quảng cáo cần nhiều ca hoặc chỉ có số liệu cả tháng: xem ở nút Tháng hoặc Đợt campaign.", back];
-  return (
-    <Card className="!py-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex-1 basis-80 min-w-0"><p className="text-sm font-bold text-[var(--text)]">{note[0]}</p><p className="text-xs text-[var(--text-muted)] mt-0.5">{note[1]}</p></div>
-        <div className="flex flex-wrap gap-2">{note[2]}</div>
-      </div>
+      {children && <div className="mt-4 pt-4 border-t border-[var(--border-muted)] space-y-5">{children}</div>}
     </Card>
   );
 };

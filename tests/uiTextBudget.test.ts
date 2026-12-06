@@ -30,7 +30,7 @@ const PER_FILE_MAX: [string, number][] = [
   // thì giải thích vì sao, hộp xác nhận Áp dụng nói ghi vào bao nhiêu ca và lệch bao nhiêu tiền, hai cảnh báo
   // không hoàn tác (gộp / xoá lô), bảng gõ số hàng loạt. Đã cắt từ 514 xuống 283 bằng cách tách câu ngắn.
   ["src/components/brand-workspace/ReconciliationPanel.tsx", 290],
-  ["src/components/dashboard/period/BrandTab.tsx", 230],
+  ["src/components/dashboard/period/BrandTab.tsx", 110],
 ];
 
 test("tổng chữ hiện thẳng trên màn vận hành không vượt ngân sách", () => {

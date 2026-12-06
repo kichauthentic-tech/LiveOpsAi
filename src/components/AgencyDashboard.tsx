@@ -1,16 +1,15 @@
-import { platformText } from "../lib/metricGlossary";
 import React, { useMemo, useState } from "react";
 import { Download, LayoutDashboard } from "lucide-react";
 import type { TermsPeriod } from "../lib/commercial/terms";
 import type { Brand, BrandChannel, BrandPlatformRate, BrandPlatformRateHistoryEntry, LiveSession, SessionFinance, ShiftSlot, Talent, TalentRateHistoryEntry, UserRole } from "../types";
-import { computeSessionPnl } from "../lib/pnl";
-import type { PnlFn } from "../lib/performance/ceoBrief";
+import { monthEndOf, prevMonthOf } from "../lib/performance/ceoBrief";
 import type { EngineParams } from "../lib/scheduling/engineParams";
 import { LANDING_LABEL } from "../lib/performance/forecastCone";
 import { runRateExportSheets, type ExportAccount } from "../lib/performance/runRateUpdate";
 import { dataCoverage } from "../lib/performance/channelHealth";
-import { aggregate, ranIn, resolvePeriod, spanDays, type CompareMode, type PeriodKey } from "../lib/performance/periodCompare";
+import { resolvePeriod, shiftMonth, type ResolvedPeriod } from "../lib/performance/periodCompare";
 import { brandPlatformKey, platformOf, type ReportPlatform } from "../lib/reportPlatform";
+import { fmtMonth } from "../lib/format";
 import { downloadSheetsAsXlsx, xlsxFailText } from "../lib/exportXlsx";
 import { planStatusesRead } from "../lib/db/monthPlans";
 import { commitmentsRead, contractsRead } from "../lib/db/brandContracts";
@@ -21,32 +20,27 @@ import { PageHeader } from "./common/PageHeader";
 import { SectionNav } from "./common/SectionNav";
 import { channelRefs, useChannelCards } from "./dashboard/useChannelCards";
 import { ddmm, useTooltip } from "./dashboard/shared";
-import { PlatformTab } from "./dashboard/period/PlatformTab";
-import { OverviewTab, type PlatformSummary } from "./dashboard/period/OverviewTab";
-import { accountRow, platformPace, sortAccounts } from "../lib/performance/accountOverview";
+import { AllAccounts } from "./dashboard/period/AllAccounts";
 import { BrandTab } from "./dashboard/period/BrandTab";
-import { rangeLabel } from "./dashboard/period/ui";
 import type { AccountVM } from "./runrate/types";
 
-// Dashboard agency (demo duyệt 22/10/2026 — thay 3 tab Tháng này / Theo kỳ / Sức khoẻ): MỘT sàn (thanh "Sàn"), kỳ chọn ở thanh trên
-// (Tháng này · 7 ngày · Tháng trước · Tự chọn + "So với"; 23/10 từng bỏ hai kỳ cuối, 05/11 user cần xem tháng đã hết ở đây nên trả lại), mọi con số tự so kỳ so sánh (lib/performance/periodCompare.ts). 24/10 thêm tab đầu "Tổng quan account" (mọi sàn, một dòng mỗi kênh, xếp theo rủi ro —
-// lib/performance/accountOverview.ts; không theo thanh "Sàn" và bộ chọn kỳ). Hai tab theo sàn:
-// "Toàn sàn" (mọi brand của sàn) và "Brand" (một brand: run-rate + 4 nút xem + Key Metrics + shop/ads/đội live đi theo nút).
-// Run-rate, dự báo, 4 nút xem chỉ có ở "Tháng này" — số đi qua MỘT lần tính (useChannelCards → buildChannelCard).
+// Dashboard agency — 2 trang (đề xuất 06/12/2026, user chốt; thay 3 tab Tổng quan account / Toàn sàn / Brand):
+//   - "Tất cả account": dải số theo sàn (không cộng chéo sàn), bảng một dòng mỗi kênh brand × sàn với Run-rate · Dự báo · Đang thiếu
+//     vì đâu · Target so với sức bán · Ngày gần nhất, rồi luỹ kế các brand theo sàn (dashboard/period/AllAccounts.tsx).
+//   - "Account": một kênh — run-rate, cầu "thiếu vì đâu" + phương án, 4 nút xem, khối Năng suất, khung giờ (BrandTab.tsx).
+// Kỳ xem = một tháng (tháng đang chạy hoặc tháng đã qua); bộ chọn "7 ngày / Tự chọn / So với" bỏ cùng tab Toàn sàn. Mọi số đi qua
+// MỘT lần tính thẻ kênh (useChannelCards → buildChannelCard) cho tháng đang chọn. Host / trợ live, Lên live trễ, Lãi gộp mỗi giờ
+// không còn ở đây (Review Đội Live / Bảng Vận Hành / P&L).
 
-type View = "overview" | "platform" | "brand";
-const PERIODS: { id: PeriodKey; label: string }[] = [
-  { id: "month", label: "Tháng này" },
-  { id: "7d", label: "7 ngày" },
-  { id: "prev", label: "Tháng trước" },
-  { id: "custom", label: "Tự chọn" }
-];
-const MODES: { id: CompareMode; label: string }[] = [
-  { id: "auto", label: "Tự động" },
-  { id: "mom", label: "Cùng kỳ tháng trước" },
-  { id: "prev", label: "Kỳ ngay trước" }
-];
+type View = "all" | "account";
 const FIRST_DATA = "2026-06-01";
+const MONTH_BUTTONS = 4;
+
+/** Kỳ của một tháng đã qua: cả tháng, so với cả tháng trước. */
+function closedMonthPeriod(month: string): ResolvedPeriod {
+  const start = `${month}-01`, prevStart = shiftMonth(start, -1);
+  return { key: "prev", start, end: monthEndOf(start), prevStart, prevEnd: monthEndOf(prevStart), mode: "mom", cut: false, noBase: monthEndOf(prevStart) < FIRST_DATA, isCurrentMonth: false };
+}
 
 export interface AgencyDashboardProps {
   platform: ReportPlatform;
@@ -67,7 +61,7 @@ export interface AgencyDashboardProps {
   onPickPlatform?: (p: ReportPlatform) => void;
   /** Workspace brand (ops): khoá vào một brand — chỉ tab Brand, không có hàng chọn brand. */
   lockBrandId?: string;
-  /** Tính tiền từng ca (khối "Lãi gộp mỗi giờ", chỉ CEO/admin) — cùng hàm Finance & P&L. */
+  /** Không còn dùng từ 06/12 (khối "Lãi gộp mỗi giờ" chuyển sang P&L) — App vẫn truyền, giữ để không đổi chữ ký. */
   talents: Talent[];
   financeRecords: SessionFinance[];
   brandPlatformRates: BrandPlatformRate[];
@@ -98,91 +92,63 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
   const { platform, today, brands, brandChannels, sessions, shiftSlots, engineParams, currentRole, onOpenMonthPlan, onNavigate, lockBrandId } = props;
   const { showToast } = useToast();
   const tooltip = useTooltip();
-  const [viewPick, setView] = useState<View>("overview");
+  const [viewPick, setView] = useState<View>("all");
   const [brandPick, setBrandId] = useState<string | null>(null);
-  const view: View = lockBrandId ? "brand" : viewPick;
+  const view: View = lockBrandId ? "account" : viewPick;
   const brandId = lockBrandId ?? brandPick;
-  const [periodKey, setPeriodKey] = useState<PeriodKey>("month");
-  const [mode, setMode] = useState<CompareMode>("auto");
-  const [custom, setCustom] = useState({ start: `${today.slice(0, 7)}-01`, end: today });
+  const curMonth = today.slice(0, 7);
+  const [month, setMonth] = useState(curMonth);
+  const isCur = month === curMonth;
+  const months = useMemo(() => {
+    const out = [curMonth];
+    while (out.length < MONTH_BUTTONS && prevMonthOf(out[out.length - 1]) >= FIRST_DATA.slice(0, 7)) out.push(prevMonthOf(out[out.length - 1]));
+    return out;
+  }, [curMonth]);
 
   const platSessions = useMemo(() => sessions.filter((s) => platformOf(s) === platform && brands.some((b) => b.id === s.brandId)), [sessions, platform, brands]);
-  const coverage = useMemo(() => dataCoverage(platSessions, today), [platSessions, today]);
-  const period = useMemo(
-    () => resolvePeriod({ key: periodKey, mode, completeEnd: coverage.completeThrough, today, custom, first: FIRST_DATA }),
-    [periodKey, mode, coverage.completeThrough, today, custom]
-  );
-
-  // Thẻ kênh tháng đang chạy — MỘT lần tính cho cả hai tab.
-  const month = today.slice(0, 7);
-  // Tổng quan account cần thẻ của MỌI sàn ⇒ một lần nạp cho mọi kênh, các tab theo sàn lọc lại (không nạp hai lần).
   const allPlatforms = useMemo(() => (lockBrandId || !props.platforms?.length ? [platform] : props.platforms), [lockBrandId, props.platforms, platform]);
+  const coverageOf = useMemo(
+    () => new Map(allPlatforms.map((p) => [p, dataCoverage(sessions.filter((s) => platformOf(s) === p), today).completeThrough])),
+    [allPlatforms, sessions, today]
+  );
+  const periods = useMemo(
+    () => new Map(allPlatforms.map((p) => [p, isCur ? resolvePeriod({ key: "month", mode: "auto", completeEnd: coverageOf.get(p) ?? null, today, first: FIRST_DATA }) : closedMonthPeriod(month)])),
+    [allPlatforms, isCur, coverageOf, today, month]
+  );
+  const periodOf = (p: ReportPlatform): ResolvedPeriod => periods.get(p) ?? closedMonthPeriod(month);
+
+  // MỘT lần nạp thẻ kênh cho mọi sàn của tháng đang chọn; trang Account lọc lại theo sàn (không nạp hai lần).
   const allBrands = lockBrandId ? brands : props.allBrands ?? brands;
   const refs = useMemo(() => channelRefs(allBrands, brandChannels, allPlatforms), [allBrands, brandChannels, allPlatforms]);
   const { cards: allCards, loading, ledger } = useChannelCards({ month, today, refs, brandChannels, sessions, shiftSlots, engineParams, role: currentRole });
   const cards = useMemo(() => allCards.filter((c) => c.platform === platform), [allCards, platform]);
   const platRefs = useMemo(() => refs.filter((r) => r.platform === platform && brands.some((b) => b.id === r.brand.id)), [refs, platform, brands]);
-  const overviewRows = useMemo(
-    () => sortAccounts(allCards.map((c) => accountRow(c, c.state === "off" ? sessions.filter((s) => s.brandId === c.brandId && platformOf(s) === c.platform) : []))),
-    [allCards, sessions]
-  );
-  const summaries: PlatformSummary[] = useMemo(
-    () => allPlatforms.map((p) => {
-      const cs = allCards.filter((c) => c.platform === p);
-      return { platform: p, pace: platformPace(cs), waiting: cs.filter((c) => c.state !== "off").reduce((a, c) => a + c.coverage.missingSessions, 0) };
-    }),
-    [allPlatforms, allCards]
-  );
-  const coverageOf = useMemo(
-    () => new Map(allPlatforms.map((p) => [p, dataCoverage(sessions.filter((s) => platformOf(s) === p), today).completeThrough])),
-    [allPlatforms, sessions, today]
-  );
-  const brandOf = useMemo(() => new Map(brands.map((b) => [b.id, b])), [brands]);
+  const brandOf = useMemo(() => new Map(allBrands.map((b) => [b.id, b])), [allBrands]);
+  const vmOf = (c: (typeof allCards)[number]): AccountVM => ({
+    key: c.key, brand: brandOf.get(c.brandId)!, platform: c.platform, name: c.name, planStatus: c.planStatus, report: c.report,
+    actualOnly: c.monthActual, completeThrough: c.coverage.completeThrough, missingSessions: c.coverage.missingSessions,
+    oldestMissing: c.coverage.oldestMissing, loading: false, card: c
+  });
   const vms: AccountVM[] = useMemo(() => {
     if (loading || cards.length === 0)
       return platRefs.map((r) => ({
         key: brandPlatformKey(r.brand.id, r.platform), brand: brandOf.get(r.brand.id)!, platform: r.platform, name: r.brand.name,
         planStatus: "none", report: null, actualOnly: 0, completeThrough: null, missingSessions: 0, oldestMissing: null, loading: true
       }));
-    return cards.map((c): AccountVM => ({
-      key: c.key, brand: brandOf.get(c.brandId)!, platform: c.platform, name: c.name, planStatus: c.planStatus, report: c.report,
-      actualOnly: c.monthActual, completeThrough: c.coverage.completeThrough, missingSessions: c.coverage.missingSessions,
-      oldestMissing: c.coverage.oldestMissing, loading: false, card: c
-    }));
+    return cards.map(vmOf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vmOf chỉ đọc brandOf
   }, [loading, cards, platRefs, brandOf]);
 
-  const { talents, financeRecords, brandPlatformRates, brandPlatformRateHistory, talentRateHistory, termPeriods } = props;
-  const canSeeMoney = currentRole === "ceo" || currentRole === "admin";
-  const pnl: PnlFn | null = useMemo(() => {
-    if (!canSeeMoney) return null;
-    const fin = Object.fromEntries(financeRecords.map((f) => [f.sessionId, f]));
-    const talentById = Object.fromEntries(talents.map((t) => [t.id, t]));
-    const brandById = Object.fromEntries(brands.map((b) => [b.id, b]));
-    return (s: LiveSession) => {
-      const r = computeSessionPnl(s, fin, talentById, brandById, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods ?? []);
-      return { revenue: r.grossAgencyRev, cost: r.grossAgencyRev - r.netProfit, profit: r.netProfit, missing: r.missingInputs };
-    };
-  }, [canSeeMoney, financeRecords, talents, brands, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods]);
-
   const pickedBrand = brands.find((b) => b.id === brandId) ?? brands[0] ?? null;
-  const openBrand = (id: string) => { setBrandId(id); setView("brand"); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openBrand = (id: string) => { setBrandId(id); setView("account"); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const openAccount = (id: string, p: ReportPlatform) => { if (p !== platform) props.onPickPlatform?.(p); openBrand(id); };
-  const waiting = cards.filter((c) => c.state !== "off").reduce((a, c) => a + c.coverage.missingSessions, 0);
-  const label = rangeLabel(period.start, period.end), prevLabel = period.noBase ? "—" : rangeLabel(period.prevStart, period.prevEnd);
+  const waitingOf = (p: ReportPlatform) => allCards.filter((c) => c.platform === p && c.state !== "off").reduce((a, c) => a + c.coverage.missingSessions, 0);
+  const shown = view === "all" ? allPlatforms : [platform];
+  const waiting = shown.map((p) => [p, waitingOf(p)] as const).filter(([, n]) => n > 0);
 
   const exportXlsx = () => {
-    const sheets = period.isCurrentMonth
-      ? runRateExportSheets(vms.map(toExport))
-      : [{
-          name: "So cùng kỳ",
-          rows: brands.map((b) => {
-            const xs = platSessions.filter((s) => s.brandId === b.id);
-            const c = aggregate(ranIn(xs, period.start, period.end)), p = period.noBase ? null : aggregate(ranIn(xs, period.prevStart, period.prevEnd));
-            const r = (v: number | null | undefined) => (v == null ? "" : Math.round(v));
-            return { Brand: b.name, "Sàn": platform, "Kỳ": label, "Kỳ so sánh": prevLabel, [platformText("GMV", platform)]: r(c.gmv), [`${platformText("GMV", platform)} kỳ so sánh`]: r(p?.gmv), [`${platformText("GMV/giờ", platform)}`]: r(c.gph), [`${platformText("GMV/giờ", platform)} kỳ so sánh`]: r(p?.gph), "Giờ live": Math.round(c.hours * 10) / 10, "Giờ live kỳ so sánh": p ? Math.round(p.hours * 10) / 10 : "", Sessions: c.n, Orders: c.orders };
-          })
-        }];
-    downloadSheetsAsXlsx(sheets, `Dashboard_${platform}_${period.start}_${period.end}.xlsx`).catch((e) => showToast(xlsxFailText(e)));
+    const list = view === "all" ? allCards : cards;
+    downloadSheetsAsXlsx(runRateExportSheets(list.map(vmOf).map(toExport)), `Dashboard_${month}.xlsx`).catch((e) => showToast(xlsxFailText(e)));
   };
 
   const seg = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs font-bold min-h-[30px] transition-colors whitespace-nowrap ${on ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`;
@@ -190,68 +156,30 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
   return (
     <div className="space-y-5" onMouseMove={tooltip.onMove} onMouseLeave={tooltip.onLeave}>
       <PageHeader icon={LayoutDashboard} title={lockBrandId && pickedBrand ? `Dashboard · ${pickedBrand.name}` : "Dashboard"} tabs={<>
-          {!lockBrandId && <div className="flex gap-1 rounded-xl border border-[var(--border)] p-1" role="tablist" aria-label="Phần của Dashboard">
-            {([["overview", "Tổng quan account"], ["platform", "Toàn sàn"], ["brand", "Brand"]] as const).map(([v, l]) => (
+          {!lockBrandId && <div className="flex gap-1 rounded-xl border border-[var(--border)] p-1" role="tablist" aria-label="Trang của Dashboard">
+            {([["all", "Tất cả account"], ["account", "Account"]] as const).map(([v, l]) => (
               <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`${seg(view === v)} !text-sm px-3.5 min-h-[32px]`}>{l}</button>
             ))}
           </div>}
-          {view !== "overview" && <><div className="flex gap-1 rounded-xl border border-[var(--border)] p-1 overflow-x-auto" role="group" aria-label="Kỳ xem">
-            {PERIODS.map((x) => <button key={x.id} type="button" aria-pressed={periodKey === x.id} onClick={() => setPeriodKey(x.id)} className={seg(periodKey === x.id)}>{x.label}</button>)}
+          <div className="flex gap-1 rounded-xl border border-[var(--border)] p-1 overflow-x-auto" role="group" aria-label="Tháng">
+            {months.map((m) => <button key={m} type="button" aria-pressed={month === m} onClick={() => setMonth(m)} className={seg(month === m)}>{m === curMonth ? "Tháng này" : `T${Number(m.slice(5))}`}</button>)}
           </div>
-          {periodKey === "custom" && (
-            <div className="inline-flex items-center gap-1.5 text-xs">
-              <label className="sr-only" htmlFor="dash-from">Từ ngày</label>
-              <input id="dash-from" type="date" value={custom.start} min={FIRST_DATA} max={today} onChange={(e) => e.target.value && setCustom((c) => ({ ...c, start: e.target.value }))} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 min-h-[30px] text-[var(--text)]" />
-              <span className="text-[var(--text-faint)]">→</span>
-              <label className="sr-only" htmlFor="dash-to">Tới ngày</label>
-              <input id="dash-to" type="date" value={custom.end} min={custom.start} max={today} onChange={(e) => e.target.value && setCustom((c) => ({ ...c, end: e.target.value }))} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 min-h-[30px] text-[var(--text)]" />
-            </div>
-          )}
-          <label className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            So với
-            <select value={mode} onChange={(e) => setMode(e.target.value as CompareMode)} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 min-h-[30px] text-[var(--text)] text-xs font-bold">
-              {MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </select>
-          </label></>}
-          {view !== "overview" && <button type="button" onClick={exportXlsx} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[32px]">
+          <button type="button" onClick={exportXlsx} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[32px]">
             <Download className="w-3.5 h-3.5" />Tải Excel
-          </button>}
+          </button>
         </>}>
-        {view === "overview" ? (
-          <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-faint)]">
-            <span>Tháng <b className="text-[var(--text-muted)]">{Number(month.slice(5))}/{month.slice(0, 4)}</b> · mọi sàn, mỗi sàn tính riêng (không cộng chéo)</span>
-            <span>· Dữ liệu đầy đủ đến {allPlatforms.map((p) => `${p} ${coverageOf.get(p) ? ddmm(coverageOf.get(p)!) : "—"}`).join(" · ")}</span>
-            {summaries.some((x) => x.waiting > 0) && <button type="button" onClick={() => onNavigate("sessions")} className="min-h-[24px] font-bold text-amber-300 hover:underline">· ca chưa có số liệu: {summaries.map((x) => `${x.platform} ${x.waiting}`).join(" · ")} →</button>}
-          </p>
-        ) : (
         <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-faint)]">
-          <span>Đang xem <b className="text-[var(--text-muted)]">{label}</b> · {spanDays(period.start, period.end)} ngày · so với <b className="text-[var(--text-muted)]">{prevLabel}</b>{period.mode === "mom" ? " cùng ngày tháng trước" : " ngay trước, cùng độ dài"}</span>
-          <span>· Dữ liệu đầy đủ đến {coverage.completeThrough ? ddmm(coverage.completeThrough) : "—"}{period.cut ? " (kỳ cắt ở đây)" : ""}</span>
-          {waiting > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="min-h-[24px] font-bold text-amber-300 hover:underline">· {waiting} ca chưa có số liệu →</button>}
-          <span className="sm:ml-auto">Chỉ số trong {platform} · dưới 5 ca không đánh giá tăng/giảm</span>
+          <span>Tháng <b className="text-[var(--text-muted)]">{fmtMonth(month)}</b>{isCur ? "" : " (đã qua)"}{view === "all" && allPlatforms.length > 1 ? " · mỗi sàn tính riêng, không cộng chéo" : ""}</span>
+          {isCur && <span>· Số đủ tới {shown.map((p) => `${shown.length > 1 ? `${p} ` : ""}${coverageOf.get(p) ? ddmm(coverageOf.get(p)!) : "—"}`).join(" · ")}</span>}
+          {waiting.length > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="min-h-[24px] font-bold text-amber-300 hover:underline">· ca chưa có số liệu: {waiting.map(([p, n]) => (shown.length > 1 ? `${p} ${n}` : String(n))).join(" · ")} →</button>}
         </p>
-        )}
       </PageHeader>
       <SectionNav />
 
-      {view === "overview" ? (
-        <OverviewTab rows={overviewRows} summaries={summaries} brands={allBrands} loading={loading} today={today} onOpenBrand={openAccount} onOpenMonthPlan={onOpenMonthPlan} />
+      {view === "all" ? (
+        <AllAccounts cards={allCards} platforms={allPlatforms} brands={allBrands} sessions={sessions} loading={loading} month={month} today={today} periodOf={periodOf} onOpen={openAccount} />
       ) : brands.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Chưa có brand nào chạy {platform}. Thêm kênh cho brand ở CRM.</div>
-      ) : view === "platform" ? (
-        <PlatformTab
-          platform={platform}
-          period={period}
-          brands={brands}
-          sessions={platSessions}
-          cards={cards}
-          cardsLoading={loading}
-          waiting={waiting}
-          today={today}
-          onOpenBrand={openBrand}
-          onNavigate={onNavigate}
-          pnl={pnl}
-        />
       ) : pickedBrand ? (
         <BrandTab
           brands={brands}
@@ -263,7 +191,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
           locked={!!lockBrandId}
           ledger={ledger.get(brandPlatformKey(pickedBrand.id, platform))}
           onPickBrand={setBrandId}
-          period={period}
+          period={periodOf(platform)}
           platSessions={platSessions}
           vm={vms.find((v) => v.brand.id === pickedBrand.id) ?? null}
         />
