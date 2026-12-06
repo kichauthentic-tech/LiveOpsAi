@@ -1,4 +1,5 @@
 import { ENGINE_PARAM_META, type EngineParams } from "./scheduling/engineParams";
+import { NIGHT_OT } from "./nightOt";
 import { COMPLETE_DAY_SHARE, TARGET_HIGH_RATIO, TARGET_EASY_RATIO, PRODUCTIVITY_SHIFT, THIN_WAVE_RATIO, MATERIAL_PENDING_SHARE, MIN_COMPARE_SESSIONS } from "./performance/channelHealth";
 import { CONE_COEF } from "./performance/forecastCone";
 import { FATIGUE_WEEK_HOURS, MIN_SESSIONS_FOR_CONFIDENCE } from "./performance/hostSuggestion";
@@ -270,6 +271,15 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
       { kind: "hard", text: "Không có hoa hồng theo GMV cho talent (user chốt 06/10)", where: "pnl.ts, talentRate.ts" },
       { kind: "hard", text: "Trợ live được trả công riêng; ưu tiên rate trợ", where: "pnl.ts (audit 18/09)" },
       { kind: "hard", text: "Ca qua đêm cộng 24h; start = end ra 0 giờ", where: "pnl.ts" },
+      {
+        kind: "hard",
+        text: "OT đêm: giờ làm rơi vào khung đêm được cộng % trên rate giờ của vai (tới 06:00 sáng); chỉ người ăn rate giờ, ca từ 01/12/2026",
+        consts: [
+          { label: "Host", value: `${NIGHT_OT.host.label} +${NIGHT_OT.host.pct}%` },
+          { label: "Trợ live", value: `${NIGHT_OT.co_host.label} +${NIGHT_OT.co_host.pct}%` }
+        ],
+        where: "nightOt.ts → pnl.ts, plannedCost, RPC 0245"
+      },
       { kind: "info", text: "Menu P&L chỉ GOM lãi gộp từng ca (computeSessionPnl + buildOpsProfit), không công thức tiền mới", where: "pnlDashboard.ts" }
     ]
   },

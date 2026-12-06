@@ -109,7 +109,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   const bePerHour = (amount: number) => amount / revPerGmv / hrs;
   const otherCost = (role: RosterRole) => {
     const other = role === "host" ? shift.coHostId : shift.hostId;
-    return other ? plannedCost(talents.find((t) => t.id === other), history, role === "host" ? "co_host" : "host", shift.date, hrs) : { amount: 0, hourly: true, missing: role === "co_host" };
+    return other ? plannedCost(talents.find((t) => t.id === other), history, role === "host" ? "co_host" : "host", shift.date, hrs, shift.startTime) : { amount: 0, hourly: true, missing: role === "co_host" };
   };
 
   const roleBlock = (role: RosterRole) => {

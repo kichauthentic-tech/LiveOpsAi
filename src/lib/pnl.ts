@@ -14,6 +14,7 @@ import { hasStaffSegments, segmentsOfRole, sessionMinutes, type StaffRole } from
 import { feeInputOf, sessionFee } from "./commercial/fees";
 import { feeOf, resolveTerms, type TermsPeriod } from "./commercial/terms";
 import { isScheduleOnly, platformOf } from "./reportPlatform";
+import { nightMinutesOfShift, nightPremium } from "./nightOt";
 
 export const DEFAULT_FINANCE: Omit<SessionFinance, "sessionId"> = {
   agencyCommissionRate: 15,
@@ -119,6 +120,10 @@ export interface PersonPayout {
   paidHourly: boolean;
   /** Người này không có rate/hoa hồng nào ⇒ công 0 là "chưa biết". */
   missingRate: boolean;
+  /** Phút rơi vào khung OT đêm của vai (lib/nightOt.ts: host sau 00:00, trợ sau 23:00) — 0 nếu không ăn rate giờ. */
+  nightMinutes: number;
+  /** Tiền OT đêm đã gộp trong `payout`. */
+  nightPremium: number;
 }
 
 export type PnlMissingInput =
@@ -206,6 +211,13 @@ export function computeSessionPnl(
         : (estimatedNmv * agencyCommissionRate) / 100;
   let hostPayout = hostFixRate + (gmv * hostCommRate) / 100;
 
+  // OT đêm (06/12, lib/nightOt.ts): khoảng làm thật của ca = [trễ, hết ca + OT − off sớm] tính từ giờ bắt đầu.
+  const workFrom = session.report?.lateMinutes ?? 0;
+  const workTo = sessionMinutes(session) + (session.report?.otMinutes ?? 0) - (session.report?.earlyLeaveMinutes ?? 0);
+  const hostNightMin = hostPaidHourly ? nightMinutesOfShift("host", session.startTime, workFrom, workTo) : 0;
+  const hostNightPremium = nightPremium("host", session.date, talentHourRate, hostNightMin);
+  hostPayout += hostNightPremium;
+
   // OT/off sớm khai theo CA (report là của ca, không phải của từng người) nên giờ tính lương của
   // trợ live = giờ tính lương của host trong cùng ca.
   // Rate TRỢ LIVE riêng (0089) đứng trước: cùng một người làm trợ ăn rate trợ, làm host ăn rate
@@ -221,17 +233,19 @@ export function computeSessionPnl(
       : coHostRateAtDate?.ratePerSession ?? coHost.ratePerSession ?? 0
     : 0;
   const coHostCommRate = coHost ? coHostRateAtDate?.commissionRate ?? coHost.commissionRate ?? 0 : 0;
-  let coHostPayout = coHost ? coHostFixRate + (gmv * coHostCommRate) / 100 : 0;
+  const coHostNightMin = coHostPaidHourly ? nightMinutesOfShift("co_host", session.startTime, workFrom, workTo) : 0;
+  const coHostNightPremium = coHost ? nightPremium("co_host", session.date, coHostHourRate, coHostNightMin) : 0;
+  let coHostPayout = coHost ? coHostFixRate + (gmv * coHostCommRate) / 100 + coHostNightPremium : 0;
 
   const segmented = hasStaffSegments(session);
   let payouts: PersonPayout[];
   if (!segmented) {
     payouts = [];
     if (talent) {
-      payouts.push({ talentId: talent.id, name: talent.name, role: "host", hours: billableHours, payout: hostPayout, paidHourly: hostPaidHourly, missingRate: hostFixRate <= 0 && hostCommRate <= 0 });
+      payouts.push({ talentId: talent.id, name: talent.name, role: "host", hours: billableHours, payout: hostPayout, paidHourly: hostPaidHourly, missingRate: hostFixRate <= 0 && hostCommRate <= 0, nightMinutes: hostNightMin, nightPremium: hostNightPremium });
     }
     if (coHost) {
-      payouts.push({ talentId: coHost.id, name: coHost.name, role: "co_host", hours: billableHours, payout: coHostPayout, paidHourly: coHostPaidHourly, missingRate: coHostFixRate <= 0 && coHostCommRate <= 0 });
+      payouts.push({ talentId: coHost.id, name: coHost.name, role: "co_host", hours: billableHours, payout: coHostPayout, paidHourly: coHostPaidHourly, missingRate: coHostFixRate <= 0 && coHostCommRate <= 0, nightMinutes: coHostNightMin, nightPremium: coHostNightPremium });
     }
   } else {
     // Đổi người giữa ca (0138): mỗi người ăn công theo GIỜ CỦA MÌNH. Rate theo giờ ⇒ rate x giờ; rate theo phiên (hoặc
@@ -243,10 +257,14 @@ export function computeSessionPnl(
     payouts = [];
     for (const role of ["host", "co_host"] as const) {
       const segs = segmentsOfRole(session, role);
-      const byPerson = new Map<string, { name: string; minutes: number; endsAtEnd: boolean }>();
+      const byPerson = new Map<string, { name: string; minutes: number; endsAtEnd: boolean; night: number }>();
       for (const g of segs) {
-        const cur = byPerson.get(g.talentId) ?? { name: g.talentName, minutes: 0, endsAtEnd: false };
+        const cur = byPerson.get(g.talentId) ?? { name: g.talentName, minutes: 0, endsAtEnd: false, night: 0 };
         cur.minutes += g.toMin - g.fromMin;
+        // OT đêm theo giờ đồng hồ của chính đoạn: đoạn đầu ca lùi theo trễ, đoạn cuối ca kéo theo OT − off sớm.
+        const segFrom = g.fromMin <= 0 ? workFrom : g.fromMin;
+        const segTo = g.toMin >= durMin ? workTo : g.toMin;
+        cur.night += nightMinutesOfShift(role, session.startTime, segFrom, segTo);
         if (g.toMin >= durMin) cur.endsAtEnd = true;
         if (!cur.name && g.talentName) cur.name = g.talentName;
         byPerson.set(g.talentId, cur);
@@ -271,8 +289,10 @@ export function computeSessionPnl(
         }
         const paidHourly = override === undefined && hourRate > 0;
         const fix = paidHourly ? hourRate * hours : (override ?? r?.ratePerSession ?? t?.ratePerSession ?? 0) * share;
-        const pay = fix + (gmv * comm * share) / 100;
-        payouts.push({ talentId, name: t?.name ?? v.name, role, hours, payout: pay, paidHourly, missingRate: fix <= 0 && comm <= 0 });
+        const nightMin = paidHourly ? v.night : 0;
+        const night = nightPremium(role, session.date, hourRate, nightMin);
+        const pay = fix + (gmv * comm * share) / 100 + night;
+        payouts.push({ talentId, name: t?.name ?? v.name, role, hours, payout: pay, paidHourly, missingRate: fix <= 0 && comm <= 0, nightMinutes: nightMin, nightPremium: night });
       }
     }
     hostPayout = payouts.filter((x) => x.role === "host").reduce((sum, x) => sum + x.payout, 0);
@@ -328,6 +348,9 @@ export interface TalentIncomeRow {
   role: "host" | "co_host";
   payout: number;
   billableHours: number;
+  /** Phần OT đêm (đã gộp trong payout) — lib/nightOt.ts. */
+  nightMinutes: number;
+  nightPremium: number;
 }
 
 // Thu nhập 1 talent trong 1 tháng — dùng cho "Hồ Sơ Của Tôi" (talent tự xem). Tái dùng ĐÚNG
@@ -369,7 +392,7 @@ export function computeTalentMonthlyIncome(
     // Mỗi người một dòng công — ca đổi người giữa ca (0138) thì người này chỉ ăn phần giờ của mình.
     for (const p of pnl.payouts) {
       if (p.talentId !== talentId) continue;
-      rows.push({ session, role: p.role, payout: p.payout, billableHours: p.hours });
+      rows.push({ session, role: p.role, payout: p.payout, billableHours: p.hours, nightMinutes: p.nightMinutes, nightPremium: p.nightPremium });
       if (p.missingRate) missingRate = true;
     }
   }

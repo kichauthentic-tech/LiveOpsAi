@@ -154,7 +154,7 @@ function scorePicks(picks: readonly PickRow[], hours: (p: Pick2) => number, ctx:
     }
     const t = ctx.talentById.get(p.hostId);
     if (!t) continue;
-    const c = plannedCost(t, ctx.history, "host", p.shift.date, h);
+    const c = plannedCost(t, ctx.history, "host", p.shift.date, h, p.shift.startTime);
     if (c.missing || !c.hourly) continue;
     cost += c.amount;
     const perHour = c.amount / Math.max(h, 0.25);

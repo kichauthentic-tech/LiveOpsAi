@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SystemUser, Talent, LiveSession, SessionFinance, TalentRateHistoryEntry } from "../types";
 import { ShieldAlert, ChevronRight, Clock, Wallet, Clapperboard, Store } from "lucide-react";
 import { computeTalentMonthlyIncome } from "../lib/pnl";
+import { NIGHT_OT } from "../lib/nightOt";
 import { todayVn } from "../lib/performance/brandCommitment";
 
 import { fmtDateVn, fmtFixed, fmtVndShort, fmtVndFull } from "../lib/format";
@@ -125,12 +126,26 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
     return computeTalentMonthlyIncome(payrollSessions, myTalent.id, incomeMonth, financeBySessionId, talentById, talentRateHistory);
   }, [payrollSessions, myTalent, incomeMonth, financeBySessionId, talentById, talentRateHistory]);
   const incomeBySession = useMemo(() => {
-    const m = new Map<string, { hours: number; payout: number }>();
+    const m = new Map<string, { hours: number; payout: number; night: number }>();
     for (const r of income.rows) {
-      const cur = m.get(r.session.id) ?? { hours: 0, payout: 0 };
-      m.set(r.session.id, { hours: cur.hours + r.billableHours, payout: cur.payout + r.payout });
+      const cur = m.get(r.session.id) ?? { hours: 0, payout: 0, night: 0 };
+      m.set(r.session.id, { hours: cur.hours + r.billableHours, payout: cur.payout + r.payout, night: cur.night + r.nightPremium });
     }
     return m;
+  }, [income]);
+  // Thu nhập tách theo vai (06/12): bạn có ca ở CẢ host lẫn trợ trong tháng thì thấy riêng từng phần (rate mỗi vai khác nhau).
+  const incomeByRole = useMemo(() => {
+    const blank = () => ({ payout: 0, hours: 0, sessions: new Set<string>(), nightMin: 0, night: 0 });
+    const out = { host: blank(), co_host: blank() };
+    for (const r of income.rows) {
+      const b = out[r.role];
+      b.payout += r.payout;
+      b.hours += r.billableHours;
+      b.sessions.add(r.session.id);
+      b.nightMin += r.nightMinutes;
+      b.night += r.nightPremium;
+    }
+    return out;
   }, [income]);
 
   // Ca đã chạy đọc `payrollSessions` (gồm ca loại khỏi báo cáo — vẫn là giờ đã làm); hiệu suất đọc `sessions` (activeSessions).
@@ -193,6 +208,8 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   ) : (
     money(income.total)
   );
+  const nightTotal = incomeByRole.host.night + incomeByRole.co_host.night;
+  const bothRoles = !myTalent.rateHidden && incomeByRole.host.sessions.size > 0 && incomeByRole.co_host.sessions.size > 0;
   const note = myTalent.rateHidden
     ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — báo Admin gán lại giúp."
     : noRate
@@ -216,7 +233,10 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
           )}
           <div className="min-w-0">
             <h2 className="text-lg font-black text-[var(--text)] leading-tight truncate">{myTalent.name}</h2>
-            <p className="text-xs text-[var(--text-muted)]">{talentRoleLabel(myTalent.role)} · rate {rateText}</p>
+            <p className="text-xs text-[var(--text-muted)]">
+              {talentRoleLabel(myTalent.role)} · rate {rateText}
+              {!myTalent.rateHidden && (myTalent.assistantRatePerHour || 0) > 0 && (myTalent.ratePerHour || 0) > 0 && myTalent.assistantRatePerHour !== myTalent.ratePerHour ? ` · trợ ${fmtVndFull(myTalent.assistantRatePerHour || 0)}/giờ` : ""}
+            </p>
           </div>
           <ChevronRight className="w-4 h-4 text-[var(--text-faint)] shrink-0 md:hidden" />
         </button>
@@ -227,7 +247,14 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
       {month && (
         <section aria-label="Tổng quan tháng" className="space-y-2">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            <Tile tone="accent" icon={<Wallet className="w-3.5 h-3.5" />} label="Thu nhập tạm tính">{incomeValue}</Tile>
+            <Tile
+              tone="accent"
+              icon={<Wallet className="w-3.5 h-3.5" />}
+              label="Thu nhập tạm tính"
+              sub={!myTalent.rateHidden && nightTotal > 0 ? `gồm OT đêm ${money(nightTotal)}` : undefined}
+            >
+              {incomeValue}
+            </Tile>
             <Tile icon={<Clock className="w-3.5 h-3.5" />} label="Giờ đã làm" sub={month.upcoming.count > 0 ? `còn ${h1(leftHours)} · ${month.upcoming.count} ca đã chốt` : "không còn ca đã chốt"}>
               {h1(doneHours)}
             </Tile>
@@ -238,6 +265,32 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
               {reach.brands.length > 0 ? `${reach.brands.length} brand` : <span className="text-sm"><Empty>chưa có</Empty></span>}
             </Tile>
           </div>
+          {bothRoles && (
+            <div className="grid grid-cols-2 gap-2">
+              {(["host", "co_host"] as const).map((role) => {
+                const b = incomeByRole[role];
+                return (
+                  <Tile
+                    key={role}
+                    icon={<Wallet className="w-3.5 h-3.5" />}
+                    label={role === "host" ? "Thu nhập host" : "Thu nhập trợ live"}
+                    sub={
+                      <>
+                        {b.sessions.size} ca · {h1(b.hours)}
+                        {b.night > 0 && (
+                          <span className="block">
+                            OT đêm {h1(b.nightMin / 60)} {NIGHT_OT[role].label} +{NIGHT_OT[role].pct}%: {money(b.night)}
+                          </span>
+                        )}
+                      </>
+                    }
+                  >
+                    {money(b.payout)}
+                  </Tile>
+                );
+              })}
+            </div>
+          )}
           {doneHours + leftHours > 0 && (
             <div className="px-1">
               <div className="h-1.5 rounded-full bg-[var(--surface-elevated)] overflow-hidden" aria-hidden>
@@ -329,7 +382,10 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
                             {asHost && s.actualGmv > 0 ? <span className="text-[var(--text-faint)]"> · {fmtVndShort(s.actualGmv)}</span> : null}
                           </span>
                           <span className="font-mono font-bold text-[var(--text)] text-right">{h1(pay?.hours ?? sessionMinutes(s) / 60)}</span>
-                          <span className="font-mono text-right text-[var(--text-muted)]">{pay && pay.payout > 0 ? money(pay.payout) : ""}</span>
+                          <span className="font-mono text-right text-[var(--text-muted)]" title={pay && pay.night > 0 ? `Gồm OT đêm ${money(pay.night)}` : undefined}>
+                            {pay && pay.payout > 0 ? money(pay.payout) : ""}
+                            {pay && pay.night > 0 ? <span className="block text-2xs leading-none text-emerald-500">+OT đêm</span> : null}
+                          </span>
                         </div>
                       );
                     })}
@@ -342,7 +398,9 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
               </div>
             </>
           )}
-          <p className="text-2xs text-[var(--text-faint)]">Số tạm tính theo rate hiện tại — có thể đổi khi ca chưa đối soát xong hoặc rate vừa được cập nhật.</p>
+          <p className="text-2xs text-[var(--text-faint)]">
+            Số tạm tính theo rate hiện tại — có thể đổi khi ca chưa đối soát xong hoặc rate vừa được cập nhật. OT đêm: host {NIGHT_OT.host.label} +{NIGHT_OT.host.pct}%, trợ live {NIGHT_OT.co_host.label} +{NIGHT_OT.co_host.pct}% trên rate giờ của vai đó.
+          </p>
         </section>
       </div>
     </div>

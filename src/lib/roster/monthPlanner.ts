@@ -529,7 +529,7 @@ export function planMonth(input: PlanInput): MonthPlan {
   }
 
   const rateCache = new Map<string, number>();
-  const costOf = (id: string, role: RosterRole, shift: RosterShift) => plannedCost(talentById.get(id), history, role, shift.date, shiftHours(shift));
+  const costOf = (id: string, role: RosterRole, shift: RosterShift) => plannedCost(talentById.get(id), history, role, shift.date, shiftHours(shift), shift.startTime);
   // Giá vốn dự phòng cho người chưa có rate: trung vị chi phí/giờ của cùng vai trong pool.
   const fallbackPerHour = (role: RosterRole) => {
     const k = role;

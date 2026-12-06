@@ -14,6 +14,7 @@ import {
 } from "../types";
 import { DollarSign, TrendingUp, CheckCircle2, XCircle, Clock, ChevronRight } from "lucide-react";
 import { PNL_MISSING_LABEL, PnlMissingInput, computeSessionPnl, isPnlSession } from "../lib/pnl";
+import { NIGHT_OT } from "../lib/nightOt";
 import { sessionAdsCost } from "../lib/metrics/adsCost";
 import { DataSourceBadge, DataSourceLegend } from "./common/DataSourceBadge";
 import { dataQuality } from "../lib/performance/hostPerformance";
@@ -482,6 +483,7 @@ export const FinanceHr: React.FC<FinanceHrProps> = ({
                           {payouts.map((p) => (
                             <div key={`${p.role}-${p.talentId}`}>
                               {p.role === "host" ? "Host" : "Trợ"} {p.name}: {fmtFixed(p.hours, 2)}h · <b>{p.missingRate ? "chưa có rate" : money(p.payout)}</b>
+                              {p.nightPremium > 0 && <span className="text-emerald-400 font-bold"> · gồm OT đêm {fmtFixed(p.nightMinutes / 60, 2)}h +{NIGHT_OT[p.role].pct}%</span>}
                             </div>
                           ))}
                         </div>
@@ -492,6 +494,10 @@ export const FinanceHr: React.FC<FinanceHrProps> = ({
                           {otMinutes > 0 && <span className="text-emerald-400 font-bold"> · OT +{otMinutes}p</span>}
                           {earlyLeaveMinutes > 0 && <span className="text-amber-400 font-bold"> · kết thúc sớm −{earlyLeaveMinutes} phút</span>}
                           {lateMinutes > 0 && <span className="text-amber-400 font-bold"> · trễ −{lateMinutes} phút</span>}
+                          {(() => {
+                            const n = payouts.find((p) => p.role === "host");
+                            return n && n.nightPremium > 0 ? <span className="text-emerald-400 font-bold"> · OT đêm {fmtFixed(n.nightMinutes / 60, 2)}h +{NIGHT_OT.host.pct}%</span> : null;
+                          })()}
                         </div>
                       )}
                       {/* Trợ live có công (user chốt 2026-09-18) — hiện tách dòng để ops thấy Net
@@ -501,6 +507,10 @@ export const FinanceHr: React.FC<FinanceHrProps> = ({
                         <div className="text-2xs text-amber-300/80 mt-1">
                           Trợ live {coHost.name}: <b>{money(coHostPayout)}</b>
                           {coHostPaidHourly && <span className="text-[var(--text-muted)]"> ({fmtFixed(billableHours, 2)}h × {coHostUsesAssistantRate ? "rate trợ/giờ" : "rate host/giờ — chưa đặt rate trợ"})</span>}
+                          {(() => {
+                            const n = payouts.find((p) => p.role === "co_host");
+                            return n && n.nightPremium > 0 ? <span className="text-emerald-400 font-bold"> · OT đêm {fmtFixed(n.nightMinutes / 60, 2)}h +{NIGHT_OT.co_host.pct}%</span> : null;
+                          })()}
                         </div>
                       ) : s.coHostId ? (
                         <div className="text-2xs text-red-300 mt-1">Trợ live {s.coHostName || "—"} không còn hồ sơ talent — chưa tính công</div>

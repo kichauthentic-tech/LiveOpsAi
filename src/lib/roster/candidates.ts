@@ -2,6 +2,7 @@ import type { LiveSession, Talent, TalentRateHistoryEntry } from "../../types";
 import { addDays, dateTimeRangesOverlap } from "../dateUtils";
 import { clockAtOffset, effectiveSegments } from "../staffSegments";
 import { findTalentRateAsOf } from "../pnl";
+import { nightMinutesOfShift, nightPremium } from "../nightOt";
 import type { HostPerf } from "./monthPlanner";
 import { hardBlock, hourCapsFor, softFit, type MonthRule } from "./monthRules";
 
@@ -108,8 +109,9 @@ export interface PlannedCost {
 }
 
 /** Chi phí dự kiến của một người cho một ca theo lịch: cùng luật lib/pnl.ts (rate tại ngày ca, trợ ưu tiên rate trợ, không có
- *  rate giờ thì rate/phiên), giờ = giờ theo lịch (chưa có OT/off sớm), không có hoa hồng GMV (user chốt 06/10). */
-export function plannedCost(t: Talent | undefined, history: readonly TalentRateHistoryEntry[], role: RosterRole, date: string, hours: number): PlannedCost {
+ *  rate giờ thì rate/phiên), giờ = giờ theo lịch (chưa có OT/off sớm), không có hoa hồng GMV (user chốt 06/10).
+ *  `startTime` (giờ bắt đầu, làm từ đó liền `hours` giờ) ⇒ cộng OT đêm (lib/nightOt.ts: host sau 00:00 +30%, trợ sau 23:00 +50%). */
+export function plannedCost(t: Talent | undefined, history: readonly TalentRateHistoryEntry[], role: RosterRole, date: string, hours: number, startTime?: string): PlannedCost {
   if (!t) return { amount: 0, hourly: false, missing: true };
   const r = findTalentRateAsOf(history as TalentRateHistoryEntry[], t.id, date);
   let hourRate: number;
@@ -118,7 +120,10 @@ export function plannedCost(t: Talent | undefined, history: readonly TalentRateH
     const a = r?.assistantRatePerHour ?? t.assistantRatePerHour ?? 0;
     hourRate = a > 0 ? a : r?.ratePerHour ?? t.ratePerHour ?? 0;
   }
-  if (hourRate > 0) return { amount: hourRate * hours, hourly: true, missing: false };
+  if (hourRate > 0) {
+    const night = startTime ? nightPremium(role, date, hourRate, nightMinutesOfShift(role, startTime, 0, hours * 60)) : 0;
+    return { amount: hourRate * hours + night, hourly: true, missing: false };
+  }
   const perSession = r?.ratePerSession ?? t.ratePerSession ?? 0;
   return { amount: perSession, hourly: false, missing: perSession <= 0 };
 }
@@ -269,7 +274,7 @@ export function rankCandidates(shift: RosterShift, role: RosterRole, ctx: RankCo
     if (role === "host" && !canHost(t, ctx.fam) && !hostAllowedAt(ctx.brandRules, shift, t.id)) continue;
     const f = famOf(ctx.fam, t.id, shift.channelKey);
     const w = whatIf(shift, t.id, role, ctx, an);
-    const cost = plannedCost(t, ctx.history, role, shift.date, h);
+    const cost = plannedCost(t, ctx.history, role, shift.date, h, shift.startTime);
     const registered = shift.registrants.includes(t.id);
     const slotN = ctx.slotFam?.get(slotFamKey(t.id, role, shift.channelKey, shift.startTime)) ?? 0;
     if (w.blocked) {
@@ -397,7 +402,7 @@ export function planCostCut(ctx: RankContext, limit: number): { moves: CostMove[
         const cur = role === "host" ? s.hostId : s.coHostId;
         if (!cur || touched.has(`${s.key}|${role}`)) continue;
         const h = shiftHours(s);
-        const old = plannedCost(ctx.talents.find((t) => t.id === cur), ctx.history, role, s.date, h);
+        const old = plannedCost(ctx.talents.find((t) => t.id === cur), ctx.history, role, s.date, h, s.startTime);
         if (old.missing) continue;
         const hadIssue = (an.byShift.get(s.key) ?? []).some((i) => i.talentId === cur);
         const c = rankCandidates(s, role, { ...costCtx, shifts }, an).find((x) => x.qualified && (added.get(x.talentId) ?? 0) + h <= 9);
@@ -434,7 +439,8 @@ export function shiftCost(s: RosterShift, talents: readonly Talent[], history: r
       history,
       role,
       s.date,
-      h
+      h,
+      s.startTime
     );
     amount += c.amount;
     missing = missing || c.missing;

@@ -28,7 +28,7 @@ export function channelHourCost(sessions: readonly LiveSession[], talents: reado
     if (h <= 0) continue;
     const host = byId.get(s.hostId);
     if (host && !host.rateHidden) {
-      const c = plannedCost(host, [], "host", s.date, h);
+      const c = plannedCost(host, [], "host", s.date, h, s.startTime);
       if (!c.missing) {
         hostCost += c.amount;
         hostHours += h;
@@ -38,7 +38,7 @@ export function channelHourCost(sessions: readonly LiveSession[], talents: reado
       coSessions++;
       const co = byId.get(s.coHostId);
       if (co && !co.rateHidden) {
-        const c = plannedCost(co, [], "co_host", s.date, h);
+        const c = plannedCost(co, [], "co_host", s.date, h, s.startTime);
         if (!c.missing) {
           coCost += c.amount;
           coHours += h;

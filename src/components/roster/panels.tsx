@@ -444,10 +444,10 @@ export const HoursCostPanel: React.FC<{
     .map(([tid, h]) => {
       const es = (analysis.entries.get(tid) ?? []).filter((e) => e.shift.date >= weekStart && e.shift.date <= weekEnd);
       const pay = es.reduce((sum, e) => {
-        const c = plannedCost(talents.find((t) => t.id === tid), history, e.role, e.shift.date, e.minutes / 60);
+        const c = plannedCost(talents.find((t) => t.id === tid), history, e.role, e.shift.date, e.minutes / 60, e.shift.segmented ? undefined : e.shift.startTime);
         return sum + (c.missing ? 0 : c.amount);
       }, 0);
-      const missing = es.some((e) => plannedCost(talents.find((t) => t.id === tid), history, e.role, e.shift.date, e.minutes / 60).missing);
+      const missing = es.some((e) => plannedCost(talents.find((t) => t.id === tid), history, e.role, e.shift.date, e.minutes / 60, e.shift.segmented ? undefined : e.shift.startTime).missing);
       const late = es.filter((e) => {
         const [lh, lm] = rules.lateEndTime.split(":").map(Number);
         return e.shift.endTime <= e.shift.startTime || e.shift.endTime >= `${String(lh).padStart(2, "0")}:${String(lm).padStart(2, "0")}`;
