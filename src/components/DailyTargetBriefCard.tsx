@@ -7,10 +7,12 @@ import { briefToText, buildDailyTargetBrief } from "../lib/dailyTargetBrief";
 import { fmtVndShort } from "../lib/format";
 import { salesTerm } from "../lib/metricGlossary";
 import { PlatformChip } from "./common/PlatformChip";
+import type { AccountBreakEven } from "../lib/breakEven";
+import type { ReportPlatform } from "../lib/reportPlatform";
 
 // Bản tin target ngày (03/11): sếp cần mỗi ngày một trang cho team live biết phiên nào cần đạt bao nhiêu để chạy số.
 // Cùng nguồn target với Kế Hoạch Tháng (planTargetOf) — không nhập thêm ở đây. "Chép tin Zalo" ra đúng các số trên màn.
-export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: string; brands: Brand[]; /** Ca đang chọn ở phễu benchmark + bộ đổi: bấm chip ⇒ phễu bên dưới chuyển sang ca đó. */ pickedId?: string; onPick?: (id: string) => void }> = ({ sessions, date, brands, pickedId, onPick }) => {
+export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: string; brands: Brand[]; /** Ca đang chọn ở phễu benchmark + bộ đổi: bấm chip ⇒ phễu bên dưới chuyển sang ca đó. */ pickedId?: string; onPick?: (id: string) => void; /** Mốc hoà vốn theo account cả tháng (lib/breakEven.ts) — chỉ account % NMV; KHÔNG vào tin Zalo. */ accountBreakEvenOf?: (brandId: string, platform: ReportPlatform) => AccountBreakEven | undefined }> = ({ sessions, date, brands, pickedId, onPick, accountBreakEvenOf }) => {
   const brief = useMemo(() => buildDailyTargetBrief(sessions, date), [sessions, date]);
   const [msg, setMsg] = useState("");
   const copy = async () => {
@@ -45,11 +47,15 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
             {brief.channels.map((c) => {
               const gap = Math.max(0, c.monthTarget - c.monthActual);
               const pct = c.monthTarget > 0 ? Math.min(100, Math.round((c.monthActual / c.monthTarget) * 100)) : 0;
+              const be = c.sessions[0] ? accountBreakEvenOf?.(c.sessions[0].brandId, c.platform) : undefined;
               return (
                 <div key={c.key} className="rounded-xl border border-[var(--border)] p-3 space-y-2 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 min-w-0 text-sm font-bold text-[var(--text)]"><span className="truncate">{c.brandName}</span><PlatformChip platform={c.platform} /></span>
-                    <span className="sc-brief-day shrink-0"><span>target ngày</span><b>{fmtVndShort(c.dayTarget)}</b></span>
+                    <span className="flex items-center gap-3 shrink-0">
+                      {be && <span className="text-right leading-tight" title={`GMV/giờ để doanh thu agency = công host + trợ, bình quân ${be.n} ca của tháng theo lịch đã xếp. Mức tham chiếu, không phải target.`}><span className="block text-2xs text-[var(--text-muted)]">hoà vốn TB tháng</span><b className="text-sm font-black text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}/giờ</b></span>}
+                      <span className="sc-brief-day"><span>target ngày</span><b>{fmtVndShort(c.dayTarget)}</b></span>
+                    </span>
                   </div>
                   <div className="sc-brief grid gap-1.5 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]">
                     {c.sessions.map((s) => (

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SwapApprovalQueue } from "./shiftSwap/SwapApprovalQueue";
 import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Send, X } from "lucide-react";
-import type { Brand, BrandChannel, BrandStudio, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, TalentRateHistoryEntry, UserRole } from "../types";
+import type { Brand, BrandChannel, BrandPlatformRate, BrandStudio, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, TalentRateHistoryEntry, UserRole } from "../types";
 import { PageHeader } from "./common/PageHeader";
 import { RosterChat } from "./roster/RosterChat";
 import { checkProposal, type ProposalRow } from "../lib/roster/chat/proposal";
@@ -39,7 +39,8 @@ import {
   type RosterMonth,
   type RosterWeek
 } from "../lib/db/roster";
-import type { BrandTalentRule } from "../lib/commercial/terms";
+import type { BrandTalentRule, TermsPeriod } from "../lib/commercial/terms";
+import { accountRevPerGmv } from "../lib/breakEven";
 import { inferRoleRows, type TalentBrandRole } from "../lib/roster/talentBrandRoles";
 import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
 import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
@@ -114,6 +115,9 @@ interface Props {
   onOpenCrm?: (brandId: string, platform: SchedulePlatform) => void;
   /** Quyền manage_month_plan (0180) — nút mở Kế Hoạch Tháng ở màn "Mở lịch tháng sau". */
   canOpenMonthPlan?: boolean;
+  /** Mốc hoà vốn ở ngăn ca (06/12): điều khoản + % hoàn để ra doanh thu trên 1 đồng GMV của account % NMV. */
+  termPeriods?: TermsPeriod[] | null;
+  brandPlatformRates?: BrandPlatformRate[];
 }
 
 // Bản gọn (đợt 1, 25/10 — user chốt cả 4 điểm theo demo https://claude.ai/artifact/6YoM6U3rE89iGcSNESPUyq): bỏ 3 chế độ
@@ -1533,6 +1537,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           talents={p.talents}
           history={p.talentRateHistory}
           showCost={showCost}
+          revPerGmv={accountRevPerGmv(p.termPeriods ?? [], p.brandPlatformRates ?? [], selected.brandId, selected.platform, selected.date)}
           readOnly={readOnly}
           busy={busy}
           onClose={() => { setSelectedKey(null); setSegFor(null); }}

@@ -2163,6 +2163,8 @@ export default function App() {
 
                 {activeTab === "roster" && (
                   <RosterBoard
+                    termPeriods={termsPeriods}
+                    brandPlatformRates={brandPlatformRates}
                     sessions={visibleRawSessions}
                     shiftSlots={shiftSlots}
                     shiftRegistrations={shiftRegistrations}
@@ -2239,6 +2241,8 @@ export default function App() {
                         }}
                       />
                       ) : undefined}
+                      termPeriods={termsPeriods}
+                      brandPlatformRates={brandPlatformRates}
                       sessions={visibleSessions}
                       shiftSlots={shiftSlots}
                       shiftRegistrations={shiftRegistrations}

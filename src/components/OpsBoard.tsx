@@ -2,7 +2,10 @@ import { platformText } from "../lib/metricGlossary";
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import { SESSION_STATUS_CLS, SESSION_STATUS_LABEL_VI } from "../lib/sessionStatusUi";
 import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Radio, UserX, X } from "lucide-react";
-import { Brand, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, UserRole, AuditLogEntry } from "../types";
+import { Brand, BrandPlatformRate, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, UserRole, AuditLogEntry } from "../types";
+import type { TermsPeriod } from "../lib/commercial/terms";
+import { accountBreakEvens, sessionBreakEven, type PlannedCostRow } from "../lib/breakEven";
+import { fetchPlannedStaffCost } from "../lib/db/plannedStaffCost";
 import { getTodayDate } from "../lib/dateUtils";
 import { fmtVndShort } from "../lib/format";
 import { isUnconfirmedPast } from "../lib/sessionStatus";
@@ -73,6 +76,9 @@ export interface OpsBoardProps {
   expectedOf?: (id: string) => number | null | undefined;
   /** Chi tiết kỳ vọng + phễu khi mở mũi tên của dòng ca sắp tới (App bọc OpsSupport). */
   renderExpectDetail?: (win: ShiftWindow) => React.ReactNode;
+  /** Mốc hoà vốn (06/12): điều khoản + % hoàn để tính doanh thu trên 1 đồng GMV; công dự kiến lấy qua RPC 0244. */
+  termPeriods?: TermsPeriod[] | null;
+  brandPlatformRates?: BrandPlatformRate[];
 }
 
 export type OpsView = "day" | "month";
@@ -282,6 +288,8 @@ const NeedsQueue: React.FC<{
 };
 
 export const OpsBoard: React.FC<OpsBoardProps> = ({
+  termPeriods,
+  brandPlatformRates,
   sessions,
   shiftSlots,
   shiftRegistrations,
@@ -337,6 +345,28 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   const briefDate = range === "tomorrow" ? addDays(today, 1) : range === "day" ? anchor : today;
   const briefGroups = useMemo(() => todayGroups(sessions, today, briefDate), [sessions, today, briefDate]);
   const briefPicked = (briefGroups.find((x) => x.key === benchPick) ?? defaultBenchPick(briefGroups))?.key;
+  // Mốc hoà vốn (06/12): công dự kiến các ca của tháng đang xem (RPC 0244 — role operations không đọc rate) + điều khoản ⇒ mốc từng
+  // ca (phễu ca) và mốc account (Bản tin target). Nạp lại khi người / giờ ca trong tháng đổi.
+  const beMonth = (briefOn ? briefDate : today).slice(0, 7);
+  const canSeeBreakEven = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations" || currentRole === "trainer";
+  const staffSig = useMemo(
+    () => sessions.filter((s) => s.date.startsWith(beMonth)).map((s) => `${s.id}:${s.hostId}:${s.coHostId ?? ""}:${s.startTime}:${s.endTime}:${s.status}`).join("|"),
+    [sessions, beMonth]
+  );
+  const [beCost, setBeCost] = useState<Map<string, PlannedCostRow>>(() => new Map());
+  useEffect(() => {
+    if (!canSeeBreakEven) return;
+    let off = false;
+    const [y, m] = beMonth.split("-").map(Number);
+    const end = `${beMonth}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+    fetchPlannedStaffCost(`${beMonth}-01`, end).then((x) => { if (!off) setBeCost(x); }).catch(() => { if (!off) setBeCost(new Map()); });
+    return () => { off = true; };
+  }, [beMonth, canSeeBreakEven, staffSig]);
+  const returnRateOf = useMemo(() => (brandId: string, platform: ReportPlatform) => brandPlatformRates?.find((r) => r.brandId === brandId && r.platform === platform)?.returnRate ?? 0, [brandPlatformRates]);
+  const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
+  const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf) : undefined; };
+  const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf), [sessions, beMonth, beCost, termPeriods, returnRateOf]);
+  const accountBreakEvenOf = (brandId: string, platform: ReportPlatform) => accountBe.get(`${brandId}|${platform}`);
   const pickBench = (id: string) => {
     setBenchPick(id);
     requestAnimationFrame(() => document.getElementById("shift-benchmark")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -558,8 +588,8 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
 
       {isOps && (
         <div hidden={view !== "day"} className="space-y-4">
-          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} /></div>
-          <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} />
+          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={accountBreakEvenOf} /></div>
+          <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={breakEvenOf} />
         </div>
       )}
       {monthSeen && monthView && <div hidden={view !== "month"} className="space-y-4">{monthView}</div>}

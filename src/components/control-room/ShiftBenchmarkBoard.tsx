@@ -8,6 +8,7 @@ import { adsHistoryOf, benchAt, buildShiftBenchmark, checkShift, findHandoverSou
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { readDashboard, type DashboardReading, type OcrWord } from "../../lib/ocr/dashboardReader";
 import { isScheduleOnly, platformOf, type ReportPlatform } from "../../lib/reportPlatform";
+import type { SessionBreakEven } from "../../lib/breakEven";
 
 // Bảng benchmark theo ca (01/11/2026) — đầu Bảng Vận Hành. Chỉ còn MỘT thứ để nhìn: phễu LIVE cùng bậc như Dashboard (TikTok: LIVE impressions → Views
 // → Product clicks → Orders; Shopee: Views → ATC → Orders), mỗi bậc và mỗi tỷ lệ có thang 4 vùng lấy từ lịch sử ca cùng brand × sàn × khung giờ.
@@ -193,13 +194,15 @@ export const ShiftBenchmarkBoard: React.FC<{
   pick?: string | null; onPick?: (id: string) => void;
   /** Ẩn dải chip riêng (khi chip nằm ở Bản tin target). */
   hideChips?: boolean;
-}> = ({ sessions, today, brands, date, pick: pickProp, onPick, hideChips }) => {
+  /** Mốc hoà vốn của ca (account % NMV, công dự kiến của người đã xếp — lib/breakEven.ts). Chỉ đưa ra mức, không chấm ca. */
+  breakEvenOf?: (sessionId: string) => SessionBreakEven | undefined;
+}> = ({ sessions, today, brands, date, pick: pickProp, onPick, hideChips, breakEvenOf }) => {
   const groups = useMemo(() => todayGroups(sessions, today, date), [sessions, today, date]);
   const [inner, setInner] = useState<string | null>(null);
   const pick = pickProp !== undefined ? pickProp : inner;
   if (!groups.length) return null;
   const g = groups.find((x) => x.key === pick) ?? defaultBenchPick(groups)!;
-  return <Body groups={groups} g={g} sessions={sessions} today={today} brands={brands} onPick={onPick ?? setInner} hideChips={hideChips} />;
+  return <Body groups={groups} g={g} sessions={sessions} today={today} brands={brands} onPick={onPick ?? setInner} hideChips={hideChips} be={breakEvenOf?.(g.session.id)} />;
 };
 
 const monthsBack = (today: string, n: number) => {
@@ -243,7 +246,7 @@ async function readShot(file: Blob, onProgress: (p: number) => void): Promise<Da
 
 interface Shot { url: string; busy: boolean; progress: number; error: string | null; read: number; note?: string }
 
-const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today: string; brands: Brand[]; onPick: (k: string) => void; hideChips?: boolean }> = ({ groups, g, sessions, today, brands, onPick, hideChips }) => {
+const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today: string; brands: Brand[]; onPick: (k: string) => void; hideChips?: boolean; be?: SessionBreakEven }> = ({ groups, g, sessions, today, brands, onPick, hideChips, be }) => {
   const bench: ShiftBenchmark | null = useMemo(() => buildShiftBenchmark(sessions, g.brandId, g.platform, today), [sessions, g.brandId, g.platform, today]);
   const [hoursPick, setHoursPick] = useState<number>(1);
   const [minutes, setMinutes] = useState("");
@@ -355,6 +358,12 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
   return (
     <section id="shift-benchmark" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 scroll-mt-4" aria-label="Benchmark theo ca">
       <h2 className="text-sm font-black text-[var(--text)] flex items-center gap-2"><Gauge className="w-4 h-4 text-[var(--accent-text)]" aria-hidden />Phễu benchmark ca{hideChips && <span className="font-bold text-[var(--text-muted)]"> · {g.brandName} {g.platform} {g.session.startTime}–{g.session.endTime}</span>}</h2>
+      {be && (
+        <p className="text-xs text-[var(--text-muted)] flex flex-wrap items-baseline gap-x-3 gap-y-1" title="GMV để doanh thu agency của ca = công host + trợ đã xếp (dự kiến theo giờ lịch). Chỉ là mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
+          <span>Hoà vốn ca này <b className="text-[var(--accent-text)] tabular-nums">{fmtVndShort(be.gmv)}</b> cả ca · <b className="text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}</b>/giờ</span>
+          <span>sau {Math.floor(hours)} giờ{hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}: <b className="text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour * hours)}</b></span>
+        </p>
+      )}
       {!hideChips && <div className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" role="group" aria-label="Ca hôm nay">
         {groups.map((x) => {
           const on = x.key === g.key, ss = x.session;

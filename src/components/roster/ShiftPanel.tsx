@@ -9,7 +9,7 @@ import { PlatformChip } from "../common/PlatformChip";
 import { fmtFixed, fmtVndShort } from "../../lib/format";
 import { talentShortName } from "../../lib/talentName";
 import { shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
-import { rankCandidates, shiftCost, type Candidate, type RankContext, type RankMode } from "../../lib/roster/candidates";
+import { plannedCost, rankCandidates, shiftCost, type Candidate, type RankContext, type RankMode } from "../../lib/roster/candidates";
 import { getTodayDate } from "../../lib/dateUtils";
 
 // Ngăn chi tiết một ca của Điều Phối Lịch Live: lỗi/cảnh báo, người đã báo rảnh, gợi ý người cho từng vai (kèm lý do + chi phí), dời giờ, bỏ ca.
@@ -32,6 +32,8 @@ interface Props {
   talents: readonly Talent[];
   history: readonly TalentRateHistoryEntry[];
   showCost: boolean;
+  /** Doanh thu agency trên 1 đồng GMV của account (lib/breakEven.ts); 0 = account thu theo giờ ⇒ không có mốc hoà vốn. */
+  revPerGmv?: number;
   readOnly: boolean;
   busy: boolean;
   onClose: () => void;
@@ -65,7 +67,7 @@ const MODES: { key: RankMode; label: string; hint: string }[] = [
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
 ];
 
-export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
+export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
   const nm = (id: string | undefined) => (id ? talentShortName(talentById.get(id)) || "?" : "");
   const issues = analysis.byShift.get(shift.key) ?? [];
@@ -101,6 +103,14 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
     : [];
   const canMove = !readOnly && !past && !shift.hasData;
   const cost = shiftCost(shift, talents, history);
+  // Mốc hoà vốn (06/12): chỉ account % NMV, chỉ người xem được rate (showCost). Một số ở đầu ngăn + tooltip từng người — không thêm cột.
+  const hrs = shiftHours(shift);
+  const beOn = showCost && revPerGmv > 0 && hrs > 0;
+  const bePerHour = (amount: number) => amount / revPerGmv / hrs;
+  const otherCost = (role: RosterRole) => {
+    const other = role === "host" ? shift.coHostId : shift.hostId;
+    return other ? plannedCost(talents.find((t) => t.id === other), history, role === "host" ? "co_host" : "host", shift.date, hrs) : { amount: 0, hourly: true, missing: role === "co_host" };
+  };
 
   const roleBlock = (role: RosterRole) => {
     const cur = role === "host" ? shift.hostId : shift.coHostId;
@@ -204,6 +214,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                     role={role}
                     name={nm(c.talentId)}
                     showCost={showCost}
+                    beIf={beOn && !c.cost.missing && !otherCost(role).missing ? bePerHour(c.cost.amount + otherCost(role).amount) : undefined}
                     hours={shiftHours(shift)}
                     maxWeek={ctx.rules.maxWeekHours}
                     warnWeek={ctx.rules.warnWeekHours}
@@ -264,6 +275,11 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                 {" "}· Chi phí người: <b className="text-[var(--text)]">{cost.amount > 0 ? fmtVndShort(cost.amount) : "—"}</b>
                 {cost.missing && " (có người chưa có rate)"}
               </>
+            )}
+            {beOn && shift.hostId && !cost.missing && cost.amount > 0 && (
+              <span title="GMV/giờ để doanh thu agency của ca = công host + trợ đang xếp (theo giờ lịch). Rê chuột vào cột Cast của từng người để xem mốc nếu xếp người đó.">
+                {" "}· Hoà vốn <b className="text-[var(--accent-text)] tabular-nums">{fmtVndShort(bePerHour(cost.amount))}/giờ</b>
+              </span>
             )}
           </p>
           {shift.kind === "open" && shift.registrants.length > 0 && (
@@ -399,11 +415,12 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   );
 };
 
-const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; showCost: boolean; hours: number; maxWeek: number; warnWeek: number; busy: boolean; onPick: () => void }> = ({
+const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; showCost: boolean; beIf?: number; hours: number; maxWeek: number; warnWeek: number; busy: boolean; onPick: () => void }> = ({
   c,
   role,
   name,
   showCost,
+  beIf,
   hours,
   maxWeek,
   warnWeek,
@@ -429,7 +446,7 @@ const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; sho
         {c.issues.length > 0 && <span className="block text-2xs text-amber-300">{c.issues.join(" · ")}</span>}
       </td>
       {showCost && (
-        <td className="py-1.5 px-1 text-right tabular-nums whitespace-nowrap" title={c.cost.missing ? "Chưa có rate" : c.cost.hourly && hours > 0 ? `${fmtVndShort(c.cost.amount / hours)}/giờ × ${fmtH(hours)} giờ` : "Rate theo phiên"}>
+        <td className="py-1.5 px-1 text-right tabular-nums whitespace-nowrap" title={(c.cost.missing ? "Chưa có rate" : c.cost.hourly && hours > 0 ? `${fmtVndShort(c.cost.amount / hours)}/giờ × ${fmtH(hours)} giờ` : "Rate theo phiên") + (beIf ? ` · Hoà vốn nếu xếp ${name}: ${fmtVndShort(beIf)}/giờ` : "")}>
           {c.cost.missing ? <span className="text-2xs text-[var(--text-faint)]">chưa có rate</span> : fmtVndShort(c.cost.amount)}
           {!c.cost.missing && c.cost.hourly && hours > 0 && <span className="block text-2xs text-[var(--text-faint)]">{fmtVndShort(c.cost.amount / hours)}/giờ</span>}
         </td>

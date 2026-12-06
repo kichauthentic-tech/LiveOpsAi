@@ -3,6 +3,7 @@ import type { SessionPnl } from "./pnl";
 import { sessionDurationHours } from "./pnl";
 import { feeOf, resolveTerms, type TermsPeriod } from "./commercial/terms";
 import { platformOf, isScheduleOnly, type ReportPlatform } from "./reportPlatform";
+import { revPerGmvOf } from "./breakEven";
 
 // LÃI PHIÊN LIVE (05/12, user): số NỘI BỘ, ước chừng — không dùng để thanh toán với brand. Mỗi phiên: doanh thu agency (theo giờ:
 // giá × giờ lịch; % NMV: GMV × % × (1 − % hoàn của account)) trừ công host + trợ ⇒ lãi. Cộng lên account / cả agency, dự kiến cả
@@ -108,7 +109,7 @@ export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
         ratePerHour: hour?.rate ?? 0,
         sessions: 0, missing: 0, lossSessions: 0, hours: 0, gmv: 0, revenue: 0, cost: 0, profit: 0,
         costPerHour: 0, gmvPerHour: 0,
-        revPerGmv: pct ? (pct.pct / 100) * (pct.basis === "gmv" ? 1 : 1 - returnRate / 100) : 0,
+        revPerGmv: revPerGmvOf(terms, returnRate),
         upcoming: { sessions: 0, hours: 0, revenue: 0, cost: 0 },
         forecastProfit: 0,
         forecastGmvPerHour: 0
