@@ -16,7 +16,7 @@ const read = (p: string) => readFileSync(join(SRC, p), "utf8");
 /** Màn báo cáo → vì sao nó phải xuất được. Thêm màn báo cáo mới thì thêm vào đây. */
 const REPORT_SCREENS: [string, string][] = [
   ["components/SessionLedger.tsx", "Sổ Ca — bảng ca gốc, agency + brand"],
-  ["components/HostPerformance.tsx", "Hiệu Suất Host — 3 bảng ops dùng để xếp lịch"],
+  ["components/TeamReview.tsx", "Review Đội Live — đội theo tháng, giờ từng người, chỉ số host theo kênh"],
   ["components/brand-workspace/MonthlyReportTabs.tsx", "Report Tháng — nhiều phần, 1 file nhiều sheet"],
   ["components/brand-workspace/BrandWeeklyReport.tsx", "Report Tuần"],
   ["components/brand-workspace/BrandCommitmentView.tsx", "Hợp Đồng (brand đọc)"],
@@ -55,15 +55,13 @@ test("exportXlsx chỉ nạp thư viện khi được gọi, và chống trùng 
   expect(src).toMatch(/usedNames/);
 });
 
-test("Hiệu Suất Host xuất từ CÙNG dữ liệu bảng đang hiện", () => {
-  // Lớp lỗi muốn chặn: tính lại số cho file xuất ⇒ sửa cột trên bảng mà quên sửa chỗ build file, hai
-  // bên lệch nhau âm thầm. Bảng phải render TỪ cùng một mảng mà hàm xuất đọc.
-  // Hiệu Suất Host: cả 3 bảng và 3 sheet đều đọc `hosts` / `weekdays` / `cellOf` đã memo sẵn.
-  const hp = read("components/HostPerformance.tsx");
-  expect(hp).toMatch(/const rank = hosts\.map\(/);
-  expect(hp).toMatch(/const gridRows = hosts\.map\(/);
-  expect(hp).toMatch(/weekdays\.map\(\(w\)/);
-  expect(hp).toMatch(/downloadSheetsAsXlsx\(/);
+test("Review Đội Live xuất từ CÙNG dữ liệu màn đang hiện", () => {
+  // Lớp lỗi muốn chặn: tính lại số cho file xuất ⇒ hai bên lệch nhau âm thầm. File xuất đọc `team` / `points` / `watch` đã memo sẵn.
+  const tr = read("components/TeamReview.tsx");
+  expect(tr).toMatch(/const teamRows = team\.map\(/);
+  expect(tr).toMatch(/seriesOf\(byMonth, months\)/);
+  expect(tr).toMatch(/watch\.map\(/);
+  expect(tr).toMatch(/downloadSheetsAsXlsx\(/);
 });
 
 // ---------------------------------------------------------------------------

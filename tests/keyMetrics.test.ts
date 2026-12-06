@@ -71,7 +71,6 @@ test("các report dùng KEY_METRICS", () => {
     "components/brand-workspace/MonthlyReportTabs.tsx",
     "components/brand-workspace/BrandWeeklyReport.tsx",
     "components/SessionWindow.tsx",
-    "components/HostPerformance.tsx",
     "components/dashboard/period/BrandTab.tsx"
   ];
   // Bước 2 đa sàn (07/10): màn hiện cả hai sàn đọc bộ chỉ số qua hồ sơ sàn (`profileOf(x).metrics.defs` = KEY_METRICS

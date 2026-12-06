@@ -589,7 +589,7 @@ export const SessionLedger: React.FC<SessionLedgerProps> = ({
           </div>
           <p className="text-2xs text-[var(--text-muted)]">
             Mọi tháng, không theo bộ lọc trên. Số của các ca này <b>không</b> nằm trong dải tổng ở trên, cũng không nằm trong
-            Report Tháng / Hiệu Suất Host / P&amp;L, và brand không thấy chúng. Bấm vào ca để xem số cũ hoặc đưa trở lại.
+            Report Tháng / Review Đội Live / P&amp;L, và brand không thấy chúng. Bấm vào ca để xem số cũ hoặc đưa trở lại.
           </p>
           <ul className="divide-y divide-[var(--border-muted)]">
             {excludedScoped.map((s) => (

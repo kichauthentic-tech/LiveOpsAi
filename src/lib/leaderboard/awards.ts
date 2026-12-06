@@ -230,7 +230,19 @@ export interface PerfRow {
  * Chia cho host theo phần phút. Chỉ ca đã xong, có GMV và giờ. Xếp hạng chỉ trong số người đủ `MIN_AWARD_SHIFTS` ca.
  * Hồi quy thêm cuối tuần đã thử: gần như không bớt thiên lệch mà xếp hạng kém ổn định hơn — không dùng.
  */
-export function hostPerformanceBoard(sessions: readonly LiveSession[], account: AwardAccount, month: string, camp?: CampOverrides): PerfRow[] {
+/** Một ca đã gỡ Campaign + khung giờ: `ratio` = GMV/giờ (÷ hệ số Campaign) ÷ trung vị cùng khung của account-tháng. */
+export interface ShiftRatio {
+  s: LiveSession;
+  ratio: number;
+  hours: number;
+  people: ShiftPerson[];
+}
+
+/**
+ * Chỉ số từng ca của một account-tháng — phần chung của `hostPerformanceBoard` (Leader Board) và Review Đội Live (06/12), để hai màn
+ * không lệch số. Chỉ ca đã xong, có GMV và giờ.
+ */
+export function shiftRatios(sessions: readonly LiveSession[], account: Pick<AwardAccount, "key">, month: string, camp?: CampOverrides): ShiftRatio[] {
   const raw: { s: LiveSession; rate: number; band: string; hours: number; campaign: boolean }[] = [];
   for (const s of sessions) {
     if (!s.date.startsWith(month) || accountKey(s) !== account.key || s.status !== "Completed") continue;
@@ -245,13 +257,20 @@ export function hostPerformanceBoard(sessions: readonly LiveSession[], account: 
   const byBand = new Map<string, number[]>();
   for (const r of rows) byBand.set(r.band, [...(byBand.get(r.band) ?? []), r.rate]);
   const all = median(rows.map((r) => r.rate));
-  const acc = new Map<string, { name: string; sw: number; swr: number; swr2: number; shifts: number; hours: number }>();
+  const out: ShiftRatio[] = [];
   for (const r of rows) {
     const cell = byBand.get(r.band) ?? [];
     const expect = cell.length >= 5 ? median(cell) : all;
     if (!(expect > 0)) continue;
-    const ratio = r.rate / expect;
-    for (const p of peopleOf(r.s)) {
+    out.push({ s: r.s, ratio: r.rate / expect, hours: r.hours, people: peopleOf(r.s) });
+  }
+  return out;
+}
+
+export function hostPerformanceBoard(sessions: readonly LiveSession[], account: AwardAccount, month: string, camp?: CampOverrides): PerfRow[] {
+  const acc = new Map<string, { name: string; sw: number; swr: number; swr2: number; shifts: number; hours: number }>();
+  for (const { ratio, people } of shiftRatios(sessions, account, month, camp)) {
+    for (const p of people) {
       if (p.role !== "host" || p.share <= 0) continue;
       const o = acc.get(p.talentId) ?? { name: p.name, sw: 0, swr: 0, swr2: 0, shifts: 0, hours: 0 };
       o.sw += p.share;

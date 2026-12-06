@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, TrendingUp, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, DollarSign, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -26,7 +26,6 @@ export interface NavItem {
 export const TAB_CHANNEL_SCOPE: Record<string, "all" | "one"> = {
   agency_overview: "one",
   sessions: "all",
-  host_performance: "all",
   weekly_report: "all",
   month_plan: "one",
   brand_dashboard: "one",
@@ -156,7 +155,7 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
             items: [
               // Báo Cáo Tuần (17/11): mỗi account một mục cho buổi báo cáo — target tới nay, target/thực đạt từng ngày, đợt, ca đáng lưu ý/tốt.
               { id: "weekly_report", label: "Báo Cáo Tuần", icon: CalendarRange, perm: "manage_sessions" as PermissionKey },
-              { id: "host_performance", label: "Hiệu Suất Host", icon: TrendingUp, perm: "manage_sessions" as PermissionKey },
+              { id: "host_performance", label: "Review Đội Live", icon: ClipboardCheck, perm: "manage_talents" as PermissionKey },
               // Leader Board (06/11): ba giải host/trợ live theo từng account (Ca đạt target, Host hiệu suất, Trợ live xuất sắc).
               { id: "leaderboard", label: "Leader Board", icon: Trophy, perm: "manage_sessions" as PermissionKey }
               // Toàn Cảnh Brand (23/09–06/12) đã gỡ: bảng trạng thái trùng Việc cần làm (giá, kế hoạch, report chưa phát hành),

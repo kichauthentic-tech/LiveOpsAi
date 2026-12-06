@@ -119,7 +119,7 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
   {
     id: "performance_def",
     title: "Hiệu suất: ca đáng đếm, PFM, GMV/giờ",
-    usedIn: "Hiệu Suất Host, Báo Cáo, Dashboard, Bản Tin, Leader Board",
+    usedIn: "Review Đội Live, Báo Cáo, Dashboard, Bản Tin, Leader Board",
     summary: "Một định nghĩa ca có số và một bộ đếm chung cho mọi màn; không màn nào tự cộng riêng.",
     rules: [
       { kind: "hard", text: "Chỉ ca ĐÃ XONG và CÓ SỐ mới vào thống kê hiệu suất", help: "Có số = đã đối soát, hoặc đã tải file lúc giao ca, hoặc có GMV/view. Ca đã tải file mà bán 0 là kết quả thật. Ca đang live bị loại vì số dở dang.", where: "performance/hostPerformance.ts (isCountable)" },

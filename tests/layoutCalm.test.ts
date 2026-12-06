@@ -41,7 +41,7 @@ test("mục lục dính và cột đầu dính dùng thành phần chung", () =>
 });
 
 test("Các màn từng tự vẽ thẻ tiêu đề nay dùng PageHeader (để chế độ Tất cả kênh không lặp tiêu đề mỗi sàn)", () => {
-  for (const f of ["AgencyDashboard", "SessionLedger", "HostPerformance", "MonthPlan"]) {
+  for (const f of ["AgencyDashboard", "SessionLedger", "TeamReview", "MonthPlan"]) {
     expect(read(`components/${f}.tsx`), f).toMatch(/<PageHeader\b/);
   }
 });

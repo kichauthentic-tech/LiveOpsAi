@@ -117,7 +117,7 @@ const LaneMixCard = lazyNamed(() => import("./components/LaneMixCard"), "LaneMix
 const OpsBoard = lazyNamed(() => import("./components/OpsBoard"), "OpsBoard");
 const TodoPanel = lazyNamed(() => import("./components/TodoPanel"), "TodoPanel");
 const GlossaryDialog = lazyNamed(() => import("./components/GlossaryDialog"), "GlossaryDialog");
-const HostPerformance = lazyNamed(() => import("./components/HostPerformance"), "HostPerformance");
+const TeamReview = lazyNamed(() => import("./components/TeamReview"), "TeamReview");
 const WeeklyReport = lazyNamed(() => import("./components/WeeklyReport"), "WeeklyReport");
 const Leaderboard = lazyNamed(() => import("./components/Leaderboard"), "Leaderboard");
 const MonthClosePanel = lazyNamed(() => import("./components/MonthClosePanel"), "MonthClosePanel");
@@ -152,7 +152,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   shift_registered: [TalentShiftSignup],
   month_plan: [MonthPlan],
   agency_overview: [AgencyDashboard],
-  host_performance: [HostPerformance],
+  host_performance: [TeamReview],
   weekly_report: [WeeklyReport],
   leaderboard: [Leaderboard],
   brand_dashboard: [BrandDashboard],
@@ -1996,7 +1996,7 @@ export default function App() {
                     {brandLinkIssue.name ? (
                       <>
                         Hợp đồng của brand này ở CRM đang là <strong className="text-[var(--text)]">Đã xong</strong>, nên workspace
-                        của brand không còn mở. Số liệu cũ vẫn xem được ở Sổ Ca, Hiệu Suất Host và Finance. Muốn mở lại thì đổi
+                        của brand không còn mở. Số liệu cũ vẫn xem được ở Sổ Ca, Review Đội Live và Finance. Muốn mở lại thì đổi
                         trạng thái hợp đồng ở CRM. Đây không phải chuyện quyền truy cập.
                       </>
                     ) : (
@@ -2455,7 +2455,7 @@ export default function App() {
                 )}
 
                 {activeTab === "host_performance" && (
-                  perPlatformBlocks((p) => <HostPerformance key={p} platform={p} sessions={activeSessions} brands={brandsOn(p)} />)
+                  <TeamReview sessions={activeSessions} talents={talents} brands={brands} swaps={swaps.items} />
                 )}
 
                 {activeTab === "weekly_report" && (

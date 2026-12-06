@@ -15,7 +15,7 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
   open_vacancies: "Ca thiếu người",
   ops_support: "Hỗ Trợ Vận Hành", // gộp vào Dashboard brand 28/09, tab agency 07/10, gộp vào Bảng Vận Hành 08/10 — giữ tên để "Lượt Mở Tab" đọc được lượt cũ
   weekly_report: "Báo Cáo Tuần",
-  host_performance: "Hiệu Suất Host",
+  host_performance: "Review Đội Live",
   leaderboard: "Leader Board",
   talents: "Talent Pool",
   studios: "Studios & Gear",

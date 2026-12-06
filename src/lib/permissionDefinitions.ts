@@ -11,7 +11,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     key: "manage_sessions",
     label: "Kế hoạch, ca và số liệu",
     category: "Vận hành",
-    description: "Mở Dashboard, Sổ Ca, Hiệu Suất Host, Báo Cáo Tuần, Leader Board và phát hành Report Tháng."
+    description: "Mở Dashboard, Sổ Ca, Báo Cáo Tuần, Leader Board và phát hành Report Tháng."
   },
   {
     key: "manage_month_plan",
@@ -35,7 +35,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     key: "manage_talents",
     label: "Talent Pool",
     category: "Nhân sự",
-    description: "Mở Talent Pool: thêm/sửa hồ sơ host và trợ live, rate, gợi ý ghép host bằng AI."
+    description: "Mở Talent Pool (thêm/sửa hồ sơ host và trợ live, rate, gợi ý ghép host bằng AI) và Review Đội Live."
   },
   {
     key: "manage_studios_gear",

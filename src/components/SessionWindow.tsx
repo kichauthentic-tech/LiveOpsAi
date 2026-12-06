@@ -450,7 +450,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               <EyeOff className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 <b>Ca đã loại khỏi báo cáo.</b> Số của ca giữ nguyên ở đây làm lịch sử, nhưng không được tính vào bất kỳ tổng
-                hợp nào (Report Tháng, Hiệu Suất Host, cam kết giờ, P&amp;L) và brand không thấy ca này.
+                hợp nào (Report Tháng, Review Đội Live, cam kết giờ, P&amp;L) và brand không thấy ca này.
                 {s.excludedReason ? ` Lý do: ${s.excludedReason}.` : ""}
                 {s.excludedAt ? ` Loại lúc ${new Date(s.excludedAt).toLocaleString("vi-VN")}.` : ""}
               </span>

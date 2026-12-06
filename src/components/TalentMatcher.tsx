@@ -504,7 +504,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
               ))}
             </div>
             <p className="text-2xs text-[var(--text-faint)]">
-              Số ca và giờ cộng <b>mọi tháng</b> đã chạy (Hiệu Suất Host mặc định chỉ xem 90 ngày gần nhất). Xếp theo tổng ca.
+              Số ca và giờ cộng <b>mọi tháng</b> đã chạy (Review Đội Live xem theo tháng). Xếp theo tổng ca.
             </p>
           </div>
 
@@ -662,7 +662,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                 )}
                 <p className="text-2xs text-[var(--text-faint)] leading-relaxed">
                   Không có số liệu {platformText("GMV/giờ", "all")} gộp mọi brand hay gộp hai sàn: chỉ số này phụ thuộc ngành hàng, giá bán và sàn hơn là người chạy.
-                  Muốn xếp hạng host trong một brand thì mở Hiệu Suất Host (có lọc brand, thứ và khung giờ).
+                  Muốn xem một host theo từng kênh qua các tháng thì mở Review Đội Live.
                 </p>
               </div>
 
