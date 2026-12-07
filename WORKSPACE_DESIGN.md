@@ -869,6 +869,11 @@ Chữ brand thấy trong Report Tháng (component `report/*`, `*MonthlyReportTab
   `sessions`/`talents`/`monthlyReports` ngoài khối tự chờ `coreReady` — không vẽ "0 ca" giả; test `tests/shellOnlyTabs.test.ts`.
 - **Tab lazy chỉ qua `lazyNamed`** (không `React.lazy` trực tiếp): chunk đã tải thì render thẳng, tránh fallback
   Suspense bị React giữ 300 ms (`tests/lazyNamed.test.ts`, mutation đã thử).
+- **Báo bản mới sau deploy (07/12)**: tab mở từ trước deploy vẫn chạy giao diện cũ (07/12 user thấy "Finance & P&L" cũ trên
+  production). [appVersion.ts](src/lib/appVersion.ts) tải `/index.html` (5 phút/lần + khi quay lại tab, cách nhau ≥60s) và so
+  file entry `/assets/index-<hash>.js` với file tab đang chạy ⇒ [NewVersionBanner](src/components/common/NewVersionBanner.tsx)
+  (gắn ở main.tsx, ngoài App) mời "Tải lại" — KHÔNG tự reload (có thể đang nhập form). Chỉ chạy ở bản build (`import.meta.env.PROD`).
+  Chunk cũ hỏng khi đổi tab vẫn do `installStaleChunkReload` (lazyNamed.ts) tự reload. Test `tests/appVersion.test.ts`.
 - **Mọi `.update()`/`.delete()` kèm `.select()` + `assertAffected`** — RLS lọc 0 dòng thì PostgREST trả 204 im lặng.
 - ĐỌC ca qua view `live_sessions_secure`, GHI vào bảng `live_sessions` (brand bị đóng bảng gốc từ 0107).
 - Mỗi loại file Dataraw một dialect số — KHÔNG dùng chung `num()` (product_list: chấm = nghìn; creator_live_performance:

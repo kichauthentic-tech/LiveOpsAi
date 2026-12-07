@@ -7,9 +7,12 @@ import { ToastProvider } from './hooks/useToast';
 import { ConfirmProvider } from './hooks/useConfirm';
 import './index.css';
 import { installStaleChunkReload } from './lib/lazyNamed';
+import { installNewVersionCheck } from './lib/appVersion';
+import { NewVersionBanner } from './components/common/NewVersionBanner';
 import { ErrorBoundary, initErrorReporting } from './lib/errorReporting';
 
 installStaleChunkReload();
+installNewVersionCheck();
 
 // Error tracking (Phase 11) — no-op until VITE_SENTRY_DSN is set, same gated
 // pattern as VITE_SUPABASE_URL: app behaves identically either way. Từ 2026-10-01 Sentry được
@@ -24,6 +27,7 @@ createRoot(document.getElementById('root')!).render(
           <ConfirmProvider>
             <AuthProvider>
               <App />
+              <NewVersionBanner />
             </AuthProvider>
           </ConfirmProvider>
         </ToastProvider>
