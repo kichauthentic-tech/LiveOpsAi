@@ -5,7 +5,7 @@ vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 import { computeSessionPnl } from "../src/lib/pnl";
 import { emptyTerms, newFee, type CommercialTerms, type FeeComponent, type TermsPeriod } from "../src/lib/commercial/terms";
 import {
-  aggregate, buildPnlData, campaignStats, driverSplit, filterRows, lossStats, monthCumulativeSeries, pnlKpis, pnlMonths, profitBridge,
+  aggregate, buildPnlData, campaignStats, driverSplit, filterRows, lossStats, monthCumulativeSeries, pnlGapsOf, pnlKpis, pnlMonths, profitBridge,
   returnSensitivity, rowSpan, slotHeat, slotIndex, weeklySeries, type PnlRow
 } from "../src/lib/pnlDashboard";
 import type { Brand, BrandMonthPlan, BrandPlatformRate, LiveSession, Talent } from "../src/types";
@@ -147,3 +147,26 @@ describe("phân tích", () => {
   });
 });
 
+// 07/12: gỡ menu Finance — hai cảnh báo của nó chuyển sang dòng "ca vào tiền" của P&L.
+describe("vì sao tiền tháng chưa đủ (chuyển từ Finance)", () => {
+  const extra = [
+    ca({ date: "2026-12-02", hostId: "x", hostName: "Người chưa rate" }), // host không có rate
+    ca({ date: "2026-12-03", brandId: "g", brandName: "GIO", hostId: "x" }), // account theo giờ, host không có rate
+    ca({ date: "2026-12-04", startTime: "20:00", actualGmv: 0, liveDurationMinutes: 0, dataSource: undefined, hostName: "Vắng" }), // qua giờ, không bằng chứng
+    ca({ date: "2026-12-04", platform: "Website", actualGmv: 0, liveDurationMinutes: 0 }) // sàn chỉ lịch: không bao giờ vào đây
+  ];
+  const data = build([...sessions, ...extra]);
+  test("đếm ca thiếu rate khớp ops.missing, tách theo loại thiếu", () => {
+    const g = pnlGapsOf(data.byMonth.get("2026-12"), null);
+    expect(g.missingSessions).toBe(2);
+    expect(g.missingSessions).toBe(data.byMonth.get("2026-12")!.ops.missing);
+    expect(Object.fromEntries(g.byKind)).toEqual({ host_rate: 2 });
+    expect(g.unconfirmed.map((u) => `${u.date} ${u.start} ${u.hostName}`)).toEqual(["2026-12-04 20:00 Vắng"]);
+  });
+  test("lọc account", () => {
+    const g = pnlGapsOf(data.byMonth.get("2026-12"), "g|TikTok");
+    expect(g.missingSessions).toBe(1);
+    expect(g.unconfirmed).toEqual([]);
+    expect(pnlGapsOf(data.byMonth.get("2026-11"), null).missingSessions).toBe(0);
+  });
+});

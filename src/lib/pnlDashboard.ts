@@ -1,6 +1,7 @@
 import type { BrandMonthPlan, LiveSession } from "../types";
-import type { SessionPnl } from "./pnl";
+import type { PnlMissingInput, SessionPnl } from "./pnl";
 import { isPnlSession } from "./pnl";
+import { isUnconfirmedPast } from "./sessionStatus";
 import { buildOpsProfit, estimateSession, type AccountProfit, type OpsProfit } from "./opsProfit";
 import type { TermsPeriod } from "./commercial/terms";
 import { brandPlatformKey, isScheduleOnly, platformOf, type ReportPlatform } from "./reportPlatform";
@@ -48,6 +49,18 @@ export interface PnlMonth {
   month: string;
   ops: OpsProfit;
   stats: PnlAccountMonth[];
+  /** Vì sao tiền tháng chưa đủ (chuyển từ Finance 07/12): ca đã live nhưng thiếu rate/giá, và ca đã qua giờ chưa có bằng chứng diễn ra. */
+  gaps: { missing: { key: string; kinds: PnlMissingInput[] }[]; unconfirmed: PnlUnconfirmed[] };
+}
+
+/** Ca Completed đã qua giờ nhưng không có số/report/giờ live ⇒ chưa vào lương lẫn doanh thu (isUnconfirmedPast). */
+export interface PnlUnconfirmed {
+  id: string;
+  key: string;
+  date: string;
+  start: string;
+  brandName: string;
+  hostName: string;
 }
 
 export interface PnlData {
@@ -152,7 +165,14 @@ export function buildPnlData(input: PnlDataInput): PnlData {
       const lost = aggregate(canc);
       return { month, account: a, targetGmv, planProfit, cancelled: lost.sessions, cancelledProfit: lost.profit };
     });
-    byMonth.set(month, { month, ops, stats });
+    const gaps: PnlMonth["gaps"] = {
+      missing: done.filter((r) => r.missingInputs.length > 0).map((r) => ({ key: accountKeyOf(r.session), kinds: r.missingInputs })),
+      unconfirmed: inMonth
+        .filter((s) => !s.isBackfill && isUnconfirmedPast(s))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
+        .map((s) => ({ id: s.id, key: accountKeyOf(s), date: s.date, start: s.startTime.slice(0, 5), brandName: s.brandName, hostName: s.hostName ?? "" }))
+    };
+    byMonth.set(month, { month, ops, stats, gaps });
   }
 
   const liveDone = rows.filter((r) => r.state === "done" && r.date.startsWith(liveMonth));
@@ -441,3 +461,18 @@ export const rowSpan = (r: Pick<PnlRow, "start" | "end">): [number, number] => {
   if (e <= s) e += 24;
   return [s, e];
 };
+
+/**
+ * Tóm tắt "vì sao chưa đủ tiền" theo bộ lọc account (null = mọi account): số ca thiếu rate (khớp `ops.missing`), đếm theo
+ * loại thiếu (một ca có thể thiếu nhiều loại), và danh sách ca chưa có bằng chứng diễn ra.
+ */
+export function pnlGapsOf(m: PnlMonth | undefined, key: string | null) {
+  const missing = (m?.gaps.missing ?? []).filter((g) => key == null || g.key === key);
+  const byKind = new Map<PnlMissingInput, number>();
+  for (const g of missing) for (const k of g.kinds) byKind.set(k, (byKind.get(k) ?? 0) + 1);
+  return {
+    missingSessions: missing.length,
+    byKind: [...byKind.entries()].sort((a, b) => b[1] - a[1]),
+    unconfirmed: (m?.gaps.unconfirmed ?? []).filter((u) => key == null || u.key === key)
+  };
+}

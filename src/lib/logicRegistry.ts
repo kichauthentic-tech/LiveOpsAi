@@ -264,7 +264,7 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
   {
     id: "talent_pay",
     title: "Lương talent & P&L ca",
-    usedIn: "P&L, Finance, Kế Toán, Talent Pool, tab Tôi",
+    usedIn: "P&L, Kế Toán, Talent Pool, tab Tôi",
     summary: "Công = rate/giờ × giờ (hoặc rate/phiên). Không hoa hồng GMV.",
     rules: [
       { kind: "hard", text: "Rate theo giờ > 0 thắng rate theo phiên; rate lấy tại NGÀY ca diễn ra", where: "pnl.ts, talentRate.ts" },

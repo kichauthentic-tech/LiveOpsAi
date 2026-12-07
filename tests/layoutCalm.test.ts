@@ -163,7 +163,7 @@ test("chữ viết hoa bằng CSS toàn app: chỉ còn chỗ nhận diện cố
   // Màn đã dọn 19/10 cũng không còn chữ giãn rộng đi kèm kiểu viết hoa cũ (viên chữ có sẵn như "HÔM NAY" giữ `tracking-wide`).
   const CLEANED = [
     "SessionWindow", "SessionRoomCase", "HostChangeReports", "SessionPlanVsActual", "MonthClosePanel",
-    "FinanceHr", "TabUsagePanel", "MonthPlan", "brand-workspace/BrandNextMonthPlan", "scheduling/TalentLoadTimeline",
+    "TabUsagePanel", "MonthPlan", "brand-workspace/BrandNextMonthPlan", "scheduling/TalentLoadTimeline",
     "scheduling/SlotDetailModal", "ui/PosterCalendarGrid", "StudioEquipment", "brand-workspace/SchemeWeekStrip",
     "brand-workspace/SchemeDayPanel", "roster/ShiftPanel", "AccountSettings", "MyTalentProfile", "Header", "ResetPasswordScreen",
     "talent/TalentToday"

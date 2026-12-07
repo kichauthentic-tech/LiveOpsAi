@@ -27,7 +27,6 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   crm: "crm",
   tiktok_api: "tiktok-api",
   pnl: "pnl",
-  finance: "finance",
   accounting: "ke-toan",
   user_settings: "phan-quyen",
   ai_training: "ai-training",
@@ -58,7 +57,7 @@ const invert = (m: Record<string, string>) => Object.fromEntries(Object.entries(
 // brand → tab Hợp Đồng của brand. Run-rate gộp vào Dashboard (22/10). Toàn Cảnh Brand (và Điều Phối Phát Hành đã gộp vào nó) gỡ 06/12 ⇒ mở Bảng Vận Hành · Cả tháng như Phòng Điều Hành.
 // Phòng Điều Hành gộp vào Bảng Vận Hành (24/10): trả id cũ "control_room" để App mở đúng chế độ "Cả tháng" rồi đổi về "calendar".
 // Bàn Trainer đổi tên thành Điều Phối Lịch Live (24/10): link cũ /ban-trainer vẫn mở màn này.
-const AGENCY_SLUG_TO_TAB: Record<string, string> = { ...invert(AGENCY_TAB_SLUGS), "cam-ket-hop-dong": "crm", "ho-tro-van-hanh": "calendar", "hom-nay": "my_shifts", "run-rate": "agency_overview", "phat-hanh-report": "control_room", "toan-canh-brand": "control_room", "phong-dieu-hanh": "control_room", "ban-trainer": "roster", "cai-dat": "account_settings" };
+const AGENCY_SLUG_TO_TAB: Record<string, string> = { ...invert(AGENCY_TAB_SLUGS), "cam-ket-hop-dong": "crm", "ho-tro-van-hanh": "calendar", "hom-nay": "my_shifts", "run-rate": "agency_overview", "phat-hanh-report": "control_room", "toan-canh-brand": "control_room", "phong-dieu-hanh": "control_room", "ban-trainer": "roster", "cai-dat": "account_settings", finance: "pnl" };
 const BRAND_SLUG_TO_TAB: Record<string, string> = { ...invert(BRAND_TAB_SLUGS), "rate-card": "brand_commitment_view" };
 
 /** "Franklin Sports" → "franklin-sports". Bỏ dấu tiếng Việt, đ → d. */

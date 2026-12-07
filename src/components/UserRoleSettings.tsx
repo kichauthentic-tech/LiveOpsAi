@@ -521,9 +521,9 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                     </h3>
                     <p className="hidden sm:block text-2xs text-[var(--text-muted)] line-clamp-2 mt-1">
                       {roleKey === "admin" && "Mọi thứ CEO làm được, thêm AI Training Center (chỉ admin)."}
-                      {roleKey === "ceo" && "Toàn bộ màn agency, P&L, Finance, CRM và phân quyền."}
-                      {roleKey === "operations" && "Lập kế hoạch tháng, xếp và chốt người cho ca, tải số liệu lên, đối soát, làm report. Không thấy Finance."}
-                      {roleKey === "trainer" && "Xếp lịch tuần: hạn đăng ký, chọn host/trợ cho ca, dời/thêm ca, công bố lịch. Thấy rate và Finance (chỉ đọc)."}
+                      {roleKey === "ceo" && "Toàn bộ màn agency, P&L, Kế Toán, CRM và phân quyền."}
+                      {roleKey === "operations" && "Lập kế hoạch tháng, xếp và chốt người cho ca, tải số liệu lên, đối soát, làm report. Không thấy P&L, Kế Toán."}
+                      {roleKey === "trainer" && "Xếp lịch tuần: hạn đăng ký, chọn host/trợ cho ca, dời/thêm ca, công bố lịch. Thấy rate người làm; không thấy doanh thu, lãi."}
                       {roleKey === "brand" && "Chỉ thấy workspace của brand mình: lịch, sổ ca, report tháng đã phát hành, cam kết, kế hoạch tháng sau."}
                       {roleKey === "talent" && "Ca của mình, lịch cả agency, đăng ký ca và hồ sơ cá nhân (giao ca do OP làm trên máy phòng live)."}
                     </p>

@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { LineChart } from "lucide-react";
 import type { Brand, BrandMonthPlan, BrandPlatformRate, BrandPlatformRateHistoryEntry, LiveSession, SessionFinance, Talent, TalentRateHistoryEntry } from "../../types";
 import type { TermsPeriod } from "../../lib/commercial/terms";
-import { computeSessionPnl } from "../../lib/pnl";
-import { buildPnlData, filterRows, marginOf, perHourOf, pnlKpis, pnlMonths, prevMonthOf, type CampFilter, type PnlFilter } from "../../lib/pnlDashboard";
+import { PNL_MISSING_LABEL, computeSessionPnl } from "../../lib/pnl";
+import { buildPnlData, filterRows, marginOf, perHourOf, pnlGapsOf, pnlKpis, pnlMonths, prevMonthOf, type CampFilter, type PnlFilter } from "../../lib/pnlDashboard";
 import { CAMP_DAY_BUCKET_ORDER } from "../../lib/campaignDays";
 import { planStatusesRead } from "../../lib/db/monthPlans";
 import { todayVn } from "../../lib/performance/brandCommitment";
@@ -20,7 +20,8 @@ import { PnlAnalysis } from "./PnlAnalysis";
 import { fmtNum } from "../../lib/format";
 
 // MENU P&L (06/12, CEO + admin): một chỗ theo dõi LÃI GỘP (doanh thu agency − công host + trợ). Thay khối "Lãi ca live" ở
-// Finance và tab P&L ở Kế Toán. Tổng quan + 4 tab đào sâu dùng chung bộ lọc tháng · account · campaign.
+// Finance và tab P&L ở Kế Toán; 07/12 gỡ hẳn menu Finance (bảng theo kênh/từng ca trùng P&L, nút Duyệt 0/458 ca T11–T12,
+// chi phí studio chưa ai nhập) — hai cảnh báo của Finance (thiếu rate theo loại, ca chưa có bằng chứng) nằm ở dòng "ca vào tiền". Tổng quan + 4 tab đào sâu dùng chung bộ lọc tháng · account · campaign.
 
 type Tab = "ov" | "cal" | "ca" | "slot" | "an";
 const TABS: [Tab, string][] = [["ov", "Tổng quan"], ["cal", "Lịch"], ["ca", "Từng ca"], ["slot", "Khung giờ & campaign"], ["an", "Phân tích"]];
@@ -73,6 +74,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
   const [tab, setTab] = useState<Tab>("ov");
   const [day, setDay] = useState(Math.max(1, data.cutDay || 1));
   const [selected, setSelected] = useState<string | null>(null);
+  const [gapsOpen, setGapsOpen] = useState(false);
   const f: PnlFilter = useMemo(() => ({ month, key, camp }), [month, key, camp]);
 
   const monthKeys = useMemo(() => {
@@ -95,7 +97,9 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
   const pm = prevMonthOf(month);
   const note = k.prev ? (live ? `so T${+pm.slice(5)} cùng ${data.cutDay} ngày` : `so T${+pm.slice(5)}`) : "";
   const ops = data.byMonth.get(month)?.ops;
-  const miss = (ops?.accounts ?? []).filter((a) => key == null || a.key === key).reduce((t, a) => t + a.missing, 0);
+  const gaps = pnlGapsOf(data.byMonth.get(month), key);
+  const miss = gaps.missingSessions;
+  const hasGaps = miss > 0 || gaps.unconfirmed.length > 0;
   const counted = (ops?.accounts ?? []).filter((a) => key == null || a.key === key).reduce((t, a) => t + a.sessions, 0);
   const mg = marginOf(k.cur);
   const mg0 = k.prev ? marginOf(k.prev) : null;
@@ -147,11 +151,46 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
           ]}
         />
         <Seg label="Campaign" value={camp} onChange={setCamp} options={(["all", ...CAMP_DAY_BUCKET_ORDER] as CampFilter[]).map((c) => [c, CAMP_SHORT[c]] as const)} />
-        <span className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${miss ? "border-[var(--danger)] text-[var(--danger)]" : "border-[var(--border)] text-[var(--text-muted)]"}`}>
-          {live ? `đến ${String(data.cutDay).padStart(2, "0")}/${month.slice(5)} · ` : ""}
-          {counted}/{counted + miss} ca vào tiền{miss ? ` · ${miss} thiếu rate` : ""}
-        </span>
+        {(() => {
+          const cls = `text-2xs font-bold px-2 py-0.5 rounded-full border ${hasGaps ? "border-[var(--danger)] text-[var(--danger)]" : "border-[var(--border)] text-[var(--text-muted)]"}`;
+          const text = (
+            <>
+              {live ? `đến ${String(data.cutDay).padStart(2, "0")}/${month.slice(5)} · ` : ""}
+              {counted}/{counted + miss} ca vào tiền{miss ? ` · ${miss} thiếu rate` : ""}
+              {gaps.unconfirmed.length ? ` · ${gaps.unconfirmed.length} ca chưa có bằng chứng` : ""}
+            </>
+          );
+          return hasGaps ? (
+            <button type="button" className={`${cls} hover:bg-[var(--surface-elevated)]`} aria-expanded={gapsOpen} onClick={() => setGapsOpen((o) => !o)}>
+              {text} {gapsOpen ? "▴" : "▾"}
+            </button>
+          ) : (
+            <span className={cls}>{text}</span>
+          );
+        })()}
       </div>
+
+      {hasGaps && gapsOpen && (
+        <div className="text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-muted)]" data-testid="pnl-gaps">
+          {miss > 0 && (
+            <p className="px-3 py-2">
+              <b className="text-[var(--danger)]">{miss} ca thiếu rate/giá — chưa vào tiền.</b>{" "}
+              <span className="text-[var(--text-muted)]">
+                {gaps.byKind.map(([kind, n]) => `${PNL_MISSING_LABEL[kind]}: ${n} ca`).join(" · ")}. Nhập rate ở Talent Pool, giá brand ở CRM.
+              </span>
+            </p>
+          )}
+          {gaps.unconfirmed.length > 0 && (
+            <p className="px-3 py-2">
+              <b className="text-[var(--warning)]">{gaps.unconfirmed.length} ca đã qua giờ nhưng chưa có bằng chứng diễn ra — chưa tính công và doanh thu.</b>{" "}
+              <span className="text-[var(--text-muted)]">
+                {gaps.unconfirmed.slice(0, 8).map((u) => `${u.brandName} ${u.date.slice(8)}/${u.date.slice(5, 7)} ${u.start} (${u.hostName || "chưa gán"})`).join(" · ")}
+                {gaps.unconfirmed.length > 8 ? ` · +${gaps.unconfirmed.length - 8} ca` : ""}. Ca có chạy thì giao ca; ca không diễn ra thì huỷ ca.
+              </span>
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-2 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <StatTile frame="card" label="Doanh thu agency" value={money(k.cur.revenue)} hint={hint(k.prev && <Delta cur={k.cur.revenue} prev={k.prev.revenue} />)} />

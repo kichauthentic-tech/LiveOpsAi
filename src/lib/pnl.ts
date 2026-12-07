@@ -359,7 +359,7 @@ export interface TalentIncomeRow {
 // grossAgencyRev/netProfit (doanh thu BRAND) không cần nên brandById/brandPlatformRates* truyền
 // rỗng — hostPayout/coHostPayout không đọc tới các tham số đó.
 //
-// Lọc giống computeSessionPnl đang được gọi ở FinanceHr.tsx: chỉ ca Completed, không phải ca
+// Lọc ca đưa vào computeSessionPnl ở P&L / Kế Toán: chỉ ca Completed, không phải ca
 // backfill (rate card tháng đó không chuẩn), đúng tháng đang xem — một talent có thể vừa là
 // host vừa là trợ live của 2 ca khác nhau trong cùng tháng nên trả về DANH SÁCH, không phải 1 số.
 // Ca nào vào phép tính TIỀN — một luật cho Finance & P&L, Thu nhập talent và Bản Tin CEO (audit 2026-09-28:
@@ -369,7 +369,7 @@ export interface TalentIncomeRow {
 //
 // Audit workflow 2026-10-04 #5: ca quá giờ tự sang Completed (0096) dù có ai live hay không. Chỉ ca có BẰNG
 // CHỨNG đã diễn ra (số / report / giờ live / nạp bù — `hasLiveEvidence`) mới vào tiền; ca còn lại là "chờ xác
-// nhận" (FinanceHr đếm và nói ra) — ops up số/nhập report nếu ca có chạy, hoặc huỷ ca nếu không.
+// nhận" (P&L đếm và nói ra ở dòng "ca vào tiền") — ops up số/nhập report nếu ca có chạy, hoặc huỷ ca nếu không.
 export function isPnlSession(s: LiveSession, opts: { includeBackfill: boolean }): boolean {
   return s.status === "Completed" && hasLiveEvidence(s) && (opts.includeBackfill || !s.isBackfill);
 }

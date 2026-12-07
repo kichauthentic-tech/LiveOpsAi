@@ -71,7 +71,7 @@ import { errorMessage } from "../lib/errorMessage";
 // build thật (role admin): đăng nhập bắn 44 request, trong đó 5 request dưới đây phục vụ đúng 3 tab mà
 // phần lớn phiên làm việc không mở tới. Nạp MỘT LẦN cho mỗi người dùng — mở lại tab không gọi lại; các
 // handler sửa dữ liệu vẫn tự gọi `fetchUsers()` lại như cũ nên danh sách không bị cũ.
-const TABS_NEED_USERS = new Set(["user_settings", "crm", "finance"]);
+const TABS_NEED_USERS = new Set(["user_settings", "crm"]);
 const TABS_NEED_AUDIT_LOGS = new Set(["user_settings"]);
 const TABS_NEED_TIKTOK = new Set(["tiktok_api"]);
 const TABS_NEED_AI_PROMPTS = new Set(["ai_training"]);
@@ -246,7 +246,7 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
 
   // Rate Card Versioning (Giai đoạn 19) — lịch sử rate theo thời gian, ghi tự động bởi DB
   // trigger (migration 0018). Chỉ đọc, dùng để tra rate đúng tại ngày của session cũ ở
-  // FinanceHr.tsx thay vì đọc giá trị hiện tại của talents/brandPlatformRates.
+  // P&L / Kế Toán thay vì đọc giá trị hiện tại của talents/brandPlatformRates.
   const [talentRateHistory, setTalentRateHistory] = useState<TalentRateHistoryEntry[]>([]);
   const [brandPlatformRateHistory, setBrandPlatformRateHistory] = useState<BrandPlatformRateHistoryEntry[]>([]);
   const [phase19Error, setPhase19Error] = useState<string | null>(null);
@@ -411,11 +411,10 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
     };
   }, [authUserId]);
 
-  // Chỉ 3 màn đọc danh sách này — Phân Quyền & Role, CRM, Tài Chính — cả ba đều gate ở ops.
+  // Chỉ 2 màn đọc danh sách này — Phân Quyền & Role, CRM — cả hai đều gate ở ops (Finance gỡ 07/12).
   const usersLoadedRef = useRef<string | null>(null);
   useEffect(() => {
-    // Trainer (0176) mở Finance (chỉ đọc) — cần tên người duyệt.
-    if (!authUserId || !(isOpsRole || (currentRole === "trainer" && activeTab === "finance"))) return;
+    if (!authUserId || !isOpsRole) return;
     if (!TABS_NEED_USERS.has(activeTab)) return;
     if (usersLoadedRef.current === authUserId) return;
     usersLoadedRef.current = authUserId;
@@ -434,7 +433,7 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
     return () => {
       cancelled = true;
     };
-  }, [authUserId, isOpsRole, currentRole, activeTab]);
+  }, [authUserId, isOpsRole, activeTab]);
 
   // `audit_logs` khoá ở ceo/operations/admin (0105) — chỉ nạp khi mở Phân Quyền & Role.
   const auditLogsLoadedRef = useRef<string | null>(null);
@@ -641,7 +640,7 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
       })
       .catch((err) => {
         if (cancelled) return;
-        setPhase7Error(err.message ?? "Không tải được dữ liệu Finance — thử tải lại trang.");
+        setPhase7Error(err.message ?? "Không tải được dữ liệu tiền theo ca — thử tải lại trang.");
       });
     return () => {
       cancelled = true;
@@ -762,7 +761,6 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
     phase6Error,
     setPhase6Error,
     financeRecords,
-    setFinanceRecords,
     phase7Error,
     setPhase7Error,
     tiktokStatus,

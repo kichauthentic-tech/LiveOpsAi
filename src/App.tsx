@@ -2,7 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, Suspense 
 import { rememberBrandId } from "./lib/defaultBrand";
 import { requestCrmFocus } from "./lib/crmFocus";
 import { todayVn } from "./lib/performance/brandCommitment";
-import { UserRole, LiveSession, PermissionKey, RolePermissionsMap, SystemUser, AuditLogEntry, Talent, Studio, Equipment, Brand, SessionFinance, ShiftSlot, BrandSku, PromoScheme, AppNotification, BrandChannel } from "./types";
+import { UserRole, LiveSession, PermissionKey, RolePermissionsMap, SystemUser, AuditLogEntry, Talent, Studio, Equipment, Brand, ShiftSlot, BrandSku, PromoScheme, AppNotification, BrandChannel } from "./types";
 import { ChannelBar } from "./components/common/ChannelBar";
 import { PageHeader, PlatformBlockContext } from "./components/common/PageHeader";
 import { TabErrorFallback } from "./components/common/TabErrorFallback";
@@ -20,7 +20,6 @@ import { fetchUsers, updateUserProfile, inviteUser, deleteUserAccount, InviteUse
 import type { GrantResult } from "./lib/talentAccounts";
 import { createAuditLog } from "./lib/db/auditLogs";
 import { updateRolePermissions } from "./lib/db/rolePermissions";
-import { upsertSessionFinance, setSessionFinanceApproval } from "./lib/db/finance";
 import { updateAiAgentPrompt } from "./lib/db/aiAgentPrompts";
 import { upsertBrandPlatformCommissionRate, upsertBrandPlatformRate, upsertBrandPlatformReturnRate, upsertBrandServiceScope, type ServiceScopePatch } from "./lib/db/brandPlatformRates";
 import { setBrandStudio } from "./lib/db/brandStudios";
@@ -104,7 +103,6 @@ const TalentMatcher = lazyNamed(() => import("./components/TalentMatcher"), "Tal
 const StudioEquipment = lazyNamed(() => import("./components/StudioEquipment"), "StudioEquipment");
 const CrmProjects = lazyNamed(() => import("./components/CrmProjects"), "CrmProjects");
 const TikTokApiAutomation = lazyNamed(() => import("./components/TikTokApiAutomation"), "TikTokApiAutomation");
-const FinanceHr = lazyNamed(() => import("./components/FinanceHr"), "FinanceHr");
 const Accounting = lazyNamed(() => import("./components/Accounting"), "Accounting");
 const PnlDashboard = lazyNamed(() => import("./components/pnl/PnlDashboard"), "PnlDashboard");
 const UserRoleSettings = lazyNamed(() => import("./components/UserRoleSettings"), "UserRoleSettings");
@@ -136,7 +134,7 @@ const AgencyDashboard = lazyNamed(() => import("./components/AgencyDashboard"), 
 // Phòng Điều Hành → Bảng Vận Hành chế độ "Cả tháng" (24/10 — `opsView`, link /phong-dieu-hanh vẫn mở đúng chế độ).
 // Toàn Cảnh Brand (+ Điều Phối Phát Hành đã gộp vào nó 23/10) → Bảng Vận Hành · Cả tháng (06/12): khối Chốt tháng chuyển sang đó.
 const MONTH_VIEW_TABS = new Set(["control_room", "brands_overview", "report_publish_board"]);
-const RENAMED_TABS: Record<string, string> = { ops_support: "calendar", run_rate: "agency_overview", report_publish_board: "calendar", brands_overview: "calendar", control_room: "calendar" };
+const RENAMED_TABS: Record<string, string> = { finance: "pnl", ops_support: "calendar", run_rate: "agency_overview", report_publish_board: "calendar", brands_overview: "calendar", control_room: "calendar" };
 const renamedTab = (t: string) => RENAMED_TABS[t] ?? t;
 
 // Chunk của từng tab — để tải SONG SONG với đợt nạp dữ liệu (xem `preload` ở lib/lazyNamed.ts). Phải
@@ -171,7 +169,6 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   studios: [StudioEquipment],
   crm: [CrmProjects],
   tiktok_api: [TikTokApiAutomation],
-  finance: [FinanceHr],
   accounting: [Accounting],
   pnl: [PnlDashboard],
   ai_training: [AiTrainingHub, AiTrainingCenter, LogicRegistryCard, RuleComplianceCard, LaneMixCard, EngineTrainingPanel],
@@ -366,7 +363,6 @@ export default function App() {
     phase6Loading,
     phase6Error,
     financeRecords,
-    setFinanceRecords,
     phase7Error,
     tiktokStatus,
     tiktokStatusLoading,
@@ -463,33 +459,6 @@ export default function App() {
     setAiAgentPrompts((prev) => prev.map((p) => (p.agentKey === agentKey ? updated : p)));
   }
 
-
-  async function handleUpdateSessionFinance(
-    sessionId: string,
-    patch: Partial<Pick<SessionFinance, "studioCost" | "notes">>
-  ) {
-    try {
-      const updated = await upsertSessionFinance(sessionId, patch);
-      setFinanceRecords((prev) => {
-        const others = prev.filter((f) => f.sessionId !== sessionId);
-        return [...others, updated];
-      });
-    } catch (e) {
-      showToast(`Không thể cập nhật Finance & HR: ${errorMessage(e)}`);
-    }
-  }
-
-  async function handleSetSessionFinanceApproval(sessionId: string, status: SessionFinance["approvalStatus"]) {
-    try {
-      const updated = await setSessionFinanceApproval(sessionId, status);
-      setFinanceRecords((prev) => {
-        const others = prev.filter((f) => f.sessionId !== sessionId);
-        return [...others, updated];
-      });
-    } catch (e) {
-      showToast(`Không thể cập nhật trạng thái duyệt: ${errorMessage(e)}`);
-    }
-  }
 
   async function handleAddBrandSku(sku: { brandId: string; platform: BrandSku["platform"]; name: string; skuCode: string; flashPrice: number; originalPrice: number }) {
     const created = await createBrandSku({ ...sku, createdBy: profile?.id });
@@ -2002,7 +1971,7 @@ export default function App() {
                     {brandLinkIssue.name ? (
                       <>
                         Hợp đồng của brand này ở CRM đang là <strong className="text-[var(--text)]">Đã xong</strong>, nên workspace
-                        của brand không còn mở. Số liệu cũ vẫn xem được ở Sổ Ca, Review Đội Live và Finance. Muốn mở lại thì đổi
+                        của brand không còn mở. Số liệu cũ vẫn xem được ở Sổ Ca, Review Đội Live và P&L. Muốn mở lại thì đổi
                         trạng thái hợp đồng ở CRM. Đây không phải chuyện quyền truy cập.
                       </>
                     ) : (
@@ -2712,28 +2681,6 @@ export default function App() {
                     onRefreshTikTokStatus={refreshTikTokStatus}
                   />
                 )}
-
-                {/* Guard trùng với điều kiện tạo nav item ở nhóm "Tài Chính" — cố ý lặp lại
-                    thay vì chỉ dựa vào isTabAllowed, cùng khuôn với ai_training bên dưới. */}
-                {activeTab === "finance" && (currentRole === "ceo" || currentRole === "admin" || currentRole === "trainer") && (
-                  <FinanceHr
-                    // Audit workflow 2026-10-04 #6: ca "loại khỏi báo cáo" vẫn là ca đã làm — vào lương (pnl.ts tự
-                    // bỏ phần theo GMV của nó). Mọi màn phân tích/brand vẫn đọc activeSessions như cũ.
-                    sessions={sessions}
-                    talents={talents}
-                    financeRecords={financeRecords}
-                    users={users}
-                    brands={brands}
-                    brandPlatformRates={brandPlatformRates}
-                    talentRateHistory={talentRateHistory}
-                    brandPlatformRateHistory={brandPlatformRateHistory}
-                    termPeriods={termsPeriods}
-                    onUpdateFinance={handleUpdateSessionFinance}
-                    onSetFinanceApproval={handleSetSessionFinanceApproval}
-                    readOnly={currentRole === "trainer"}
-                  />
-                )}
-
 
                 {activeTab === "pnl" && (currentRole === "ceo" || currentRole === "admin") && (
                   <PnlDashboard

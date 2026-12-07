@@ -41,45 +41,4 @@ export async function fetchSessionFinances(): Promise<SessionFinance[]> {
   return rows.map(fromDb);
 }
 
-// Finance chỉ còn ghi chi phí studio + ghi chú theo ca (gộp cấu hình 06/10): % hoa hồng lấy từ giá brand ở CRM, Ads theo
-// ca từ report ca. Cột agency_commission_rate / ads_cost / *_override vẫn còn trong bảng (0 dòng trên production 06/10)
-// nhưng client không ghi nữa — pnl.ts không đọc agency_commission_rate/ads_cost.
-export async function upsertSessionFinance(
-  sessionId: string,
-  patch: Partial<Pick<SessionFinance, "studioCost" | "notes">>
-): Promise<SessionFinance> {
-  const row: Record<string, unknown> = { session_id: sessionId, updated_at: new Date().toISOString() };
-  if (patch.studioCost !== undefined) row.studio_cost = patch.studioCost;
-  if (patch.notes !== undefined) row.notes = patch.notes;
-
-  const { data, error } = await supabase
-    .from("session_finance")
-    .upsert(row, { onConflict: "session_id" })
-    .select()
-    .single();
-  if (error) throw error;
-  return fromDb(data as DbSessionFinance);
-}
-
-// `approved_by`/`approved_at` are no longer set from here — a DB trigger (migration 0008)
-// derives them from the caller's own auth.uid() whenever approval_status changes, so a client
-// can no longer attribute an approval to an arbitrary user id.
-export async function setSessionFinanceApproval(
-  sessionId: string,
-  approvalStatus: SessionFinance["approvalStatus"]
-): Promise<SessionFinance> {
-  const { data, error } = await supabase
-    .from("session_finance")
-    .upsert(
-      {
-        session_id: sessionId,
-        approval_status: approvalStatus,
-        updated_at: new Date().toISOString()
-      },
-      { onConflict: "session_id" }
-    )
-    .select()
-    .single();
-  if (error) throw error;
-  return fromDb(data as DbSessionFinance);
-}
+// Ghi session_finance (chi phí studio, nút Duyệt) gỡ cùng màn Finance 07/12 — bảng 0 dòng; client chỉ còn đọc cho pnl.ts.

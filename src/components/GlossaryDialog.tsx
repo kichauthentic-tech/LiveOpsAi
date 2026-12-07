@@ -14,7 +14,7 @@ interface Props {
 }
 
 const OPS_STEPS: { step: string; where: string; why: string }[] = [
-  { step: "Một lần cho mỗi brand × sàn: cách thu phí, giá (đơn giá/giờ hoặc % hoa hồng, tỷ lệ hoàn huỷ), hợp đồng + giờ cam kết mỗi tháng, phòng live mặc định", where: "CRM → \"Hợp đồng & giá\" trên thẻ brand", why: "Chỗ nhập duy nhất. Lưu hợp đồng là app tự đổ giờ cam kết ra từng tháng; thiếu giá thì Finance và Dashboard không tính được doanh thu, lợi nhuận." },
+  { step: "Một lần cho mỗi brand × sàn: cách thu phí, giá (đơn giá/giờ hoặc % hoa hồng, tỷ lệ hoàn huỷ), hợp đồng + giờ cam kết mỗi tháng, phòng live mặc định", where: "CRM → \"Hợp đồng & giá\" trên thẻ brand", why: "Chỗ nhập duy nhất. Lưu hợp đồng là app tự đổ giờ cam kết ra từng tháng; thiếu giá thì P&L và Dashboard không tính được doanh thu, lợi nhuận." },
   { step: "Lập Kế Hoạch Tháng: giờ cam kết của tháng (mặc định theo hợp đồng), lưới ca, target từng ca, khung ngày Campaign — rồi bấm Chốt", where: "Kế Hoạch Tháng", why: "Chốt xong mới có ca để talent đăng ký; target tháng = tổng target các ca. Tháng brand mua thêm/bớt giờ thì sửa giờ cam kết ngay ở đây." },
   { step: "Talent đăng ký rảnh, ops chốt Host + Trợ live cho từng ca", where: "Điều Phối Lịch Live (xếp nháp, công bố tuần, hoặc chốt ngay một ca gấp; talent đăng ký ở Đăng Ký Ca)", why: "Ca chốt người xong mới thành ca thật trên lịch." },
   { step: "Cuối ca: giao ca — tải lên file số liệu của sàn (TikTok Creator-Live-Performance / Shopee Live List) trên máy phòng live", where: "Bảng Vận Hành → bấm vào ca (Cửa sổ Ca Live) → Giao ca", why: "Giữ ranh giới số giữa 2 ca chung một phòng live." },
@@ -49,7 +49,7 @@ const TERMS: { term: string; meaning: string }[] = [
   { term: "Số tự khai", meaning: "Số host/trợ live tự nhập trong report ca. Tin cậy thấp nhất." },
   { term: "Snapshot (số lúc giao ca)", meaning: "File số liệu (TikTok Creator-Live-Performance, Shopee Live List) trợ live tải lên ngay lúc hết ca. Dùng để tách số của 2 ca liền nhau cùng một phòng/phiên live." },
   { term: "Đối soát", meaning: "Tải lên file TikTok cuối kỳ để thay mọi số tạm tính bằng số chốt cuối kỳ. Số đã đối soát là số tin được nhất." },
-  { term: "Nạp bù", meaning: "Ca tạo lại từ file TikTok cho những tháng chưa dùng app (T6–T9/2026). Không cần snapshot/report; không tính vào Finance." },
+  { term: "Nạp bù", meaning: "Ca tạo lại từ file TikTok cho những tháng chưa dùng app (T6–T9/2026). Không cần snapshot/report; không tính vào P&L." },
   { term: "Run-rate", meaning: "Thực đạt ÷ target của các ca kế hoạch tính tới ngày cuối có số liệu. Dưới 100% là đang chậm so với kế hoạch." },
   { term: "Dự báo cuối tháng", meaning: `Số đã có + giờ các ca còn trong lịch × ${platformText("GMV/giờ", "all")} gần đây. Thử lại trên T7–T8: lệch khoảng ±8%.` },
   { term: "File Ads (Campaign overview)", meaning: `File TikTok Ads (${platformText("GMV", "all")} Max) theo ngày của cả cửa hàng: chi phí, đơn SKU, doanh thu gộp. Tải ở Nhập Ads, mỗi tháng một file. ROI = doanh thu gộp ÷ chi phí. Doanh thu gộp tính trước huỷ/hoàn nên có thể lớn hơn ${platformText("GMV", "all")} của shop — không lấy làm % ${platformText("GMV", "all")}.` },
