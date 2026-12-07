@@ -88,13 +88,21 @@ const HalfLine: React.FC<{ month: string; h: HalfStatus; today: string }> = ({ m
   );
 };
 
-/** Bản gọn 17/11 ("nhìn như rừng"): MỘT hàng 3 viên (tháng + trạng thái + 5 bước), chạm viên để xem tháng đó; chi tiết (mô tả, mốc đợt, nút) chỉ của tháng đang xem. */
-export const MonthStrip: React.FC<{ cards: MonthCard[]; viewMonth: string; today: string; onAction: (kind: MonthAction, month: string) => void; onPick?: (month: string) => void }> = ({ cards, viewMonth, today, onAction, onPick }) => {
-  const current = cards.find((c) => c.status.month === viewMonth) ?? cards[0];
+/** Nhãn trạng thái tháng (Đợt 3 Điều Phối, 07/12): đặt cạnh ô chọn tháng thay cho dải 3 thẻ. */
+export const MonthBadge: React.FC<{ card: MonthCard }> = ({ card }) => {
+  const d = describe(card);
+  return <span className={`inline-flex text-2xs font-bold px-2 py-0.5 rounded-full border whitespace-nowrap ${PILL[d.tone]}`}>{d.label}</span>;
+};
+
+/** Bản gọn 17/11 ("nhìn như rừng"): MỘT hàng 3 viên (tháng + trạng thái + 5 bước), chạm viên để xem tháng đó; chi tiết (mô tả, mốc đợt, nút) chỉ của tháng đang xem.
+ *  Đợt 3 (07/12): `hideCards` bỏ hàng 3 viên (trạng thái đã thành MonthBadge cạnh ô tháng), chỉ còn dòng chi tiết của `current`. */
+export const MonthStrip: React.FC<{ cards: MonthCard[]; viewMonth: string; today: string; onAction: (kind: MonthAction, month: string) => void; onPick?: (month: string) => void; hideCards?: boolean; current?: MonthCard }> = ({ cards, viewMonth, today, onAction, onPick, hideCards, current: forced }) => {
+  const current = forced ?? cards.find((c) => c.status.month === viewMonth) ?? cards[0];
   const d = current ? describe(current) : null;
+  if (hideCards && !(current && d && (d.text || d.action || (current.status.month > today.slice(0, 7) && current.status.phase !== "none")))) return null;
   return (
     <section className="space-y-2" aria-label="Lịch theo tháng">
-      <div className="grid gap-2 grid-cols-3">
+      {!hideCards && <div className="grid gap-2 grid-cols-3">
         {cards.map((c) => {
           const dd = describe(c);
           const on = c.status.month === current?.status.month;
@@ -118,7 +126,7 @@ export const MonthStrip: React.FC<{ cards: MonthCard[]; viewMonth: string; today
             </button>
           );
         })}
-      </div>
+      </div>}
       {current && d && (d.text || d.action || (current.status.month > today.slice(0, 7) && current.status.phase !== "none")) && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 flex flex-wrap items-start gap-x-4 gap-y-1.5">
           <div className="min-w-0 flex-1 space-y-1">

@@ -64,12 +64,31 @@ export const SwapApprovalQueue: React.FC<{ sessions: LiveSession[] }> = ({ sessi
   // danh sách cuộn trong khung cao tối đa ~45% màn hình (không đẩy lịch xuống), phần "chờ người nhận" chỉ là danh sách xem — gập sẵn.
   const kindWord = (r: ShiftSwapRequest) => (r.kind === "swap" ? "đổi ca" : "nhường ca");
   const arrow = (r: ShiftSwapRequest) => (r.kind === "swap" ? "⇄" : "→");
+  // Đợt 3 Điều Phối (07/12, "6 tầng trên lưới"): chưa có gì để duyệt ⇒ MỘT dòng gọn, bấm mới mở danh sách đang chờ người nhận.
+  if (waiting.length === 0)
+    return (
+      <details className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5" aria-label="Chờ duyệt đổi ca">
+        <summary className="cursor-pointer select-none text-xs text-[var(--text-muted)] flex items-center gap-2">
+          <ArrowLeftRight className="w-3.5 h-3.5 text-[var(--text-faint)]" /> Đổi / nhường ca: không có yêu cầu chờ duyệt · {awaitingPeer.length} đang chờ người nhận trả lời
+        </summary>
+        <ul className="mt-1 max-h-32 overflow-y-auto space-y-0.5">
+          {awaitingPeer.map((r) => {
+            const give = sessions.find((s) => s.id === r.give.sessionId);
+            return (
+              <li key={r.id} className="text-xs text-[var(--text-muted)] sm:truncate">
+                <b>{r.fromName}</b> {arrow(r)} <b>{r.toName}</b> · {kindWord(r)}
+                {give ? ` · ${partLabel(give, r.give)}` : ""}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+    );
   return (
     <section className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-3 space-y-2" aria-label="Chờ duyệt đổi ca">
       <h3 className="text-sm font-black text-[var(--text)] flex items-center gap-2">
         <ArrowLeftRight className="w-4 h-4 text-amber-300" /> Chờ duyệt đổi / nhường ca <b className="tabular-nums text-amber-300">{waiting.length}</b>
       </h3>
-      {waiting.length === 0 && <p className="text-xs text-[var(--text-muted)]">Chưa có yêu cầu nào người kia đã đồng ý.</p>}
       {waiting.length > 0 && (
         <ul className="max-h-[min(45vh,24rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border)]">
           {waiting.map((r) => {

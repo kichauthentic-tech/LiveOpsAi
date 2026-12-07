@@ -50,7 +50,7 @@ import { QuickAssign } from "./roster/QuickAssign";
 import { buildVacancies } from "../lib/roster/vacancies";
 import { AbsencePanel, ChangeLogPanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
 import { NextDesk, nextMonthOf, useRosterDesk } from "./roster/MonthDesk";
-import { MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
+import { MonthBadge, MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
 import { monthStatus } from "../lib/roster/monthStatus";
 import { OpenMonthWizard } from "./roster/OpenMonthWizard";
 import { BrandScheduleExportDialog } from "./roster/BrandScheduleExportDialog";
@@ -63,7 +63,6 @@ import { schedulePlatformsOfBrand } from "../lib/channels";
 import { inferAutoCaps } from "../lib/roster/autoCaps";
 import SearchSelect from "./ui/SearchSelect";
 import { PersonBar } from "./roster/PersonBar";
-import { MoreMenu } from "./ui/MoreMenu";
 import { buildPersonRows, defaultRole, personLoad, personShiftMatch, planPersonBulk, registrationCounts, type BulkPlan } from "../lib/roster/byPerson";
 import { buildPersonColors } from "../lib/roster/personColor";
 import { WorkloadTable } from "./roster/WorkloadTable";
@@ -127,7 +126,8 @@ interface Props {
 // Tháng này / Tháng sau / Tuần và 6 tab con. Một màn: dải trạng thái theo tháng (MonthStrip) + "Việc cần làm" (mỗi việc một nút)
 // + lưới tuần có giờ tháng cạnh mỗi kênh. Các màn phụ (Kiểm lịch, Báo nghỉ theo người, Ma trận kênh, Giờ & chi phí, Luật & nhật
 // ký, giờ từng kênh tháng này, mở lịch tháng sau) mở dưới lưới từ menu "Thêm" hoặc từ nút của thẻ tháng.
-type Section = "plan" | "people" | "next" | "checks" | "absence" | "matrix" | "hours" | "rules";
+// Đợt 3 (07/12): màn phụ mở thành NGĂN BÊN PHẢI (không rơi xuống đáy trang); "Tổng kết tháng theo người" vào đây thay vì luôn mở dưới lưới.
+type Section = "plan" | "people" | "next" | "checks" | "absence" | "matrix" | "hours" | "rules" | "review";
 const MORE: { id: Section; label: string }[] = [
   { id: "plan", label: "Xếp cả tháng theo mục tiêu" },
   { id: "people", label: "Luật đặt giờ từng người" },
@@ -136,6 +136,7 @@ const MORE: { id: Section; label: string }[] = [
   { id: "matrix", label: "Ma trận kênh" },
   { id: "hours", label: "Giờ & chi phí" },
   { id: "rules", label: "Luật & nhật ký" },
+  { id: "review", label: "Tổng kết tháng theo người" },
   { id: "next", label: "Mở lịch tháng sau (từng kênh)" }
 ];
 const SECTION_TITLE: Record<Section, string> = {
@@ -146,7 +147,8 @@ const SECTION_TITLE: Record<Section, string> = {
   absence: "Báo nghỉ theo người",
   matrix: "Ma trận kênh",
   hours: "Giờ & chi phí",
-  rules: "Luật & nhật ký"
+  rules: "Luật & nhật ký",
+  review: "Tổng kết tháng theo người"
 };
 
 const STAFF: UserRole[] = ["ceo", "admin", "operations", "trainer"];
@@ -172,13 +174,18 @@ export const RosterBoard: React.FC<Props> = (p) => {
   // (tuần vắt hai tháng không còn trộn ca tháng trước vào). Mặc định: tháng chứa thứ Năm của tuần tới.
   const [viewMonth, setViewMonth] = useState(() => addDays(isoWeekStart(addDays(getTodayDate(), 7)), 3).slice(0, 7));
   const [section, setSectionState] = useState<Section | null>(null);
-  const sectionRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const moreRef = useRef<HTMLDetailsElement>(null);
   const openSection = (s: Section | null) => {
     setSectionState(s);
     if (moreRef.current) moreRef.current.open = false;
-    if (s) requestAnimationFrame(() => sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
+  useEffect(() => {
+    if (!section) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector('[aria-label="Chi tiết ca"]') && setSectionState(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [section]);
   const [months, setMonths] = useState<RosterMonth[]>([]);
   // Đợt 2 (25/10): "Mở lịch tháng sau" 3 bước trong module (thay việc phải sang Kế Hoạch Tháng từng kênh).
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -525,6 +532,10 @@ export const RosterBoard: React.FC<Props> = (p) => {
     { status: st1, noneText: desk.loading ? undefined : `Còn ${daysToNext} ngày tới ngày 1 · ${noCommitNext}/${desk.nextRows.length} kênh chưa có giờ cam kết.` },
     { status: st2, later: true }
   ];
+  // Đợt 3 (07/12): màn tự đổi theo trạng thái tháng đang xem — tháng đang nhận đăng ký / xếp người / chờ công bố mới hiện hàng
+  // Tự fill + nút Công bố theo phạm vi; tháng đã chốt (đang live, xong, đã qua, chưa mở ca) chỉ còn lưới để sửa lịch.
+  const viewCard: MonthCard = monthCards.find((c) => c.status.month === viewMonth) ?? { status: statusOf(viewMonth) };
+  const scheduling = viewCard.status.phase === "no_deadline" || viewCard.status.phase === "signup" || viewCard.status.phase === "staff" || viewCard.status.phase === "publish";
   const sameCh = (ch: ChannelRow) => (r: { brandId: string; platform: string }) => r.brandId === ch.brandId && r.platform === ch.platform;
   const channelMeta = (ch: ChannelRow): React.ReactNode => {
     if (viewMonth === m0) {
@@ -581,6 +592,39 @@ export const RosterBoard: React.FC<Props> = (p) => {
   };
 
   // ---- ghi ----
+  // Hoàn tác (Đợt 3, 07/12): sau mỗi lần đổi người một ca, thanh dưới đáy giữ trạng thái cũ ~15 giây; bấm Hoàn tác là ghi lại người cũ
+  // qua đúng đường lưu (nháp ⇒ saveRosterDraft; ca đã chốt ⇒ rosterReassign có lý do "Hoàn tác", vẫn ghi nhật ký + báo người liên quan).
+  const [undo, setUndo] = useState<{ shift: RosterShift; text: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const t = window.setTimeout(() => setUndo((u) => (u?.n === undo.n ? null : u)), 15000);
+    return () => window.clearTimeout(t);
+  }, [undo]);
+  const remember = (shift: RosterShift, role: RosterRole, talentId: string | undefined) => {
+    const before = role === "host" ? shift.hostId : shift.coHostId;
+    const w = role === "host" ? "host" : "trợ";
+    setUndo({ shift, n: Date.now(), text: `${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} · ${w}: ${before ? nameOf(before) : "trống"} → ${talentId ? nameOf(talentId) : "trống"}` });
+  };
+  const undoLast = () => {
+    const u = undo;
+    if (!u) return;
+    setUndo(null);
+    const s0 = u.shift;
+    return run(async () => {
+      if (s0.kind === "open") {
+        const prev: RosterDraft = { slotId: s0.slotId!, hostId: s0.hostId, coHostId: s0.coHostId, noAssistant: s0.coHostId ? undefined : s0.noAssistant };
+        await saveRosterDraft(prev, p.currentUserId);
+        setDrafts((cur) => [...cur.filter((d) => d.slotId !== prev.slotId), ...(prev.hostId || prev.coHostId || prev.noAssistant ? [prev] : [])]);
+        showToast("Đã hoàn tác nháp");
+        return;
+      }
+      if (!s0.hostId) return showToast("Không hoàn tác được: ca trước đó chưa có host — dùng ngăn chi tiết ca.");
+      const saved = await rosterReassign(s0.sessionId!, s0.hostId, s0.coHostId ?? null, "Hoàn tác (bấm nhầm)");
+      p.onSessionUpdated(saved);
+      setChangesNonce((n) => n + 1);
+      showToast("Đã hoàn tác — đã báo người liên quan");
+    });
+  };
   const assign = (shift: RosterShift, role: RosterRole, talentId: string | undefined, presetReason?: string) =>
     run(async () => {
       if (shift.kind === "open") {
@@ -590,6 +634,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         await saveRosterDraft(next, p.currentUserId);
         setDrafts((prev) => [...prev.filter((d) => d.slotId !== next.slotId), ...(next.hostId || next.coHostId ? [next] : [])]);
         showToast(talentId ? `Nháp: ${nameOf(talentId)} vào ca ${shift.brandName} ${shift.startTime}` : "Đã bỏ người khỏi nháp");
+        remember(shift, role, talentId);
         return;
       }
       const hostId = role === "host" ? talentId : shift.hostId;
@@ -604,6 +649,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
       showToast(`Đã đổi người ca ${shift.brandName} ${shift.startTime} — đã báo người liên quan`);
+      remember(shift, role, talentId);
     });
 
   /** 0237: host (hoặc trợ) rút khỏi ca đã chốt ⇒ bỏ trống vai, ca hiện lại ở Đăng Ký Ca của talent kèm nhãn "Cần host/trợ". */
@@ -887,6 +933,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
     }
     return [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [p.shiftSlots, drafts, planRange]);
+  const rangeTotal = rangeWeeks.reduce((n, [, c]) => n + c, 0);
+  const scopeShort = scope === "full" ? "cả tháng" : scope === "half" ? "ngày 1–15" : "ngày 16–cuối";
   /** Công bố lần lượt mọi tuần có nháp trong phạm vi: MỘT hộp xác nhận, mỗi tuần là một giao dịch riêng (tuần lỗi dừng lại, tuần đã xong giữ nguyên). */
   const publishRange = () =>
     run(async () => {
@@ -1166,13 +1214,21 @@ export const RosterBoard: React.FC<Props> = (p) => {
               <span className="px-2 text-xs font-bold text-[var(--text)] whitespace-nowrap">
                 Tháng {Number(viewMonth.slice(5))}/{viewMonth.slice(0, 4)}
               </span>
+              <MonthBadge card={viewCard} />
               <button type="button" onClick={() => goMonth(1)} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]" aria-label="Tháng sau">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            <button type="button" disabled={readOnly || busy || draftedCount === 0} onClick={publish} title={draftedCount === 0 ? "Chỉ ca nháp mới cần công bố" : blocks.length > 0 ? "Có ca trùng giờ người — vẫn công bố được, sửa sau" : undefined} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
-              <Send className="w-4 h-4" /> {publishLabel}
-            </button>
+            {/* Đợt 3: MỘT nút Công bố. Tháng đang xếp ⇒ công bố theo phạm vi ở hàng Tự fill; tháng đã chốt ⇒ công bố tuần đang xem (ca nháp lẻ). */}
+            {scheduling ? (
+              <button type="button" disabled={readOnly || busy || rangeWeeks.length === 0} onClick={() => void publishRange()} title="Công bố một lần mọi ca có host trong phạm vi đang chọn ở hàng Tự fill; ca thiếu trợ vẫn chốt, ca thiếu host giữ mở" className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
+                <Send className="w-4 h-4" /> {rangeTotal > 0 ? `Công bố ${scopeShort} · ${rangeTotal} ca` : `Chưa có nháp ${scopeShort}`}
+              </button>
+            ) : (
+              <button type="button" disabled={readOnly || busy || draftedCount === 0} onClick={publish} title={draftedCount === 0 ? "Chỉ ca nháp mới cần công bố" : blocks.length > 0 ? "Có ca trùng giờ người — vẫn công bố được, sửa sau" : undefined} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
+                <Send className="w-4 h-4" /> {publishLabel}
+              </button>
+            )}
             <details ref={moreRef} className="relative">
               <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text)]">
                 Thêm <ChevronDown className="w-3.5 h-3.5" />
@@ -1200,6 +1256,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
       {canWrite && <SwapApprovalQueue sessions={p.sessions} />}
 
       <MonthStrip
+        hideCards
+        current={viewCard}
         cards={monthCards}
         viewMonth={viewMonth}
         today={today}
@@ -1262,9 +1320,13 @@ export const RosterBoard: React.FC<Props> = (p) => {
               />
               </div>
             </div>
+            <button type="button" aria-pressed={personOn} onClick={() => { setPersonOn((v) => !v); setFindId(""); setSelectedKey(null); setQuick(null); }} title="Chọn một talent: lưới chỉ còn ca họ đã đăng ký hoặc đang giữ, bấm ô để xếp / bỏ" className={`px-2.5 py-1.5 rounded-lg border font-bold ${personOn ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                Xếp theo người
+              </button>
             {!monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
           </div>
           {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
+          {scheduling && (
           <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2" aria-label="Tự fill nháp theo mục tiêu">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
               <span className="font-black text-[var(--text)]">
@@ -1299,23 +1361,14 @@ export const RosterBoard: React.FC<Props> = (p) => {
                   </button>
                 ))}
               </div>
-              <button type="button" aria-pressed={personOn} onClick={() => { setPersonOn((v) => !v); setFindId(""); setSelectedKey(null); setQuick(null); }} title="Chọn một talent: lưới chỉ còn ca họ đã đăng ký hoặc đang giữ, bấm ô để xếp / bỏ" className={`px-3 py-1.5 rounded-lg border font-bold ${personOn ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
-                Xếp theo người
-              </button>
-              <MoreMenu
-                className="ml-auto"
-                items={[
-                  { label: "Luật đặt giờ từng người", onClick: () => openSection("people") },
-                  { label: "So sánh 3 mục tiêu", onClick: () => openSection("plan") },
-                  { label: "Gỡ phần tự fill", onClick: () => void clearAuto(), disabled: readOnly || busy || Object.keys(auto).length === 0 }
-                ]}
-              />
-              <button type="button" disabled={readOnly || busy || rangeWeeks.length === 0} onClick={() => void publishRange()} title="Công bố một lần mọi ca có host trong phạm vi đang chọn; ca thiếu trợ vẫn chốt, ca thiếu host giữ mở" className="px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-black disabled:opacity-40">
-                {rangeWeeks.length > 0 ? `Công bố ${scope === "full" ? "cả tháng" : scope === "half" ? "ngày 1–15" : "ngày 16–cuối"}` : "Chưa có nháp"}
+              {/* Đợt 3: "Luật đặt giờ từng người" / "So sánh 3 mục tiêu" chỉ còn ở menu Thêm (một việc một cửa). */}
+              <button type="button" disabled={readOnly || busy || Object.keys(auto).length === 0} onClick={() => void clearAuto()} title="Gỡ các ô tự fill đã ghi trong phạm vi này; ô bạn tự xếp được giữ" className="ml-auto px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40">
+                Gỡ tự fill
               </button>
             </div>
             {planNote && <p className="mt-1.5 text-2xs text-[var(--text-muted)]">{planNote}</p>}
           </div>
+          )}
           {personOn && (
             <PersonBar
               people={personPeople}
@@ -1408,15 +1461,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
             })}
           </div>
         </details>
-        <section className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3" aria-label="Tổng kết tháng theo người">
-          <h2 className="text-sm font-black text-[var(--text)]">Tổng kết tháng theo người</h2>
-          <MonthReviewPanel month={viewMonth} sessions={p.sessions} talents={p.talents} history={p.talentRateHistory} nameOf={nameOf} showCost={showCost} />
-        </section>
       </div>
 
       {section && (
-        <div ref={sectionRef} className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl scroll-mt-4">
-          <div className="flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 border-b border-[var(--border)]">
+        <aside ref={sectionRef} className="fixed inset-y-0 right-0 z-40 w-full sm:w-[min(880px,94vw)] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label={SECTION_TITLE[section]}>
+          <div className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 border-b border-[var(--border)]">
             <h2 className="text-sm font-black text-[var(--text)]">{SECTION_TITLE[section]}</h2>
             <button
               type="button"
@@ -1430,7 +1479,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
               <X className="w-4 h-4" />
             </button>
           </div>
-          <div className="p-3 sm:p-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4">
+            {section === "review" && <MonthReviewPanel month={viewMonth} sessions={p.sessions} talents={p.talents} history={p.talentRateHistory} nameOf={nameOf} showCost={showCost} />}
             {section === "plan" && (
               <MonthPlanPanel
                 month={viewMonth}
@@ -1520,7 +1570,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </div>
             )}
           </div>
-        </div>
+        </aside>
       )}
 
       {exportOpen && <BrandScheduleExportDialog month={viewMonth} sessions={p.sessions} shiftSlots={p.shiftSlots} planSlotIds={p.planSlotIds} onClose={() => setExportOpen(false)} />}
@@ -1556,6 +1606,17 @@ export const RosterBoard: React.FC<Props> = (p) => {
         />
       )}
 
+      {undo && (
+        <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs shadow-2xl">
+          <span className="text-[var(--text)] tabular-nums">{undo.text}</span>
+          <button type="button" disabled={busy || readOnly} onClick={() => void undoLast()} className="px-2.5 py-1 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-black disabled:opacity-40">
+            Hoàn tác
+          </button>
+          <button type="button" onClick={() => setUndo(null)} aria-label="Đóng hoàn tác" className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {quickShift && quick && (
         <QuickAssign
           key={`${quickShift.key}|${quick.role}`}
