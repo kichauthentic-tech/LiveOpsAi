@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildVacancies, filterVacancies, understaffedInMonth, vacancyText } from "../src/lib/roster/vacancies";
+import { buildVacancies, filterVacancies, vacancyText } from "../src/lib/roster/vacancies";
 import type { RosterShift } from "../src/lib/roster/rules";
 
 const sh = (o: Partial<RosterShift> & { key: string }): RosterShift =>
@@ -56,9 +56,9 @@ describe("filterVacancies + vacancyText", () => {
   });
 });
 
-describe("understaffedInMonth (bộ lọc Ca thiếu người của Điều Phối, 04/12)", () => {
-  test("cả tháng từ hôm nay: ca mở chưa xếp, ca nháp thiếu trợ, ca đã chốt kể cả ca nhập Sheet; bỏ ca đủ người / No Asst / chia đoạn / đã live / tháng khác", () => {
-    const got = understaffedInMonth(
+describe("Ca thiếu người ở Điều Phối (06/12: gộp với module sidebar)", () => {
+  test("includeNoSlot: ca đã chốt không slot vẫn hiện cho trainer nhưng registrable=false và không vào tin Zalo", () => {
+    const got = buildVacancies(
       [
         sh({ key: "open", drafted: false, date: "2026-12-20" }),
         sh({ key: "draft", hostId: "h", date: "2026-12-05", startTime: "10:00" }),
@@ -67,17 +67,17 @@ describe("understaffedInMonth (bộ lọc Ca thiếu người của Điều Ph�
         sess({ key: "noasst", noAssistant: true }),
         sess({ key: "seg", hostId: undefined, segmented: true }),
         sess({ key: "live", hostId: undefined }, "Live"),
-        sh({ key: "past", date: "2026-11-30" }),
-        sh({ key: "jan", date: "2027-01-02" }),
         sh({ key: "yesterday", date: "2026-12-03" })
       ],
-      "2026-12",
-      "2026-12-04"
+      { today: "2026-12-04", from: "2026-12-04", to: "2026-12-31", includeUnplanned: true, includeNoSlot: true }
     );
-    expect(got.map((s) => [s.key, s.needs])).toEqual([
-      ["sheet", ["co_host"]],
-      ["draft", ["co_host"]],
-      ["open", ["host", "co_host"]]
+    expect(got.map((v) => [v.key, v.needs, v.registrable])).toEqual([
+      ["sheet", ["co_host"], false],
+      ["draft", ["co_host"], true],
+      ["open", ["host", "co_host"], true]
     ]);
+    const text = vacancyText(got, "Ca cần người");
+    expect(text).toContain("(2 ca)");
+    expect(text).not.toContain("08:00");
   });
 });

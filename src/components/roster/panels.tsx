@@ -55,13 +55,32 @@ export const WeekGrid: React.FC<{
   cancelled?: RosterShift[];
   /** Có ⇒ ca huỷ từ hôm nay trở đi bấm được để mở lại (0233). Ca huỷ ngày đã qua vẫn chỉ xem. */
   onSelectCancelled?: (key: string) => void;
-}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled }) => {
+  /** Đợt 1 (06/12): bấm tên Host / Trợ trên thẻ ⇒ ô đổi người cạnh thẻ cho đúng vai đó (ca chưa qua, chưa chia đoạn). Bấm chỗ khác của thẻ vẫn mở ngăn chi tiết. */
+  onPickRole?: (key: string, role: "host" | "co_host", anchor: HTMLElement) => void;
+}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole }) => {
   const today = getTodayDate();
   // Luôn đủ 7 cột cùng độ rộng (21/11): tuần vắt hai tháng thì ngày ngoài tháng để trống + mờ,
   // thay vì cắt bỏ khiến 1–2 cột còn lại giãn hết chiều ngang.
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const outside = (d: string) => !!month && d.slice(0, 7) !== month;
   const labelW = channelMeta ? 168 : 140;
+  // Tên trên thẻ thành nút riêng khi đổi nhanh được (không chế độ "Xếp theo người", ca chưa qua, chưa chia đoạn).
+  const pickable = (s: RosterShift, role: "host" | "co_host", pill: React.ReactNode) =>
+    onPickRole && !focus && !s.segmented && s.date >= today ? (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onPickRole(s.key, role, e.currentTarget);
+        }}
+        title={`Đổi ${role === "host" ? "host" : "trợ live"}`}
+        className="block w-full min-w-0 rounded-full hover:ring-2 hover:ring-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+      >
+        {pill}
+      </button>
+    ) : (
+      pill
+    );
   return (
     <div className="space-y-2">
       <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
@@ -95,14 +114,21 @@ export const WeekGrid: React.FC<{
                       const asked = !!focus && !mine && showReg && s.registrants.includes(focus.talentId);
                       const focusCls = !focus ? "" : mine ? "ring-2 ring-emerald-400" : asked ? "ring-2 ring-sky-400" : "opacity-40";
                       return (
-                        <button
+                        <div
                           key={s.key}
-                          type="button"
+                          role="button"
+                          tabIndex={0}
                           data-shift-key={s.key}
                           onClick={() => onSelect(s.key)}
+                          onKeyDown={(e) => {
+                            if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                              e.preventDefault();
+                              onSelect(s.key);
+                            }
+                          }}
                           // Bố cục 19/10: thẻ ca chỉ còn vạch màu bên trái (đỏ/vàng/xanh) + nền nhạt — trước mỗi thẻ thêm viền đủ 4 cạnh
                           // trong ô lưới cũng có viền (~90 hộp lồng một tuần). Ca mở vẫn viền đứt để khác ca đã có người.
-                          className={`block w-full text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
+                          className={`block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
                         >
                           <span className="mb-1 flex items-center gap-1 whitespace-nowrap border-b border-[var(--border)] px-0.5 pb-1 font-mono text-xs font-bold text-[var(--text)]">
                             {s.startTime}–{s.endTime}
@@ -114,18 +140,22 @@ export const WeekGrid: React.FC<{
                             })()}
                           </span>
                           <span className="grid grid-cols-2 items-center gap-1">
-                            {s.hostId ? <PersonPill name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-red-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-red-300">THIẾU HOST</span>}
-                            {s.coHostId ? (
-                              <PersonPill name={nameOf(s.coHostId)} color={colorOf?.(s.coHostId)} />
-                            ) : s.noAssistant ? (
-                              <PersonPill name="No Ass" color={NO_ASSISTANT_COLOR} />
-                            ) : unplanned ? (
-                              <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span>
-                            ) : (
-                              <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-amber-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-amber-300">{s.kind === "open" && s.hostId ? "CẦN TRỢ" : "THIẾU TRỢ"}</span>
+                            {pickable(s, "host", s.hostId ? <PersonPill name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-red-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-red-300">THIẾU HOST</span>)}
+                            {pickable(
+                              s,
+                              "co_host",
+                              s.coHostId ? (
+                                <PersonPill name={nameOf(s.coHostId)} color={colorOf?.(s.coHostId)} />
+                              ) : s.noAssistant ? (
+                                <PersonPill name="No Ass" color={NO_ASSISTANT_COLOR} />
+                              ) : unplanned ? (
+                                <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span>
+                              ) : (
+                                <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-amber-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-amber-300">{s.kind === "open" && s.hostId ? "CẦN TRỢ" : "THIẾU TRỢ"}</span>
+                              )
                             )}
                           </span>
-                        </button>
+                        </div>
                       );
                     })}
                     {(cancelled ?? []).filter((s) => s.channelKey === ch.key && s.date === d).map((s) => {

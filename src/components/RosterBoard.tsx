@@ -46,8 +46,9 @@ import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterSh
 import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
 import { ShiftPanel, dayLabel } from "./roster/ShiftPanel";
 import { CancelledShiftPanel } from "./roster/CancelledShiftPanel";
-import { ShortShiftList } from "./roster/ShortShiftList";
-import { understaffedInMonth } from "../lib/roster/vacancies";
+import { VacancyBoard } from "./roster/VacancyBoard";
+import { QuickAssign } from "./roster/QuickAssign";
+import { buildVacancies } from "../lib/roster/vacancies";
 import { AbsencePanel, ChangeLogPanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
 import { NextDesk, nextMonthOf, useRosterDesk } from "./roster/MonthDesk";
 import { MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
@@ -104,8 +105,9 @@ interface Props {
   onCancelSession: (id: string, reason: string, reopenSlot?: boolean) => Promise<boolean>;
   /** Chốt một ca mở ngay (finalize_shift_slot) — cửa chốt lẻ duy nhất từ 21/11 (Đợt 2 gom việc trên ca). */
   onFinalizeSlot: (slot: ShiftSlot, hostId: string, coHostId: string | null) => Promise<LiveSession | null>;
-  /** Màn khác bấm "Xếp người ở Điều Phối": mở đúng tuần, chọn sẵn ca mở (n đổi mỗi lần bấm). */
-  focus?: { date: string; slotId?: string; n: number } | null;
+  /** Màn khác bấm "Xếp người ở Điều Phối": mở đúng tuần, chọn sẵn ca mở (n đổi mỗi lần bấm). `view: "short"` = mở thẳng view Ca thiếu người
+   *  (link cũ /ca-thieu-nguoi của module sidebar đã gộp vào đây 06/12). */
+  focus?: { date?: string; slotId?: string; view?: "short"; n: number } | null;
   /** Nạp lại ca + ca mở + đăng ký sau khi DB đổi lịch (công bố, đổi người, dời giờ). */
   onScheduleChanged: () => Promise<void>;
   onSessionUpdated: (s: LiveSession) => void;
@@ -229,8 +231,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const [personRole, setPersonRole] = useState<RosterRole | null>(null);
   // Lọc lưới theo brand (mặc định Tất cả). Chỉ ảnh hưởng cách hiển thị lưới, giờ/luật vẫn tính mọi brand.
   const [brandView, setBrandView] = useState<string>("all");
-  // Bộ lọc "Ca thiếu người" (04/12): thay lưới tuần bằng danh sách cả tháng các ca còn trống vai.
+  // View "Ca thiếu người" (06/12: gộp module sidebar vào đây — một màn): thay lưới tuần bằng thẻ ngày các ca còn trống vai.
   const [shortOnly, setShortOnly] = useState(false);
+  const [includeUnplanned, setIncludeUnplanned] = useState(true);
+  // Ô đổi người cạnh thẻ ca / ô ca (Đợt 1, 06/12).
+  const [quick, setQuick] = useState<{ key: string; role: RosterRole; rect: DOMRect } | null>(null);
   const [busy, setBusy] = useState(false);
   const [weeks, setWeeks] = useState<RosterWeek[]>([]);
   const [drafts, setDrafts] = useState<RosterDraft[]>([]);
@@ -367,11 +372,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const filterPid = personId && personOnly ? personId : "";
   const mineOf = useCallback((s: RosterShift) => s.hostId === filterPid || s.coHostId === filterPid || ((s.kind === "open" || (s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant)))) && s.registrants.includes(filterPid)), [filterPid]);
   const wkGrid = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
-  // Ca thiếu người cả tháng đang xem — cùng lọc brand + lọc người như lưới tuần.
-  const shortList = useMemo(() => {
-    const all = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, `${viewMonth}-01`, `${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`);
-    return understaffedInMonth(all, viewMonth, getTodayDate()).filter((s) => (brandView === "all" || s.brandId === brandView) && (!filterPid || mineOf(s)));
-  }, [p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth, brandView, filterPid, mineOf]);
+  // Ca thiếu người từ hôm nay tới hết tháng đang xem (tối thiểu 120 ngày, như module sidebar cũ) — chip tháng đếm từ đây. Lọc người như lưới;
+  // lọc brand làm trong VacancyBoard (chung state brandView). Gồm cả ca chốt không slot (registrable=false) để trainer xếp tay.
+  const vacancies = useMemo(() => {
+    const t = getTodayDate();
+    const monthEnd = `${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`;
+    const to = addDays(t, 120) > monthEnd ? addDays(t, 120) : monthEnd;
+    const all = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, t, to).filter((s) => !filterPid || mineOf(s));
+    return buildVacancies(all, { today: t, from: t, to, includeUnplanned, includeNoSlot: true });
+  }, [p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth, includeUnplanned, filterPid, mineOf]);
+  const shortCount = vacancies.filter((v) => v.date.startsWith(viewMonth) && (brandView === "all" || v.brandId === brandView)).length;
   const cancelledGrid = useMemo(() => (filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf]);
   const gridChannels = useMemo(() => ((brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)).filter((c) => !filterPid || wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key))), [channels, brandView, filterPid, wkGrid, cancelledGrid]);
   const gridBrands = useMemo(() => {
@@ -584,11 +594,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
     });
 
   /** 0237: host (hoặc trợ) rút khỏi ca đã chốt ⇒ bỏ trống vai, ca hiện lại ở Đăng Ký Ca của talent kèm nhãn "Cần host/trợ". */
-  const releaseRole = (shift: RosterShift, role: RosterRole) =>
+  const releaseRole = (shift: RosterShift, role: RosterRole, presetReason?: string) =>
     run(async () => {
       if (!shift.sessionId) return;
       const who = role === "host" ? "host" : "trợ live";
-      const reason = await prompt(`Lý do bỏ trống ${who} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}`);
+      const reason = presetReason ?? (await prompt(`Lý do bỏ trống ${who} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}`));
       if (!reason?.trim()) return;
       const saved = await rosterReleaseRole(shift.sessionId, role, reason.trim());
       p.onSessionUpdated(saved);
@@ -1001,6 +1011,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const focusN = p.focus?.n;
   useEffect(() => {
     if (!p.focus) return;
+    if (p.focus.view === "short") setShortOnly(true);
+    if (!p.focus.date) return;
     goWeekOf(p.focus.date);
     if (p.focus.slotId) setSelectedKey(`o:${p.focus.slotId}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chạy một lần cho mỗi lần bấm (n), không theo lịch
@@ -1120,6 +1132,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
     }
     return { applied: res.ok.length, rejected: [...stale.map((r) => `${r.talentName}: đã đổi tháng`), ...res.rejected.map((r) => `${r.talentName}: ${r.why}`)] };
   };
+  const quickShift = quick ? shifts.find((s) => s.key === quick.key) ?? null : null;
+  const closeQuick = useCallback(() => setQuick(null), []);
   const openChatShift = (key: string, date: string) => {
     goWeekOf(date);
     setSelectedKey(key);
@@ -1189,17 +1203,33 @@ export const RosterBoard: React.FC<Props> = (p) => {
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2 sm:p-3 min-w-0">
           {/* Gọn 17/11: "chọn xem gì" (tuần + brand) MỘT hàng, đặt trước "xếp gì" (Tự fill / Xếp theo người). */}
           <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Chọn tuần và brand">
+            <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group" aria-label="Xem">
+              <button type="button" aria-pressed={!shortOnly} onClick={() => { setShortOnly(false); setQuick(null); }} className={`px-2.5 py-1 rounded-lg ${!shortOnly ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                Lưới tuần
+              </button>
+              <button
+                type="button"
+                aria-pressed={shortOnly}
+                onClick={() => { setShortOnly(true); setQuick(null); setSelectedKey(null); }}
+                title="Mọi ca từ hôm nay còn thiếu host hoặc trợ — xếp người ngay trên ô ca, hoặc chép ảnh / chữ gửi nhóm Zalo"
+                className={`px-2.5 py-1 rounded-lg tabular-nums ${shortOnly ? "seg-on" : shortCount > 0 ? "text-amber-300 hover:text-amber-200" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+              >
+                Ca thiếu người · {shortCount}
+              </button>
+            </div>
+            {!shortOnly && (
             <div className="flex flex-wrap items-center gap-2" aria-label="Tuần trong tháng">
               <span className="font-black text-[var(--text)]">Tuần</span>
               <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group">
                 {monthWeeks.map((w) => (
-                  <button key={w.start} type="button" aria-pressed={!shortOnly && weekStart === w.start} onClick={() => { setShortOnly(false); goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start); }} className={`px-2.5 py-1 rounded-lg tabular-nums ${!shortOnly && weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                  <button key={w.start} type="button" aria-pressed={weekStart === w.start} onClick={() => goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start)} className={`px-2.5 py-1 rounded-lg tabular-nums ${weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                     {w.label}
                   </button>
                 ))}
               </div>
             </div>
-            {gridBrands.length > 1 && (
+            )}
+            {!shortOnly && gridBrands.length > 1 && (
               <div className="flex flex-wrap items-center gap-2" aria-label="Brand">
                 <span className="font-black text-[var(--text)]">Brand</span>
                 <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group">
@@ -1225,15 +1255,6 @@ export const RosterBoard: React.FC<Props> = (p) => {
               />
               </div>
             </div>
-            <button
-              type="button"
-              aria-pressed={shortOnly}
-              onClick={() => setShortOnly((v) => !v)}
-              title="Xem mọi ca từ hôm nay đến cuối tháng còn thiếu host hoặc trợ (theo brand / người đang lọc)"
-              className={`px-3 py-1.5 rounded-xl border font-bold tabular-nums ${shortOnly ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : shortList.length > 0 ? "border-amber-500/40 text-amber-300 hover:bg-amber-500/10" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
-            >
-              Ca thiếu người · {shortList.length}
-            </button>
             {!shortOnly && !monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
           </div>
           {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
@@ -1305,6 +1326,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               onOnly={setPersonOnly}
             />
           )}
+          {!shortOnly && (
           <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs tabular-nums" aria-label="Chỉ số tuần">
             <span className="font-black text-[var(--text)]">{brandView === "all" ? "Tất cả brand" : gridBrands.find((b) => b.id === brandView)?.name ?? "Tất cả brand"}</span>
             {brandStats.hasMonth && (
@@ -1336,10 +1358,33 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </>
             )}
           </div>
+          )}
           {shortOnly ? (
-            <ShortShiftList list={shortList} monthLabel={`Tháng ${Number(viewMonth.slice(5))}`} today={today} selectedKey={selectedKey} nameOf={nameOf} onOpen={openChatShift} />
+            <VacancyBoard
+              all={vacancies}
+              today={today}
+              month={viewMonth}
+              onMonth={(m) => {
+                const [y1, m1] = viewMonth.split("-").map(Number);
+                const [y2, m2] = m.split("-").map(Number);
+                setQuick(null);
+                if (m !== viewMonth) goMonth((y2 - y1) * 12 + (m2 - m1));
+              }}
+              brands={p.brands}
+              brandId={brandView}
+              onBrand={setBrandView}
+              includeUnplanned={includeUnplanned}
+              onIncludeUnplanned={setIncludeUnplanned}
+              activeKey={quick?.key ?? null}
+              onPick={readOnly ? undefined : (v, role, el) => {
+                // Ngăn đổi người cần ngữ cảnh tuần của ca (giờ tuần, trùng ca) ⇒ chuyển tuần ngầm, view vẫn là Ca thiếu người.
+                if (isoWeekStart(v.date) !== weekStart) setWeekStart(isoWeekStart(v.date));
+                setSelectedKey(null);
+                setQuick({ key: v.key, role, rect: el.getBoundingClientRect() });
+              }}
+            />
           ) : (
-          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => void onGridSelect(k)} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} />
+          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => { setQuick(null); void onGridSelect(k); }} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }} />
           )}
         </div>
         <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
@@ -1528,6 +1573,32 @@ export const RosterBoard: React.FC<Props> = (p) => {
         />
       )}
 
+      {quickShift && quick && (
+        <QuickAssign
+          key={`${quickShift.key}|${quick.role}`}
+          shift={quickShift}
+          role={quick.role}
+          anchor={quick.rect}
+          ctx={ctx}
+          analysis={analysis}
+          talents={p.talents}
+          busy={busy}
+          onRole={(role) => setQuick({ ...quick, role })}
+          onAssign={(talentId, reason) => {
+            setQuick(null);
+            void assign(quickShift, quick.role, talentId, reason);
+          }}
+          onReleaseHost={(reason) => {
+            setQuick(null);
+            void releaseRole(quickShift, "host", reason);
+          }}
+          onMore={() => {
+            setQuick(null);
+            setSelectedKey(quickShift.key);
+          }}
+          onClose={closeQuick}
+        />
+      )}
       {selected && (
         <ShiftPanel
           key={`${selected.key}|${selected.date}|${selected.startTime}|${selected.endTime}`}

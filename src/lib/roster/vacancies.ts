@@ -21,18 +21,21 @@ export interface Vacancy {
   registrants: number;
   /** Ca mở chưa ai nháp (trainer chưa xử lý) — chỉ có khi `includeUnplanned`. */
   unplanned: boolean;
+  /** Talent đăng ký được (ca mở, hoặc ca đã chốt có ca chờ đăng ký đi kèm). Ca chốt không slot (nhập Sheet) chỉ có khi `includeNoSlot`
+   *  — trainer vẫn cần thấy để xếp tay, nhưng không đưa vào tin / ảnh gửi nhóm Zalo. */
+  registrable: boolean;
 }
 
 export function buildVacancies(
   shifts: readonly RosterShift[],
-  o: { today: string; from: string; to: string; includeUnplanned?: boolean }
+  o: { today: string; from: string; to: string; includeUnplanned?: boolean; includeNoSlot?: boolean }
 ): Vacancy[] {
   const from = o.from > o.today ? o.from : o.today;
   const out: Vacancy[] = [];
   for (const s of shifts) {
     if (s.cancelled || s.date < from || s.date > o.to) continue;
     if (s.kind === "session") {
-      if (s.session?.status !== "Upcoming" || !s.finalSlotId || s.segmented) continue;
+      if (s.session?.status !== "Upcoming" || s.segmented || (!s.finalSlotId && !o.includeNoSlot)) continue;
     } else if (!s.drafted && !o.includeUnplanned) continue;
     const needs: NeedKind[] = [];
     if (!s.hostId) needs.push("host");
@@ -48,7 +51,8 @@ export function buildVacancies(
       platform: s.platform,
       needs,
       registrants: s.registrants.length,
-      unplanned: s.kind === "open" && !s.drafted
+      unplanned: s.kind === "open" && !s.drafted,
+      registrable: s.kind === "open" || !!s.finalSlotId
     });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.key.localeCompare(b.key));
@@ -66,7 +70,8 @@ export const vacancyDayLabel = (date: string): string => {
 export const needLabel = (n: NeedKind): string => (n === "host" ? "cần host" : "cần trợ");
 
 /** Tin dán vào nhóm Zalo: nhóm theo ngày, mỗi ca một dòng. */
-export function vacancyText(list: readonly Vacancy[], title: string, link?: string): string {
+export function vacancyText(all: readonly Vacancy[], title: string, link?: string): string {
+  const list = all.filter((v) => v.registrable);
   if (list.length === 0) return `${title}: hiện không còn ca nào thiếu người.`;
   let out = `${title} (${list.length} ca):\n`;
   let last = "";
@@ -85,14 +90,3 @@ export const missingRoles = (s: Pick<RosterShift, "hostId" | "coHostId" | "noAss
   ...(!s.hostId ? (["host"] as const) : []),
   ...(!s.coHostId && !s.noAssistant ? (["co_host"] as const) : [])
 ];
-
-/** Bộ lọc "Ca thiếu người" của Điều Phối Lịch Live (04/12): mọi ca trong `month` từ hôm nay còn trống vai — gồm ca mở chưa ai xếp, ca nháp,
- *  ca đã chốt (cả ca nhập từ Sheet không có ca chờ đăng ký, khác danh sách gửi Zalo ở trên vì đây là cho trainer xếp tay). Bỏ ca huỷ, ca đã
- *  live / xong, ca đã chia đoạn (đổi người theo đoạn ở Cửa sổ Ca Live). Sắp theo ngày rồi giờ. */
-export function understaffedInMonth(shifts: readonly RosterShift[], month: string, today: string): (RosterShift & { needs: NeedKind[] })[] {
-  return shifts
-    .filter((s) => !s.cancelled && !s.segmented && s.date.startsWith(month) && s.date >= today && (s.kind !== "session" || s.session?.status === "Upcoming"))
-    .map((s) => ({ ...s, needs: missingRoles(s) }))
-    .filter((s) => s.needs.length > 0)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.brandName.localeCompare(b.brandName, "vi"));
-}
