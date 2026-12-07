@@ -30,13 +30,12 @@ export interface PersonRow {
 export const registeredShifts = (shifts: readonly RosterShift[], talentId: string, month: string): RosterShift[] =>
   shifts.filter((s) => s.kind === "open" && s.date.startsWith(month) && s.registrants.includes(talentId));
 
-/** Số ca mở đã đăng ký / đã xếp của mỗi người trong tháng (để làm nhãn danh sách chọn người). */
+/** Số ca đã đăng ký / đã xếp của mỗi người trong tháng (nhãn danh sách chọn người). Đợt 2 (07/12): đếm MỌI ca họ đã đăng ký —
+ *  kể cả ca đã chốt / đã giao người khác — cho khớp lưới Xếp theo người (trước chỉ đếm ca còn nhận đăng ký ⇒ tháng đã công bố ra "0 ca"). */
 export function registrationCounts(shifts: readonly RosterShift[], month: string): Map<string, { registered: number; placed: number }> {
   const out = new Map<string, { registered: number; placed: number }>();
   for (const s of shifts) {
-    // Ca mở + ca đã chốt còn thiếu host/trợ (0237) đều nhận đăng ký; chỉ ca mở mới xếp hàng loạt được (cần slot nháp).
-    const vacant = s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant));
-    if ((s.kind !== "open" && !vacant) || !s.date.startsWith(month)) continue;
+    if (s.cancelled || !s.date.startsWith(month)) continue;
     for (const id of s.registrants) {
       const c = out.get(id) ?? { registered: 0, placed: 0 };
       c.registered += 1;
@@ -135,3 +134,11 @@ export function personLoad(shifts: readonly RosterShift[], talentId: string, mon
   }
   return { host, co, byWeek };
 }
+
+/**
+ * Hai bộ lọc theo người ở Điều Phối (Đợt 2, 07/12), cả hai ẩn mọi ca khác trên lưới:
+ *  · `xep` (Xếp theo người): ca người đó đã đăng ký — kể cả ca đã giao người khác — hoặc đang giữ.
+ *  · `find` (Tìm ca của…): chỉ ca người đó đang giữ (host / trợ, kể cả nháp).
+ */
+export const personShiftMatch = (s: Pick<RosterShift, "hostId" | "coHostId" | "registrants">, talentId: string, mode: "xep" | "find"): boolean =>
+  s.hostId === talentId || s.coHostId === talentId || (mode === "xep" && s.registrants.includes(talentId));

@@ -128,6 +128,7 @@ const MonthPlan = lazyNamed(() => import("./components/MonthPlan"), "default");
 const OpsSupport = lazyNamed(() => import("./components/OpsSupport"), "default");
 const OpsMonthView = lazyNamed(() => import("./components/OpsMonthView"), "default");
 const RosterBoard = lazyNamed(() => import("./components/RosterBoard"), "RosterBoard");
+const OpenVacanciesBoard = lazyNamed(() => import("./components/OpenVacanciesBoard"), "default");
 const AgencyDashboard = lazyNamed(() => import("./components/AgencyDashboard"), "AgencyDashboard");
 
 // Tab đã gộp (08/10: Hỗ Trợ Vận Hành → Bảng Vận Hành) — activeTab đã lưu ở localStorage không được rơi vào màn "Quyền Truy Cập Bị Hạn Chế".
@@ -145,6 +146,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   studio_calendar: [LiveCalendar],
   sessions: [SessionLedger],
   roster: [RosterBoard],
+  open_vacancies: [OpenVacanciesBoard],
   my_shifts: [TalentToday],
   shift_scheduling: [TalentShiftSignup],
   shift_registered: [TalentShiftSignup],
@@ -282,13 +284,7 @@ export default function App() {
   // Q4: ca cần mở sau khi bấm thông báo (OpsBoard tiêu thụ rồi xoá).
   const [notifOpenSessionId, setNotifOpenSessionId] = useState<string | null>(null);
   // Gom việc trên ca (Đợt 2, 21/11): xếp người chỉ ở Điều Phối Lịch Live — màn khác bấm "Xếp người ở Điều Phối" thì mở đúng tuần, chọn sẵn ca.
-  const [rosterFocus, setRosterFocus] = useState<{ date?: string; slotId?: string; view?: "short"; n: number } | null>(null);
-  // Module sidebar "Ca thiếu người" (01/12) đã gộp vào Điều Phối (06/12, một màn): tab / link cũ /ca-thieu-nguoi mở Điều Phối ở view Ca thiếu người.
-  useLayoutEffect(() => {
-    if (activeTab !== "open_vacancies") return;
-    setRosterFocus({ view: "short", n: Date.now() });
-    setActiveTab("roster");
-  }, [activeTab]);
+  const [rosterFocus, setRosterFocus] = useState<{ date: string; slotId?: string; n: number } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // Thu gọn sidebar thành thanh icon (w-16) để nhường không gian ngang cho nội dung.
   // Chỉ áp dụng từ breakpoint md trở lên — dưới md sidebar vẫn là drawer trượt như cũ.
@@ -1699,6 +1695,12 @@ export default function App() {
     navigateTo("roster");
   };
   const rosterDoor = checkPermission("manage_roster") ? openRosterAt : undefined;
+  // Nút "Ca thiếu người · n" ở Điều Phối (07/12) mở module sidebar ở đúng tháng đang xem.
+  const [vacancyMonth, setVacancyMonth] = useState<{ month: string; n: number } | null>(null);
+  const openVacancies = (month: string) => {
+    setVacancyMonth({ month, n: Date.now() });
+    navigateTo("open_vacancies");
+  };
 
   // Mở Kế Hoạch Tháng của đúng một kênh (brand × sàn) từ bất kỳ màn nào.
   const openMonthPlanFor = (brandId: string, platform: ReportPlatform) => {
@@ -2185,6 +2187,7 @@ export default function App() {
                     planSlotIds={planTargetsBySlotId}
                     onFinalizeSlot={handleFinalizeShiftSlot}
                     focus={rosterFocus}
+                    onOpenVacancies={openVacancies}
                     onCancelSession={handleCancelSession}
                     onScheduleChanged={async () => {
                       const [s, sl, regs] = await Promise.all([fetchSessions(), refreshShiftSlots(), refreshShiftRegistrations()]);
@@ -2198,6 +2201,18 @@ export default function App() {
                     onOpenMonthPlan={(brandId, platform) => { if (platform !== "Website") openMonthPlanFor(brandId, platform); }}
                     onOpenCrm={checkPermission("manage_crm_projects") ? (brandId, platform) => { requestCrmFocus(brandId, platform); navigateTo("crm"); } : undefined}
                     canOpenMonthPlan={checkPermission("manage_month_plan")}
+                  />
+                )}
+
+                {activeTab === "open_vacancies" && (
+                  <OpenVacanciesBoard
+                    key={vacancyMonth?.n ?? 0}
+                    startMonth={vacancyMonth?.month}
+                    sessions={visibleRawSessions}
+                    shiftSlots={shiftSlots}
+                    shiftRegistrations={shiftRegistrations}
+                    brands={visibleBrands}
+                    onOpenRoster={rosterDoor}
                   />
                 )}
 

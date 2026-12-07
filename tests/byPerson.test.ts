@@ -66,5 +66,13 @@ describe("Theo người", () => {
     expect(l.co).toBe(3);
     expect([...l.byWeek.values()]).toEqual([3, 3]);
   });
+  test("Đợt 2 (07/12): Xếp theo người = đã đăng ký (kể cả đã giao người khác) + đang giữ; Tìm ca của = chỉ đang giữ", () => {
+    // o1: henry đăng ký nhưng phu đang giữ host; o2: henry giữ trợ không đăng ký; o3: không liên quan henry.
+    const shifts = build([], [slot("o1"), slot("o2", { date: "2026-11-21" }), slot("o3", { date: "2026-11-22" })], [{ slotId: "o1", hostId: "phu" }, { slotId: "o2", coHostId: "henry" }], [reg("o1", "henry"), reg("o3", "phu")]);
+    const keys = (mode: "xep" | "find") => shifts.filter((s) => P.personShiftMatch(s, "henry", mode)).map((s) => s.key);
+    expect(keys("xep")).toEqual(["o:o1", "o:o2"]);
+    expect(keys("find")).toEqual(["o:o2"]);
+    expect(shifts.filter((s) => P.personShiftMatch(s, "phu", "find")).map((s) => s.key)).toEqual(["o:o1"]);
+  });
 });
 void C;

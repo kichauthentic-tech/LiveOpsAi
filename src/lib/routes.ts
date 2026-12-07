@@ -18,7 +18,7 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   studio_calendar: "lich-studio",
   sessions: "so-ca",
   roster: "dieu-phoi-lich",
-  open_vacancies: "ca-thieu-nguoi", // đã gộp vào Điều Phối (06/12) — giữ slug để link cũ mở view Ca thiếu người
+  open_vacancies: "ca-thieu-nguoi",
   host_performance: "hieu-suat-host",
   weekly_report: "bao-cao-tuan",
   leaderboard: "leader-board",

@@ -111,7 +111,8 @@ export const WeekGrid: React.FC<{
                       // Ca đã chốt còn thiếu host/trợ vẫn nhận đăng ký (0237) ⇒ cũng hiện số người báo rảnh như ca mở.
                       const vacant = s.kind === "session" && !s.segmented && !!s.finalSlotId && s.session?.status === "Upcoming" && (!s.hostId || (!s.coHostId && !s.noAssistant));
                       const showReg = s.kind === "open" || vacant;
-                      const asked = !!focus && !mine && showReg && s.registrants.includes(focus.talentId);
+                      // Xếp theo người (Đợt 2) đã ẩn ca không liên quan ⇒ ca còn lại là đang giữ hoặc đã đăng ký (kể cả ca đã giao người khác).
+                      const asked = !!focus && !mine && s.registrants.includes(focus.talentId);
                       const focusCls = !focus ? "" : mine ? "ring-2 ring-emerald-400" : asked ? "ring-2 ring-sky-400" : "opacity-40";
                       return (
                         <div
@@ -191,8 +192,7 @@ export const WeekGrid: React.FC<{
       {focus && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs font-bold text-[var(--text)]">
           <span className="rounded-md ring-2 ring-emerald-400 px-1.5">đã xếp {focus.name} (bấm để bỏ)</span>
-          <span className="rounded-md ring-2 ring-sky-400 px-1.5">{focus.name} đã đăng ký (bấm để xếp)</span>
-          <span className="text-[var(--text-muted)] font-medium">ca mờ = {focus.name} không đăng ký</span>
+          <span className="rounded-md ring-2 ring-sky-400 px-1.5">{focus.name} đã đăng ký (bấm để xếp / thay)</span>
         </p>
       )}
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-[var(--text-muted)]">
