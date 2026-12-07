@@ -85,6 +85,7 @@ const SUM_RE = new RegExp(`reduce\\s*[<(]|\\+=|\\+\\s*\\(?\\s*[\\w!?.]+\\.(${PER
  */
 const SINGLE_PLATFORM_FILES: Record<string, string> = {
   "lib/performance/modelScoreboard.ts": "modelScoreboard có assertOnePlatform; channelMonthActual nhận ca của MỘT kênh brand × sàn (Kế Hoạch Tháng truyền platformSessions của brand)",
+  "lib/performance/weeklyAnalysis.ts": "Báo Cáo Tuần (phân tích): aggOf có assertOnePlatform; analyzeWeek nhận ca của MỘT kênh brand × sàn",
   "lib/performance/weeklyReport.ts": "Báo Cáo Tuần: buildWeeklyChannel nhận thẻ + ca của MỘT kênh brand × sàn (ca đã lọc brand + platformOf); rollupChannels chỉ cộng các kênh CÙNG sàn (mỗi sàn một khối)",
   "lib/performance/targetBridge.ts": "Đang thiếu vì đâu (Dashboard 06/12): targetBridge / bridgeBase / lastDayOf nhận ca của MỘT kênh brand × sàn (AllAccounts + BrandTab lọc brandId + platformOf trước khi truyền)",
   "lib/performance/teamReview.ts": "Review Đội Live: funnelVsChannel chỉ cộng ca của MỘT kênh brand × sàn (lọc channelKey trước khi cộng); chỉ số host theo kênh qua shiftRatios",
