@@ -269,7 +269,7 @@ export default function App() {
   const [opsView, setOpsView] = useState<OpsView>(() =>
     MONTH_VIEW_TABS.has(initialRoute ? initialRoute.tab ?? "" : loadStorage("activeTab", "")) ? "month" : "day"
   );
-  // Mọi đường mở tab cũ "control_room" (nút "Mô phỏng thêm ca" ở Dashboard gọi thẳng setActiveTab, Back/Forward, navigateTo) đi qua MỘT chỗ:
+  // Mọi đường mở tab cũ "control_room" (Back/Forward, navigateTo, setActiveTab) đi qua MỘT chỗ:
   // đổi sang Bảng Vận Hành · Cả tháng trước khi vẽ (không lọt vào màn "Quyền truy cập bị hạn chế" — tab không còn trong menu).
   useLayoutEffect(() => {
     if (!MONTH_VIEW_TABS.has(activeTab)) return;

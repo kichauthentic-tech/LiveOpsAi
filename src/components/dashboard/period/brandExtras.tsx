@@ -24,8 +24,8 @@ import { BlockHead } from "./ui";
 
 // Phần phân tích của trang Account (Dashboard). 06/12/2026 (đề xuất Dashboard gọn lại): bỏ mục "Nguyên nhân và hành động đề xuất" —
 // Phân rã GMV/giờ + nhóm đối chứng shop vào khối Năng suất (`TreeSection`), Đề xuất tối ưu vào khối Khung giờ (`SlotSuggestions`),
-// Phương án (ChannelPlan) đứng cạnh cầu "Đang thiếu vì đâu". Cây GMV/giờ = thẻ kênh (MỘT lần tính); nhóm đối chứng + quy tắc đã thử
-// lại = cùng hàm Report Tháng dùng.
+// 08/12: gỡ Phương án + cầu "Đang thiếu vì đâu" khỏi trang Account. Cây GMV/giờ = thẻ kênh (MỘT lần tính); nhóm đối chứng + quy tắc
+// đã thử lại = cùng hàm Report Tháng dùng.
 
 const num = (x: number | null | undefined, d = 0) => (x == null || !isFinite(x) ? "—" : x.toLocaleString("vi-VN", { maximumFractionDigits: d }));
 

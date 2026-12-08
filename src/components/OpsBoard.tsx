@@ -64,7 +64,7 @@ export interface OpsBoardProps {
   onOpenRequestHandled?: () => void;
   // Cột phải (Việc cần làm): màn rộng đứng cạnh danh sách ca và dính khi cuộn; màn hẹp nằm ngay dưới tiêu đề.
   aside?: React.ReactNode;
-  /** Chế độ xem (App giữ — việc cần làm / nút "Mô phỏng thêm ca" ở Dashboard đổi được). Vắng = chỉ "Hôm nay & tuần". */
+  /** Chế độ xem (App giữ — việc cần làm đổi được). Vắng = chỉ "Hôm nay & tuần". */
   view?: OpsView;
   onViewChange?: (v: OpsView) => void;
   /** Nội dung chế độ "Cả tháng" (khối lập kế hoạch + OpsMonthView). */

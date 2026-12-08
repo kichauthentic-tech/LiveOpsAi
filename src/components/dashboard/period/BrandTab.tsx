@@ -23,19 +23,15 @@ import { CampTable, CumChart } from "./periodCharts";
 import { SlotTable } from "./SlotTable";
 import { useBrandFiles } from "./useBrandFiles";
 import { ForecastHistory, SlotSuggestions, TreeSection } from "./brandExtras";
-import { BridgeCard } from "./bridgeParts";
-import { ChannelPlan } from "../ActionPlan";
-import { targetBridge } from "../../../lib/performance/targetBridge";
 import type { ForecastSnapshot } from "../../../lib/db/forecastSnapshots";
 import { BulletinComposer } from "../../brand-workspace/BulletinComposer";
 import { BlockHead, rangeLabel, TD, Table } from "./ui";
 
 // Trang "Account" của Dashboard (tab Brand cũ, demo duyệt 22/10/2026; gọn lại theo đề xuất 06/12/2026 user chốt). Từ trên xuống:
-//   ① đồng hồ RUN-RATE + 4 ô (giữ bố cục 22/10) · ② "Đang thiếu vì đâu" (lib/performance/targetBridge.ts) cạnh Phương án (phần còn
-//   lại, chỉ tháng đang chạy) · ③ 4 nút xem Tháng · Đợt campaign · Ngày · Ca (lib/performance/brandLens.ts) — "Dự báo qua từng ngày"
-//   là nút bật trong nút Tháng, "So theo loại ngày" nằm ở nút Đợt · ④ Năng suất = Key Metrics + Phễu LIVE + Phân rã GMV/giờ trong MỘT
-//   khối · ⑤ Khung giờ + Đề xuất tối ưu. Host / trợ live đã chuyển sang màn Review Đội Live. Tháng đã qua có kế hoạch chốt vẫn xem
-//   đủ như tháng đang chạy (trừ Phương án, bản tin); không có kế hoạch thì chỉ còn luỹ kế + so theo loại ngày. Số = thẻ kênh.
+//   ① đồng hồ RUN-RATE + 4 ô (giữ bố cục 22/10) · ② 4 nút xem Tháng · Đợt campaign · Ngày · Ca (lib/performance/brandLens.ts) — "Dự báo qua từng ngày"
+//   là nút bật trong nút Tháng, "So theo loại ngày" nằm ở nút Đợt · ③ Năng suất = Key Metrics + Phễu LIVE + Phân rã GMV/giờ trong MỘT
+//   khối · ④ Khung giờ + Đề xuất tối ưu. Host / trợ live đã chuyển sang màn Review Đội Live. Tháng đã qua có kế hoạch chốt vẫn xem
+//   đủ như tháng đang chạy (trừ bản tin); không có kế hoạch thì chỉ còn luỹ kế + so theo loại ngày. Số = thẻ kênh.
 
 const LENSES: { id: Lens; label: string; icon: React.ReactNode }[] = [
   { id: "month", label: "Tháng", icon: <CalendarDays className="w-4 h-4" /> },
@@ -66,7 +62,6 @@ export const BrandTab: React.FC<{
   const live = !!r && r.asOf != null;
   const isCur = card ? card.month === today.slice(0, 7) : P.isCurrentMonth;
   const [showFc, setShowFc] = useState(false);
-  const bridge = useMemo(() => (card?.rr && r?.asOf ? targetBridge(card.rr, r, sessions) : null), [card, r, sessions]);
   const [pick, setPick] = useState<LensPick>({ lens: "month", week: null, wave: "dday", day: null, shiftId: null });
   const lens: Lens = live ? pick.lens : "month";
   const files = useBrandFiles(brand.id, platform, P.end.slice(0, 7));
@@ -98,19 +93,6 @@ export const BrandTab: React.FC<{
       {r || isCur ? (
         <>
           {r ? <RunRateHead vm={vm!} onNavigate={onNavigate} /> : <NoPlan vm={vm} brand={brand} platform={platform} onOpenMonthPlan={onOpenMonthPlan} />}
-          {live && bridge && (
-            <div className={`grid gap-4 items-start [&>*]:min-w-0 ${isCur && card?.plan ? "xl:grid-cols-2" : ""}`}>
-              <BridgeCard b={bridge} actual={r!.total.actual} targetToDate={r!.total.targetToDate} asOf={r!.asOf} />
-              {isCur && card?.plan && (
-                <ChannelPlan
-                  o={card.outlook}
-                  p={card.plan}
-                  today={today}
-                  extra={<button type="button" onClick={() => onNavigate("control_room")} className="min-h-[28px] px-2.5 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]">Mô phỏng thêm ca</button>}
-                />
-              )}
-            </div>
-          )}
           {/* Bản tin cho brand (cổng brand 0179) — một hàng gọn, không còn là khối lớn (user 22/10). */}
           {isCur && card && card.state !== "off" && <BulletinComposer card={card} />}
         </>
