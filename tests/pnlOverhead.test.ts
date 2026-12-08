@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { estimateOf, estimateTotal, rowNeed, monthOverheads, overheadOn, type CostEstimate } from "../src/lib/pnlOverhead";
+import { estimateOf, estimateTotal, netProfit, rowNeed, monthOverheads, overheadOn, type CostEstimate } from "../src/lib/pnlOverhead";
 import type { PnlRow } from "../src/lib/pnlDashboard";
 import type { LiveSession } from "../src/types";
 import type { AccountProfit } from "../src/lib/opsProfit";
@@ -47,5 +47,12 @@ describe("chi phí công ty ước tính", () => {
     expect(Math.round(rowNeed(dear, nmv)!)).toBe(Math.round(420_000 / 0.136));
     expect(rowNeed(dear, { ...nmv, model: "hourly" }, 193_000)).toBeUndefined();
     expect(rowNeed({ hours: 3, host: 0, coHost: 0 }, nmv, 193_000)).toBeUndefined();
+  });
+
+  it("ca lỗ = lãi chưa đủ phần chi phí công ty của số giờ ca; chưa nhập chi phí thì theo lãi gộp", () => {
+    const ov = new Map([["2026-11", { total: 200, hours: 8, perHour: 25 }]]);
+    const r = { ...row("2026-11-01", 3), profit: 50 };
+    expect(netProfit(r, ov)).toBe(-25);
+    expect(netProfit(r, undefined)).toBe(50);
   });
 });

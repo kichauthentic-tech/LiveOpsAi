@@ -1,5 +1,5 @@
 import type { BrandMonthPlan, LiveSession } from "../types";
-import type { MonthOverhead } from "./pnlOverhead";
+import { netProfit, type MonthOverhead } from "./pnlOverhead";
 import type { PnlMissingInput, SessionPnl } from "./pnl";
 import { isPnlSession } from "./pnl";
 import { isUnconfirmedPast } from "./sessionStatus";
@@ -360,7 +360,7 @@ export function accountRows(data: PnlData, f: PnlFilter, month = f.month): Accou
     const done = mine.filter((r) => r.state === "done");
     const up = mine.filter((r) => r.state === "upcoming");
     const a = aggregate(done);
-    return { ...a, key, loss: done.filter((r) => r.profit < 0).length, upcoming: up.length, forecast: a.profit + aggregate(up).profit };
+    return { ...a, key, loss: done.filter((r) => netProfit(r, data.overheads) < 0).length, upcoming: up.length, forecast: a.profit + aggregate(up).profit };
   });
 }
 
@@ -442,14 +442,14 @@ export function driverSplit(prev: Agg, cur: Agg): { hours: number; revPerHour: n
   return { hours: (cur.hours - prev.hours) * (r0 - c0), revPerHour: cur.hours * (r1 - r0), costPerHour: -cur.hours * (c1 - c0), total: cur.profit - prev.profit };
 }
 
-/** Ca lỗ của một account; `underBreakEven` = GMV/giờ của ca dưới mức hoà vốn của account tháng đó (chỉ % NMV). */
-export function lossStats(rows: PnlRow[]): { loss: number; total: number; lossProfit: number } {
+/** Ca lỗ của một account = ca dưới hoà vốn; `lossProfit` = tổng số còn thiếu (âm). */
+export function lossStats(rows: PnlRow[], overheads?: Map<string, MonthOverhead>): { loss: number; total: number; lossProfit: number } {
   const done = rows.filter((r) => r.state === "done");
-  const l = done.filter((r) => r.profit < 0);
+  const l = done.filter((r) => netProfit(r, overheads) < 0);
   return {
     loss: l.length,
     total: done.length,
-    lossProfit: l.reduce((t, r) => t + r.profit, 0)
+    lossProfit: l.reduce((t, r) => t + netProfit(r, overheads), 0)
   };
 }
 

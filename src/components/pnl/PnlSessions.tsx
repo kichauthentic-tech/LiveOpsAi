@@ -3,6 +3,7 @@ import { Card, money } from "../dashboard/shared";
 import { daysInMonth, filterRows, type PnlData, type PnlFilter, type PnlRow } from "../../lib/pnlDashboard";
 import { AccLabel, Legend, Seg, Slip, accColor, accFull, accShort, moneyColor, needOfRow, niceTicks, tone, useSize } from "./ui";
 import { fmtNum } from "../../lib/format";
+import { netProfit } from "../../lib/pnlOverhead";
 
 const shortName = (n: string) => n.split(" ").slice(-2).join(" ");
 
@@ -11,7 +12,8 @@ const shortName = (n: string) => n.split(" ").slice(-2).join(" ");
 const Strip: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect: (id: string) => void; selected: string | null }> = ({ data, rows, month, onSelect, selected }) => {
   const [ref, { w: W, h: H }] = useSize<HTMLDivElement>();
   const nd = daysInMonth(month);
-  const t = niceTicks(Math.min(0, ...rows.map((r) => r.profit)), Math.max(1, ...rows.map((r) => r.profit)), 5);
+  const net = (r: PnlRow) => netProfit(r, data.overheads);
+  const t = niceTicks(Math.min(0, ...rows.map(net)), Math.max(1, ...rows.map(net)), 5);
   const L = W < 520 ? 40 : 52, R = 10, T = 10, B = 22;
   const X = (d: number) => L + ((d - 0.5) / nd) * (W - L - R);
   const Y = (v: number) => T + ((t.hi - v) / (t.hi - t.lo || 1)) * (H - T - B);
@@ -42,15 +44,15 @@ const Strip: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect: 
                   onClick={() => onSelect(r.id)}
                   className="cursor-pointer"
                   cx={X(+r.date.slice(8)) + jit}
-                  cy={Y(r.profit)}
+                  cy={Y(net(r))}
                   r={selected === r.id ? 8 : Math.max(3, Math.min(7, r.hours * 1.6))}
                   fill={up ? "none" : c}
-                  fillOpacity={r.profit < 0 ? 1 : 0.75}
-                  stroke={r.profit < 0 ? "var(--danger)" : up ? c : selected === r.id ? "var(--text)" : "none"}
-                  strokeWidth={r.profit < 0 ? 2 : 1.4}
+                  fillOpacity={net(r) < 0 ? 1 : 0.75}
+                  stroke={net(r) < 0 ? "var(--danger)" : up ? c : selected === r.id ? "var(--text)" : "none"}
+                  strokeWidth={net(r) < 0 ? 2 : 1.4}
                   strokeDasharray={up ? "2 2" : undefined}
                 >
-                  <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)} ${r.start}: ${money(r.profit)}`}</title>
+                  <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)} ${r.start}: ${money(net(r))}`}</title>
                 </circle>
               );
             })}
@@ -114,7 +116,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
             <text x={L - 5} y={Y(yhi) + 10} fontSize={11} textAnchor="end" fill="var(--text-faint)">{money(yhi)}</text>
             <text x={L - 5} y={Y(0) + 4} fontSize={11} textAnchor="end" fill="var(--text-faint)">0</text>
             {pts.map((r) => (
-              <circle key={r.id} onClick={() => onSelect(r.id)} className="cursor-pointer" cx={X(r.gmv / r.hours)} cy={Y(r.profit / r.hours)} r={4} fill={accColor(data.accounts.get(r.key))} fillOpacity={0.75} stroke={r.profit < 0 ? "var(--danger)" : "none"} strokeWidth={2}>
+              <circle key={r.id} onClick={() => onSelect(r.id)} className="cursor-pointer" cx={X(r.gmv / r.hours)} cy={Y(r.profit / r.hours)} r={4} fill={accColor(data.accounts.get(r.key))} fillOpacity={0.75} stroke={netProfit(r, data.overheads) < 0 ? "var(--danger)" : "none"} strokeWidth={2}>
                 <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)}: GMV/giờ ${money(r.gmv / r.hours)}, lãi/giờ ${money(r.profit / r.hours)}, hoà vốn ${money(needOfRow(data, r))}`}</title>
               </circle>
             ))}
@@ -130,7 +132,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
 export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: string | null; onSelect: (id: string | null) => void }> = ({ data, f, selected, onSelect }) => {
   const [sort, setSort] = useState<"lo" | "hi">("lo");
   const rows = useMemo(() => filterRows(data.rows, f).filter((r) => r.state !== "cancelled"), [data.rows, f]);
-  const list = useMemo(() => rows.filter((r) => r.state === "done").sort((a, b) => (sort === "lo" ? a.profit - b.profit : b.profit - a.profit)).slice(0, 12), [rows, sort]);
+  const list = useMemo(() => rows.filter((r) => r.state === "done").sort((a, b) => (sort === "lo" ? 1 : -1) * (netProfit(a, data.overheads) - netProfit(b, data.overheads))).slice(0, 12), [rows, sort, data.overheads]);
   const sel = rows.find((r) => r.id === selected) ?? null;
   const td = "px-2 py-1.5 text-right tabular-nums whitespace-nowrap";
   const gate = (r: PnlRow) => {
@@ -143,7 +145,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
   return (
     <div className="space-y-3">
       <Card>
-        <h3 className="text-base font-black mb-2">Lãi từng ca theo ngày</h3>
+        <h3 className="text-base font-black mb-2">Lãi từng ca theo ngày{data.overheads?.has(f.month) ? " · sau chi phí công ty" : ""}</h3>
         <Strip data={data} rows={rows} month={f.month} onSelect={onSelect} selected={selected} />
       </Card>
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
@@ -162,7 +164,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
                 <tr className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
                   <th className="px-2 py-1.5 text-left font-semibold">Ngày</th>
                   <th className="px-2 py-1.5 text-left font-semibold">Account</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Lãi</th>
+                  <th className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">{data.overheads?.has(f.month) ? "Sau chi phí" : "Lãi"}</th>
                   <th className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">GMV/giờ · hoà vốn</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Giờ</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Doanh thu</th>
@@ -177,7 +179,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
                       <AccLabel a={data.accounts.get(r.key)} />
                       <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap">{[r.hostName, r.coHostName].filter(Boolean).map(shortName).join(" · ")}</span>
                     </td>
-                    <td className={`${td} font-black ${tone(r.profit)}`}>{money(r.profit)}</td>
+                    <td className={`${td} font-black ${tone(netProfit(r, data.overheads))}`}>{money(netProfit(r, data.overheads))}</td>
                     <td className={td}>{gate(r)}</td>
                     <td className={td}>{fmtNum(r.hours, 1)}</td>
                     <td className={td}>{money(r.revenue)}</td>

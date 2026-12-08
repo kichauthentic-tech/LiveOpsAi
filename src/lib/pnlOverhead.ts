@@ -80,3 +80,9 @@ export function rowNeed(r: Pick<PnlRow, "hours" | "host" | "coHost">, a: Account
   if (!a || a.model !== "nmv" || a.revPerGmv <= 0 || r.hours <= 0 || cost <= 0) return undefined;
   return (cost / r.hours + perHour) / a.revPerGmv;
 }
+
+/**
+ * Lãi của một ca sau phần chi phí công ty. Âm = CA LỖ (dưới hoà vốn): MỘT luật cho đếm, tô màu, sắp xếp ca (user 08/12). Chưa nhập
+ * chi phí ⇒ bằng lãi gộp. Số tổng "Lãi", "Biên", "Dự báo" vẫn là lãi gộp.
+ */
+export const netProfit = (r: PnlRow, overheads: Map<string, MonthOverhead> | undefined) => r.profit - overheadOn([r], overheads);

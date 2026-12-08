@@ -22,8 +22,6 @@ export const PnlAnalysis: React.FC<{ data: PnlData; f: PnlFilter }> = ({ data, f
   const rows = useMemo(() => filterRows(data.rows, f), [data.rows, f]);
   const keys = useMemo(() => [...new Set(rows.filter((r) => r.state === "done").map((r) => r.key))], [rows]);
   const label = (k: string) => <AccLabel a={data.accounts.get(k)} />;
-  // Dưới hoà vốn = lãi ca chưa đủ phần chi phí công ty của số giờ ca đó (08/12).
-  const underOf = (k: string) => rows.filter((r) => r.state === "done" && r.key === k && r.profit < r.hours * (data.overheads?.get(r.date.slice(0, 7))?.perHour ?? 0)).length;
 
   // Lãi đổi vì đâu: tháng đang chạy chưa đủ tháng ⇒ so hai tháng đã đóng gần nhất.
   const cur = live ? prevMonthOf(f.month) : f.month;
@@ -106,19 +104,13 @@ export const PnlAnalysis: React.FC<{ data: PnlData; f: PnlFilter }> = ({ data, f
         <HBars
           rows={keys
             .map((k) => {
-              const l = lossStats(rows.filter((r) => r.key === k));
-              const under = underOf(k);
+              const l = lossStats(rows.filter((r) => r.key === k), data.overheads);
               return {
                 id: k,
                 label: label(k),
                 value: l.loss,
                 color: "var(--danger)",
-                text: (
-                  <>
-                    {l.loss ? `${l.loss}/${l.total} · ${money(l.lossProfit)}` : "0"}
-                    {under ? <span className="text-2xs font-medium text-[var(--text-faint)]"> {under}/{l.total} dưới hoà vốn</span> : null}
-                  </>
-                )
+                text: l.loss ? `${l.loss}/${l.total} · ${money(l.lossProfit)}` : "0"
               };
             })
             .sort((a, b) => b.value - a.value)}

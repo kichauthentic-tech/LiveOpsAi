@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Card, WEEKDAY, money } from "../dashboard/shared";
 import { CAMP_DAY_BUCKET_LABEL } from "../../lib/campaignDays";
 import { daysInMonth, filterRows, rowSpan, type PnlData, type PnlFilter, type PnlRow } from "../../lib/pnlDashboard";
+import { netProfit } from "../../lib/pnlOverhead";
 import { CANCEL, Dot, HATCH, Legend, Slip, Swatch, accColor, accShort, tone } from "./ui";
 
 // Tab Lịch: lịch tháng tô theo lãi ngày → bấm ngày ra timeline các ca theo account → bấm ca ra phiếu P&L.
@@ -67,7 +68,7 @@ export const PnlCalendar: React.FC<{
                     <i
                       key={r.id}
                       className="block w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-[2px]"
-                      style={r.state === "upcoming" ? HATCH : r.state === "cancelled" ? CANCEL : { background: r.profit < 0 ? "var(--danger)" : "var(--success)" }}
+                      style={r.state === "upcoming" ? HATCH : r.state === "cancelled" ? CANCEL : { background: netProfit(r, data.overheads) < 0 ? "var(--danger)" : "var(--success)" }}
                     />
                   ))}
                 </span>
@@ -77,7 +78,7 @@ export const PnlCalendar: React.FC<{
         </div>
         <Legend>
           <Swatch style={{ background: "var(--success)" }} label="ca lãi" />
-          <Swatch style={{ background: "var(--danger)" }} label="ca lỗ" />
+          <Swatch style={{ background: "var(--danger)" }} label={data.overheads?.has(f.month) ? "ca lỗ · số trên ca đã trừ chi phí công ty" : "ca lỗ"} />
           <Swatch style={HATCH} label="ca chưa live (dự báo)" />
           <Swatch style={CANCEL} label="ca huỷ" />
         </Legend>
@@ -132,10 +133,10 @@ const DayGantt: React.FC<{ data: PnlData; rows: PnlRow[]; selected: string | nul
                     left: `${X(s)}%`,
                     width: `${X(e) - X(s)}%`,
                     color: r.state === "done" ? "#0b0b0d" : "var(--text)",
-                    ...(r.state === "upcoming" ? HATCH : r.state === "cancelled" ? CANCEL : { background: r.profit < 0 ? "var(--danger)" : "var(--success)" })
+                    ...(r.state === "upcoming" ? HATCH : r.state === "cancelled" ? CANCEL : { background: netProfit(r, data.overheads) < 0 ? "var(--danger)" : "var(--success)" })
                   }}
                 >
-                  {r.state === "cancelled" ? "huỷ" : money(r.profit)}
+                  {r.state === "cancelled" ? "huỷ" : money(netProfit(r, data.overheads))}
                 </button>
               ))}
             </div>
