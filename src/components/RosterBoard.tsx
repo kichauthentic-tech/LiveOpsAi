@@ -42,7 +42,7 @@ import {
 import type { BrandTalentRule, TermsPeriod } from "../lib/commercial/terms";
 import { accountRevPerGmv } from "../lib/breakEven";
 import { inferRoleRows, type TalentBrandRole } from "../lib/roster/talentBrandRoles";
-import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
+import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, noAssistantBlock, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
 import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
 import { ShiftPanel, dayLabel } from "./roster/ShiftPanel";
 import { CancelledShiftPanel } from "./roster/CancelledShiftPanel";
@@ -666,27 +666,37 @@ export const RosterBoard: React.FC<Props> = (p) => {
     });
 
   /** Thẻ "No Asst" (0207): ca nháp lưu vào nháp (cần host trước); ca đã công bố đổi cột trên ca chờ đăng ký đã chốt. */
-  const setNoAssistant = (shift: RosterShift, value: boolean) =>
+  const setNoAssistant = (shift: RosterShift, value: boolean, presetReason?: string) =>
     run(async () => {
+      const blocked = noAssistantBlock(shift);
+      if (blocked) {
+        showToast(`Chưa gắn được No Asst: ${blocked}.`);
+        return;
+      }
       if (shift.kind === "open") {
-        if (!shift.hostId) {
-          showToast("Chọn host trước rồi mới gắn No Asst.");
-          return;
-        }
         const next: RosterDraft = { slotId: shift.slotId!, hostId: shift.hostId, coHostId: value ? undefined : shift.coHostId, noAssistant: value };
         await saveRosterDraft(next, p.currentUserId);
         setDrafts((prev) => [...prev.filter((d) => d.slotId !== next.slotId), next]);
         showToast(value ? "Đã gắn No Asst — ca này chủ ý không có trợ live (OPS giao ca)" : "Đã gỡ No Asst — ca lại cần trợ live trước khi công bố");
         return;
       }
-      const slot = shift.finalSlotId ? p.shiftSlots.find((sl) => sl.id === shift.finalSlotId) : undefined;
+      const slot = p.shiftSlots.find((sl) => sl.id === shift.finalSlotId);
       if (!slot) {
-        showToast("Ca nhập từ Sheet hoặc ca nối không gắn được No Asst.");
+        showToast("Chưa gắn được No Asst: không thấy ca đăng ký đi kèm, tải lại trang rồi thử lại.");
         return;
+      }
+      // Ca đang có trợ: gỡ trợ trước (ghi lý do như đổi người) vì DB không cho gắn No Asst khi còn trợ.
+      const dropped = value ? shift.coHostId : undefined;
+      if (dropped) {
+        const reason = presetReason ?? (await prompt(`Lý do bỏ trợ ${nameOf(dropped)} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký)`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc gõ lý do khác" }));
+        if (!reason?.trim()) return;
+        const saved = await rosterReassign(shift.sessionId!, shift.hostId!, null, reason.trim());
+        p.onSessionUpdated(saved);
+        setChangesNonce((n) => n + 1);
       }
       await setSlotNoAssistant(slot.id, value);
       p.onSlotUpdated({ ...slot, noAssistant: value || undefined });
-      showToast(value ? "Đã gắn No Asst cho ca đã công bố" : "Đã gỡ No Asst");
+      showToast(value ? `Đã gắn No Asst${dropped ? `, bỏ trợ ${nameOf(dropped)}` : ""}` : "Đã gỡ No Asst");
     });
 
   /** Đặt hạn đăng ký riêng cho ca còn thiếu người (0207) — sau đó talent đăng ký thêm được dù hạn tháng/đợt đã qua. */
@@ -1635,6 +1645,10 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onReleaseHost={quickShift.date < today ? undefined : (reason) => {
             setQuick(null);
             void releaseRole(quickShift, "host", reason);
+          }}
+          onNoAssistant={(value, reason) => {
+            setQuick(null);
+            void setNoAssistant(quickShift, value, reason);
           }}
           onMore={() => {
             setQuick(null);

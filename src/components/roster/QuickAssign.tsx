@@ -4,11 +4,11 @@ import { foldVi } from "../ui/SearchSelect";
 import { PlatformChip } from "../common/PlatformChip";
 import { talentShortName } from "../../lib/talentName";
 import { getTodayDate } from "../../lib/dateUtils";
-import { shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
+import { noAssistantBlock, shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
 import { rankCandidates, type RankContext } from "../../lib/roster/candidates";
 import { changeReasonChoices } from "../../lib/scheduling/changeReasons";
 import type { Talent } from "../../types";
-import { dayLabel } from "./ShiftPanel";
+import { dayLabel, keyActionCls } from "./ShiftPanel";
 
 // Đổi người ngay trên thẻ ca (Đợt 1 Điều Phối UX, 06/12 — user: "rối, thao tác nhiều"). Bấm tên Host / Trợ trên thẻ (hoặc ô ca ở "Ca thiếu
 // người") ⇒ ô nhỏ cạnh thẻ cho ĐÚNG vai đó: lý do chọn sẵn "Xếp lại lịch" (113/161 lần đổi người 01/11–06/12 giữ lý do mặc định), gợi ý
@@ -32,11 +32,13 @@ interface Props {
   onAssign: (talentId: string | undefined, reason?: string) => void;
   /** Host rút khỏi ca đã chốt (0237) — ca hiện lại ở Đăng Ký Ca với nhãn "Cần host". */
   onReleaseHost?: (reason: string) => void;
+  /** Gắn / gỡ "No Asst". Ca đang có trợ: gắn là bỏ trợ (kèm `reason`). */
+  onNoAssistant: (value: boolean, reason?: string) => void;
   onMore: () => void;
   onClose: () => void;
 }
 
-export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysis, talents, busy, onRole, onAssign, onReleaseHost, onMore, onClose }) => {
+export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysis, talents, busy, onRole, onAssign, onReleaseHost, onNoAssistant, onMore, onClose }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: anchor.left, top: anchor.bottom + 6 });
   const reasons = useMemo(() => changeReasonChoices(true, false), []);
@@ -92,6 +94,8 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
   const roleLabel = role === "host" ? "Host" : "Trợ live";
   // Bỏ trống: ca mở bỏ khỏi nháp; ca đã chốt — trợ đổi về trống, host dùng "Host rút" (ca phải có host, chỉ ca có slot mới mở lại đăng ký).
   const canClear = !!cur && (!isSession || role === "co_host" || (!!shift.finalSlotId && !!onReleaseHost));
+
+  const noAsstWhy = noAssistantBlock(shift);
 
   return (
     <div
@@ -163,6 +167,19 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
               </button>
             ))}
           </div>
+        )}
+
+        {role === "co_host" && (
+          <button
+            type="button"
+            disabled={busy || !!noAsstWhy}
+            aria-pressed={!!shift.noAssistant}
+            onClick={() => onNoAssistant(!shift.noAssistant, pickReason)}
+            className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-left font-black ${keyActionCls(!!shift.noAssistant)}`}
+          >
+            <span className="shrink-0">No Asst</span>
+            <span className="min-w-0 truncate text-2xs font-medium opacity-80">{noAsstWhy ?? (shift.noAssistant ? "đang bật, bấm để gỡ" : cur ? `bỏ ${nm(cur)}, ca không có trợ` : "ca không có trợ")}</span>
+          </button>
         )}
 
         <label className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] focus-within:border-[var(--accent)]">

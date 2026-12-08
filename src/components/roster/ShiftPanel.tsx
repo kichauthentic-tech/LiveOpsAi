@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { X, CalendarClock, Info, Users, Search } from "lucide-react";
+import { X, CalendarClock, Info, Users, Search, UserX } from "lucide-react";
 import { foldVi } from "../ui/SearchSelect";
 import { MoreMenu } from "../ui/MoreMenu";
 import type { LiveSession, StaffSegment, Talent, TalentRateHistoryEntry } from "../../types";
@@ -8,7 +8,7 @@ import { clockAtOffset, effectiveSegments } from "../../lib/staffSegments";
 import { PlatformChip } from "../common/PlatformChip";
 import { fmtFixed, fmtVndShort } from "../../lib/format";
 import { talentShortName } from "../../lib/talentName";
-import { shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
+import { noAssistantBlock, shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
 import { plannedCost, rankCandidates, shiftCost, type Candidate, type RankContext, type RankMode } from "../../lib/roster/candidates";
 import { getTodayDate } from "../../lib/dateUtils";
 
@@ -66,6 +66,10 @@ const MODES: { key: RankMode; label: string; hint: string }[] = [
   { key: "cost", label: "Tiết kiệm chi phí", hint: "Người rẻ hơn lên trước, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (chỉ số co về ×1,00 theo số ca; lặp lại yếu giữa các tháng, r = 0,23)." }
 ];
+
+/** Nút việc chính của ca (chia đoạn, No Asst): viền + nền màu nhấn để không chìm giữa các nút phụ (08/12, user). `on` = đang bật. */
+export const keyActionCls = (on = false) =>
+  `border-2 border-[var(--accent)] disabled:opacity-50 ${on ? "bg-[var(--accent)]/30 text-[var(--text)]" : "bg-[var(--accent)]/10 text-[var(--accent-text)] hover:bg-[var(--accent)]/20"}`;
 
 export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
@@ -151,16 +155,17 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             </span>
           )}
         </div>
-        {role === "co_host" && !cur && onNoAssistant && !readOnly && !shift.segmented &&(shift.kind === "open" ? !!shift.hostId : !!shift.finalSlotId) && (
+        {role === "co_host" && onNoAssistant && !readOnly && !shift.segmented && (
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !!noAssistantBlock(shift)}
             aria-pressed={!!shift.noAssistant}
             onClick={() => onNoAssistant(shift, !shift.noAssistant)}
             title="Ca không có trợ live thì OPS giao ca. Gắn thẻ này để ca được công bố mà không bị tính là thiếu trợ."
-            className={`w-full text-left text-xs font-bold px-3 py-2 rounded-xl border ${shift.noAssistant ? "seg-on" : "border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-hover)]"}`}
+            className={`w-full flex items-center gap-2 text-left text-xs font-black px-3 py-2.5 rounded-xl ${keyActionCls(!!shift.noAssistant)}`}
           >
-            No Asst — ca chủ ý không có trợ live{shift.noAssistant ? " (đang bật, bấm để gỡ)" : ""}
+            <UserX className="w-4 h-4 shrink-0" />
+            No Asst — ca chủ ý không có trợ live{noAssistantBlock(shift) ? ` (${noAssistantBlock(shift)})` : shift.noAssistant ? " (đang bật, bấm để gỡ)" : cur ? ` (bỏ ${nm(cur)})` : ""}
           </button>
         )}
         {absent === role && cur && <p className="text-2xs text-[var(--accent-text)]">Chọn người thay {nm(cur)} bên dưới — lý do "Báo nghỉ" ghi sẵn vào nhật ký, cả hai người nhận thông báo.</p>}
@@ -351,9 +356,9 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
               type="button"
               disabled={busy}
               onClick={() => setSegOpen(true)}
-              className="w-full flex items-center gap-2 text-left text-xs font-bold px-3 py-2 rounded-xl border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
+              className={`w-full flex items-center gap-2 text-left text-xs font-black px-3 py-2.5 rounded-xl ${keyActionCls()}`}
             >
-              <Users className="w-4 h-4 shrink-0 text-[var(--accent)]" />
+              <Users className="w-4 h-4 shrink-0" />
               {shift.segmented ? "Sửa người theo đoạn" : "Xếp người theo đoạn (vd host A 18–20h, host B 20–22h)"}
             </button>
           )
@@ -364,9 +369,9 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             disabled={busy}
             onClick={() => onFinalizeNow(shift, true)}
             title="Đoạn người gắn vào phiên nên ca được chốt trước, rồi mở bảng chia đoạn."
-            className="w-full flex items-center gap-2 text-left text-xs font-bold px-3 py-2 rounded-xl border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
+            className={`w-full flex items-center gap-2 text-left text-xs font-black px-3 py-2.5 rounded-xl ${keyActionCls()}`}
           >
-            <Users className="w-4 h-4 shrink-0 text-[var(--accent)]" />
+            <Users className="w-4 h-4 shrink-0" />
             Xếp người theo đoạn (chốt ca rồi chia, vd host A 18–20h, host B 20–22h)
           </button>
         )}

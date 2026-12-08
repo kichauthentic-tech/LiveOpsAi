@@ -231,6 +231,13 @@ export function buildRosterShifts(
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.key.localeCompare(b.key));
 }
 
+/** Vì sao ca này chưa gắn được "No Asst" (0207); `undefined` = gắn / gỡ được. Ca đã có trợ vẫn gắn được: bỏ trợ rồi gắn. */
+export function noAssistantBlock(s: Pick<RosterShift, "kind" | "finalSlotId" | "hostId" | "coHostId" | "noAssistant">): string | undefined {
+  if (s.kind === "session" && !s.finalSlotId) return "ca nhập từ Sheet, chưa gắn được";
+  if (!s.noAssistant && !s.hostId && (s.kind === "open" || s.coHostId)) return "chọn host trước";
+  return undefined;
+}
+
 // ---- thời gian tuyệt đối (phút) để đo khoảng nghỉ, qua đêm cộng 24h ----
 const dayIdx = (date: string) => Math.round(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86400000);
 const toMin = (t: string) => {
