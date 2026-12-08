@@ -5,6 +5,7 @@ import { otHourOf, type AccountProfit } from "../../lib/opsProfit";
 import type { ReportPlatform } from "../../lib/reportPlatform";
 import type { PnlData, PnlRow } from "../../lib/pnlDashboard";
 import { fmtNum } from "../../lib/format";
+import { rowNeed } from "../../lib/pnlOverhead";
 
 // Phần trình bày dùng chung của màn P&L (06/12). Không có luật số — số nằm ở lib/pnlDashboard.ts.
 
@@ -115,13 +116,27 @@ export const HBars: React.FC<{ rows: HBar[]; max?: number; empty?: React.ReactNo
   );
 };
 
+/** Account (điều khoản của đúng tháng) của một ca. */
+export const accountOfRow = (data: PnlData, r: PnlRow) => data.byMonth.get(r.date.slice(0, 7))?.stats.find((x) => x.account.key === r.key)?.account ?? data.accounts.get(r.key);
+
+/** GMV/giờ ca này cần theo công của cặp đã đứng ca; `company` = cộng phần chi phí công ty. */
+export const needOfRow = (data: PnlData, r: PnlRow, company = true) => rowNeed(r, accountOfRow(data, r), company ? data.overheads?.get(r.date.slice(0, 7))?.perHour : 0);
+
+/** Màu theo TIỀN: lỗ công ⇒ đỏ; có lãi gộp nhưng chưa đủ phần chi phí công ty ⇒ vàng; đủ ⇒ xanh. */
+export const moneyColor = (profit: number, share: number) => (profit < 0 ? "var(--danger)" : profit < share ? "var(--warning)" : "var(--success)");
+
 /** Phiếu P&L của một ca. */
 export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) => {
-  const st = data.byMonth.get(row.date.slice(0, 7))?.stats.find((x) => x.account.key === row.key)?.account ?? data.accounts.get(row.key);
+  const st = accountOfRow(data, row);
   const gph = row.hours ? row.gmv / row.hours : 0;
-  const be = st?.breakEvenGmvPerHour;
+  const perHour = data.overheads?.get(row.date.slice(0, 7))?.perHour;
+  const be = needOfRow(data, row, false);
+  const full = perHour ? needOfRow(data, row) : undefined;
+  const target = full ?? be;
+  const share = (perHour ?? 0) * row.hours;
+  const barColor = moneyColor(row.profit, share);
   const kind = row.state === "done" ? "Đã live" : row.state === "upcoming" ? "Chưa live · dự báo" : "Đã huỷ · lãi mất (ước)";
-  const mx = Math.max(gph, be ?? 0) * 1.2 || 1;
+  const mx = Math.max(gph, target ?? 0) * 1.2 || 1;
   const line = (l: React.ReactNode, v: React.ReactNode) => (
     <div className="flex justify-between gap-2 py-1 border-b border-dashed border-[var(--border)] last:border-0 text-sm">
       <span className="min-w-0">{l}</span>
@@ -158,18 +173,25 @@ export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) =>
         </>,
         <span className={tone(row.profit)}>{money(row.profit)}</span>
       )}
+      {perHour && row.state !== "cancelled" ? (
+        <>
+          {line("Chi phí công ty (ước)", `−${money(share)}`)}
+          {line("Sau chi phí công ty", <span className={tone(row.profit - share)}>{money(row.profit - share)}</span>)}
+        </>
+      ) : null}
       {st && st.costPerHour > 0 && (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
-          1 giờ OT: công {money(otHourOf(st).cost)}
+          1 giờ OT (TB account): công {money(otHourOf(st).cost)}
           {otHourOf(st).revenue != null ? ` · brand trả ${money(otHourOf(st).revenue)}` : otHourOf(st).needGmv ? ` · cần ${money(otHourOf(st).needGmv)} GMV để không lỗ` : ""}
         </p>
       )}
-      {st?.model === "nmv" && be ? (
+      {st?.model === "nmv" && be && target ? (
         <div className="mt-2 text-sm">
-          GMV/giờ <b>{money(gph)}</b> · hoà vốn {money(be)} · <b className={gph >= be ? "text-[var(--success)]" : "text-[var(--danger)]"}>×{fmtNum(gph / be, 2)}</b>
+          GMV/giờ <b style={{ color: barColor }}>{money(gph)}</b> · cặp này cần: hoà vốn công {money(be)}
+          {full ? <> · đủ chi phí <b>{money(full)}</b></> : null} · <b style={{ color: barColor }}>×{fmtNum(gph / target, 2)}</b>
           <div className="relative h-3 mt-1.5 rounded bg-[var(--surface)]">
-            <div className="absolute inset-y-0 left-0 rounded" style={{ width: `${(gph / mx) * 100}%`, background: gph >= be ? "var(--success)" : "var(--danger)" }} />
-            <div className="absolute -top-1 -bottom-1 w-[3px] bg-[var(--text)]" style={{ left: `${(be / mx) * 100}%` }} />
+            <div className="absolute inset-y-0 left-0 rounded" style={{ width: `${(gph / mx) * 100}%`, background: barColor }} />
+            <div className="absolute -top-1 -bottom-1 w-[3px] bg-[var(--text)]" style={{ left: `${(target / mx) * 100}%` }} />
           </div>
         </div>
       ) : null}

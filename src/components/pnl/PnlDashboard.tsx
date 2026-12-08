@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { LineChart } from "lucide-react";
 import type { Brand, BrandMonthPlan, BrandPlatformRate, BrandPlatformRateHistoryEntry, LiveSession, SessionFinance, Talent, TalentRateHistoryEntry } from "../../types";
 import type { TermsPeriod } from "../../lib/commercial/terms";
@@ -18,6 +18,10 @@ import { PnlSessions } from "./PnlSessions";
 import { PnlSlots } from "./PnlSlots";
 import { PnlAnalysis } from "./PnlAnalysis";
 import { fmtNum } from "../../lib/format";
+import { estimateOf, monthOverheads, overheadOn, type CostEstimate } from "../../lib/pnlOverhead";
+import { fetchCostEstimates } from "../../lib/db/companyCosts";
+import { PnlCostPanel } from "./PnlCostPanel";
+import { FeatureOffNote } from "../common/FeatureOffNote";
 
 // MENU P&L (06/12, CEO + admin): một chỗ theo dõi LÃI GỘP (doanh thu agency − công host + trợ). Thay khối "Lãi ca live" ở
 // Finance và tab P&L ở Kế Toán; 07/12 gỡ hẳn menu Finance (bảng theo kênh/từng ca trùng P&L, nút Duyệt 0/458 ca T11–T12,
@@ -51,7 +55,13 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
     return () => { off = true; };
   }, [months]);
 
-  const data = useMemo(() => {
+  // Chi phí công ty ước tính (0250). undefined = đang đọc, null = DB chưa chạy 0250 hoặc đọc lỗi.
+  const [costs, setCosts] = useState<CostEstimate[] | null>();
+  const [costsOpen, setCostsOpen] = useState(false);
+  const loadCosts = useCallback(() => fetchCostEstimates().then(setCosts).catch(() => setCosts(null)), []);
+  useEffect(() => { void loadCosts(); }, [loadCosts]);
+
+  const base = useMemo(() => {
     const fin: Record<string, SessionFinance> = {};
     for (const f of financeRecords) fin[f.sessionId] = f;
     const tb: Record<string, Talent> = Object.fromEntries(talents.map((t) => [t.id, t]));
@@ -66,6 +76,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
       plans
     });
   }, [months, today, sessions, financeRecords, talents, brands, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods, plans]);
+  const data = useMemo(() => (costs?.length ? { ...base, overheads: monthOverheads(base.rows, costs, base.months) } : base), [base, costs]);
 
   const [monthPick, setMonth] = useState(data.liveMonth);
   const month = months.includes(monthPick) ? monthPick : data.liveMonth;
@@ -103,6 +114,10 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
   const counted = (ops?.accounts ?? []).filter((a) => key == null || a.key === key).reduce((t, a) => t + a.sessions, 0);
   const mg = marginOf(k.cur);
   const mg0 = k.prev ? marginOf(k.prev) : null;
+  const overhead = data.overheads?.get(month);
+  const mine = overhead ? filterRows(data.rows, f) : [];
+  const net = k.cur.profit - overheadOn(mine.filter((r) => r.state === "done"), data.overheads);
+  const netForecast = k.forecast != null ? k.forecast - overheadOn(mine, data.overheads) : null;
   const hint = (d: React.ReactNode) => (d ? <>{d} {note && <span className="text-[var(--text-faint)]">{note}</span>}</> : "—");
 
   if (!months.length || !ops) {
@@ -121,8 +136,8 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         title="P&L"
         description={
           <>
-            Lãi gộp = doanh thu agency − công host + trợ, tính theo từng ca (giá CRM, rate người làm). Không gồm thưởng, Ads, studio, lương văn phòng
-            (xem Kế Toán). Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa vào tiền.
+            Lãi gộp = doanh thu agency − công host + trợ, tính theo từng ca (giá CRM, rate người làm). "Sau chi phí công ty" trừ thêm phần chi phí
+            công ty ước tính, chia theo giờ live. Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa vào tiền.
           </>
         }
         tabs={
@@ -170,6 +185,19 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         })()}
       </div>
 
+      {costs !== undefined && (
+        <div className="flex flex-wrap items-center gap-2">
+          {costs === null ? (
+            <FeatureOffNote what="nhập chi phí công ty" />
+          ) : (
+            <button type="button" aria-expanded={costsOpen} onClick={() => setCostsOpen((o) => !o)} className="text-2xs font-bold px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]">
+              {overhead ? `Chi phí công ty (ước) ${money(overhead.total)}/tháng · ${money(overhead.perHour)}/giờ` : "Nhập chi phí công ty"} {costsOpen ? "▴" : "▾"}
+            </button>
+          )}
+        </div>
+      )}
+      {costs && costsOpen && <PnlCostPanel key={month} month={month} current={estimateOf(costs, month)} overhead={overhead} onSaved={() => { setCostsOpen(false); void loadCosts(); }} />}
+
       {hasGaps && gapsOpen && (
         <div className="text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-muted)]" data-testid="pnl-gaps">
           {miss > 0 && (
@@ -192,10 +220,19 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         </div>
       )}
 
-      <div className="grid gap-2 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className={`grid gap-2 grid-cols-2 md:grid-cols-3 ${overhead ? "md:grid-cols-4 xl:grid-cols-7" : "xl:grid-cols-6"}`}>
         <StatTile frame="card" label="Doanh thu agency" value={money(k.cur.revenue)} hint={hint(k.prev && <Delta cur={k.cur.revenue} prev={k.prev.revenue} />)} />
         <StatTile frame="card" label="Công host + trợ" value={money(k.cur.cost)} hint={hint(k.prev && <Delta cur={k.cur.cost} prev={k.prev.cost} goodUp={false} />)} />
         <StatTile frame="card" label="Lãi gộp" value={money(k.cur.profit)} tone={tone(k.cur.profit)} hint={hint(k.prev && <Delta cur={k.cur.profit} prev={k.prev.profit} />)} />
+        {overhead && (
+          <StatTile
+            frame="card"
+            label="Sau chi phí công ty"
+            value={money(net)}
+            tone={tone(net)}
+            hint={netForecast != null ? <>cả tháng ~<b className={tone(netForecast)}>{money(netForecast)}</b></> : "ước tính"}
+          />
+        )}
         <StatTile
           frame="card"
           label="Biên lãi"

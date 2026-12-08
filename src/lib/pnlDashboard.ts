@@ -1,4 +1,5 @@
 import type { BrandMonthPlan, LiveSession } from "../types";
+import type { MonthOverhead } from "./pnlOverhead";
 import type { PnlMissingInput, SessionPnl } from "./pnl";
 import { isPnlSession } from "./pnl";
 import { isUnconfirmedPast } from "./sessionStatus";
@@ -74,6 +75,8 @@ export interface PnlData {
   byMonth: Map<string, PnlMonth>;
   /** Thông tin account (bản mới nhất) theo khoá. */
   accounts: Map<string, AccountProfit>;
+  /** Chi phí công ty ước tính theo tháng (0250) — màn gắn thêm sau khi đọc; không có = chỉ lãi gộp. */
+  overheads?: Map<string, MonthOverhead>;
 }
 
 export interface PnlDataInput {

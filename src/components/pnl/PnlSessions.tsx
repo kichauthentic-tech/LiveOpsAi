@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Card, money } from "../dashboard/shared";
 import { daysInMonth, filterRows, type PnlData, type PnlFilter, type PnlRow } from "../../lib/pnlDashboard";
-import { AccLabel, Legend, Seg, Slip, accColor, accFull, accShort, niceTicks, tone, useSize } from "./ui";
+import { AccLabel, Legend, Seg, Slip, accColor, accFull, accShort, moneyColor, needOfRow, niceTicks, tone, useSize } from "./ui";
 import { fmtNum } from "../../lib/format";
+
+const shortName = (n: string) => n.split(" ").slice(-2).join(" ");
 
 // Tab Từng ca: lãi từng ca theo ngày (mỗi chấm một ca), GMV/giờ so với hoà vốn (account % NMV), bảng ca lỗ / lãi nhất.
 
@@ -74,8 +76,10 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
   const keys = [...new Set(pts.map((r) => r.key))];
   const xs = pts.map((r) => r.gmv / r.hours);
   const ys = pts.map((r) => r.profit / r.hours);
+  // Có chi phí công ty: mốc GMV khác nhau theo cặp nên KHÔNG vẽ vạch đứng; đường ngang (chi phí/giờ lãi/giờ phải vượt) đúng cho mọi ca.
+  const perHour = data.overheads?.get(month)?.perHour;
   const xm = Math.max(1, ...xs) * 1.05;
-  const ylo = Math.min(0, ...ys), yhi = Math.max(1, ...ys);
+  const ylo = Math.min(0, ...ys), yhi = Math.max(1, perHour ?? 0, ...ys);
   const L = W < 520 ? 40 : 52, R = 10, T = 10, B = 24;
   const X = (v: number) => L + (v / xm) * (W - L - R);
   const Y = (v: number) => T + ((yhi - v) / (yhi - ylo || 1)) * (H - T - B);
@@ -87,16 +91,23 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
         W > 0 && (
           <svg width={W} height={H} role="img" aria-label="GMV/giờ và lãi/giờ của từng ca" className="absolute inset-0">
             <line x1={L} x2={W - R} y1={Y(0)} y2={Y(0)} stroke="var(--text-muted)" />
-            {keys.map((k, i) => {
-              const be = stats.find((s) => s.account.key === k)?.account.breakEvenGmvPerHour;
+            {!perHour && keys.map((k, i) => {
+              const acc = stats.find((s) => s.account.key === k)?.account;
+              const be = acc?.breakEvenGmvPerHour;
               if (!be || be >= xm) return null;
               return (
                 <g key={k}>
                   <line x1={X(be)} x2={X(be)} y1={T} y2={H - B} stroke={accColor(data.accounts.get(k))} strokeDasharray="4 3" />
-                  <text x={X(be) + 4} y={T + 12 + i * 13} fontSize={11} fill="var(--text-muted)">hoà vốn {accShort(data.accounts.get(k))} {money(be)}</text>
+                  <text x={X(be) + 4} y={T + 12 + i * 13} fontSize={11} fill="var(--text-muted)">hoà vốn TB {accShort(data.accounts.get(k))} {money(be)}</text>
                 </g>
               );
             })}
+            {perHour ? (
+              <g>
+                <line x1={L} x2={W - R} y1={Y(perHour)} y2={Y(perHour)} stroke="var(--warning)" strokeDasharray="6 4" />
+                <text x={W - R} y={Y(perHour) - 4} fontSize={11} textAnchor="end" fill="var(--warning)">chi phí công ty {money(perHour)}/giờ</text>
+              </g>
+            ) : null}
             {[0, 1, 2, 3, 4].map((k) => (
               <text key={k} x={X((xm / 4) * k)} y={H - 6} fontSize={11} textAnchor={k === 0 ? "start" : k === 4 ? "end" : "middle"} fill="var(--text-faint)">{money((xm / 4) * k)}</text>
             ))}
@@ -104,7 +115,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
             <text x={L - 5} y={Y(0) + 4} fontSize={11} textAnchor="end" fill="var(--text-faint)">0</text>
             {pts.map((r) => (
               <circle key={r.id} onClick={() => onSelect(r.id)} className="cursor-pointer" cx={X(r.gmv / r.hours)} cy={Y(r.profit / r.hours)} r={4} fill={accColor(data.accounts.get(r.key))} fillOpacity={0.75} stroke={r.profit < 0 ? "var(--danger)" : "none"} strokeWidth={2}>
-                <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)}: GMV/giờ ${money(r.gmv / r.hours)}, lãi/giờ ${money(r.profit / r.hours)}`}</title>
+                <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)}: GMV/giờ ${money(r.gmv / r.hours)}, lãi/giờ ${money(r.profit / r.hours)}, cặp này cần ${money(needOfRow(data, r))}`}</title>
               </circle>
             ))}
             <text x={W - R} y={H - B - 6} fontSize={11} textAnchor="end" fill="var(--text-faint)">GMV/giờ →</text>
@@ -122,6 +133,13 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
   const list = useMemo(() => rows.filter((r) => r.state === "done").sort((a, b) => (sort === "lo" ? a.profit - b.profit : b.profit - a.profit)).slice(0, 12), [rows, sort]);
   const sel = rows.find((r) => r.id === selected) ?? null;
   const td = "px-2 py-1.5 text-right tabular-nums whitespace-nowrap";
+  const gate = (r: PnlRow) => {
+    const need = needOfRow(data, r);
+    const gph = r.hours ? r.gmv / r.hours : 0;
+    if (!need) return <span className="text-[var(--text-faint)]">{money(gph)}</span>;
+    const share = (data.overheads?.get(r.date.slice(0, 7))?.perHour ?? 0) * r.hours;
+    return <><b style={{ color: moneyColor(r.profit, share) }}>{money(gph)}</b> / {money(need)}</>;
+  };
   return (
     <div className="space-y-3">
       <Card>
@@ -130,7 +148,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
       </Card>
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
-          <h3 className="text-base font-black mb-2">GMV/giờ từng ca so với hoà vốn</h3>
+          <h3 className="text-base font-black mb-2">{data.overheads?.has(f.month) ? "GMV/giờ và lãi/giờ từng ca" : "GMV/giờ từng ca so với hoà vốn"}</h3>
           <Scatter data={data} rows={rows} month={f.month} onSelect={onSelect} />
         </Card>
         <Card>
@@ -144,23 +162,26 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
                 <tr className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
                   <th className="px-2 py-1.5 text-left font-semibold">Ngày</th>
                   <th className="px-2 py-1.5 text-left font-semibold">Account</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Lãi</th>
+                  <th className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">GMV/giờ · cặp cần</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Giờ</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">GMV</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Doanh thu</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Công</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Lãi</th>
                 </tr>
               </thead>
               <tbody>
                 {list.map((r) => (
                   <tr key={r.id} onClick={() => onSelect(r.id)} className={`border-b border-[var(--border)] cursor-pointer hover:bg-[var(--surface-hover)] ${selected === r.id ? "bg-[var(--surface-base)]" : ""}`}>
                     <td className="px-2 py-1.5 whitespace-nowrap">{r.date.slice(8)}/{r.date.slice(5, 7)} {r.start}</td>
-                    <td className="px-2 py-1.5"><AccLabel a={data.accounts.get(r.key)} /></td>
+                    <td className="px-2 py-1.5">
+                      <AccLabel a={data.accounts.get(r.key)} />
+                      <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap">{[r.hostName, r.coHostName].filter(Boolean).map(shortName).join(" · ")}</span>
+                    </td>
+                    <td className={`${td} font-black ${tone(r.profit)}`}>{money(r.profit)}</td>
+                    <td className={td}>{gate(r)}</td>
                     <td className={td}>{fmtNum(r.hours, 1)}</td>
-                    <td className={td}>{money(r.gmv)}</td>
                     <td className={td}>{money(r.revenue)}</td>
                     <td className={td}>{money(r.host + r.coHost)}</td>
-                    <td className={`${td} font-black ${tone(r.profit)}`}>{money(r.profit)}</td>
                   </tr>
                 ))}
               </tbody>

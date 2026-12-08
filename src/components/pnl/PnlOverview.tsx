@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Card, money } from "../dashboard/shared";
 import {
-  accountRows, cumulativeProfit, daysInMonth, monthCumulativeSeries, prevMonthOf, profitBridge, weeklySeries,
+  accountRows, cumulativeProfit, daysInMonth, filterRows, monthCumulativeSeries, prevMonthOf, profitBridge, weeklySeries,
   type LineMetric, type PnlData, type PnlFilter
 } from "../../lib/pnlDashboard";
-import { AccLabel, Delta, HATCH, Legend, Seg, Swatch, accColor, accFull, accShort, niceTicks, pctText, r1, signed, tone, useSize } from "./ui";
+import { AccLabel, Delta, HATCH, Legend, Seg, Swatch, accColor, accFull, accShort, needOfRow, niceTicks, pctText, r1, signed, tone, useSize } from "./ui";
 import { fmtNum } from "../../lib/format";
 
 // Tab Tổng quan của P&L: so sánh account (line), lãi luỹ kế + dự báo ±12%, cầu lãi, bảng account.
@@ -278,6 +278,17 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
   const cur = useMemo(() => accountRows(data, { ...f, key: null }).sort((a, b) => (live ? b.forecast - a.forecast : b.profit - a.profit)), [data, f, live]);
   const prev = useMemo(() => (hasPrev ? accountRows(data, { ...f, key: null }, pm) : []), [data, f, pm, hasPrev]);
   const stats = data.byMonth.get(f.month)?.stats ?? [];
+  const ov = data.overheads?.get(f.month);
+  // Phần chi phí công ty mà các ca đã live của dòng này gánh (theo giờ).
+  const netOf = (a: { profit: number; hours: number }) => a.profit - a.hours * (ov?.perHour ?? 0);
+  const done = filterRows(data.rows, { ...f, key: null }).filter((r) => r.state === "done");
+  // Mỗi cặp host + trợ cần một mức khác nhau ⇒ hiện KHOẢNG thấp nhất–cao nhất của các ca đã live, không lấy trung bình.
+  const gate = (a: { key: string; gmv: number; hours: number; profit: number }) => {
+    const needs = done.filter((r) => r.key === a.key).map((r) => needOfRow(data, r)).filter((x): x is number => x != null);
+    if (!needs.length) return <span className="text-[var(--text-faint)]">{data.accounts.get(a.key)?.model === "hourly" ? "thu theo giờ" : "—"}</span>;
+    const lo = money(Math.min(...needs)), hi = money(Math.max(...needs));
+    return <><b className={netOf(a) >= 0 ? "text-[var(--success)]" : "text-[var(--danger)]"}>{money(a.gmv / a.hours)}</b> / {lo === hi ? lo : `${lo}–${hi}`}</>;
+  };
   const sum = (k: "sessions" | "revenue" | "cost" | "profit" | "hours" | "loss" | "forecast") => cur.reduce((t, a) => t + a[k], 0);
   const th = "px-2 py-2 text-right text-xs font-semibold text-[var(--text-muted)] whitespace-nowrap";
   const td = "px-2 py-2 text-right tabular-nums whitespace-nowrap";
@@ -302,6 +313,8 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
               <th className={th}>Doanh thu</th>
               <th className={th}>Công</th>
               <th className={th}>Lãi</th>
+              {ov && <th className={th}>Sau chi phí công ty</th>}
+              {ov && <th className={th}>GMV/giờ · cần (tuỳ cặp)</th>}
               <th className={th}>Biên</th>
               <th className={th}>Lãi/giờ</th>
               <th className={th}>Ca lỗ</th>
@@ -326,6 +339,8 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
                   <td className={td}>{money(a.revenue)}</td>
                   <td className={td}>{money(a.cost)}</td>
                   <td className={`${td} font-black ${tone(a.profit)}`}>{money(a.profit)}</td>
+                  {ov && <td className={`${td} font-black ${tone(netOf(a))}`}>{money(netOf(a))}</td>}
+                  {ov && <td className={td}>{gate(a)}</td>}
                   <td className={`${td} ${mg != null && mg < 0.5 ? "text-[var(--danger)]" : ""}`}>{pctText(mg)}</td>
                   <td className={td}>{a.hours ? money(a.profit / a.hours) : "—"}</td>
                   <td className={`${td} ${a.loss ? "text-[var(--danger)]" : "text-[var(--text-faint)]"}`}>{a.loss ? `${a.loss}/${a.sessions}` : "0"}</td>
@@ -341,6 +356,8 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
               <td className={td}>{money(sum("revenue"))}</td>
               <td className={td}>{money(sum("cost"))}</td>
               <td className={`${td} ${tone(sum("profit"))}`}>{money(sum("profit"))}</td>
+              {ov && <td className={`${td} ${tone(netOf({ profit: sum("profit"), hours: sum("hours") }))}`}>{money(netOf({ profit: sum("profit"), hours: sum("hours") }))}</td>}
+              {ov && <td />}
               <td className={td}>{pctText(sum("revenue") ? sum("profit") / sum("revenue") : null)}</td>
               <td className={td}>{sum("hours") ? money(sum("profit") / sum("hours")) : "—"}</td>
               <td className={td}>{sum("loss")}/{sum("sessions")}</td>
