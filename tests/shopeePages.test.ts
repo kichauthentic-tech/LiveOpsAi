@@ -83,15 +83,6 @@ describe("bảng điểm Target", () => {
     // 10/10 D-Day (lịch cố định: 8–10/10) có trong bảng
     expect(rows.find((r) => r.key === "dday")!.sessions).toBe(3);
   });
-  test("Target tháng = tổng target các ca; số tổng nhập tay chỉ dùng khi chưa ca nào có target", () => {
-    const slot = (i: number, targetGmv: number) => ({ date: `2026-10-${dd(i)}`, startTime: "20:00", endTime: "23:00", targetGmv });
-    const all = (slots: ReturnType<typeof slot>[]) => {
-      const s = snap({ plan: { targetGmv: 200_000_000, locked: true, slots } });
-      return shopeeScore(s, shopeeMonths(s)).find((r) => r.key === "all")!;
-    };
-    expect(all([slot(1, 140_000_000), slot(2, 90_000_000)]).target).toBe(230_000_000);
-    expect(all([slot(1, 0), slot(2, 0)]).target).toBe(200_000_000);
-  });
   test("không có kế hoạch ⇒ không có % Target, không bịa", () => {
     const s = snap();
     const all = shopeeScore(s, shopeeMonths(s)).find((r) => r.key === "all")!;

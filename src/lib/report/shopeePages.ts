@@ -297,12 +297,10 @@ export function shopeeScore(s: ShopeeReportSnapshot, model: ShopeeMonthsModel): 
     const rows = streamsOf(cur, key, null);
     const sl = key === "all" ? slots : slots.filter((x) => bucketOfDate(cur, x.date) === key);
     let target: number | null = sum(sl, (x) => x.target);
-    // Target tháng = tổng target các ca kế hoạch (giống report TikTok, và bằng tổng bốn loại ngày). Số tổng nhập tay ở đầu kế hoạch
-    // chỉ dùng khi chưa ca nào có target (sửa target ca sau khi chốt không cập nhật số đầu kế hoạch).
-    if (key === "all" && !(target > 0) && s.planTarget && s.planTarget.total > 0) target = s.planTarget.total;
+    if (key === "all" && s.planTarget && s.planTarget.total > 0) target = s.planTarget.total;
     if (!(target > 0)) target = null;
     if (key !== "all" && slotTotal <= 0) target = null;
-    // Target tới nay = target các ca kế hoạch tới ngày cuối có số.
+    // Target tới nay = target các ca kế hoạch tới ngày cuối có số (phần "all" lấy tổng ca, không theo số tổng nhập tay).
     const td = cutDate != null && target != null ? sum(sl.filter((x) => x.date <= cutDate), (x) => x.target) || null : null;
     const planHours = sl.length ? sum(sl, (x) => x.hours) : null;
     const planHoursToDate = sl.length ? (cutDate != null ? sum(sl.filter((x) => x.date <= cutDate), (x) => x.hours) : planHours) : null;
