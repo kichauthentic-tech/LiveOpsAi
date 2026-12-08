@@ -2,7 +2,7 @@
 // Chạy: npx vitest run tests/weeklyAnalysis.test.ts
 import { describe, expect, test } from "vitest";
 import { buildWeeklyChannel } from "../src/lib/performance/weeklyReport";
-import { aggOf, analyzeWeek, driverParts } from "../src/lib/performance/weeklyAnalysis";
+import { aggOf, analyzeWeek, driverParts, samePeriodLastMonth } from "../src/lib/performance/weeklyAnalysis";
 import { planRunRate } from "../src/lib/performance/planRunRate";
 import { resolveCampBucketType } from "../src/lib/campaignDays";
 import { eachDay } from "../src/lib/dateUtils";
@@ -148,5 +148,28 @@ describe("driverParts", () => {
     expect(p.find((q) => q.key === "viewsPerHour")!.change).toBeCloseTo(0.2, 5);
     const noClicks = aggOf([ca("2026-10-22", { productClicks: 0 })], "TikTok");
     expect(driverParts(e, noClicks, "TikTok")!.map((q) => q.key)).toEqual(["hours", "viewsPerHour", "gmvPerView"]);
+  });
+});
+
+describe("tăng trưởng so cùng kỳ", () => {
+  test("cùng ngày tháng trước; ngày không có thì lùi về cuối tháng; cả tháng so cả tháng", () => {
+    expect(samePeriodLastMonth("2026-12-01", "2026-12-06")).toEqual({ from: "2026-11-01", to: "2026-11-06" });
+    expect(samePeriodLastMonth("2026-12-28", "2026-12-31")).toEqual({ from: "2026-11-28", to: "2026-11-30" });
+    expect(samePeriodLastMonth("2026-11-01", "2026-11-30")).toEqual({ from: "2026-10-01", to: "2026-10-31" });
+  });
+
+  test("kỳ cắt ở ngày cuối có số, so GMV thực với cùng kỳ và kỳ liền trước", () => {
+    const week = [ca("2026-11-02"), ca("2026-11-03", { actualGmv: 60e6 })];
+    const { card, sessions } = setup(week);
+    const all = [...sessions, ca("2026-10-02", { actualGmv: 45e6 }), ca("2026-10-31", { actualGmv: 20e6 })];
+    const w = buildWeeklyChannel({ card, sessions: all, from: "2026-11-02", to: "2026-11-08", today: "2026-11-09" });
+    const a = analyzeWeek({ w, card, sessions: all, next: { from: "2026-11-09", to: "2026-11-15" } });
+    expect(a.growth!.to).toBe("2026-11-03");
+    expect(a.growth!.windows.map((x) => [x.from, x.to])).toEqual([["2026-10-02", "2026-10-03"], ["2026-10-31", "2026-11-01"]]);
+    const gmv = a.growth!.rows.find((r) => r.key === "gmv")!;
+    const base = all.filter((s) => s.date >= "2026-10-02" && s.date <= "2026-10-03").reduce((n, s) => n + (s.actualGmv ?? 0), 0);
+    expect(gmv.cur).toBe(90e6);
+    expect(gmv.vals[0].v).toBe(base);
+    expect(gmv.vals[0].change).toBeCloseTo((90e6 / base - 1) * 100, 5);
   });
 });

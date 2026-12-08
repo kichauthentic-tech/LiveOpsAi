@@ -1,6 +1,6 @@
 import type { LiveSession } from "../../types";
 import { CAMP_DAY_BUCKET_LABEL, resolveCampBucketType, type CampDayBucket } from "../campaignDays";
-import { addDays } from "../dateUtils";
+import { addDays, eachDay } from "../dateUtils";
 import { monthEndOf, prevMonthOf } from "./ceoBrief";
 import { fmtVndShort } from "../format";
 import { METRIC } from "../metricGlossary";
@@ -12,7 +12,7 @@ import type { ReportPlatform } from "../reportPlatform";
 import type { ChannelCard } from "./channelCard";
 import { LANDING_LABEL } from "./forecastCone";
 import { isCountable, sessionHours } from "./hostPerformance";
-import { spanLabel, type WeeklyChannel, type WeeklyEvent } from "./weeklyReport";
+import { prevRange, spanLabel, type WeeklyChannel, type WeeklyEvent } from "./weeklyReport";
 
 // PHÂN TÍCH BÁO CÁO TUẦN (07/12/2026) — áp logic đọc số của Report Tháng (docs/performance-mastery/SO_TAY_CHI_SO.md) cho một tuần:
 //   1. So CÙNG LOẠI NGÀY: mỗi ca / mỗi tuần so với "mức thường" = năng suất các ca cùng loại ngày (Daily / D-Day / Mid-Month / Pay Day)
@@ -439,8 +439,70 @@ export interface MonthPace {
   usualPerHour: number | null;
 }
 
+/** Tăng trưởng THỰC so THỰC (khác Key metrics: ở đó là so năng suất thường): kỳ này đặt cạnh đúng những ngày đó của tháng trước
+ *  ("cùng kỳ") và kỳ liền trước cùng số ngày. Kỳ này cắt ở ngày cuối có số để không đặt nửa kỳ cạnh cả kỳ. */
+export interface Growth {
+  from: string;
+  to: string;
+  campDays: number;
+  /** [0] = cùng kỳ tháng trước, [1] = kỳ liền trước. `change` là %. */
+  windows: { key: "month" | "prev"; label: string; from: string; to: string; sessions: number; campDays: number }[];
+  rows: { key: string; label: string; kind: MetricKind; goodWhenUp: boolean | null; cur: number | null; vals: { v: number | null; change: number | null; big: boolean }[] }[];
+}
+
+/** Cùng ngày của tháng trước; ngày tháng trước không có (31, 30/02) lùi về cuối tháng; kỳ kết ở cuối tháng thì lấy tới cuối tháng trước. */
+export function samePeriodLastMonth(from: string, to: string): { from: string; to: string } {
+  const prev = prevMonthOf(from.slice(0, 7));
+  const end = monthEndOf(`${prev}-01`);
+  const clamp = (d: string) => { const x = `${prev}-${d.slice(8, 10)}`; return x > end ? end : x; };
+  return { from: clamp(from), to: to === monthEndOf(`${to.slice(0, 7)}-01`) ? end : clamp(to) };
+}
+
+export function growthOf(sessions: LiveSession[], from: string, to: string, bucketAt: (d: string) => CampDayBucket, platform: ReportPlatform): Growth {
+  const inWin = (f: string, t: string) => sessions.filter((s) => s.date >= f && s.date <= t && isCountable(s));
+  const campDays = (f: string, t: string) => eachDay(f, t).filter((d) => bucketAt(d) !== "daily").length;
+  const month = samePeriodLastMonth(from, to);
+  const wins = [
+    { key: "month" as const, label: `Cùng kỳ ${mLabel(month.from.slice(0, 7))}`, ...month },
+    { key: "prev" as const, label: "Kỳ liền trước", ...prevRange(from, to) }
+  ].map((w) => ({ ...w, list: inWin(w.from, w.to) }));
+  const cur = aggOf(inWin(from, to), platform);
+  const aggs = wins.map((w) => aggOf(w.list, platform));
+  const defs = weekMetricDefs(platform);
+  const def = (key: string) => defs.find((d) => d.key === key) as WeekMetricDef;
+  const count = (key: string, label: string, of: (a: Agg) => number): WeekMetricDef => ({ key, label, kind: "int", goodWhenUp: null, of: (a) => (a.sessions ? of(a) : null) });
+  const list: WeekMetricDef[] = [
+    { ...def("gmv"), goodWhenUp: true },
+    count("sessions", "Số ca", (a) => a.sessions),
+    def("hours"),
+    def("gmvPerHour"),
+    def("viewsPerHour"),
+    { ...count("orders", METRIC.orders, (a) => a.orders), goodWhenUp: true },
+    def("aov")
+  ];
+  return {
+    from, to, campDays: campDays(from, to),
+    windows: wins.map((w) => ({ key: w.key, label: w.label, from: w.from, to: w.to, sessions: w.list.length, campDays: campDays(w.from, w.to) })),
+    rows: list.map((d) => {
+      const c = d.of(cur);
+      return {
+        key: d.key, label: d.label, kind: d.kind, goodWhenUp: d.goodWhenUp, cur: c,
+        vals: aggs.map((a) => {
+          const v = d.of(a);
+          const change = v == null || c == null || !(v > 0) ? null : (c / v - 1) * 100;
+          return { v, change, big: isBigChange(change) };
+        })
+      };
+    })
+  };
+}
+
 export interface WeeklyAnalysis {
   platform: ReportPlatform;
+  /** null khi kỳ chưa có ngày nào có số. */
+  growth: Growth | null;
+  /** GMV live cả tháng trước — để so dự báo cuối tháng; null = tháng trước không chạy. */
+  prevMonthGmv: number | null;
   /** Năng suất tuần = thực ÷ mức thường (ca trong kế hoạch); null khi không đo được. */
   productivity: number | null;
   expectedGmv: number | null;
@@ -767,12 +829,18 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
   const highlights = findings.filter((f) => f.tone === "good").sort(byAmt).slice(0, WA.topItems);
   const improvements = findings.filter((f) => f.tone === "bad").sort(byAmt).slice(0, WA.topItems);
 
+  // ---- tăng trưởng so cùng kỳ ----
+  const growth = through != null && through >= w.from ? growthOf(sessions, w.from, through < w.to ? through : w.to, bucketAt, platform) : null;
+  const pm = prevMonthOf(month);
+  const pmList = sessions.filter((s) => s.date.startsWith(pm) && isCountable(s));
+  const prevMonthGmv = pmList.length ? aggOf(pmList, platform).gmv : null;
+
   // ---- một dòng cho bảng account ----
   const worst = improvements.find((f) => !f.headline) ?? improvements[0], best = highlights.find((f) => !f.headline) ?? highlights[0];
   const oneLine = worst ? worst.title : best ? best.title : w.range.sessions ? "Không có gì lệch rõ so mức thường" : "Chưa có ca có số trong kỳ";
 
   return {
-    platform, productivity, expectedGmv: planExpected?.gmv ?? null, gap, baseline: base,
+    platform, growth, prevMonthGmv, productivity, expectedGmv: planExpected?.gmv ?? null, gap, baseline: base,
     metrics, sessions: allRows, highlights, improvements, campaigns, month: mPace, next, oneLine
   };
 }

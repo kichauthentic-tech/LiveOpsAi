@@ -186,12 +186,12 @@ const DailyChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
 
 /** Cây khoảng hụt: Target → ca không chạy → mức target → từng chỉ số → ca mở thêm → Thực đạt (cột nổi, cộng đúng). */
 const GapChart: React.FC<{ gap: GapBar[] }> = ({ gap }) => {
-  let run = 0;
-  const rows = gap.map((g) => {
-    if (g.kind === "total") { run = g.value; return { ...g, lo: 0, hi: g.value }; }
-    const lo = Math.min(run, run + g.value), hi = Math.max(run, run + g.value);
-    run += g.value;
-    return { ...g, lo, hi };
+  /** Số luỹ kế sau từng cột. */
+  const after = gap.reduce<number[]>((acc, g) => [...acc, g.kind === "total" ? g.value : (acc[acc.length - 1] ?? 0) + g.value], []);
+  const rows = gap.map((g, i) => {
+    if (g.kind === "total") return { ...g, lo: 0, hi: g.value };
+    const before = after[i - 1] ?? 0;
+    return { ...g, lo: Math.min(before, after[i]), hi: Math.max(before, after[i]) };
   }).filter((g) => g.kind === "total" || Math.abs(g.value) > 0.5);
   const data = rows.map((r) => ({ name: r.label, base: r.lo, size: r.hi - r.lo, r }));
   const max = Math.max(...rows.map((r) => r.hi));
@@ -525,9 +525,58 @@ function weekValue(key: string, r: WeekSession): number | null {
   }
 }
 
+// ---------- tăng trưởng so cùng kỳ ----------
+
+const growthText = (change: number | null | undefined) => (change == null ? "—" : `${change >= 0 ? "+" : "−"}${fmtFixed(Math.abs(change), 0)}%`);
+const growthRow = (a: WeeklyAnalysis, key: string) => a.growth?.rows.find((r) => r.key === key);
+const span = (from: string, to: string) => `${dm(from)}–${dm(to)}`;
+
+const GrowthTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
+  const g = a.growth;
+  if (!g) return <p className="text-xs text-[var(--text-muted)]">Kỳ này chưa ngày nào có số.</p>;
+  const campDiff = g.windows.filter((w) => w.campDays !== g.campDays);
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-2xs text-[var(--text-faint)] border-b border-[var(--border)]">
+              <th className="py-1.5 pr-3 font-medium">Chỉ số</th>
+              <th className="py-1.5 pr-3 font-medium text-right">Kỳ này <span className="font-normal">({span(g.from, g.to)})</span></th>
+              {g.windows.map((w, i) => (
+                <th key={w.key} className={`py-1.5 px-3 font-medium text-right ${i === 0 ? "bg-[var(--surface-hover)]" : ""}`}>{w.label} <span className="font-normal">({span(w.from, w.to)})</span></th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {g.rows.map((m) => (
+              <tr key={m.key} className="border-b border-[var(--border-muted)]">
+                <td className="py-1.5 pr-3 font-bold text-[var(--text)]">{m.label}</td>
+                <td className="py-1.5 pr-3 text-right tabular-nums font-bold text-[var(--text)]">{fmtMetric(m.kind, m.cur)}</td>
+                {m.vals.map((v, i) => (
+                  <td key={i} className={`py-1.5 px-3 text-right tabular-nums whitespace-nowrap ${i === 0 ? "bg-[var(--surface-hover)]" : ""}`}>
+                    <span className="text-[var(--text-muted)]">{fmtMetric(m.kind, v.v)}</span>
+                    <b className="inline-block min-w-14" style={{ color: changeColor(v.change, m.goodWhenUp, v.big) }}>{v.change == null ? "" : growthText(v.change)}</b>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-2xs text-[var(--text-faint)]">
+        Số thực so số thực, tính các ca đã có số; % = kỳ này so với cột đó, tô khi ≥ 10%.
+        {campDiff.map((w) => ` ${w.label} có ${w.campDays} ngày campaign, kỳ này ${g.campDays}.`).join("")}
+      </p>
+    </div>
+  );
+};
+
 // ---------- một account ----------
 
 interface Row { w: WeeklyChannel; a: WeeklyAnalysis }
+
+const fcOf = (m: WeeklyAnalysis["month"]) => m.forecast?.p50 ?? m.keepPace;
 
 export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "logo"> }> = ({ row, brand }) => {
   const { w, a } = row;
@@ -535,6 +584,7 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
   const T = r.targetToDate;
   const pct = T > 0 ? r.actual / T : null;
   const m = a.month;
+  const yoy = growthRow(a, "gmv")?.vals[0];
   const topGap = a.gap ? a.gap.filter((g) => g.kind === "delta").sort((x, y) => (pct != null && pct >= 1 ? y.value - x.value : x.value - y.value))[0] : null;
   return (
     <section id={`wk-${w.key}`} data-section={w.name} className="space-y-4 scroll-mt-24" aria-label={`Báo cáo ${w.name}`}>
@@ -547,14 +597,14 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
       </div>
 
       {/* 1 — kỳ này */}
-      <Step n={1} title="Kỳ này đạt được gì" line={pct == null ? "Chưa có số để so target." : <>Tới {w.through ? dm(w.through) : "—"}: <b className="text-[var(--text)]">{fmtVndShort(r.actual)}</b> / {fmtVndShort(T)} target = <b className={toneClass(pct)}>{pctStr(pct)}</b>{topGap && Math.abs(topGap.value) > T * WA.minShare && <> · lệch lớn nhất: <b>{topGap.label} {money(topGap.value)}</b></>}</>} />
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <Step n={1} title="Kỳ này đạt được gì" line={pct == null ? "Chưa có số để so target." : <>Tới {a.growth ? dm(a.growth.to) : "—"}: <b className="text-[var(--text)]">{fmtVndShort(r.actual)}</b> / {fmtVndShort(T)} target = <b className={toneClass(pct)}>{pctStr(pct)}</b>{yoy?.change != null && <> · {a.growth?.windows[0].label.replace("Cùng", "cùng")}: <b style={{ color: changeColor(yoy.change, true, yoy.big) }}>{growthText(yoy.change)}</b></>}{topGap && Math.abs(topGap.value) > T * WA.minShare && <> · lệch lớn nhất: <b>{topGap.label} {money(topGap.value)}</b></>}</>} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile frame="card" label="Thực đạt / target" value={fmtVndShort(r.actual)} tone={toneClass(pct)} hint={T > 0 ? `${pctStr(pct)} của ${fmtVndShort(T)}` : "chưa có target"} />
         <StatTile frame="card" label={r.actual - T >= 0 ? "Vượt target" : "Còn thiếu"} value={T > 0 ? fmtVndShort(Math.abs(r.actual - T)) : "—"} tone={r.actual - T >= 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} />
         <StatTile frame="card" label={profileOf(w.platform).names.gmvPerHour} value={fmtVndShort(r.gmvPerHour)} tone={a.productivity == null ? undefined : a.productivity >= 1.1 ? "text-[var(--success)]" : a.productivity <= 0.9 ? "text-[var(--danger)]" : undefined} hint={a.productivity != null ? `${pctStr(a.productivity)} mức thường cùng loại ngày` : "chưa đủ ca để so"} />
         <StatTile frame="card" label="Giờ live · ca" value={`${fmtFixed(r.hours, 1)}h`} hint={`${r.sessions} ca có số${r.waiting ? ` · ${r.waiting} chưa có số` : ""}${r.cancelled ? ` · ${r.cancelled} huỷ` : ""}`} />
-        <StatTile frame="card" label="So kỳ liền trước" value={signed(r.prevDelta)} tone={r.prevDelta == null ? undefined : r.prevDelta >= 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} hint="số thô, chưa chỉnh loại ngày" />
       </div>
+      <Card title="Tăng trưởng so cùng kỳ"><GrowthTable a={a} /></Card>
       <div className="grid lg:grid-cols-2 gap-4">
         <Card title="Target vs thực đạt từng ngày" hint="Gạch màu dưới ngày = ngày campaign."><DailyChart w={w} /></Card>
         <Card title="Vì sao lệch target — quy ra tiền" hint="Target → ca không chạy → mức target so năng suất thường → từng chỉ số phễu → ca mở thêm → thực đạt. Các phần cộng đúng bằng chênh lệch.">
@@ -568,7 +618,7 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
         <div className="grid grid-cols-2 gap-3 content-start">
           <StatTile frame="card" label="Run-rate tới nay" value={pctStr(m.runRate)} tone={toneClass(m.runRate)} hint={`${fmtVndShort(m.actual)} / ${fmtVndShort(m.targetToDate)}${m.asOf ? ` · tới ${dm(m.asOf)}` : ""}`} />
           <StatTile frame="card" label="Target tháng" value={fmtVndShort(m.target)} hint={`còn ${fmtVndShort(m.remainingTarget)}`} />
-          <StatTile frame="card" label="Dự báo cuối tháng" value={fmtVndShort(m.forecast?.p50 ?? m.keepPace)} tone={toneClass(m.forecastPct)} hint={m.forecast ? `${fmtVndShort(m.forecast.lo)} – ${fmtVndShort(m.forecast.hi)}${m.landing ? ` · ${m.landing}` : ""}` : "kênh mới: giữ nhịp hiện tại"} />
+          <StatTile frame="card" label="Dự báo cuối tháng" value={fmtVndShort(m.forecast?.p50 ?? m.keepPace)} tone={toneClass(m.forecastPct)} hint={<>{m.forecast ? `${fmtVndShort(m.forecast.lo)} – ${fmtVndShort(m.forecast.hi)}${m.landing ? ` · ${m.landing}` : ""}` : "kênh mới: giữ nhịp hiện tại"}{a.prevMonthGmv ? <span className="block">tháng trước {fmtVndShort(a.prevMonthGmv)} ({signed(fcOf(m) != null ? (fcOf(m) as number) / a.prevMonthGmv - 1 : null)})</span> : null}</>} />
           <StatTile frame="card" label="Cần / thường đạt mỗi giờ" value={<span>{fmtVndShort(m.needPerHour)} <span className="text-sm text-[var(--text-faint)]">/ {fmtVndShort(m.usualPerHour)}</span></span>} tone={m.needPerHour != null && m.usualPerHour != null && m.needPerHour > m.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint={`${fmtFixed(m.remainingHours, 0)}h còn trong lịch`} />
         </div>
         <Card title="Luỹ kế tháng và hướng dự báo"><CumChart w={w} forecast={m.forecast?.p50 ?? m.keepPace} /></Card>
@@ -613,11 +663,16 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
   const T = sum((r) => r.w.range.targetToDate), A = sum((r) => r.w.range.actual);
   const mT = sum((r) => r.a.month.target ?? 0), mF = sum((r) => r.a.month.forecast?.p50 ?? r.a.month.keepPace ?? 0);
   const nT = sum((r) => r.a.next.target), nB = sum((r) => r.a.next.base ?? 0);
+  // Cộng trong MỘT sàn; account tháng trước chưa chạy vẫn tính vào kỳ này (tăng trưởng của cả danh mục).
+  const cm = sum((r) => growthRow(r.a, "gmv")?.cur ?? 0), pmGmv = sum((r) => growthRow(r.a, "gmv")?.vals[0].v ?? 0);
+  const allYoy = pmGmv > 0 ? (cm / pmGmv - 1) * 100 : null;
+  const yoyLabel = rows.find((r) => r.a.growth)?.a.growth?.windows[0].label ?? "Cùng kỳ";
   const sorted = [...rows].sort((a, b) => (a.a.month.forecastPct ?? 9) - (b.a.month.forecastPct ?? 9));
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatTile frame="card" label="Kỳ này: thực đạt / target" value={fmtVndShort(A)} tone={toneClass(T > 0 ? A / T : null)} hint={T > 0 ? `${pctStr(A / T)} của ${fmtVndShort(T)}` : "—"} />
+        <StatTile frame="card" label={`So ${yoyLabel.replace("Cùng", "cùng")}`} value={growthText(allYoy)} tone={allYoy == null || Math.abs(allYoy) < 10 ? undefined : allYoy > 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} hint={pmGmv > 0 ? `${fmtVndShort(pmGmv)} → ${fmtVndShort(cm)}` : "tháng trước chưa chạy"} />
         <StatTile frame="card" label="Dự báo cuối tháng / target" value={fmtVndShort(mF)} tone={toneClass(mT > 0 ? mF / mT : null)} hint={mT > 0 ? `${pctStr(mF / mT)} của ${fmtVndShort(mT)}` : "—"} />
         <StatTile frame="card" label="Tuần sau: dự báo / target" value={fmtVndShort(nB)} tone={toneClass(nT > 0 ? nB / nT : null)} hint={nT > 0 ? `${pctStr(nB / nT)} của ${fmtVndShort(nT)}` : "chưa có lịch"} />
         <StatTile frame="card" label="Account theo dự báo tháng" value={`${rows.filter((r) => (r.a.month.forecastPct ?? 0) >= 1).length} đạt · ${rows.filter((r) => r.a.month.forecastPct != null && r.a.month.forecastPct < 1).length} hụt`} hint={`${rows.length} account`} />
@@ -629,6 +684,8 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
               <tr className="text-left text-2xs text-[var(--text-faint)] border-b border-[var(--border)]">
                 <th className="py-1.5 pr-3 font-medium">Account</th>
                 <th className="py-1.5 pr-3 font-medium text-right">Kỳ này</th>
+                <th className="py-1.5 pr-3 font-medium text-right" title="GMV kỳ này so đúng những ngày đó của tháng trước">{yoyLabel}</th>
+                <th className="py-1.5 pr-3 font-medium text-right" title="GMV kỳ này so kỳ liền trước cùng số ngày">Kỳ liền trước</th>
                 <th className="py-1.5 pr-3 font-medium text-right" title="GMV/giờ so mức thường cùng loại ngày">Năng suất</th>
                 <th className="py-1.5 pr-3 font-medium text-right">Run-rate tháng</th>
                 <th className="py-1.5 pr-3 font-medium w-[18%]">Dự báo cuối tháng / target</th>
@@ -642,16 +699,28 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
                 const t = w.range.targetToDate, p = t > 0 ? w.range.actual / t : null;
                 const nextCamp = a.campaigns.find((c) => c.bucket !== "daily" && c.status !== "done");
                 const fc = a.month.forecast?.p50 ?? a.month.keepPace;
+                const gmv = growthRow(a, "gmv"), perH = growthRow(a, "gmvPerHour");
                 const nP = a.next.base != null && a.next.target > 0 ? a.next.base / a.next.target : null;
                 return (
                   <tr key={w.key} className="border-b border-[var(--border-muted)] align-top">
                     <td className="py-2 pr-3"><a href={`#wk-${w.key}`} className="font-bold text-[var(--text)] hover:underline">{w.name}</a></td>
                     <td className="py-2 pr-3 text-right tabular-nums">{fmtVndShort(w.range.actual)}<span className={`block text-2xs font-bold ${toneClass(p)}`}>{pctStr(p)} target</span></td>
+                    {[0, 1].map((i) => {
+                      const v = gmv?.vals[i];
+                      return (
+                        <td key={i} className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
+                          <b style={{ color: changeColor(v?.change ?? null, true, v?.big ?? false) }}>{growthText(v?.change)}</b>
+                          <span className="block text-2xs text-[var(--text-muted)]">{v?.v == null ? "chưa chạy" : `từ ${fmtVndShort(v.v)}`}</span>
+                          {i === 0 && perH?.vals[0].change != null && <span className="block text-2xs text-[var(--text-faint)]">GMV/giờ {growthText(perH.vals[0].change)}</span>}
+                        </td>
+                      );
+                    })}
                     <td className={`py-2 pr-3 text-right tabular-nums font-bold ${a.productivity == null ? "text-[var(--text-faint)]" : a.productivity >= 1.1 ? "text-[var(--success)]" : a.productivity <= 0.9 ? "text-[var(--danger)]" : "text-[var(--text)]"}`}>{pctStr(a.productivity)}</td>
                     <td className={`py-2 pr-3 text-right tabular-nums font-bold ${toneClass(a.month.runRate)}`}>{pctStr(a.month.runRate)}</td>
                     <td className="py-2 pr-3">
                       <ProgressBar actual={a.month.actual} forecast={fc} target={a.month.target ?? 0} label={`${w.name}: dự báo ${pctStr(a.month.forecastPct)}`} />
                       <span className="text-2xs text-[var(--text-muted)] tabular-nums">{fmtVndShort(fc)} / {fmtVndShort(a.month.target)} · <b className={toneClass(a.month.forecastPct)}>{pctStr(a.month.forecastPct ?? (fc != null && a.month.target ? fc / a.month.target : null))}</b>{a.month.landing && ` · ${a.month.landing}`}</span>
+                      {a.prevMonthGmv && fc != null ? <span className="block text-2xs text-[var(--text-faint)] tabular-nums">so cả tháng trước {signed(fc / a.prevMonthGmv - 1)}</span> : null}
                     </td>
                     <td className="py-2 pr-3 text-right tabular-nums">{nextCamp ? <>{nextCamp.label}<span className={`block text-2xs font-bold ${toneClass(nextCamp.forecastPct)}`}>dự báo {pctStr(nextCamp.forecastPct)}</span></> : "—"}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{a.next.target > 0 ? <>{fmtVndShort(a.next.target)}<span className={`block text-2xs font-bold ${toneClass(nP)}`}>dự báo {pctStr(nP)}</span></> : "—"}</td>
@@ -714,7 +783,8 @@ export const WeeklyReport: React.FC<WeeklyReportProps> = ({ platform, today, bra
     const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "" : Math.round(v * 1000) / 1000);
     downloadSheetsAsXlsx(
       [
-        { name: "Tong quan", rows: rows.map(({ w, a }) => ({ Account: w.name, "Sàn": w.platform, "Từ": w.from, "Đến": w.to, "Target tới nay": w.range.targetToDate, "Thực đạt": w.range.actual, "% target": num(w.range.targetToDate > 0 ? w.range.actual / w.range.targetToDate : null), "Năng suất so mức thường": num(a.productivity), "Giờ live": num(w.range.hours), "GMV/giờ": num(w.range.gmvPerHour), "Target tháng": a.month.target ?? "", "Run-rate tháng": num(a.month.runRate), "Dự báo cuối tháng": num(a.month.forecast?.p50 ?? a.month.keepPace), "Dự báo / target": num(a.month.forecastPct), "Target tuần sau": a.next.target, "Dự báo tuần sau": num(a.next.base), "Điểm chính": a.oneLine })) },
+        { name: "Tong quan", rows: rows.map(({ w, a }) => ({ Account: w.name, "Sàn": w.platform, "Từ": w.from, "Đến": w.to, "Target tới nay": w.range.targetToDate, "Thực đạt": w.range.actual, "% target": num(w.range.targetToDate > 0 ? w.range.actual / w.range.targetToDate : null), "Cùng kỳ tháng trước": num(growthRow(a, "gmv")?.vals[0].v), "% so cùng kỳ": num(growthRow(a, "gmv")?.vals[0].change != null ? (growthRow(a, "gmv")!.vals[0].change as number) / 100 : null), "Kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].v), "% so kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].change != null ? (growthRow(a, "gmv")!.vals[1].change as number) / 100 : null), "Cả tháng trước": num(a.prevMonthGmv), "Năng suất so mức thường": num(a.productivity), "Giờ live": num(w.range.hours), "GMV/giờ": num(w.range.gmvPerHour), "Target tháng": a.month.target ?? "", "Run-rate tháng": num(a.month.runRate), "Dự báo cuối tháng": num(a.month.forecast?.p50 ?? a.month.keepPace), "Dự báo / target": num(a.month.forecastPct), "Target tuần sau": a.next.target, "Dự báo tuần sau": num(a.next.base), "Điểm chính": a.oneLine })) },
+        { name: "Tang truong", rows: rows.flatMap(({ w, a }) => (a.growth ? a.growth.rows.map((m) => ({ Account: w.name, "Chỉ số": m.label, "Kỳ này": num(m.cur), ...Object.fromEntries(a.growth!.windows.flatMap((x, i) => [[x.label, num(m.vals[i].v)], [`% so ${x.label}`, num(m.vals[i].change)]])) })) : [])) },
         { name: "Highlight - cai thien", rows: rows.flatMap(({ w, a }) => [...a.highlights, ...a.improvements].map((f) => ({ Account: w.name, Loại: f.tone === "good" ? "Highlight" : "Cần cải thiện", "Kết luận": f.title, "Số": f.evidence, "Vì sao": f.reason ?? "", "Làm gì": f.action ?? "", "Tiền tác động": num(f.amount) }))) },
         { name: "Campaign", rows: rows.flatMap(({ w, a }) => a.campaigns.map((c) => ({ Account: w.name, "Đợt": c.label, "Trạng thái": STATUS_TEXT[c.status], Target: c.target, "Thực đạt": c.actual, "% target": num(c.pct), "Dự báo": num(c.forecast), "Dự báo / target": num(c.forecastPct), "Cần GMV/giờ": num(c.needPerHour), "Thường đạt GMV/giờ": num(c.usualPerHour), "Ca chưa host": c.noHost }))) },
         { name: "Key metrics 3 thang", rows: rows.flatMap(({ w, a }) => a.metrics.rows.flatMap((m) => a.metrics.groups.map((g, gi) => ({ Account: w.name, "Chỉ số": m.label, "Nhóm ngày": g.label, "Kỳ này": num(m.byGroup[gi].cur), ...Object.fromEntries(a.metrics.cols.flatMap((c, ci) => [[c.label, num(m.byGroup[gi].vals[ci].v)], [`% so ${c.label}`, num(m.byGroup[gi].vals[ci].change)]])) })))) },
