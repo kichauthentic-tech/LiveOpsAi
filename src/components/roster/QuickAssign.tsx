@@ -3,6 +3,7 @@ import { Search, X } from "lucide-react";
 import { foldVi } from "../ui/SearchSelect";
 import { PlatformChip } from "../common/PlatformChip";
 import { talentShortName } from "../../lib/talentName";
+import { getTodayDate } from "../../lib/dateUtils";
 import { shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
 import { rankCandidates, type RankContext } from "../../lib/roster/candidates";
 import { changeReasonChoices } from "../../lib/scheduling/changeReasons";
@@ -108,6 +109,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
           </p>
           <p className="text-2xs text-[var(--text-muted)] tabular-nums">
             {dayLabel(shift.date)} · {shift.startTime}–{shift.endTime} · {isSession ? "đã công bố" : shift.drafted ? "nháp" : "ca mở"}
+            {shift.date < getTodayDate() && <span className="text-amber-300"> · đã qua</span>}
           </p>
         </div>
         <button type="button" onClick={onClose} aria-label="Đóng" className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]">

@@ -91,9 +91,10 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   };
 
   const past = shift.date < getTodayDate();
-  const lockedPeople = readOnly || past || shift.segmented;
-  // Xếp người theo đoạn (0233): ca đã lên lịch, chưa qua. Ca đã chia đoạn thì đây là chỗ đổi người (đổi cả ca bị DB chặn).
-  const canSegment = shift.kind === "session" && !!shift.session && !readOnly && !past && !!onSaveSegments;
+  // 08/12 (0248): xếp người được ở mọi ngày; `past` chỉ còn khoá dời / huỷ ca và "Host rút" (mở tìm người).
+  const lockedPeople = readOnly || shift.segmented;
+  // Xếp người theo đoạn (0233): ca đã lên lịch. Ca đã chia đoạn thì đây là chỗ đổi người (đổi cả ca bị DB chặn).
+  const canSegment = shift.kind === "session" && !!shift.session && !readOnly && !!onSaveSegments;
   const [segOpen, setSegOpen] = useState(!!openSegments);
   const segSummary = shift.session && shift.segmented
     ? effectiveSegments(shift.session)
@@ -126,7 +127,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
         <div className="flex items-baseline justify-end gap-2 empty:hidden">
           {cur && !lockedPeople && (
             <span className="flex gap-1.5">
-              {shift.kind === "session" && (
+              {shift.kind === "session" && !past && (
                 <button
                   type="button"
                   disabled={busy}
@@ -137,7 +138,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                   Người này báo nghỉ
                 </button>
               )}
-              {shift.kind === "session" && role === "host" && !!shift.finalSlotId && onRelease && (
+              {shift.kind === "session" && role === "host" && !past && !!shift.finalSlotId && onRelease && (
                 <button type="button" disabled={busy} onClick={() => onRelease(shift, "host")} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-1 rounded-lg border border-[var(--border)]">
                   Host rút · mở tìm người
                 </button>
@@ -150,7 +151,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             </span>
           )}
         </div>
-        {role === "co_host" && !cur && onNoAssistant && !readOnly && !past && !shift.segmented && (shift.kind === "open" ? !!shift.hostId : !!shift.finalSlotId) && (
+        {role === "co_host" && !cur && onNoAssistant && !readOnly && !shift.segmented &&(shift.kind === "open" ? !!shift.hostId : !!shift.finalSlotId) && (
           <button
             type="button"
             disabled={busy}
@@ -289,7 +290,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
         <div className="flex items-center gap-1.5 shrink-0">
           <MoreMenu
             items={[
-              ...(onFinalizeNow && !readOnly && !past && shift.kind === "open" && !!shift.hostId
+              ...(onFinalizeNow && !readOnly && shift.kind === "open" && !!shift.hostId
                 ? [{ label: "Chốt ngay ca này (không đợi công bố tuần)", onClick: () => onFinalizeNow(shift), disabled: busy }]
                 : []),
               ...(canMove ? [{ label: moving ? "Ẩn dời ca" : "Dời ca", onClick: () => setMoving((v) => !v) }] : []),
@@ -318,10 +319,14 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
         {shift.segmented && segSummary.length > 0 && (
           <p className="text-xs text-[var(--text)]">
             <b>Chia đoạn:</b> {segSummary.join(" · ")}
-            {!canSegment && !past && <span className="block text-[var(--text-muted)]">Đổi người theo đoạn ở Cửa sổ Ca Live.</span>}
+            {!canSegment && <span className="block text-[var(--text-muted)]">Đổi người theo đoạn ở Cửa sổ Ca Live.</span>}
           </p>
         )}
-        {past && <p className="text-xs text-[var(--text-muted)]">Ca ngày đã qua — sửa ở Sổ Ca / Cửa sổ Ca Live.</p>}
+        {past && !readOnly && (
+          <p className="text-xs text-amber-300">
+            {shift.kind === "open" ? "Ca đã qua: chọn người xong bấm Chốt ngay thì mới tính công." : "Ca đã qua: đổi người là đổi công của ca, không gửi tin."}
+          </p>
+        )}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Vai">
           {(["host", "co_host"] as const).map((r) => {
             const id = r === "host" ? shift.hostId : shift.coHostId;
@@ -353,7 +358,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             </button>
           )
         )}
-        {shift.kind === "open" && !readOnly && !past && shift.hostId && onFinalizeNow && (
+        {shift.kind === "open" && !readOnly && shift.hostId && onFinalizeNow && (
           <button
             type="button"
             disabled={busy}

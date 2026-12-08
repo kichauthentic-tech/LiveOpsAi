@@ -55,7 +55,7 @@ export const WeekGrid: React.FC<{
   cancelled?: RosterShift[];
   /** Có ⇒ ca huỷ từ hôm nay trở đi bấm được để mở lại (0233). Ca huỷ ngày đã qua vẫn chỉ xem. */
   onSelectCancelled?: (key: string) => void;
-  /** Đợt 1 (06/12): bấm tên Host / Trợ trên thẻ ⇒ ô đổi người cạnh thẻ cho đúng vai đó (ca chưa qua, chưa chia đoạn). Bấm chỗ khác của thẻ vẫn mở ngăn chi tiết. */
+  /** Đợt 1 (06/12): bấm tên Host / Trợ trên thẻ ⇒ ô đổi người cạnh thẻ cho đúng vai đó (ca chưa chia đoạn). Bấm chỗ khác của thẻ vẫn mở ngăn chi tiết. */
   onPickRole?: (key: string, role: "host" | "co_host", anchor: HTMLElement) => void;
 }> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole }) => {
   const today = getTodayDate();
@@ -64,9 +64,9 @@ export const WeekGrid: React.FC<{
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const outside = (d: string) => !!month && d.slice(0, 7) !== month;
   const labelW = channelMeta ? 168 : 140;
-  // Tên trên thẻ thành nút riêng khi đổi nhanh được (không chế độ "Xếp theo người", ca chưa qua, chưa chia đoạn).
+  // Tên trên thẻ thành nút riêng khi đổi nhanh được (không chế độ "Xếp theo người", ca chưa chia đoạn). Ca đã qua cũng đổi được (0248).
   const pickable = (s: RosterShift, role: "host" | "co_host", pill: React.ReactNode) =>
-    onPickRole && !focus && !s.segmented && s.date >= today ? (
+    onPickRole && !focus && !s.segmented ? (
       <button
         type="button"
         onClick={(e) => {

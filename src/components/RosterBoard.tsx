@@ -622,7 +622,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       const saved = await rosterReassign(s0.sessionId!, s0.hostId, s0.coHostId ?? null, "Hoàn tác (bấm nhầm)");
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
-      showToast("Đã hoàn tác — đã báo người liên quan");
+      showToast(`Đã hoàn tác${s0.date < today ? "" : " — đã báo người liên quan"}`);
     });
   };
   const assign = (shift: RosterShift, role: RosterRole, talentId: string | undefined, presetReason?: string) =>
@@ -633,7 +633,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         const next: RosterDraft = { slotId: shift.slotId!, hostId: role === "host" ? talentId : shift.hostId, coHostId, noAssistant: coHostId ? undefined : shift.noAssistant };
         await saveRosterDraft(next, p.currentUserId);
         setDrafts((prev) => [...prev.filter((d) => d.slotId !== next.slotId), ...(next.hostId || next.coHostId ? [next] : [])]);
-        showToast(talentId ? `Nháp: ${nameOf(talentId)} vào ca ${shift.brandName} ${shift.startTime}` : "Đã bỏ người khỏi nháp");
+        showToast(talentId ? `Nháp: ${nameOf(talentId)} vào ca ${shift.brandName} ${shift.startTime}${shift.date < today ? " — ca đã qua, mở thẻ ca bấm Chốt ngay để tính công" : ""}` : "Đã bỏ người khỏi nháp");
         remember(shift, role, talentId);
         return;
       }
@@ -643,12 +643,12 @@ export const RosterBoard: React.FC<Props> = (p) => {
         showToast("Ca đã lên lịch phải có host — chọn người thay trước, hoặc huỷ ca.");
         return;
       }
-      const reason = presetReason ?? (await prompt(`Lý do đổi ${role === "host" ? "host" : "trợ live"} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký, người bị rút nhận thông báo)`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc gõ lý do khác" }));
+      const reason = presetReason ?? (await prompt(`Lý do đổi ${role === "host" ? "host" : "trợ live"} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký${shift.date < today ? "" : ", người bị rút nhận thông báo"})`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc gõ lý do khác" }));
       if (!reason?.trim()) return;
       const saved = await rosterReassign(shift.sessionId!, hostId, coId ?? null, reason.trim());
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
-      showToast(`Đã đổi người ca ${shift.brandName} ${shift.startTime} — đã báo người liên quan`);
+      showToast(`Đã đổi người ca ${shift.brandName} ${shift.startTime}${shift.date < today ? "" : " — đã báo người liên quan"}`);
       remember(shift, role, talentId);
     });
 
@@ -760,7 +760,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       showToast(r.mode === "open" ? `Đã mở lại ${label} thành ca mở — chọn host/trợ bên phải` : `Đã mở lại ca ${label} — đã báo host/trợ`);
     });
 
-  /** Xếp người theo đoạn giờ (0233): ca đã lên lịch, chưa qua. Lý do bắt buộc, DB báo từng người vào/ra/đổi giờ đoạn. */
+  /** Xếp người theo đoạn giờ (0233): ca đã lên lịch. Lý do bắt buộc, DB báo từng người vào/ra/đổi giờ đoạn (ca đã qua không gửi, 0248). */
   const saveSegments = async (shift: RosterShift, segments: Parameters<typeof rosterSetSegments>[1], reason: string): Promise<boolean> => {
     // Không bắt gõ (luật 21/11 changeReasons): để trống ⇒ lý do mặc định "Xếp lại lịch".
     const why = effectiveChangeReason(reason);
@@ -769,7 +769,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       const saved = await rosterSetSegments(shift.sessionId!, segments, why);
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
-      showToast(segments.length === 0 ? "Đã bỏ chia đoạn — host/trợ làm cả ca" : `Đã xếp ${segments.length} đoạn người ca ${shift.brandName} ${shift.startTime} — đã báo từng người`);
+      showToast(segments.length === 0 ? "Đã bỏ chia đoạn — host/trợ làm cả ca" : `Đã xếp ${segments.length} đoạn người ca ${shift.brandName} ${shift.startTime}${shift.date < today ? "" : " — đã báo từng người"}`);
       return true;
     } catch (e) {
       showToast(errorMessage(e));
@@ -815,7 +815,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
     [p.talents, personCounts]
   );
   const roleNow: RosterRole = personRole ?? (personTalent ? defaultRole(personTalent, { hostId: undefined, coHostId: undefined, noAssistant: false } as RosterShift) : "host");
-  const personRows = useMemo(() => (personTalent ? buildPersonRows(monthShifts, personTalent, viewMonth, monthCtx, roleNow).filter((r) => r.shift.date >= today) : []), [personTalent, monthShifts, viewMonth, monthCtx, roleNow, today]);
+  const personRows = useMemo(() => (personTalent ? buildPersonRows(monthShifts, personTalent, viewMonth, monthCtx, roleNow) : []), [personTalent, monthShifts, viewMonth, monthCtx, roleNow]);
   const personBulk = useMemo(() => (personTalent ? planPersonBulk(monthShifts, personTalent, viewMonth, monthCtx, roleNow) : null), [personTalent, monthShifts, viewMonth, monthCtx, roleNow]);
   const personHours = useMemo(() => {
     if (!personTalent || !personBulk) return undefined;
@@ -1086,7 +1086,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       const slot = p.shiftSlots.find((sl) => sl.id === shift.slotId);
       if (!slot || !shift.hostId) return;
       const who = `host ${nameOf(shift.hostId)}${shift.coHostId ? `, trợ ${nameOf(shift.coHostId)}` : shift.noAssistant ? ", No Asst" : ", chưa có trợ"}`;
-      if (!(await confirm(`Chốt ngay ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}: ${who}?\nCa thành ca thật ngay, host/trợ nhận tin.${thenSegment ? " Sau đó bạn chia đoạn người (vd host A 18–20h, host B 20–22h)." : ""} Ca nháp khác của tuần vẫn chờ công bố.`, { confirmLabel: thenSegment ? "Chốt và chia đoạn" : "Chốt ngay" }))) return;
+      if (!(await confirm(`Chốt ngay ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}: ${who}?\nCa thành ca thật ngay${shift.date < today ? " (ca đã qua, không gửi tin)" : ", host/trợ nhận tin"}.${thenSegment ? " Sau đó bạn chia đoạn người (vd host A 18–20h, host B 20–22h)." : ""} Ca nháp khác của tuần vẫn chờ công bố.`, { confirmLabel: thenSegment ? "Chốt và chia đoạn" : "Chốt ngay" }))) return;
       const created = await p.onFinalizeSlot(slot, shift.hostId, shift.coHostId ?? null);
       if (!created) return;
       if (shift.noAssistant && !shift.coHostId) await setSlotNoAssistant(slot.id, true);
@@ -1094,7 +1094,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       setDrafts((prev) => prev.filter((d) => d.slotId !== slot.id));
       setSelectedKey(thenSegment ? `s:${created.id}` : null);
       setSegFor(thenSegment ? created.id : null);
-      showToast(`Đã chốt ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} — đã báo host/trợ`);
+      showToast(`Đã chốt ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}${shift.date < today ? "" : " — đã báo host/trợ"}`);
     });
 
   const copyText = async (text: string, ok: string) => {
@@ -1632,7 +1632,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
             setQuick(null);
             void assign(quickShift, quick.role, talentId, reason);
           }}
-          onReleaseHost={(reason) => {
+          onReleaseHost={quickShift.date < today ? undefined : (reason) => {
             setQuick(null);
             void releaseRole(quickShift, "host", reason);
           }}
