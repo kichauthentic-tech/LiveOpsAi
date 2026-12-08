@@ -1,9 +1,12 @@
 import type { AccountProfit } from "./opsProfit";
 import type { PnlRow } from "./pnlDashboard";
+import type { LiveSession } from "../types";
+import { sessionDurationHours } from "./pnl";
+import { isScheduleOnly } from "./reportPlatform";
 
 // CHI PHÍ CÔNG TY ƯỚC TÍNH trên màn P&L (08/12, user): lãi gộp (đã trừ công host + trợ) còn phải gánh lương văn phòng, studio…
-// Chia theo GIỜ LIVE của tháng (ca đã live + ca còn trong lịch, không tính ca huỷ) ⇒ cộng phần của mọi account đúng bằng tổng
-// chi phí tháng. Mốc "đủ chi phí" tính theo TỪNG CA (`rowNeed`). Số ước tính, không phải sổ kế toán.
+// Chia theo GIỜ LIVE của tháng (`monthLiveHours`) ⇒ cộng phần của mọi account xấp xỉ tổng chi phí tháng.
+// Từ 08/12 mức "Hoà vốn" ở MỌI màn = đủ cả phần này (user: "hoà vốn = đủ chi phí", giữ tên Hoà vốn). Mốc "đủ chi phí" tính theo TỪNG CA (`rowNeed`). Số ước tính, không phải sổ kế toán.
 
 export interface CostItem {
   label: string;
@@ -32,11 +35,30 @@ export function estimateOf(list: readonly CostEstimate[], month: string): CostEs
   return [...sorted].reverse().find((e) => e.effectiveMonth <= month) ?? sorted[0];
 }
 
-export function monthOverheads(rows: readonly PnlRow[], list: readonly CostEstimate[], months: readonly string[]): Map<string, MonthOverhead> {
+/** Giờ live của tháng: mọi ca trong lịch, trừ ca huỷ, ca nạp bù và sàn chỉ có lịch (Website). */
+export function monthLiveHours(sessions: readonly LiveSession[], month: string): number {
+  return sessions.reduce(
+    (t, s) => (s.date.startsWith(month) && s.status !== "Cancelled" && !s.isBackfill && !isScheduleOnly(s) ? t + sessionDurationHours(s.startTime, s.endTime) : t),
+    0
+  );
+}
+
+const monthBefore = (month: string) => {
+  const d = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 2, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+/**
+ * MỘT luật chia cho P&L, Bảng Vận Hành, Điều Phối. Tháng chưa xếp đủ lịch (dưới 70% giờ tháng trước) thì chia theo giờ tháng
+ * trước — không thì đầu kỳ xếp lịch, vài chục giờ gánh cả chi phí tháng và mức hoà vốn vọt lên vô lý.
+ */
+export function monthOverheads(sessions: readonly LiveSession[], list: readonly CostEstimate[], months: readonly string[]): Map<string, MonthOverhead> {
   const out = new Map<string, MonthOverhead>();
   for (const month of months) {
     const total = estimateTotal(estimateOf(list, month));
-    const hours = rows.reduce((t, r) => (r.state !== "cancelled" && r.date.startsWith(month) ? t + r.hours : t), 0);
+    const own = monthLiveHours(sessions, month);
+    const prev = monthLiveHours(sessions, monthBefore(month));
+    const hours = own < prev * 0.7 ? prev : own;
     if (total > 0 && hours > 0) out.set(month, { total, hours, perHour: total / hours });
   }
   return out;

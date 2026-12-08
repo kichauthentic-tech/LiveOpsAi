@@ -28,7 +28,7 @@ export const PnlCostPanel: React.FC<{ month: string; current: CostEstimate | und
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2" data-testid="pnl-costs">
       <p className="text-xs text-[var(--text-muted)]">
-        Chi phí công ty một tháng (ước tính), ngoài công host + trợ. Chia theo giờ live của tháng
+        Chi phí công ty một tháng (ước tính), ngoài công host + trợ, nằm trong mức Hoà vốn ở P&L, Bảng Vận Hành và Điều Phối. Chia theo giờ live của tháng
         {overhead ? `: ${money(overhead.total)} ÷ ${Math.round(overhead.hours)} giờ = ${money(overhead.perHour)}/giờ.` : "."}
       </p>
       {items.map((it, i) => (

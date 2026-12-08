@@ -34,6 +34,8 @@ interface Props {
   showCost: boolean;
   /** Doanh thu agency trên 1 đồng GMV của account (lib/breakEven.ts); 0 = account thu theo giờ ⇒ không có mốc hoà vốn. */
   revPerGmv?: number;
+  /** Chi phí công ty mỗi giờ live của tháng ca — nằm trong mức hoà vốn (08/12). */
+  companyPerHour?: number;
   readOnly: boolean;
   busy: boolean;
   onClose: () => void;
@@ -71,7 +73,7 @@ const MODES: { key: RankMode; label: string; hint: string }[] = [
 export const keyActionCls = (on = false) =>
   `border-2 border-[var(--accent)] disabled:opacity-50 ${on ? "bg-[var(--accent)]/30 text-[var(--text)]" : "bg-[var(--accent)]/10 text-[var(--accent-text)] hover:bg-[var(--accent)]/20"}`;
 
-export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
+export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, companyPerHour = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
   const nm = (id: string | undefined) => (id ? talentShortName(talentById.get(id)) || "?" : "");
   const issues = analysis.byShift.get(shift.key) ?? [];
@@ -111,7 +113,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   // Mốc hoà vốn (06/12): chỉ account % NMV, chỉ người xem được rate (showCost). Một số ở đầu ngăn + tooltip từng người — không thêm cột.
   const hrs = shiftHours(shift);
   const beOn = showCost && revPerGmv > 0 && hrs > 0;
-  const bePerHour = (amount: number) => amount / revPerGmv / hrs;
+  const bePerHour = (amount: number) => (amount / hrs + companyPerHour) / revPerGmv;
   const otherCost = (role: RosterRole) => {
     const other = role === "host" ? shift.coHostId : shift.hostId;
     return other ? plannedCost(talents.find((t) => t.id === other), history, role === "host" ? "co_host" : "host", shift.date, hrs, shift.startTime) : { amount: 0, hourly: true, missing: role === "co_host" };

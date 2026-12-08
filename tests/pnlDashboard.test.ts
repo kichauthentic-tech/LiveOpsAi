@@ -125,9 +125,9 @@ describe("phân tích", () => {
     expect(d.total).toBe(-5e6);
     expect(driverSplit(aggregate([]), b)).toBeNull();
   });
-  test("ca lỗ + dưới hoà vốn; độ nhạy % hoàn; khung giờ; campaign", () => {
+  test("ca lỗ; độ nhạy % hoàn; khung giờ; campaign", () => {
     const rs = [row({ profit: -1e5, gmv: 3e6 }), row({ profit: -2e5, gmv: 9e6 }), row({ profit: 5e5 }), row({ state: "upcoming", profit: -9e9 })];
-    expect(lossStats(rs, 2e6)).toEqual({ loss: 2, total: 3, lossProfit: -3e5, underBreakEven: 1 });
+    expect(lossStats(rs)).toEqual({ loss: 2, total: 3, lossProfit: -3e5 });
     expect(returnSensitivity(100e6, 10)).toBe(500_000);
     expect([slotIndex("08:00"), slotIndex("12:00"), slotIndex("17:59"), slotIndex("20:30"), slotIndex("22:00")]).toEqual([0, 1, 2, 3, 4]);
     const heat = slotHeat([row({ date: "2026-11-02", start: "19:00", profit: 6e5 }), row({ date: "2026-11-08", start: "10:00", profit: 1e5 })]);

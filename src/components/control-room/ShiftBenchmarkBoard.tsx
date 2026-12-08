@@ -367,7 +367,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
     <section id="shift-benchmark" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 scroll-mt-4" aria-label="Benchmark theo ca">
       <h2 className="text-sm font-black text-[var(--text)] flex items-center gap-2"><Gauge className="w-4 h-4 text-[var(--accent-text)]" aria-hidden />Phễu benchmark ca{hideChips && <span className="font-bold text-[var(--text-muted)]"> · {g.brandName} {g.platform} {g.session.startTime}–{g.session.endTime}</span>}</h2>
       {be && (
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp (dự kiến theo giờ lịch). Mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp + chi phí công ty (ước) (dự kiến theo giờ lịch). Mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
           <BeTile label="Hoà vốn cả ca" value={fmtVndShort(be.gmv)} accent />
           <BeTile label={`Hoà vốn sau ${Math.floor(hours)} giờ${hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}`} value={fmtVndShort(be.perHour * hours)} accent />
           <BeTile label="Target ca" value={g.session.targetGmv ? fmtVndShort(g.session.targetGmv) : "—"} />

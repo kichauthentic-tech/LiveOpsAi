@@ -2139,6 +2139,7 @@ export default function App() {
                     termPeriods={termsPeriods}
                     brandPlatformRates={brandPlatformRates}
                     sessions={visibleRawSessions}
+                    allSessions={sessions}
                     shiftSlots={shiftSlots}
                     shiftRegistrations={shiftRegistrations}
                     talents={talents}
@@ -2220,6 +2221,7 @@ export default function App() {
                       termPeriods={termsPeriods}
                       brandPlatformRates={brandPlatformRates}
                       sessions={visibleSessions}
+                      allSessions={sessions}
                       shiftSlots={shiftSlots}
                       shiftRegistrations={shiftRegistrations}
                       brands={visibleBrands}

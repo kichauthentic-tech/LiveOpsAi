@@ -314,7 +314,7 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
               <th className={th}>Công</th>
               <th className={th}>Lãi</th>
               {ov && <th className={th}>Sau chi phí công ty</th>}
-              {ov && <th className={th}>GMV/giờ · cần (tuỳ cặp)</th>}
+              {ov && <th className={th}>GMV/giờ · hoà vốn (tuỳ cặp)</th>}
               <th className={th}>Biên</th>
               <th className={th}>Lãi/giờ</th>
               <th className={th}>Ca lỗ</th>

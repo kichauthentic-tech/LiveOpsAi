@@ -206,7 +206,7 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </div>
         )}
         {!!breakEvenGmv && (
-          <div className="sc-be" title={`GMV để doanh thu agency của ca = công host + trợ đã xếp: ${fmtVndFull(breakEvenGmv)}. Mức tham chiếu, không phải target.`}>
+          <div className="sc-be" title={`GMV để doanh thu agency của ca = công host + trợ đã xếp + chi phí công ty (ước): ${fmtVndFull(breakEvenGmv)}. Mức tham chiếu, không phải target.`}>
             <span>Hoà vốn</span>
             <b>{fmtVndShort(breakEvenGmv)}</b>
           </div>

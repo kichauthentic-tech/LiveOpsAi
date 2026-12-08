@@ -41,6 +41,7 @@ import {
 } from "../lib/db/roster";
 import type { BrandTalentRule, TermsPeriod } from "../lib/commercial/terms";
 import { accountRevPerGmv } from "../lib/breakEven";
+import { useCompanyPerHour } from "../lib/useCompanyPerHour";
 import { inferRoleRows, type TalentBrandRole } from "../lib/roster/talentBrandRoles";
 import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, noAssistantBlock, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
 import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
@@ -82,6 +83,8 @@ import { changeReasonChoices, effectiveChangeReason } from "../lib/scheduling/ch
 
 interface Props {
   sessions: LiveSession[];
+  /** Toàn bộ ca công ty (không lọc) — chia chi phí công ty theo giờ cho mức Hoà vốn. */
+  allSessions: LiveSession[];
   shiftSlots: ShiftSlot[];
   shiftRegistrations: ShiftRegistration[];
   talents: Talent[];
@@ -414,6 +417,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const ruleBrands = useMemo(() => gridBrands.map((b) => ({ id: b.id, name: b.name, platforms: schedulePlatformsOfBrand(p.brandChannels, b.id, false) as string[] })).filter((b) => b.platforms.length > 0), [gridBrands, p.brandChannels]);
 
   const showCost = p.talents.some((t) => t.ratePerHour > 0 || t.assistantRatePerHour > 0 || t.ratePerSession > 0) || p.talentRateHistory.length > 0;
+  const companyPerHourOf = useCompanyPerHour(p.allSessions, showCost);
   const weekIssues = analysis.issues;
   const blocks = weekIssues.filter((i) => i.severity === "block");
   const warns = weekIssues.filter((i) => i.severity === "warn");
@@ -1667,6 +1671,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           history={p.talentRateHistory}
           showCost={showCost}
           revPerGmv={accountRevPerGmv(p.termPeriods ?? [], p.brandPlatformRates ?? [], selected.brandId, selected.platform, selected.date)}
+          companyPerHour={companyPerHourOf(selected.date.slice(0, 7))}
           readOnly={readOnly}
           busy={busy}
           onClose={() => { setSelectedKey(null); setSegFor(null); }}

@@ -76,7 +76,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
       plans
     });
   }, [months, today, sessions, financeRecords, talents, brands, brandPlatformRates, talentRateHistory, brandPlatformRateHistory, termPeriods, plans]);
-  const data = useMemo(() => (costs?.length ? { ...base, overheads: monthOverheads(base.rows, costs, base.months) } : base), [base, costs]);
+  const data = useMemo(() => (costs?.length ? { ...base, overheads: monthOverheads(sessions, costs, base.months) } : base), [base, costs, sessions]);
 
   const [monthPick, setMonth] = useState(data.liveMonth);
   const month = months.includes(monthPick) ? monthPick : data.liveMonth;

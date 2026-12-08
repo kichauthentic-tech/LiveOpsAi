@@ -3,12 +3,12 @@ import { feeOf, resolveTerms, type CommercialTerms, type TermsPeriod } from "./c
 import { sessionDurationHours } from "./pnl";
 import { isScheduleOnly, platformOf, REPORT_PLATFORMS, type ReportPlatform } from "./reportPlatform";
 
-// MỐC HOÀ VỐN (06/12, user): mỗi ca của account thu % NMV có một mức GMV để doanh thu agency = công host + trợ. App CHỈ đưa ra mức —
-// không chấm ca trên/dưới (app không nhận số real-time; OP đọc Dashboard rồi tự quyết). Account thu theo giờ không có mốc: doanh
-// thu = giá × giờ lịch, GMV không đổi lãi ca.
+// MỐC HOÀ VỐN (06/12; đổi nghĩa 08/12 theo user): mỗi ca của account thu % NMV có một mức GMV để doanh thu agency = công host + trợ
+// CỘNG phần chi phí công ty của số giờ ca đó (lib/pnlOverhead). Tên trên màn vẫn là "Hoà vốn". App CHỈ đưa ra mức — không chấm ca
+// trên/dưới. Account thu theo giờ không có mốc: doanh thu = giá × giờ lịch, GMV không đổi lãi ca.
 //  • Theo ca (Bảng Vận Hành › phễu ca; Điều Phối › ngăn ca): công DỰ KIẾN của người đã xếp (luật `plannedCost`, cùng luật với RPC
-//    0244 cho role không đọc được rate) ÷ doanh thu trên 1 đồng GMV.
-//  • Theo account (Bản tin target ngày): cộng công dự kiến các ca trong tháng ÷ cộng giờ ÷ doanh thu trên 1 đồng GMV.
+//    0244 cho role không đọc được rate).
+//  • Theo account (Bản tin target ngày): cộng GMV hoà vốn các ca trong tháng ÷ cộng giờ.
 // Doanh thu trên 1 đồng GMV = % × (1 − % hoàn CRM) — MỘT luật với Lãi ca live / menu P&L (`revPerGmvOf`, opsProfit dùng lại).
 
 /** Doanh thu agency trên 1 đồng GMV của điều khoản; 0 khi account thu theo giờ (có phí giờ, không có % NMV) hoặc chưa có điều khoản. */
@@ -48,7 +48,9 @@ export function sessionBreakEven(
   s: Pick<LiveSession, "brandId" | "platform" | "date" | "startTime" | "endTime">,
   cost: PlannedCostRow | undefined,
   termPeriods: TermsPeriod[],
-  returnRateOf: (brandId: string, platform: ReportPlatform) => number
+  returnRateOf: (brandId: string, platform: ReportPlatform) => number,
+  /** Chi phí công ty mỗi giờ live của tháng ca (useCompanyPerHour); 0 = chưa nhập ước tính. */
+  companyPerHour: number
 ): SessionBreakEven | undefined {
   if (!cost || cost.missing || cost.cost <= 0) return undefined;
   const platform = platformOf(s as LiveSession);
@@ -56,7 +58,7 @@ export function sessionBreakEven(
   const rev = revPerGmvOf(terms, returnRateOf(s.brandId, platform));
   const hours = sessionDurationHours(s.startTime, s.endTime);
   if (rev <= 0 || hours <= 0) return undefined;
-  const gmv = cost.cost / rev;
+  const gmv = (cost.cost + companyPerHour * hours) / rev;
   return { gmv, perHour: gmv / hours, hours };
 }
 
@@ -75,12 +77,13 @@ export function accountBreakEvens(
   month: string,
   costOf: (sessionId: string) => PlannedCostRow | undefined,
   termPeriods: TermsPeriod[],
-  returnRateOf: (brandId: string, platform: ReportPlatform) => number
+  returnRateOf: (brandId: string, platform: ReportPlatform) => number,
+  companyPerHour: number
 ): Map<string, AccountBreakEven> {
   const acc = new Map<string, { brandId: string; platform: ReportPlatform; gmv: number; hours: number; n: number }>();
   for (const s of sessions) {
     if (s.status === "Cancelled" || isScheduleOnly(s) || s.date.slice(0, 7) !== month) continue;
-    const be = sessionBreakEven(s, costOf(s.id), termPeriods, returnRateOf);
+    const be = sessionBreakEven(s, costOf(s.id), termPeriods, returnRateOf, companyPerHour);
     if (!be) continue;
     const platform = platformOf(s);
     const key = `${s.brandId}|${platform}`;

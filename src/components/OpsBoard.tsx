@@ -5,6 +5,7 @@ import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, 
 import { Brand, BrandPlatformRate, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, UserRole, AuditLogEntry } from "../types";
 import type { TermsPeriod } from "../lib/commercial/terms";
 import { accountBreakEvens, sessionBreakEven, type PlannedCostRow } from "../lib/breakEven";
+import { useCompanyPerHour } from "../lib/useCompanyPerHour";
 import { fetchPlannedStaffCost } from "../lib/db/plannedStaffCost";
 import { getTodayDate } from "../lib/dateUtils";
 import { fmtVndShort } from "../lib/format";
@@ -42,6 +43,8 @@ import type { ShiftWindow } from "./OpsSupport";
 
 export interface OpsBoardProps {
   sessions: LiveSession[];
+  /** Toàn bộ ca công ty (không lọc) — chia chi phí công ty theo giờ cho mức Hoà vốn. */
+  allSessions: LiveSession[];
   shiftSlots: ShiftSlot[];
   shiftRegistrations: ShiftRegistration[];
   brands: Brand[];
@@ -288,6 +291,7 @@ const NeedsQueue: React.FC<{
 };
 
 export const OpsBoard: React.FC<OpsBoardProps> = ({
+  allSessions,
   termPeriods,
   brandPlatformRates,
   sessions,
@@ -349,6 +353,7 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   // ca (phễu ca) và mốc account (Bản tin target). Nạp lại khi người / giờ ca trong tháng đổi.
   const beMonth = (briefOn ? briefDate : today).slice(0, 7);
   const canSeeBreakEven = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations" || currentRole === "trainer";
+  const companyPerHourOf = useCompanyPerHour(allSessions, canSeeBreakEven);
   const staffSig = useMemo(
     () => sessions.filter((s) => s.date.startsWith(beMonth)).map((s) => `${s.id}:${s.hostId}:${s.coHostId ?? ""}:${s.startTime}:${s.endTime}:${s.status}`).join("|"),
     [sessions, beMonth]
@@ -364,8 +369,8 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   }, [beMonth, canSeeBreakEven, staffSig]);
   const returnRateOf = useMemo(() => (brandId: string, platform: ReportPlatform) => brandPlatformRates?.find((r) => r.brandId === brandId && r.platform === platform)?.returnRate ?? 0, [brandPlatformRates]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
-  const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf) : undefined; };
-  const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf), [sessions, beMonth, beCost, termPeriods, returnRateOf]);
+  const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(s.date.slice(0, 7))) : undefined; };
+  const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(beMonth)), [sessions, beMonth, beCost, termPeriods, returnRateOf, companyPerHourOf]);
   const accountBreakEvenOf = (brandId: string, platform: ReportPlatform) => accountBe.get(`${brandId}|${platform}`);
   const pickBench = (id: string) => {
     setBenchPick(id);

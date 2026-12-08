@@ -105,7 +105,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
             {perHour ? (
               <g>
                 <line x1={L} x2={W - R} y1={Y(perHour)} y2={Y(perHour)} stroke="var(--warning)" strokeDasharray="6 4" />
-                <text x={W - R} y={Y(perHour) - 4} fontSize={11} textAnchor="end" fill="var(--warning)">chi phí công ty {money(perHour)}/giờ</text>
+                <text x={W - R} y={Y(perHour) - 4} fontSize={11} textAnchor="end" fill="var(--warning)">hoà vốn: lãi {money(perHour)}/giờ</text>
               </g>
             ) : null}
             {[0, 1, 2, 3, 4].map((k) => (
@@ -115,7 +115,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
             <text x={L - 5} y={Y(0) + 4} fontSize={11} textAnchor="end" fill="var(--text-faint)">0</text>
             {pts.map((r) => (
               <circle key={r.id} onClick={() => onSelect(r.id)} className="cursor-pointer" cx={X(r.gmv / r.hours)} cy={Y(r.profit / r.hours)} r={4} fill={accColor(data.accounts.get(r.key))} fillOpacity={0.75} stroke={r.profit < 0 ? "var(--danger)" : "none"} strokeWidth={2}>
-                <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)}: GMV/giờ ${money(r.gmv / r.hours)}, lãi/giờ ${money(r.profit / r.hours)}, cặp này cần ${money(needOfRow(data, r))}`}</title>
+                <title>{`${accFull(data.accounts.get(r.key))} · ${r.date.slice(8)}/${r.date.slice(5, 7)}: GMV/giờ ${money(r.gmv / r.hours)}, lãi/giờ ${money(r.profit / r.hours)}, hoà vốn ${money(needOfRow(data, r))}`}</title>
               </circle>
             ))}
             <text x={W - R} y={H - B - 6} fontSize={11} textAnchor="end" fill="var(--text-faint)">GMV/giờ →</text>
@@ -148,7 +148,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
       </Card>
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         <Card>
-          <h3 className="text-base font-black mb-2">{data.overheads?.has(f.month) ? "GMV/giờ và lãi/giờ từng ca" : "GMV/giờ từng ca so với hoà vốn"}</h3>
+          <h3 className="text-base font-black mb-2">GMV/giờ từng ca so với hoà vốn</h3>
           <Scatter data={data} rows={rows} month={f.month} onSelect={onSelect} />
         </Card>
         <Card>
@@ -163,7 +163,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
                   <th className="px-2 py-1.5 text-left font-semibold">Ngày</th>
                   <th className="px-2 py-1.5 text-left font-semibold">Account</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Lãi</th>
-                  <th className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">GMV/giờ · cặp cần</th>
+                  <th className="px-2 py-1.5 text-right font-semibold whitespace-nowrap">GMV/giờ · hoà vốn</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Giờ</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Doanh thu</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Công</th>

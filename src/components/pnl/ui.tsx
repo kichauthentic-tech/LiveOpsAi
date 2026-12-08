@@ -122,17 +122,15 @@ export const accountOfRow = (data: PnlData, r: PnlRow) => data.byMonth.get(r.dat
 /** GMV/giờ ca này cần theo công của cặp đã đứng ca; `company` = cộng phần chi phí công ty. */
 export const needOfRow = (data: PnlData, r: PnlRow, company = true) => rowNeed(r, accountOfRow(data, r), company ? data.overheads?.get(r.date.slice(0, 7))?.perHour : 0);
 
-/** Màu theo TIỀN: lỗ công ⇒ đỏ; có lãi gộp nhưng chưa đủ phần chi phí công ty ⇒ vàng; đủ ⇒ xanh. */
-export const moneyColor = (profit: number, share: number) => (profit < 0 ? "var(--danger)" : profit < share ? "var(--warning)" : "var(--success)");
+/** Màu theo TIỀN: chưa đủ công + phần chi phí công ty (dưới hoà vốn) ⇒ đỏ. */
+export const moneyColor = (profit: number, share: number) => (profit < share ? "var(--danger)" : "var(--success)");
 
 /** Phiếu P&L của một ca. */
 export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) => {
   const st = accountOfRow(data, row);
   const gph = row.hours ? row.gmv / row.hours : 0;
   const perHour = data.overheads?.get(row.date.slice(0, 7))?.perHour;
-  const be = needOfRow(data, row, false);
-  const full = perHour ? needOfRow(data, row) : undefined;
-  const target = full ?? be;
+  const target = needOfRow(data, row);
   const share = (perHour ?? 0) * row.hours;
   const barColor = moneyColor(row.profit, share);
   const kind = row.state === "done" ? "Đã live" : row.state === "upcoming" ? "Chưa live · dự báo" : "Đã huỷ · lãi mất (ước)";
@@ -182,13 +180,13 @@ export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) =>
       {st && st.costPerHour > 0 && (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
           1 giờ OT (TB account): công {money(otHourOf(st).cost)}
-          {otHourOf(st).revenue != null ? ` · brand trả ${money(otHourOf(st).revenue)}` : otHourOf(st).needGmv ? ` · cần ${money(otHourOf(st).needGmv)} GMV để không lỗ` : ""}
+          {otHourOf(st).revenue != null ? ` · brand trả ${money(otHourOf(st).revenue)}` : otHourOf(st).needGmv ? ` · hoà vốn ${money(otHourOf(st).needGmv! + (perHour ?? 0) / st.revPerGmv)} GMV` : ""}
         </p>
       )}
-      {st?.model === "nmv" && be && target ? (
+      {st?.model === "nmv" && target ? (
         <div className="mt-2 text-sm">
-          GMV/giờ <b style={{ color: barColor }}>{money(gph)}</b> · cặp này cần: hoà vốn công {money(be)}
-          {full ? <> · đủ chi phí <b>{money(full)}</b></> : null} · <b style={{ color: barColor }}>×{fmtNum(gph / target, 2)}</b>
+          GMV/giờ <b style={{ color: barColor }}>{money(gph)}</b> · hoà vốn <b>{money(target)}</b>{" "}
+          · <b style={{ color: barColor }}>×{fmtNum(gph / target, 2)}</b>
           <div className="relative h-3 mt-1.5 rounded bg-[var(--surface)]">
             <div className="absolute inset-y-0 left-0 rounded" style={{ width: `${(gph / mx) * 100}%`, background: barColor }} />
             <div className="absolute -top-1 -bottom-1 w-[3px] bg-[var(--text)]" style={{ left: `${(target / mx) * 100}%` }} />

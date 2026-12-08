@@ -23,3 +23,13 @@ export async function saveCostEstimate(e: CostEstimate): Promise<void> {
     .single();
   if (error) throw error;
 }
+
+/** Chỉ TỔNG mỗi bản (0251) — cho màn tính "Hoà vốn" mà role không đọc được bảng. DB chưa chạy 0251 ⇒ đọc thẳng bảng (chỉ ceo/admin ra dòng). */
+export async function fetchCompanyCostTotals(): Promise<CostEstimate[]> {
+  const { data, error } = await supabase.rpc("company_cost_totals");
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return (await fetchCostEstimates()) ?? [];
+    throw error;
+  }
+  return (data as { effective_month: string; total: number }[]).map((r) => ({ effectiveMonth: r.effective_month, items: [{ label: "", amount: Number(r.total) }] }));
+}

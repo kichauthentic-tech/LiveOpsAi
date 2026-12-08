@@ -29,18 +29,27 @@ describe("revPerGmvOf", () => {
 
 describe("sessionBreakEven", () => {
   test("công 900K, 3 giờ, 8% ⇒ 11,25M cả ca, 3,75M/giờ", () => {
-    const be = sessionBreakEven(ca({}), { cost: 900_000, missing: false }, periods, rr)!;
+    const be = sessionBreakEven(ca({}), { cost: 900_000, missing: false }, periods, rr, 0)!;
     expect(be.gmv).toBeCloseTo(11_250_000);
     expect(be.perHour).toBeCloseTo(3_750_000);
   });
   test("ca qua đêm tính đúng giờ", () => {
-    const be = sessionBreakEven(ca({ startTime: "22:00", endTime: "01:00" }), { cost: 900_000, missing: false }, periods, rr)!;
+    const be = sessionBreakEven(ca({ startTime: "22:00", endTime: "01:00" }), { cost: 900_000, missing: false }, periods, rr, 0)!;
     expect(be.hours).toBe(3);
   });
   test("không có mốc: account theo giờ / thiếu công / chưa có công", () => {
-    expect(sessionBreakEven(ca({ brandId: "g" }), { cost: 900_000, missing: false }, periods, rr)).toBeUndefined();
-    expect(sessionBreakEven(ca({}), { cost: 600_000, missing: true }, periods, rr)).toBeUndefined();
-    expect(sessionBreakEven(ca({}), undefined, periods, rr)).toBeUndefined();
+    expect(sessionBreakEven(ca({ brandId: "g" }), { cost: 900_000, missing: false }, periods, rr, 0)).toBeUndefined();
+    expect(sessionBreakEven(ca({}), { cost: 600_000, missing: true }, periods, rr, 0)).toBeUndefined();
+    expect(sessionBreakEven(ca({}), undefined, periods, rr, 0)).toBeUndefined();
+  });
+});
+
+describe("hoà vốn gồm chi phí công ty (08/12)", () => {
+  test("GMV hoà vốn = (công + chi phí/giờ × giờ ca) ÷ doanh thu trên 1 đồng GMV", () => {
+    const pay = sessionBreakEven(ca({}), { cost: 900_000, missing: false }, periods, rr, 0)!;
+    const full = sessionBreakEven(ca({}), { cost: 900_000, missing: false }, periods, rr, 200_000)!;
+    expect(full.gmv / pay.gmv).toBeCloseTo((900_000 + 200_000 * pay.hours) / 900_000);
+    expect(full.perHour).toBeCloseTo(full.gmv / full.hours);
   });
 });
 
@@ -57,7 +66,7 @@ describe("accountBreakEvens", () => {
       ["e", { cost: 900_000, missing: false }],
       ["f", { cost: 300_000, missing: true }]
     ]);
-    const m = accountBreakEvens(sessions, "2026-12", (id) => cost.get(id), periods, rr);
+    const m = accountBreakEvens(sessions, "2026-12", (id) => cost.get(id), periods, rr, 0);
     expect([...m.keys()]).toEqual(["n|TikTok"]);
     const n = m.get("n|TikTok")!;
     expect(n.n).toBe(2);

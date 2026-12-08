@@ -443,14 +443,13 @@ export function driverSplit(prev: Agg, cur: Agg): { hours: number; revPerHour: n
 }
 
 /** Ca lỗ của một account; `underBreakEven` = GMV/giờ của ca dưới mức hoà vốn của account tháng đó (chỉ % NMV). */
-export function lossStats(rows: PnlRow[], breakEven?: number): { loss: number; total: number; lossProfit: number; underBreakEven: number } {
+export function lossStats(rows: PnlRow[]): { loss: number; total: number; lossProfit: number } {
   const done = rows.filter((r) => r.state === "done");
   const l = done.filter((r) => r.profit < 0);
   return {
     loss: l.length,
     total: done.length,
-    lossProfit: l.reduce((t, r) => t + r.profit, 0),
-    underBreakEven: breakEven ? l.filter((r) => r.hours > 0 && r.gmv / r.hours < breakEven).length : 0
+    lossProfit: l.reduce((t, r) => t + r.profit, 0)
   };
 }
 
