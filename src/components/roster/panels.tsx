@@ -1,7 +1,7 @@
 import { PersonPill } from "./PersonPill";
 import { NO_ASSISTANT_COLOR, type PersonColor } from "../../lib/roster/personColor";
 import { platformText } from "../../lib/metricGlossary";
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Talent, TalentRateHistoryEntry } from "../../types";
 import type { SchedulePlatform } from "../../lib/reportPlatform";
@@ -64,6 +64,9 @@ export const WeekGrid: React.FC<{
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const outside = (d: string) => !!month && d.slice(0, 7) !== month;
   const labelW = channelMeta ? 168 : 140;
+  // Hàng ngày dính trên đầu khi cuộn trang (08/12). Khung cuộn ngang chặn sticky dọc ⇒ hàng ngày là lưới riêng, cuộn ngang theo thân.
+  const headRef = useRef<HTMLDivElement>(null);
+  const gridStyle = { minWidth: labelW + days.length * 164, gridTemplateColumns: `${labelW}px repeat(${days.length}, minmax(164px, 1fr))` };
   // Tên trên thẻ thành nút riêng khi đổi nhanh được (không chế độ "Xếp theo người", ca chưa chia đoạn). Ca đã qua cũng đổi được (0248).
   const pickable = (s: RosterShift, role: "host" | "co_host", pill: React.ReactNode) =>
     onPickRole && !focus && !s.segmented ? (
@@ -83,20 +86,29 @@ export const WeekGrid: React.FC<{
     );
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
-        <div className="grid" style={{ minWidth: labelW + days.length * 168, gridTemplateColumns: `${labelW}px repeat(${days.length}, minmax(164px, 1fr))` }}>
-          <div className="sticky left-0 z-10 bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold text-[var(--text-muted)] border-b border-r border-[var(--border)]">Kênh</div>
-          {days.map((d) => (
-            <div key={d} className={`bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold border-b border-r border-[var(--border)] ${outside(d) ? "text-[var(--text-faint)] opacity-50" : "text-[var(--text)]"}`}>
-              {dayLabel(d)}
-            </div>
-          ))}
+      <div className="@container rounded-xl border border-[var(--border)]">
+        {/* -top = bù padding của <main>, như SectionNav. */}
+        <div ref={headRef} data-week-head className="sticky -top-3 sm:-top-6 z-20 overflow-hidden rounded-t-[11px] bg-[var(--surface-elevated)]">
+          <div className="grid" style={gridStyle}>
+            <div className="sticky left-0 z-10 bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold text-[var(--text-muted)] border-b border-r border-[var(--border)]">Kênh</div>
+            {days.map((d) => (
+              <div key={d} className={`bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold border-b border-r border-[var(--border)] ${outside(d) ? "text-[var(--text-faint)] opacity-50" : "text-[var(--text)]"}`}>
+                {dayLabel(d)}
+              </div>
+            ))}
+          </div>
+        </div>
+        {/* Đủ rộng thì bỏ khung cuộn để tên kênh cũng dính được theo trang. */}
+        <div className="overflow-x-auto @min-[1316px]:overflow-x-visible" onScroll={(e) => { if (headRef.current) headRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+        <div className="grid" style={gridStyle}>
           {channels.map((ch) => (
             <React.Fragment key={ch.key}>
               <div className="sticky left-0 z-10 bg-[var(--surface-elevated)] px-2 py-2 border-b border-r border-[var(--border)] text-xs">
-                <p className="font-black text-[var(--text)]">{ch.brandName}</p>
-                <PlatformChip platform={ch.platform} />
-                {channelMeta?.(ch)}
+                <div className="sticky top-5">
+                  <p className="font-black text-[var(--text)]">{ch.brandName}</p>
+                  <PlatformChip platform={ch.platform} />
+                  {channelMeta?.(ch)}
+                </div>
               </div>
               {days.map((d) => {
                 if (outside(d)) return <div key={d} aria-hidden className="border-b border-r border-[var(--border)] bg-[var(--surface-elevated)]/40" />;
@@ -187,6 +199,7 @@ export const WeekGrid: React.FC<{
               })}
             </React.Fragment>
           ))}
+        </div>
         </div>
       </div>
       {focus && (
