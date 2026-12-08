@@ -222,6 +222,16 @@ export function shopeeShopMonthOf(shop: ShopeeShopSnapshot, month: string): Shop
   };
 }
 
+/** % lượt truy cập so tháng trước. Số cả kỳ của Shopee là số DUY NHẤT, cộng theo ngày ra số lớn hơn nên không được đem hai loại so với nhau:
+ *  hai kỳ cùng số ngày hoặc đều đủ tháng thì so tổng kỳ với tổng kỳ (khớp bảng "Khách hàng 3 tháng"), còn lại so tổng theo ngày với tổng theo ngày, cùng ngày 1–N. */
+export function shopeeVisitsGrowth(shop: ShopeeShopSnapshot, prev: ShopeeShopSnapshot | null | undefined): number | null {
+  if (!prev) return null;
+  const full = (x: ShopeeShopSnapshot) => x.throughDay >= new Date(Date.UTC(Number(x.period.start.slice(0, 4)), Number(x.period.start.slice(5, 7)), 0)).getUTCDate();
+  const byDay = (x: ShopeeShopSnapshot) => sum(x.days.filter((d) => d.d <= shop.throughDay), (d) => d.visits);
+  const [a, b] = prev.throughDay === shop.throughDay || (full(shop) && full(prev)) ? [prev.visits, shop.visits] : [byDay(prev), byDay(shop)];
+  return a > 0 ? (b / a - 1) * 100 : null;
+}
+
 /** Doanh số đặt của một tháng tới hết ngày `day` (cùng kỳ), theo bốn nguồn của Shopee. */
 export function shopeeShopMonthThrough(m: ShopeeShopMonth, day: number) {
   const ds = m.days.filter((x) => x.d <= day);

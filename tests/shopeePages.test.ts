@@ -2,6 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { buildShopeeSnapshot, type ShopeeReportSnapshot } from "../src/lib/report/shopeeSnapshot";
 import { shopeeCounts, shopeeDrivers, shopeeOutsideYfb, shopeeKmTable, shopeeMonths, shopeePageModel, shopeeScore, streamsOf } from "../src/lib/report/shopeePages";
+import { shopeeVisitsGrowth } from "../src/lib/report/shopeeShopReport";
 import type { ShopeeStream } from "../src/lib/dataraw/shopeeFiles";
 
 const stream = (date: string, time: string, hours: number, gmv: number, viewers: number, atc: number, orders = Math.round(gmv / 300_000)): ShopeeStream => ({
@@ -82,6 +83,15 @@ describe("bảng điểm Target", () => {
     // 10/10 D-Day (lịch cố định: 8–10/10) có trong bảng
     expect(rows.find((r) => r.key === "dday")!.sessions).toBe(3);
   });
+  test("Target tháng = tổng target các ca; số tổng nhập tay chỉ dùng khi chưa ca nào có target", () => {
+    const slot = (i: number, targetGmv: number) => ({ date: `2026-10-${dd(i)}`, startTime: "20:00", endTime: "23:00", targetGmv });
+    const all = (slots: ReturnType<typeof slot>[]) => {
+      const s = snap({ plan: { targetGmv: 200_000_000, locked: true, slots } });
+      return shopeeScore(s, shopeeMonths(s)).find((r) => r.key === "all")!;
+    };
+    expect(all([slot(1, 140_000_000), slot(2, 90_000_000)]).target).toBe(230_000_000);
+    expect(all([slot(1, 0), slot(2, 0)]).target).toBe(200_000_000);
+  });
   test("không có kế hoạch ⇒ không có % Target, không bịa", () => {
     const s = snap();
     const all = shopeeScore(s, shopeeMonths(s)).find((r) => r.key === "all")!;
@@ -104,5 +114,23 @@ describe("shopeeOutsideYfb — phiên Live List ngoài ca YFB", () => {
   });
   test("không có Live List ⇒ share null", () => {
     expect(shopeeOutsideYfb([], []).share).toBeNull();
+  });
+});
+
+describe("shopeeVisitsGrowth — lượt truy cập so tháng trước", () => {
+  // Số cả kỳ (duy nhất) nhỏ hơn tổng các ngày.
+  const shop = (month: string, through: number, visits: number, perDay: number) =>
+    ({ period: { start: `${month}-01`, end: `${month}-${through}` }, throughDay: through, visits, days: Array.from({ length: through }, (_, i) => ({ d: i + 1, visits: perDay })) }) as never;
+  test("hai tháng đủ ngày ⇒ so tổng kỳ với tổng kỳ, không so với tổng theo ngày", () => {
+    expect(shopeeVisitsGrowth(shop("2026-11", 30, 11_000, 500), shop("2026-10", 31, 10_000, 500))).toBeCloseTo((11_000 / 10_000 - 1) * 100, 5);
+  });
+  test("file tháng trước cùng số ngày (tháng 31 ngày chỉ có file 1–30) ⇒ vẫn so tổng kỳ", () => {
+    expect(shopeeVisitsGrowth(shop("2026-11", 30, 11_000, 600), shop("2026-10", 30, 10_000, 450))).toBeCloseTo((11_000 / 10_000 - 1) * 100, 5);
+  });
+  test("tháng còn dở ⇒ cộng theo ngày cả hai bên, cùng ngày 1–N", () => {
+    expect(shopeeVisitsGrowth(shop("2026-11", 10, 12_000, 1_500), shop("2026-10", 31, 10_000, 1_000))).toBeCloseTo(50, 5);
+  });
+  test("không có tháng trước ⇒ không có %", () => {
+    expect(shopeeVisitsGrowth(shop("2026-11", 30, 11_000, 500), null)).toBeNull();
   });
 });

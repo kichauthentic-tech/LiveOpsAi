@@ -2,7 +2,7 @@ import React from "react";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { fmtFixed } from "../../../lib/format";
 import { SHOPEE_SHOP as SS } from "../../../lib/metricGlossary";
-import { shopeeShopMonthThrough, shopeeShopSourcesThrough, shopeeShopSpikeDays, type ShopeeShopMonth, type ShopeeShopDay, type ShopeeShopSnapshot } from "../../../lib/report/shopeeShopReport";
+import { shopeeShopMonthThrough, shopeeShopSourcesThrough, shopeeShopSpikeDays, shopeeVisitsGrowth, type ShopeeShopMonth, type ShopeeShopDay, type ShopeeShopSnapshot } from "../../../lib/report/shopeeShopReport";
 import { DemoHead, DemoKpis, DemoPage, DemoPanel, DemoStack, DemoTable, Html, type DemoKpi } from "./DemoBlocks";
 import { esc, fmtM, fmtP, hbars, svg, tbl, TX, type TableRow } from "./demoCharts";
 import { monthLong, monthShort, numLocale, t as tr } from "../../../lib/displayLang";
@@ -232,15 +232,13 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
   const { shop, prev } = p;
   if (!shop) return <Empty {...p} />;
   const through = shop.throughDay;
-  const prevCut = prev ? prev.days.filter((d) => d.d <= through) : null;
-  const sumP = (f: (d: ShopeeShopDay) => number) => (prevCut ? prevCut.reduce((a, d) => a + f(d), 0) : null);
   const vs = `${tr("so", "vs")} ${p.prevLabel}`;
   const mix = shop.buyerMix;
   const newG = mix?.groups.find((g) => g.name === "new"), oldG = mix?.groups.find((g) => g.name === "existing");
   const spikes = shopeeShopSpikeDays(shop);
   const tiles: DemoKpi[] = [
     // Gộp trùng 29/11: bỏ ô Tổng doanh số — cùng số đã ở ô đầu trang Tổng quan (Đơn đã xác nhận nằm ở trang Đơn huỷ).
-    { lab: SS.visits, val: nf(shop.visits), note: notes(chgNote(growth(sumP((d) => d.visits), shop.visits), vs), `${SS.orderConversion.toLowerCase()} ${pc(ratio(shop.orders, shop.visits), 2)}`) },
+    { lab: SS.visits, val: nf(shop.visits), note: notes(chgNote(shopeeVisitsGrowth(shop, prev), vs), `${SS.orderConversion.toLowerCase()} ${pc(ratio(shop.orders, shop.visits), 2)}`) },
     { lab: SS.buyers, val: nf(shop.buyers), note: notes(`${nf(shop.newBuyers)} ${SS.newBuyers.toLowerCase()}, ${nf(shop.oldBuyers)} ${SS.existingBuyers.toLowerCase()}`) },
     { lab: `${tr("Doanh số từ", "Sales from")} ${SS.newBuyers.toLowerCase()}`, val: newG ? fmtM(newG.sales) : "—", note: newG ? `${pc(newG.share, 0)} ${tr("doanh số", "of sales")} · ${nf(newG.buyers)} ${tr("người mua", "buyers")}` : shop.gift ? tr("chưa tách được hàng quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.salesComposition}` }
   ];
