@@ -67,7 +67,7 @@ const fmtHours = (min: number) => `${Math.floor(min / 60)}h${String(min % 60).pa
 
 const smallInput = "w-16 min-h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] font-mono";
 
-export function HandoverIncidents({ value, onChange, label, tro }: { value: IncidentState; onChange: (v: IncidentState) => void; label?: string; tro?: TroLateInfo | null }) {
+export function HandoverIncidents({ value, onChange, label, tro, delayed = false }: { value: IncidentState; onChange: (v: IncidentState) => void; label?: string; tro?: TroLateInfo | null; delayed?: boolean }) {
   const kinds = (Object.keys(INCIDENT_LABEL) as Incident[]).filter((k) => k !== "tro" || !!tro);
   const toggle = (k: Incident) => onChange({ ...value, on: value.on.includes(k) ? value.on.filter((x) => x !== k) : [...value.on, k] });
   const minuteRow = (k: "ot" | "early") => {
@@ -95,7 +95,8 @@ export function HandoverIncidents({ value, onChange, label, tro }: { value: Inci
           onClick={() => onChange({ ...value, on: [] })}
           className={`min-h-9 px-3 rounded-full text-xs font-bold border ${value.on.length === 0 ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)]"}`}
         >
-          Đúng giờ, không sự cố
+          {/* Ca đang lùi (08/12): "Đúng giờ" sẽ mâu thuẫn với dòng báo trễ ngay trên. */}
+          {delayed ? "Không có sự cố khác" : "Đúng giờ, không sự cố"}
         </button>
         {kinds.map((k) => (
           <button

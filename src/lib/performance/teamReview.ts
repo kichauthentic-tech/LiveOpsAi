@@ -1,8 +1,9 @@
 import type { LiveSession } from "../../types";
+import { LATE_REASON_FROM, TIME_TOLERANCE_MIN, type LateReason } from "../shiftTime";
 import type { CampOverrides } from "../campaignDays";
 import { accountsOf, shiftRatios, type AwardAccount } from "../leaderboard/awards";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
-import { roleShares, type StaffRole } from "../staffSegments";
+import { coHostLateMinutes, roleShares, segmentsOfRole, type StaffRole } from "../staffSegments";
 import { hostPortions, sessionHours } from "./hostPerformance";
 
 // Review Đội Live (06/12, thay bảng xếp hạng của Hiệu Suất Host). User: trainer vào xem đội live thay đổi gì qua từng tháng, rồi đi vào
@@ -28,7 +29,7 @@ export const MIN_SHIFTS_MONTH = 5;
 export const MIN_SHIFTS_POOLED = 10;
 /** Dải 80% (±1,28 sai số chuẩn) — cùng mức với "vượt rõ" của Leader Board. */
 const Z80 = 1.28;
-/** Bật room trễ hơn bấy nhiêu ca trong tháng ⇒ lên danh sách "Cần xem". */
+/** Ca trễ tính cho một người từ bấy nhiêu ca trong tháng ⇒ lên danh sách "Cần xem". */
 export const LATE_WATCH = 3;
 /** Giờ tháng (host + trợ) trên mức này ⇒ quá tải. */
 export const OVERLOAD_HOURS = 150;
@@ -181,21 +182,41 @@ export interface PersonMonth {
   assistantShifts: number;
   /** Giờ theo kênh × vai: `channelKey|role` → giờ. */
   channelHours: Map<string, number>;
-  /** Ca bật room trễ hơn ngưỡng có tên người này (host hoặc trợ). */
+  /** Ca trễ / restart tính cho người này (xem `blamed`). */
   late: number;
 }
 
 const emptyPerson = (): PersonMonth => ({ hostHours: 0, assistantHours: 0, hostShifts: 0, assistantShifts: 0, channelHours: new Map(), late: 0 });
 
+export type LateReasonMap = ReadonlyMap<string, readonly LateReason[]> | null;
+
+/**
+ * Ca này có tính trễ cho vai `role` không (0249): có lý do ⇒ chỉ đúng vai được chọn; chưa có lý do ⇒ ca
+ * trước LATE_REASON_FROM (hoặc DB chưa chạy 0249) tính cả hai như cũ, ca sau đó không tính cho ai.
+ */
+function blamed(s: LiveSession, role: StaffRole, late: boolean, reasons: LateReasonMap | undefined): boolean {
+  const r = reasons?.get(s.id);
+  if (r) return r.includes(role === "host" ? "host" : "tro");
+  return late && (!reasons || s.date < LATE_REASON_FROM);
+}
+
+/** Người đứng ĐẦU ca ở vai đó: room bật trễ là chuyện lúc vào ca, người nhận nửa sau không bị tính. */
+function startsShift(s: LiveSession, role: StaffRole, talentId: string): boolean {
+  const segs = segmentsOfRole(s, role);
+  return segs.some((g) => g.talentId === talentId && g.fromMin === segs[0].fromMin);
+}
+
 /** Giờ theo vai của từng người trong tháng (qua staffSegments — đúng luật lương/giờ). `lateStarts`: sessionId → phút trễ (đã lọc ngưỡng). */
-export function peopleMonth(sessions: readonly LiveSession[], month: string, lateStarts?: ReadonlyMap<string, number>): Map<string, PersonMonth> {
+export function peopleMonth(sessions: readonly LiveSession[], month: string, lateStarts?: ReadonlyMap<string, number>, reasons?: LateReasonMap, troMarks?: ReadonlySet<string>): Map<string, PersonMonth> {
   const out = new Map<string, PersonMonth>();
   for (const s of sessions) {
     if (!doneIn(s, month)) continue;
     const hours = sessionHours(s);
     const ch = `${s.brandId}|${platformOf(s)}`;
     const late = (lateStarts?.get(s.id) ?? 0) > 0;
-    const seen = new Set<string>();
+    const counted = new Set<string>();
+    // "Trợ vào muộn" khai ở Giao ca (user 08/12): room có thể đúng giờ nhưng trợ chính tới muộn quá 5' ⇒ vẫn là một ca trễ của trợ.
+    const lateTro = troMarks?.has(s.id) && (coHostLateMinutes(s) ?? 0) > TIME_TOLERANCE_MIN ? s.coHostId : undefined;
     for (const role of ["host", "co_host"] as StaffRole[]) {
       for (const p of roleShares(s, role)) {
         if (!p.talentId) continue;
@@ -204,8 +225,10 @@ export function peopleMonth(sessions: readonly LiveSession[], month: string, lat
         if (role === "host") { o.hostHours += h; o.hostShifts += 1; } else { o.assistantHours += h; o.assistantShifts += 1; }
         const k = `${ch}|${role}`;
         o.channelHours.set(k, (o.channelHours.get(k) ?? 0) + h);
-        if (late && !seen.has(p.talentId)) o.late += 1;
-        seen.add(p.talentId);
+        if (!counted.has(p.talentId) && ((role === "co_host" && p.talentId === lateTro) || (blamed(s, role, late, reasons) && startsShift(s, role, p.talentId)))) {
+          o.late += 1;
+          counted.add(p.talentId);
+        }
         out.set(p.talentId, o);
       }
     }
@@ -229,25 +252,31 @@ export interface TeamMonth {
   joined: string[];
   left: string[];
   late: number;
+  /** Ca trễ từ LATE_REASON_FROM chưa chọn lý do. */
+  lateNoReason: number;
   /** Kênh → số host đứng ≥ MIN_SHIFTS_MONTH ca. */
   bench: Map<string, number>;
 }
 
-export function teamMonths(sessions: readonly LiveSession[], months: readonly string[], lateStarts?: ReadonlyMap<string, number>): TeamMonth[] {
+export function teamMonths(sessions: readonly LiveSession[], months: readonly string[], lateStarts?: ReadonlyMap<string, number>, reasons?: LateReasonMap, troMarks?: ReadonlySet<string>): TeamMonth[] {
   // Người "mới" = chưa có ca nào TRƯỚC tháng đó (xét toàn bộ lịch sử đã nạp, không chỉ cửa sổ).
   const firstMonth = firstShiftMonths(sessions);
   // Tháng đầu tiên có dữ liệu: ai cũng "mới" ⇒ không tính vào/nghỉ (chưa biết). Tháng đầu cửa sổ so với tháng ngay trước nó.
   const dataStart = [...firstMonth.values()].sort()[0] ?? "";
   const out: TeamMonth[] = [];
-  let prev: Map<string, PersonMonth> | null = months.length && months[0] > dataStart ? peopleMonth(sessions, shiftMonth(months[0], -1), lateStarts) : null;
+  let prev: Map<string, PersonMonth> | null = months.length && months[0] > dataStart ? peopleMonth(sessions, shiftMonth(months[0], -1), lateStarts, reasons, troMarks) : null;
   for (const month of months) {
-    const people = peopleMonth(sessions, month, lateStarts);
+    const people = peopleMonth(sessions, month, lateStarts, reasons, troMarks);
     const bench = new Map<string, number>();
     const hostShifts = new Map<string, Map<string, number>>();
     let late = 0;
+    let lateNoReason = 0;
     for (const s of sessions) {
       if (!doneIn(s, month)) continue;
-      if ((lateStarts?.get(s.id) ?? 0) > 0) late += 1;
+      if ((lateStarts?.get(s.id) ?? 0) > 0) {
+        late += 1;
+        if (reasons && !reasons.has(s.id) && s.date >= LATE_REASON_FROM) lateNoReason += 1;
+      }
       const ch = `${s.brandId}|${platformOf(s)}`;
       for (const p of roleShares(s, "host")) {
         const m = hostShifts.get(ch) ?? new Map<string, number>();
@@ -267,6 +296,7 @@ export function teamMonths(sessions: readonly LiveSession[], months: readonly st
       joined: month > dataStart ? [...people.keys()].filter((id) => firstMonth.get(id) === month) : [],
       left: prev ? [...prev.keys()].filter((id) => !people.has(id)) : [],
       late,
+      lateNoReason,
       bench
     });
     prev = people;

@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { LiveSession } from "../types";
 import { fetchSessionTimeChecksSince } from "../lib/db/sessionTimeChecks";
 import { timeIssues, type SessionTimeCheck } from "../lib/shiftTime";
+import { useLateReasons } from "../hooks/useLateStarts";
 import { addDays } from "../lib/dateUtils";
 import { fmtDateVn } from "../lib/format";
 
-// Cần xử lý — giờ ca (0213, user 10/11): room bật trễ ≥ 30' (kiểm lý do: team trễ, sự cố hay lịch đổi — không mặc định lỗi team) và
-// ca cuối chuỗi giờ live thật lệch giờ đã khai > 5', và (01/12) ca cuối chuỗi qua ngày mà room vẫn "còn live lúc xuất file" (chưa có
-// file sau giờ tắt ⇒ chưa biết giờ kết thúc). Ghi lý do vào ghi chú giao ca của ca đó thì dòng tự tắt. 14 ngày gần nhất.
+// Cần xử lý — giờ ca (0213, user 10/11): ca room bật trễ chưa rõ do ai (0249: > 5' từ 09/12; trước đó ≥ 30'), ca cuối chuỗi giờ live
+// thật lệch giờ đã khai > 5', và (01/12) ca cuối chuỗi qua ngày mà room vẫn "còn live lúc xuất file" (chưa có file sau giờ tắt ⇒
+// chưa biết giờ kết thúc). Luật ở lib/shiftTime.timeIssues. 14 ngày gần nhất.
 
 const DAYS = 14;
 
@@ -25,7 +26,8 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
       .catch(() => undefined);
     return () => { alive = false; };
   }, [today, sessions]);
-  const issues = useMemo(() => timeIssues(checks, sessions, today), [checks, sessions, today]);
+  const reasons = useLateReasons(true, sessions);
+  const issues = useMemo(() => timeIssues(checks, sessions, today, reasons ? new Set(reasons.keys()) : undefined), [checks, sessions, today, reasons]);
   if (issues.length === 0) return null;
 
   return (
@@ -42,7 +44,7 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
                 </b>
                 <span>
                   {x.kind === "late"
-                    ? `room bật trễ ${x.minutes}' so với lịch: team trễ, sự cố hay lịch đã đổi?`
+                    ? `room bật trễ ${x.minutes}' so với lịch, chưa rõ do ai`
                     : x.kind === "pending"
                       ? "file tải lúc room còn live, chưa có file sau giờ tắt: tải lại file để chốt giờ ca"
                       : x.minutes > 0
@@ -54,7 +56,7 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
           );
         })}
       </ul>
-      <p className="text-2xs text-[var(--text-faint)]">Sửa khai báo ở Giao ca, hoặc ghi lý do để tắt dòng này.</p>
+      <p className="text-2xs text-[var(--text-faint)]">Chọn do ai hoặc sửa khai báo ở Giao ca để tắt dòng này.</p>
     </section>
   );
 };

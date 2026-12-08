@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lateQuestionMinutes, timeIssues, timeSuggestion, type SessionTimeCheck } from "../src/lib/shiftTime";
+import { inheritedDelayText, lateQuestionMinutes, needsLateReason, timeIssues, timeSuggestion, toggleLateReason, type SessionTimeCheck } from "../src/lib/shiftTime";
 import type { LiveSession } from "../src/types";
 
 // Luật giờ ca 0213 (user 10/11) — phần app đọc: gợi ý ở "Ca có gì khác?" và cảnh báo ở Cần xử lý. Số lấy từ ca thật T11.
@@ -83,6 +83,35 @@ describe("lateQuestionMinutes — luật trễ 01/12", () => {
   });
 });
 
+describe("trễ do ai (08/12, 0249)", () => {
+  it("chỉ hỏi khi room bật trễ quá 5' ở ca đầu chuỗi; restart không hỏi", () => {
+    expect(needsLateReason(check({ fileLateMinutes: 6 }))).toBe(true);
+    expect(needsLateReason(check({ fileLateMinutes: 5 }))).toBe(false);
+    expect(needsLateReason(check({ endAt: "2026-11-05T14:30:00Z" }))).toBe(false);
+    expect(needsLateReason(check({ prevSessionId: "s0", fileLateMinutes: undefined }))).toBe(false);
+  });
+  it("Host + Trợ chọn cùng được; Không do host/trợ loại trừ hai cái kia", () => {
+    expect(toggleLateReason(["host"], "tro")).toEqual(["host", "tro"]);
+    expect(toggleLateReason(["host", "tro"], "other")).toEqual(["other"]);
+    expect(toggleLateReason(["other"], "host")).toEqual(["host"]);
+    expect(toggleLateReason(["host"], "host")).toEqual([]);
+  });
+  it("ca nối sau chỉ có một dòng thừa hưởng", () => {
+    const next = check({ prevSessionId: "s1", startAt: "2026-11-14T06:14:00Z" });
+    expect(inheritedDelayText(next, "2026-11-14T06:00:00Z")).toBe("Lùi 14' do ca trước");
+    expect(inheritedDelayText(next, "2026-11-14T06:10:00Z")).toBeUndefined();
+    expect(inheritedDelayText(check({}), "2026-11-05T11:00:00Z")).toBeUndefined();
+  });
+  it("Cần xử lý: từ 09/12 ca đã giao, trễ > 5' mà chưa chọn thì nhắc (kể cả có ghi chú); chọn rồi thì tắt", () => {
+    const s = ca({ date: "2026-12-10", report: { handoverAt: "x", statusNote: "mạng" } as never });
+    const c = check({ fileLateMinutes: 9 });
+    expect(timeIssues([c], [s], undefined, new Set()).map((x) => x.kind)).toEqual(["late"]);
+    expect(timeIssues([c], [s], undefined, new Set(["s1"]))).toEqual([]);
+    expect(timeIssues([c], [ca({ date: "2026-12-10" })], undefined, new Set())).toEqual([]);
+    expect(timeIssues([c], [s])).toEqual([]);
+  });
+});
+
 describe("timeIssues — ca chờ file sau giờ tắt", () => {
   it("ca cuối qua ngày mà room vẫn còn live lúc xuất file ⇒ báo; trong ngày thì chưa", () => {
     const c = check({ endPending: true });
@@ -138,5 +167,47 @@ describe("Huy hiệu Trễ trên thẻ ca (01/12)", async () => {
     const otHtml = renderToStaticMarkup(React.createElement(SessionEventCard, { ...base, lateBadge: { value: "10p", lost: false, title: "" }, durationBadge: { ...off, kind: "ot" as const } }));
     expect(otHtml).toContain('data-kind="late"');
     expect(otHtml).toContain('data-kind="ot"');
+  });
+});
+
+describe("trễ tính cho ai ở Review Đội Live (0249)", async () => {
+  const { peopleMonth, teamMonths } = await import("../src/lib/performance/teamReview");
+  const shift = (id: string, date: string) => ca({ id, date, status: "Completed", hostId: "h", coHostId: "t" } as Partial<LiveSession>);
+  const late = new Map([["a", 12], ["b", 9]]);
+  const count = (s: LiveSession[], month: string, reasons: Map<string, ("host" | "tro" | "other")[]> | null) => {
+    const p = peopleMonth(s, month, late, reasons);
+    return [p.get("h")!.late, p.get("t")!.late];
+  };
+  it("có lý do ⇒ chỉ đúng vai được chọn; Không do host/trợ thì không tính cho ai", () => {
+    expect(count([shift("a", "2026-12-10")], "2026-12", new Map([["a", ["tro"]]]))).toEqual([0, 1]);
+    expect(count([shift("a", "2026-12-10")], "2026-12", new Map([["a", ["other"]]]))).toEqual([0, 0]);
+  });
+  it("ca chia nhiều host: chỉ người đứng đầu ca bị tính", () => {
+    const s = {
+      ...shift("a", "2026-12-10"),
+      staffSegments: [
+        { talentId: "h", talentName: "H", role: "host", fromMin: 0, toMin: 90 },
+        { talentId: "h2", talentName: "H2", role: "host", fromMin: 90, toMin: 180 }
+      ]
+    } as LiveSession;
+    const p = peopleMonth([s], "2026-12", late, new Map([["a", ["host"]]]));
+    expect([p.get("h")!.late, p.get("h2")!.late]).toEqual([1, 0]);
+  });
+  it("chưa có lý do: ca trước 09/12 tính cả hai như cũ, từ 09/12 không tính ai và đếm là chưa khai", () => {
+    expect(count([shift("a", "2026-11-10")], "2026-11", new Map())).toEqual([1, 1]);
+    expect(count([shift("b", "2026-12-10")], "2026-12", new Map())).toEqual([0, 0]);
+    expect(teamMonths([shift("b", "2026-12-10")], ["2026-12"], late, new Map())[0]).toMatchObject({ late: 1, lateNoReason: 1 });
+  });
+  it("khai \"Trợ vào muộn\" quá 5' tính cho trợ dù room đúng giờ; đoạn trợ chia có chủ ý (không có dòng sổ) thì không", () => {
+    const split = (fromMin: number) =>
+      ({ ...shift("m", "2026-12-10"), staffSegments: [{ talentId: "t", talentName: "T", role: "co_host", fromMin, toMin: 180 }] }) as LiveSession;
+    const tro = (s: LiveSession, marks: Set<string>) => peopleMonth([s], "2026-12", late, new Map(), marks).get("t")!.late;
+    expect(tro(split(50), new Set(["m"]))).toBe(1);
+    expect(tro(split(5), new Set(["m"]))).toBe(0);
+    expect(tro(split(90), new Set())).toBe(0);
+    expect(peopleMonth([split(50)], "2026-12", late, new Map(), new Set(["m"])).get("h")!.late).toBe(0);
+  });
+  it("DB chưa chạy 0249 ⇒ như cũ", () => {
+    expect(count([shift("b", "2026-12-10")], "2026-12", null)).toEqual([1, 1]);
   });
 });

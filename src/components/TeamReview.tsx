@@ -10,7 +10,7 @@ import { METRIC, platformText } from "../lib/metricGlossary";
 import { REPORT_PLATFORMS, type ReportPlatform } from "../lib/reportPlatform";
 import { featureOffText } from "../lib/featureOff";
 import { chartColor } from "./dashboard/shared";
-import { useLateStarts } from "../hooks/useLateStarts";
+import { useLateReasons, useLateStarts, useTroLateMarks } from "../hooks/useLateStarts";
 import { useToast } from "../hooks/useToast";
 import { getTodayMonth } from "../lib/dateUtils";
 import { fmtDateVn, fmtFixed, fmtMonth, fmtNum, fmtVndShort } from "../lib/format";
@@ -81,6 +81,8 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
   const [month, setMonth] = useState(() => shiftMonth(getTodayMonth(), -1));
   const months = useMemo(() => monthWindow(month, WINDOW), [month]);
   const lateStarts = useLateStarts(true);
+  const lateReasons = useLateReasons(true);
+  const troLateMarks = useTroLateMarks(true);
   const nameOf = useMemo(() => {
     const m = new Map(talents.map((t) => [t.id, talentShortName(t)]));
     return (id: string) => m.get(id) ?? "Người đã xoá";
@@ -88,7 +90,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
   const roleOf = useMemo(() => new Map(talents.map((t) => [t.id, t.role])), [talents]);
 
   const firstMonth = useMemo(() => firstShiftMonths(sessions), [sessions]);
-  const team = useMemo(() => teamMonths(sessions, months, lateStarts), [sessions, months, lateStarts]);
+  const team = useMemo(() => teamMonths(sessions, months, lateStarts, lateReasons, troLateMarks), [sessions, months, lateStarts, lateReasons, troLateMarks]);
   const { points, channels: indexChannels } = useMemo(() => hostChannelPoints(sessions, months), [sessions, months]);
   const watch = useMemo(() => watchList({ months, points, team, firstMonth }), [months, points, team, firstMonth]);
   // Tên kênh: map của chỉ số chỉ có kênh có GMV; băng ghế đếm mọi ca ⇒ bù tên từ danh sách brand (brand không còn ⇒ bỏ dòng).
@@ -128,7 +130,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
     }));
     const people = [...(cur?.people ?? new Map<string, PersonMonth>())].map(([id, p]) => ({
       Người: nameOf(id), "Giờ host": Math.round(p.hostHours), "Giờ trợ": Math.round(p.assistantHours), "Ca host": p.hostShifts, "Ca trợ": p.assistantShifts,
-      [`Ca bật trễ >${TIME_TOLERANCE_MIN}'`]: p.late, "Giờ tháng trước": Math.round(totalHours(prev?.people.get(id)))
+      "Ca trễ tính cho người này": p.late, "Giờ tháng trước": Math.round(totalHours(prev?.people.get(id)))
     }));
     const idx: Record<string, string | number>[] = [];
     for (const [k, byMonth] of points) {
@@ -224,7 +226,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
         <StatTile frame="card" label="Host đứng ca" value={cur.hosts} hint={<Delta d={delta(cur.hosts, prev?.hosts)} />} />
         <StatTile frame="card" label="Trợ live đứng ca" value={cur.assistants} hint={<Delta d={delta(cur.assistants, prev?.assistants)} />} />
         <StatTile frame="card" label="Vào / nghỉ" value={`${cur.joined.length} / ${cur.left.length}`} hint={prev ? `${monthShort(prev.month)}: ${prev.joined.length} / ${prev.left.length}` : ""} />
-        <StatTile frame="card" label={`Ca bật trễ >${TIME_TOLERANCE_MIN}'`} value={cur.late} hint={prev ? `${monthShort(prev.month)}: ${prev.late}` : ""} />
+        <StatTile frame="card" label={`Ca bật trễ >${TIME_TOLERANCE_MIN}'`} value={cur.late} hint={[prev ? `${monthShort(prev.month)}: ${prev.late}` : "", cur.lateNoReason ? `${cur.lateNoReason} chưa khai lý do` : ""].filter(Boolean).join(" · ")} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start [&>*]:min-w-0">
@@ -319,7 +321,7 @@ const PeopleList: React.FC<{
           Người
           <InfoDot label="Luật lọc">
             Không phải xếp hạng. Có chip khi: chỉ số 3 tháng ở một kênh có dải 80% nằm hẳn dưới/trên 1,0 (≥{MIN_SHIFTS_POOLED} ca); tăng đều 3 tháng; trên {OVERLOAD_HOURS} giờ;
-            giờ đổi quá 40% so tháng trước; ≥{LATE_WATCH} ca bật room trễ; người mới 3 tháng đầu. Vàng = cần xem, xanh = ghi nhận, xám = theo dõi.
+            giờ đổi quá 40% so tháng trước; ≥{LATE_WATCH} ca trễ (theo lý do chọn ở Giao ca; ca trước 09/12 chưa có lý do thì tính cả host và trợ; chỉ tính người đứng đầu ca; "Trợ vào muộn" quá 5' tính cho trợ); người mới 3 tháng đầu. Vàng = cần xem, xanh = ghi nhận, xám = theo dõi.
           </InfoDot>
         </h3>
         <div className="flex gap-1" role="group" aria-label="Lọc người">
@@ -397,7 +399,7 @@ function watchReason(w: WatchItem, channels: Map<string, ReviewChannel>): string
     case "swing":
       return `Giờ ${fmtFixed(w.prevHours!, 0)} → <b>${fmtFixed(w.hours!, 0)}</b> (${w.hours! > w.prevHours! ? "+" : ""}${fmtNum(((w.hours! - w.prevHours!) / w.prevHours!) * 100, 0)}%).`;
     case "late":
-      return `<b>${w.late} ca</b> bật room trễ quá ${TIME_TOLERANCE_MIN} phút.`;
+      return `<b>${w.late} ca</b> trễ tính cho người này.`;
     case "newcomer":
       return `Người mới — tháng thứ ${w.monthNo}, ${fmtFixed(w.hours!, 0)} giờ.`;
   }
@@ -666,7 +668,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
                   </span>
                 </td>
               </tr>
-              <KV k={`Ca bật trễ >${TIME_TOLERANCE_MIN}'`} v={String(curP?.late ?? 0)} />
+              <KV k="Ca trễ tính cho người này" v={String(curP?.late ?? 0)} />
               <KV k="Nhượng ca" v={`${gave} được duyệt · được nhờ nhận ${asked}`} />
             </tbody>
           </table>
