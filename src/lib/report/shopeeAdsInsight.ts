@@ -169,3 +169,25 @@ export function shortAdName(name: string, n = 44): string {
   }
   return variant ? `${head} · ${variant}` : head;
 }
+
+/** Một dòng bảng "so tháng trước": mỗi cặp là [tháng trước, tháng này]; null = tháng đó không có loại Ads này. */
+export interface AdsCompareRow {
+  label: string | null; // null = dòng Tổng
+  expense: [number | null, number | null];
+  gmv: [number | null, number | null];
+  roas: [number | null, number | null];
+}
+
+/** Từng loại Ads tháng này cạnh tháng trước, dòng Tổng ở cuối. */
+export function shopeeAdsCompare(cur: ShopeeAdsSuite, prev: ShopeeAdsSuite): AdsCompareRow[] {
+  const c = analyzeShopeeAds(cur);
+  const p = analyzeShopeeAds(prev);
+  const labels = [...new Set([...c.types, ...p.types].map((x) => x.label))];
+  const rows: AdsCompareRow[] = labels.map((label) => {
+    const a = p.types.find((x) => x.label === label);
+    const b = c.types.find((x) => x.label === label);
+    return { label, expense: [a?.expense ?? null, b?.expense ?? null], gmv: [a?.gmv ?? null, b?.gmv ?? null], roas: [a?.roas ?? null, b?.roas ?? null] };
+  });
+  rows.push({ label: null, expense: [p.totals.expense, c.totals.expense], gmv: [p.totals.gmv, c.totals.gmv], roas: [p.totals.roas, c.totals.roas] });
+  return rows;
+}

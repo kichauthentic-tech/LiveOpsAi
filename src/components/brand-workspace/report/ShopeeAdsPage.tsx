@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { fmtFixed, fmtVndFull, fmtVndShort } from "../../../lib/format";
 import { METRIC } from "../../../lib/metricGlossary";
 import { shopeeAdsRunning, type ShopeeAdsSuite } from "../../../lib/dataraw/shopeeAds";
-import { analyzeShopeeAds, shortAdName, type AdsProductRow } from "../../../lib/report/shopeeAdsInsight";
+import { analyzeShopeeAds, shopeeAdsCompare, shortAdName, type AdsProductRow } from "../../../lib/report/shopeeAdsInsight";
+import { isBigChange } from "../../../lib/report/changeThreshold";
 import type { PageMetric } from "./ui";
 import { DemoLegend, DemoPanel, DemoTable } from "./DemoBlocks";
 import { columns, fmtM, hbars, pill, tbl } from "./demoCharts";
@@ -35,9 +36,45 @@ export function shopeeAdsMetrics(a: ShopeeAdsSuite, prev?: { suite: ShopeeAdsSui
   ];
 }
 
+export interface ShopeeAdsPrev { suite: ShopeeAdsSuite; label: string; curLabel: string; comparable: boolean }
+
+/** So tháng trước theo từng loại Ads. Tiền chỉ tính ±% khi `comparable` (tháng báo cáo đủ ngày); ROAS so luôn được. */
+const AdsComparePanel: React.FC<{ ads: ShopeeAdsSuite; prev: ShopeeAdsPrev }> = ({ ads, prev }) => {
+  const rows = shopeeAdsCompare(ads, prev.suite);
+  const rel = (a: number | null, b: number | null) => (a != null && b != null && a > 0 ? (b / a - 1) * 100 : null);
+  const signed = (v: number) => `${v >= 0 ? "+" : "−"}${fmtFixed(Math.abs(v), 0)}%`;
+  // Chi phí tăng giảm không phải tốt xấu ⇒ không tô màu; doanh số và ROAS tô khi đổi đáng kể.
+  const chg = (v: number | null, tone = true) => (v == null ? "—" : { t: signed(v), c: !tone || !isBigChange(v) ? "nt" : v > 0 ? "up" : "dn" });
+  const money = (v: number | null) => (v == null ? "—" : fmtM(v));
+  const html = tbl(
+    [tr("Loại Ads", "Ads type"), `${METRIC.expense} ${prev.label}`, `${METRIC.expense} ${prev.curLabel}`, "±", `${tr("Doanh số", "Sales")} ${prev.label}`, `${tr("Doanh số", "Sales")} ${prev.curLabel}`, "±", `${METRIC.roas} ${prev.label}`, `${METRIC.roas} ${prev.curLabel}`, "±"],
+    rows.map((r) => [
+      `<b>${r.label ?? tr("Tổng", "Total")}</b>`,
+      money(r.expense[0]), money(r.expense[1]), prev.comparable ? chg(rel(...r.expense), false) : "—",
+      money(r.gmv[0]), money(r.gmv[1]), prev.comparable ? chg(rel(...r.gmv)) : "—",
+      x1(r.roas[0]), x1(r.roas[1]), chg(rel(...r.roas))
+    ])
+  );
+  const total = rows[rows.length - 1];
+  const gap = (total.gmv[1] ?? 0) - (total.gmv[0] ?? 0);
+  const parts = rows.slice(0, -1)
+    .map((r) => ({ label: r.label!, d: (r.gmv[1] ?? 0) - (r.gmv[0] ?? 0) }))
+    .filter((x) => x.d !== 0)
+    .sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const delta = (v: number) => `${v >= 0 ? "+" : "−"}${fmtM(Math.abs(v))}`;
+  const summary = prev.comparable && gap !== 0
+    ? `${tr("Doanh số từ Ads", "Sales from Ads")} ${delta(gap)} ${tr("so", "vs")} ${prev.label}: ${parts.map((x) => `${x.label} ${delta(x.d)}`).join(", ")}. `
+    : "";
+  return (
+    <DemoPanel title={tr(`Ads so ${prev.label} theo từng loại`, `Ads by type vs ${prev.label}`)} sub={`${summary}${tr("Số cả kỳ theo file Ads của mỗi tháng.", "Period totals from each month's Ads files.")}`}>
+      <DemoTable html={html} />
+    </DemoPanel>
+  );
+};
+
 type Tab = "live" | "shop" | "product";
 
-export const ShopeeAdsPage: React.FC<{ ads: ShopeeAdsSuite }> = ({ ads }) => {
+export const ShopeeAdsPage: React.FC<{ ads: ShopeeAdsSuite; prev?: ShopeeAdsPrev | null }> = ({ ads, prev }) => {
   const z = analyzeShopeeAds(ads);
   const tabs: { id: Tab; label: string }[] = [
     ...(ads.live ? [{ id: "live" as const, label: "Livestream Ads" }] : []),
@@ -64,6 +101,8 @@ export const ShopeeAdsPage: React.FC<{ ads: ShopeeAdsSuite }> = ({ ads }) => {
           ))}
         </DemoLegend>
       </DemoPanel>
+
+      {prev && <AdsComparePanel ads={ads} prev={prev} />}
 
       {tabs.length > 0 && (
         <div className="pn">

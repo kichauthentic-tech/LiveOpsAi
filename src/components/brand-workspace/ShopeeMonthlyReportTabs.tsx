@@ -879,7 +879,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             />
             {fullAds ? (
               <>
-                <ShopeeAdsPage ads={s.adsSuite!} />
+                <ShopeeAdsPage ads={s.adsSuite!} prev={s.adsSuitePrev && hasShopeeAds(s.adsSuitePrev) ? { suite: s.adsSuitePrev, label: monthShortLabel(prevMonth), curLabel: monthShortLabel(month), comparable: cut == null } : null} />
                 {canManage && missingAds.length > 0 && warnBox(<>Chưa có file {missingAds.join(", ")} của tháng trong bản chụp này. Brand có chạy loại Ads đó: tải ở Nhập Ads (sàn Shopee) rồi bấm Cập nhật số liệu.</>)}
               </>
             ) : s.ads ? (
