@@ -12,8 +12,6 @@ import { addDays, getTodayDate } from "../../lib/dateUtils";
 import { ISSUE_SEVERITY, shiftHours, worstSeverity, type IssueCode, type RosterAnalysis, type RosterRole, type RosterRules, type RosterShift } from "../../lib/roster/rules";
 import { famOf, plannedCost, rankCandidates, shiftCost, type CostMove, type FamiliarityMap, type RankContext } from "../../lib/roster/candidates";
 import { dayLabel } from "./ShiftPanel";
-import type { RosterChange } from "../../lib/db/roster";
-import type { LiveSession } from "../../types";
 import { InfoDot } from "../common/InfoDot";
 
 // Các tab con của Điều Phối Lịch Live. Chỉ vẽ + gọi callback; ghi DB ở RosterBoard.
@@ -57,7 +55,9 @@ export const WeekGrid: React.FC<{
   onSelectCancelled?: (key: string) => void;
   /** Đợt 1 (06/12): bấm tên Host / Trợ trên thẻ ⇒ ô đổi người cạnh thẻ cho đúng vai đó (ca chưa chia đoạn). Bấm chỗ khác của thẻ vẫn mở ngăn chi tiết. */
   onPickRole?: (key: string, role: "host" | "co_host", anchor: HTMLElement) => void;
-}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole }) => {
+  /** Lịch sử xếp người (0252): số người từng xếp ca này + câu rê chuột. count 0 ⇒ không hiện nhãn ↺. */
+  pastOf?: (shift: RosterShift) => { count: number; title: string };
+}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole, pastOf }) => {
   const today = getTodayDate();
   // Luôn đủ 7 cột cùng độ rộng (21/11): tuần vắt hai tháng thì ngày ngoài tháng để trống + mờ,
   // thay vì cắt bỏ khiến 1–2 cột còn lại giãn hết chiều ngang.
@@ -126,6 +126,7 @@ export const WeekGrid: React.FC<{
                       // Xếp theo người (Đợt 2) đã ẩn ca không liên quan ⇒ ca còn lại là đang giữ hoặc đã đăng ký (kể cả ca đã giao người khác).
                       const asked = !!focus && !mine && s.registrants.includes(focus.talentId);
                       const focusCls = !focus ? "" : mine ? "ring-2 ring-emerald-400" : asked ? "ring-2 ring-sky-400" : "opacity-40";
+                      const past = pastOf?.(s);
                       return (
                         <div
                           key={s.key}
@@ -141,8 +142,14 @@ export const WeekGrid: React.FC<{
                           }}
                           // Bố cục 19/10: thẻ ca chỉ còn vạch màu bên trái (đỏ/vàng/xanh) + nền nhạt — trước mỗi thẻ thêm viền đủ 4 cạnh
                           // trong ô lưới cũng có viền (~90 hộp lồng một tuần). Ca mở vẫn viền đứt để khác ca đã có người.
-                          className={`block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
+                          className={`relative block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
                         >
+                          {/* Huy hiệu ở góc, không chen vào dòng giờ: thẻ hẹp nhất (150px) đã vừa khít giờ + chấm + "ĐK". */}
+                          {!!past?.count && (
+                            <span title={past.title} aria-label={past.title} className="absolute -right-1 -top-2 rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] px-1 text-2xs font-black leading-tight text-[var(--accent-text)]">
+                              ↺{past.count}
+                            </span>
+                          )}
                           <span className="mb-1 flex items-center gap-1 whitespace-nowrap border-b border-[var(--border)] px-0.5 pb-1 font-mono text-xs font-bold text-[var(--text)]">
                             {s.startTime}–{s.endTime}
                             {SEV_DOT[sev] && <i className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[sev]}`} aria-label="có cảnh báo" />}
@@ -672,53 +679,5 @@ export const RulesPanel: React.FC<{ rules: RosterRules; readOnly: boolean; busy:
         Lưu ngưỡng
       </button>
     </div>
-  );
-};
-
-// ---------------- Nhật ký đổi lịch sau công bố ----------------
-export const ChangeLogPanel: React.FC<{ changes: RosterChange[] | null; sessions: readonly LiveSession[]; nameOf: (id: string) => string }> = ({ changes, sessions, nameOf }) => {
-  const byId = new Map(sessions.map((s) => [s.id, s]));
-  const str = (v: unknown) => (typeof v === "string" ? v : "");
-  // "people" (0233) = { talent_id: "Host 18:00–20:00, Trợ cả ca" } — giờ đứng từng người sau khi xếp theo đoạn.
-  const segPeople = (o: Record<string, unknown>) => {
-    const ppl = o.people && typeof o.people === "object" ? (o.people as Record<string, unknown>) : {};
-    const parts = Object.entries(ppl).map(([id, r]) => `${nameOf(id)} ${str(r)}`);
-    return parts.length > 0 ? parts.join("; ") : "bỏ chia đoạn";
-  };
-  const who = (o: Record<string, unknown>, k: "host" | "co_host") => {
-    const id = str(o[`${k}_id`]);
-    return id ? nameOf(id) : str(o[`${k}_name`]) || "—";
-  };
-  return (
-    <section className="space-y-2 border-t border-[var(--border)] pt-4">
-      <h4 className="text-sm font-black text-[var(--text)]">Nhật ký đổi lịch (30 ngày)</h4>
-      <p className="text-xs text-[var(--text-muted)]">Mỗi lần đổi người, xếp theo đoạn, dời giờ hoặc mở lại ca huỷ, kèm lý do.<InfoDot label="Nhật ký ghi những gì">Ghi mọi lần đổi người / dời giờ ca chưa diễn ra, dù làm ở Điều Phối, Cửa sổ ca, Lịch hay Kế Hoạch Tháng. Ca đã qua sửa thẳng, không vào đây.</InfoDot></p>
-      {changes === null && <p className="text-xs text-[var(--text-muted)]">Đang tải…</p>}
-      {changes && changes.length === 0 && <p className="text-xs text-[var(--text-muted)]">Chưa có lần đổi nào.</p>}
-      {changes && changes.length > 0 && (
-        <ul className="space-y-1 text-xs">
-          {changes.map((c) => {
-            const s = c.sessionId ? byId.get(c.sessionId) : undefined;
-            const when = new Date(c.changedAt);
-            return (
-              <li key={c.id} className="text-[var(--text-muted)]">
-                <span className="font-mono">{`${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")} ${when.getDate()}/${when.getMonth() + 1}`}</span> ·{" "}
-                <span className="text-[var(--text)]">{s ? `${s.brandName} ${s.platform} ${dayLabel(s.date)} ${s.startTime}` : "ca đã xoá"}</span> ·{" "}
-                {c.kind === "reassign"
-                  ? `Host ${who(c.before, "host")} → ${who(c.after, "host")}, trợ ${who(c.before, "co_host")} → ${who(c.after, "co_host")}`
-                  : c.kind === "restore"
-                  ? str(c.after.mode) === "open"
-                    ? "Mở lại ca đã huỷ thành ca mở để xếp người"
-                    : `Mở lại ca đã huỷ · host ${who(c.after, "host")}, trợ ${who(c.after, "co_host")}`
-                  : c.kind === "segments"
-                  ? `Xếp theo đoạn: ${segPeople(c.after)}`
-                  : `Dời ${dayLabel(str(c.before.date))} ${str(c.before.start_time).slice(0, 5)} → ${dayLabel(str(c.after.date))} ${str(c.after.start_time).slice(0, 5)}–${str(c.after.end_time).slice(0, 5)}`}{" "}
-                · <i>{c.reason}</i>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
   );
 };

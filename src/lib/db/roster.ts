@@ -1,5 +1,6 @@
 import { supabase } from "../supabaseClient";
 import { assertAffected } from "./assertAffected";
+import { fetchAllPages } from "./fetchAllPages";
 import { fetchSessionById } from "./sessions";
 import type { LiveSession } from "../../types";
 import { DEFAULT_ROSTER_RULES, type RosterRules } from "../roster/rules";
@@ -31,12 +32,13 @@ const isMissingNoAssistantColumn = (e: unknown): boolean => (e as { code?: strin
 export interface RosterChange {
   id: string;
   sessionId?: string;
-  /** restore = mở lại ca đã huỷ, segments = xếp người theo đoạn (0233). */
-  kind: "reassign" | "move" | "restore" | "segments";
+  /** restore = mở lại ca đã huỷ, segments = xếp người theo đoạn (0233), release = bỏ trống vai để tìm người (0237). */
+  kind: "reassign" | "move" | "restore" | "segments" | "release";
   reason: string;
   before: Record<string, unknown>;
   after: Record<string, unknown>;
   changedAt: string;
+  changedBy?: string;
 }
 
 /** Migration 0176 chưa chạy: bảng/hàm chưa có ⇒ màn báo "chưa chạy migration 0176" thay vì lỗi lạ. */
@@ -172,22 +174,27 @@ export async function updateRosterRules(r: RosterRules, userId: string | undefin
   assertAffected(data, "lưu ngưỡng luật lịch");
 }
 
+/** Cả khoảng, không cắt ở 200 dòng như trước (09/12: 442 lần đổi trong 30 ngày). */
 export async function fetchRosterChanges(fromIso: string): Promise<RosterChange[]> {
-  const { data, error } = await supabase
-    .from("roster_changes")
-    .select("id, session_id, kind, reason, before, after, changed_at")
-    .gte("changed_at", fromIso)
-    .order("changed_at", { ascending: false })
-    .limit(200);
-  if (error) throw error;
-  return (data as { id: string; session_id: string | null; kind: RosterChange["kind"]; reason: string; before: Record<string, unknown>; after: Record<string, unknown>; changed_at: string }[]).map((r) => ({
+  type Row = { id: string; session_id: string | null; kind: RosterChange["kind"]; reason: string; before: Record<string, unknown>; after: Record<string, unknown>; changed_at: string; changed_by: string | null };
+  const rows = await fetchAllPages<Row>((from, to) =>
+    supabase
+      .from("roster_changes")
+      .select("id, session_id, kind, reason, before, after, changed_at, changed_by")
+      .gte("changed_at", fromIso)
+      .order("changed_at", { ascending: false })
+      .order("id")
+      .range(from, to)
+  );
+  return rows.map((r) => ({
     id: r.id,
     sessionId: r.session_id ?? undefined,
     kind: r.kind,
     reason: r.reason,
     before: r.before,
     after: r.after,
-    changedAt: r.changed_at
+    changedAt: r.changed_at,
+    changedBy: r.changed_by ?? undefined
   }));
 }
 

@@ -49,7 +49,11 @@ import { ShiftPanel, dayLabel } from "./roster/ShiftPanel";
 import { CancelledShiftPanel } from "./roster/CancelledShiftPanel";
 import { QuickAssign } from "./roster/QuickAssign";
 import { buildVacancies } from "../lib/roster/vacancies";
-import { AbsencePanel, ChangeLogPanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
+import { useAssignmentLog } from "./roster/useAssignmentLog";
+import { fetchEditorNames } from "../lib/db/rosterHistory";
+import { buildHistoryIndex, pastSummary } from "../lib/roster/history";
+import { ChangeLogPanel } from "./roster/ChangeLogPanel";
+import { AbsencePanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
 import { NextDesk, nextMonthOf, useRosterDesk } from "./roster/MonthDesk";
 import { MonthBadge, MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
 import { monthStatus } from "../lib/roster/monthStatus";
@@ -256,9 +260,13 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const [costPlan, setCostPlan] = useState<{ moves: CostMove[]; save: number; shifts: RosterShift[] } | null>(null);
   const [changes, setChanges] = useState<RosterChange[] | null>(null);
   const [changesNonce, setChangesNonce] = useState(0);
+  const [editors, setEditors] = useState<Map<string, string>>(new Map());
   useEffect(() => {
     if (section !== "rules") return;
     let cancelled = false;
+    fetchEditorNames(new Date(Date.now() - 30 * 86400000).toISOString())
+      .then((m) => !cancelled && setEditors(m))
+      .catch((e) => console.error("Không tải được tên người đổi:", e));
     fetchRosterChanges(new Date(Date.now() - 30 * 86400000).toISOString())
       .then((c) => !cancelled && setChanges(c))
       .catch(() => !cancelled && setChanges([]));
@@ -352,6 +360,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
     () => ((p.talentRules?.length ?? 0) > 0 || (p.talentBrandRoles?.length ?? 0) > 0 || inferredRoles.length > 0 ? buildBrandRuleIndex(p.talentRules ?? [], (id) => p.brands.find((b) => b.id === id)?.name ?? "brand", p.talentBrandRoles ?? [], inferredRoles) : undefined),
     [p.talentRules, p.talentBrandRoles, p.brands, inferredRoles]
   );
+  // Lịch sử xếp người (0252): sổ của tháng đang xem ± 7 ngày; ca / nháp đổi thì tải thêm dòng mới.
+  const logSignal = useMemo(() => ({ drafts, sessions: p.sessions, slots: p.shiftSlots }), [drafts, p.sessions, p.shiftSlots]);
+  const assignmentLog = useAssignmentLog(addDays(`${viewMonth}-01`, -7), addDays(`${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`, 7), logSignal);
+  const historyOf = useMemo(() => {
+    const live = new Set<string>();
+    for (const s of p.sessions) if (s.status !== "Cancelled") live.add(s.id);
+    for (const sl of p.shiftSlots) if (sl.status !== "cancelled") live.add(sl.id);
+    return buildHistoryIndex(assignmentLog, live);
+  }, [assignmentLog, p.sessions, p.shiftSlots]);
+  const pastOf = useCallback((s: RosterShift) => pastSummary(historyOf(s), s.hostId, s.coHostId, nameOf), [historyOf, nameOf]);
   const analysis = useMemo(() => analyzeRoster(shifts, rules, weekStart, nameOf, familiar, brandRules), [shifts, rules, weekStart, nameOf, familiar, brandRules]);
   const hostPerf = useMemo(() => buildHostPerformance(p.sessions, getTodayDate()), [p.sessions]);
   const hostChGmv = useMemo(() => buildHostChannelGmv(p.sessions, getTodayDate()), [p.sessions]);
@@ -1434,7 +1452,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               {nameOf(filterPid)} {xepPid ? "không đăng ký hay giữ ca nào" : "không giữ ca nào"}{(weekCounts?.size ?? 0) > 0 ? " tuần này — chọn tuần có số ở hàng Tuần." : " trong tháng này."}
             </p>
           ) : (
-          <WeekGrid weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => { setQuick(null); void onGridSelect(k); }} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }} />
+          <WeekGrid pastOf={pastOf} weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => { setQuick(null); void onGridSelect(k); }} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }} />
           )}
         </div>
         <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
@@ -1580,7 +1598,17 @@ export const RosterBoard: React.FC<Props> = (p) => {
             {section === "rules" && (
               <div className="space-y-5">
                 <RulesPanel key={JSON.stringify(rules)} rules={rules} readOnly={readOnly} busy={busy} onSave={saveRules} />
-                <ChangeLogPanel changes={changes} sessions={p.sessions} nameOf={nameOf} />
+                <ChangeLogPanel
+                  changes={changes}
+                  sessions={p.sessions}
+                  nameOf={nameOf}
+                  colorOf={(id) => personColors.get(id)}
+                  editorOf={(id) => editors.get(id)}
+                  onOpenShift={(s) => {
+                    goWeekOf(s.date);
+                    setSelectedKey(`s:${s.id}`);
+                  }}
+                />
               </div>
             )}
           </div>
@@ -1634,6 +1662,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       {quickShift && quick && (
         <QuickAssign
           key={`${quickShift.key}|${quick.role}`}
+          log={historyOf(quickShift)}
           shift={quickShift}
           role={quick.role}
           anchor={quick.rect}
@@ -1664,6 +1693,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       {selected && (
         <ShiftPanel
           key={`${selected.key}|${selected.date}|${selected.startTime}|${selected.endTime}`}
+          log={historyOf(selected)}
           shift={selected}
           analysis={analysis}
           ctx={ctx}

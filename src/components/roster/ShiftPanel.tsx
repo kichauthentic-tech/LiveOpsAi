@@ -11,6 +11,8 @@ import { talentShortName } from "../../lib/talentName";
 import { noAssistantBlock, shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
 import { plannedCost, rankCandidates, shiftCost, type Candidate, type RankContext, type RankMode } from "../../lib/roster/candidates";
 import { getTodayDate } from "../../lib/dateUtils";
+import type { AssignmentLogRow } from "../../lib/roster/history";
+import { HistoryTimeline } from "./AssignmentHistory";
 
 // Ngăn chi tiết một ca của Điều Phối Lịch Live: lỗi/cảnh báo, người đã báo rảnh, gợi ý người cho từng vai (kèm lý do + chi phí), dời giờ, bỏ ca.
 // Ca mở ⇒ ghi NHÁP (talent chưa thấy). Ca đã lên lịch ⇒ đổi người / dời giờ phải có lý do (RPC ghi nhật ký, DB báo người liên quan).
@@ -60,6 +62,8 @@ interface Props {
   sessions?: readonly LiveSession[];
   /** Xếp người theo đoạn giờ (0233) — ca đã lên lịch, chưa qua. Mảng rỗng = bỏ chia đoạn. */
   onSaveSegments?: (shift: RosterShift, segments: Pick<StaffSegment, "talentId" | "role" | "fromMin" | "toMin">[], reason: string) => Promise<boolean>;
+  /** Sổ lịch sử xếp người của ca này (0252). */
+  log?: AssignmentLogRow[];
 }
 
 const MODES: { key: RankMode; label: string; hint: string }[] = [
@@ -73,7 +77,7 @@ const MODES: { key: RankMode; label: string; hint: string }[] = [
 export const keyActionCls = (on = false) =>
   `border-2 border-[var(--accent)] disabled:opacity-50 ${on ? "bg-[var(--accent)]/30 text-[var(--text)]" : "bg-[var(--accent)]/10 text-[var(--accent-text)] hover:bg-[var(--accent)]/20"}`;
 
-export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, companyPerHour = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments }) => {
+export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, companyPerHour = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments, log }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
   const nm = (id: string | undefined) => (id ? talentShortName(talentById.get(id)) || "?" : "");
   const issues = analysis.byShift.get(shift.key) ?? [];
@@ -387,6 +391,8 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
           </div>
         )}
         {!shift.segmented && roleBlock(roleTab)}
+
+        <HistoryTimeline shift={shift} rows={log ?? []} nameOf={nm} busy={busy} onRestore={lockedPeople ? undefined : (r, id) => onAssign(shift, r, id)} />
 
 
 

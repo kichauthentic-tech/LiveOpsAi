@@ -5,7 +5,9 @@ import { PlatformChip } from "../common/PlatformChip";
 import { talentShortName } from "../../lib/talentName";
 import { getTodayDate } from "../../lib/dateUtils";
 import { noAssistantBlock, shiftHours, type RosterAnalysis, type RosterRole, type RosterShift } from "../../lib/roster/rules";
-import { rankCandidates, type RankContext } from "../../lib/roster/candidates";
+import { checkPlacement, rankCandidates, type RankContext } from "../../lib/roster/candidates";
+import { pastPeople, type AssignmentLogRow } from "../../lib/roster/history";
+import { PastPeopleBlock } from "./AssignmentHistory";
 import { changeReasonChoices } from "../../lib/scheduling/changeReasons";
 import type { Talent } from "../../types";
 import { dayLabel, keyActionCls } from "./ShiftPanel";
@@ -36,9 +38,11 @@ interface Props {
   onNoAssistant: (value: boolean, reason?: string) => void;
   onMore: () => void;
   onClose: () => void;
+  /** Sổ lịch sử của ca này (0252). */
+  log?: AssignmentLogRow[];
 }
 
-export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysis, talents, busy, onRole, onAssign, onReleaseHost, onNoAssistant, onMore, onClose }) => {
+export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysis, talents, busy, onRole, onAssign, onReleaseHost, onNoAssistant, onMore, onClose, log }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: anchor.left, top: anchor.bottom + 6 });
   const reasons = useMemo(() => changeReasonChoices(true, false), []);
@@ -50,6 +54,12 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
   const isSession = shift.kind === "session";
   const cur = role === "host" ? shift.hostId : shift.coHostId;
   const hrs = shiftHours(shift);
+  const past = useMemo(() => pastPeople(log ?? [], role, cur), [log, role, cur]);
+  const pastIds = useMemo(() => new Set(past.map((x) => x.talentId)), [past]);
+  const warnOf = (id: string) => {
+    const w = checkPlacement(shift, id, role, ctx, analysis.entries);
+    return w.blocked ?? (w.issues.length ? w.issues.join("; ") : undefined);
+  };
 
   // Đặt ô dưới thẻ; tràn đáy màn thì lật lên trên, tràn phải thì dồn trái.
   useLayoutEffect(() => {
@@ -58,7 +68,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
     const below = anchor.bottom + 6;
     const top = below + h > window.innerHeight - 8 ? Math.max(8, anchor.top - h - 6) : below;
     setPos({ left, top });
-  }, [anchor, role, showAll, query]);
+  }, [anchor, role, showAll, query, past.length]);
 
   // Đóng khi bấm ra ngoài, Esc, hoặc cuộn trang (ô neo theo vị trí thẻ lúc bấm).
   useEffect(() => {
@@ -182,6 +192,8 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
           </button>
         )}
 
+        <PastPeopleBlock people={past} nameOf={nm} warnOf={warnOf} busy={busy} onRestore={(id) => onAssign(id, pickReason)} />
+
         <label className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] focus-within:border-[var(--accent)]">
           <Search className="w-3.5 h-3.5 shrink-0 text-[var(--text-muted)]" />
           <input
@@ -212,6 +224,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
                   className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left hover:bg-[var(--surface-hover)] disabled:opacity-40"
                 >
                   <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">{nm(c.talentId)}</span>
+                  {pastIds.has(c.talentId) && <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-1.5 text-2xs font-bold text-[var(--accent-text)]">từng xếp</span>}
                   {c.registered && <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 text-2xs font-bold text-emerald-300">đã ĐK</span>}
                   <span className="shrink-0 text-2xs tabular-nums text-[var(--text-muted)]" title="Số ca đã đứng đúng vai này ở kênh này (90 ngày)">
                     {fam} ca kênh
