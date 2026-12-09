@@ -688,7 +688,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
           <p data-export-hide className="text-2xs" style={{ color: outsideBig && !scope.inhouseLive ? PAL.gold : PAL.muted }}>
             {scopeLine && <>Phạm vi dịch vụ (CRM → Hợp đồng & giá): {scopeLine}.</>}
             {scopeLine && outsideLine && " "}
-            {outsideLine && <>Chỉ ops thấy · {outsideLine}</>}
+            {outsideLine && <>Chỉ OPS thấy · {outsideLine}</>}
           </p>
         )}
 
@@ -728,7 +728,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             insight={insight("summary")}
           />
           <ShopeeShopTrendPanel trend={trend} />
-          {opsNotes.length > 0 && warnBox(<ul style={{ paddingLeft: 16, listStyle: "disc", margin: 0 }}>{opsNotes.map((t, i) => <li key={i}>Chỉ ops thấy: {t}</li>)}</ul>)}
+          {opsNotes.length > 0 && warnBox(<ul style={{ paddingLeft: 16, listStyle: "disc", margin: 0 }}>{opsNotes.map((t, i) => <li key={i}>Chỉ OPS thấy: {t}</li>)}</ul>)}
         </section>
 
         {/* ===== cả shop · growth ===== */}
@@ -825,7 +825,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
               )}
             </div>
           ) : (
-            canManage && warnBox(<>Chỉ ops thấy · Chưa có file overview (overview-v2…csv) của tháng — phễu Product Impressions → Clicks → ATC → Orders và nguồn traffic sẽ hiện khi tải lên ở Dữ Liệu Gốc.</>)
+            canManage && warnBox(<>Chỉ OPS thấy · Chưa có file overview (overview-v2…csv) của tháng — phễu Product Impressions → Clicks → ATC → Orders và nguồn traffic sẽ hiện khi tải lên ở Dữ Liệu Gốc.</>)
           )}
           {insight("why")}
         </section>

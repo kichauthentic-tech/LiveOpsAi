@@ -94,7 +94,7 @@ export function feedEvents(sessions: FeedSessionRow[], segs: FeedSegmentRow[], t
     for (const w of wins) {
       const roleLabel = w.role === "host" ? "Host" : "Trợ live";
       const partner = w.role === "host" ? s.co_host_name ? `Trợ live: ${s.co_host_name}` : "Không có trợ live" : `Host: ${s.host_name || "chưa có"}`;
-      const part = w.from > 0 || w.to < len ? `Bạn đứng ${clock(s, w.from)}–${clock(s, w.to)} của ca ${clock(s, 0)}–${clock(s, len)}` : "";
+      const part = w.from > 0 || w.to < len ? `Bạn làm ${clock(s, w.from)}–${clock(s, w.to)} của ca ${clock(s, 0)}–${clock(s, len)}` : "";
       out.push({
         uid: `${s.id}-${talentId}-${w.role}-${w.from}@liveops`,
         start: atOffset(s, w.from),

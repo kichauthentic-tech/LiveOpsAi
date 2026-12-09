@@ -41,7 +41,7 @@ export const TreeCard: React.FC<{ tree: GmvTree | null; platform: ReportPlatform
             })}
           </div>
           <p className="text-xs text-[var(--text-muted)] leading-snug">
-            {t.worst && t.worst.change < -0.03 ? <>Yếu tố giảm mạnh nhất: <b className="text-[var(--text)]">{t.worst.label} {sign(t.worst.change)}</b>. Đầu mối xử lý: {LEVER_OWNER[t.worst.label] ?? "xem chi tiết từng ca"}.</> : "Không yếu tố nào giảm quá 3%."}
+            {t.worst && t.worst.change < -0.03 ? <>Yếu tố giảm mạnh nhất: <b className="text-[var(--text)]">{t.worst.label} {sign(t.worst.change)}</b>. Người xử lý: {LEVER_OWNER[t.worst.label] ?? "xem chi tiết từng ca"}.</> : "Không yếu tố nào giảm quá 3%."}
           </p>
         </>
       )}

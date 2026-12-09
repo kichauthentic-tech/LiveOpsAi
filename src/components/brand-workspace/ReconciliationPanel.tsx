@@ -362,8 +362,8 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
 
   async function clearAllTyped() {
     const typed = bulkRows.flatMap((r) => (preview?.get(r.id) ?? []).filter((sh) => sh.method === "manual").map((sh) => ({ rowId: r.id, sessionId: sh.sessionId })));
-    if (typed.length === 0) throw new Error("Lô này không có ô nào gõ tay.");
-    if (!(await confirm(`Bỏ ${typed.length} ô gõ tay của lô này? Các ca đó chia tự động lại.`, { danger: true }))) return;
+    if (typed.length === 0) throw new Error("Lần đối soát này không có ô nào gõ tay.");
+    if (!(await confirm(`Bỏ ${typed.length} ô gõ tay của lần đối soát này? Các ca đó chia tự động lại.`, { danger: true }))) return;
     for (const t of typed) await setReconGmvOverride(t.rowId, t.sessionId, null);
     setBulkDraft(new Map());
     setPreviewKey((k) => k + 1);
@@ -399,7 +399,7 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
       lines.push(`• Tổng chênh lệch: ${applySummary.delta >= 0 ? "+" : "−"}${fmtVndFull(Math.abs(applySummary.delta))}.`);
     }
     if (trust.known && trust.uoc > 0) lines.push(`• Chia ước tính theo giờ: ${fmtVndFull(trust.uoc)} (${pctOf(trust.uoc, trust.fileGmv)}%).`);
-    if (activeIsOld) lines.push("• CẢNH BÁO: lô cũ hơn lô đã áp dụng — số mới sẽ bị đè.");
+    if (activeIsOld) lines.push("• CẢNH BÁO: lần này cũ hơn lần đã áp dụng — số mới sẽ bị đè.");
     if (!(await confirm(lines.join("\n")))) return;
     const n = await applyReconciliation(active.id);
     await onApplied();
@@ -413,8 +413,8 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
     if (!(await confirm(
       `Gộp ${mergePicked.length} nhóm (${mergePicked.reduce((s, g) => s + g.ids.length, 0)} dòng thành ${mergePicked.length})?\n\n`
       + "KHÔNG HOÀN TÁC ĐƯỢC.\n"
-      + "• Muốn tách lại phải xoá lô, tạo lại từ Lịch Sử Import.\n"
-      + "• Tổng số của lô không đổi.",
+      + "• Muốn tách lại phải xoá lần đối soát này, tạo lại từ Lịch Sử Import.\n"
+      + "• Tổng số của lần đối soát không đổi.",
       { danger: true, confirmLabel: "Gộp, không hoàn tác" }
     ))) return;
     const removed = await mergeReconciliationRows(active.id, mergePicked.map((g) => g.ids));
@@ -479,11 +479,11 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
   async function deleteBatch() {
     if (!active) return;
     if (!(await confirm(
-      `Xoá lô đối soát ${active.rowCount} phiên, kỳ ${active.periodLabel ? fmtPeriodLabel(active.periodLabel) : "không rõ"}?\n\n`
+      `Xoá lần đối soát ${active.rowCount} phiên, kỳ ${active.periodLabel ? fmtPeriodLabel(active.periodLabel) : "không rõ"}?\n\n`
       + "KHÔNG HOÀN TÁC ĐƯỢC.\n"
       + "• Số đã ghi vào ca giữ nguyên, không trả về như trước.\n"
-      + "• Muốn xem lại rổ khớp thì tạo lô mới từ Lịch Sử Import.",
-      { danger: true, confirmLabel: "Xoá lô đối soát" }
+      + "• Muốn xem lại danh sách khớp thì tạo lần đối soát mới từ Lịch Sử Import.",
+      { danger: true, confirmLabel: "Xoá lần đối soát" }
     ))) return;
     await deleteReconciliationBatch(active.id);
     await reloadBatches();
@@ -632,7 +632,7 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
             </div>
             {batches.length > BATCHES_SHOWN && (
               <button onClick={() => setShowOldBatches((v) => !v)} className="text-2xs text-[var(--text-muted)] hover:text-[var(--text)] underline mt-2">
-                {showOldBatches ? "Thu gọn lô cũ" : `Xem thêm ${batches.length - BATCHES_SHOWN} lô cũ`}
+                {showOldBatches ? "Thu gọn các lần cũ" : `Xem thêm ${batches.length - BATCHES_SHOWN} lần cũ`}
               </button>
             )}
           </>
@@ -733,11 +733,11 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
             {activeIsOld && (
               <p className="text-2xs text-amber-300 flex items-start gap-1.5">
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
-                Lô này cũ hơn lô đã áp dụng ({fmtDayFirst(newestApplied?.createdAt)}) — áp dụng sẽ đè số mới.
+                Lần này cũ hơn lần đã áp dụng ({fmtDayFirst(newestApplied?.createdAt)}) — áp dụng sẽ đè số mới.
               </p>
             )}
             {!active.brandId && (
-              <p className="text-2xs text-amber-300">Lô nạp trước khi đối soát gắn brand — xoá rồi tạo lại từ Lịch Sử Import.</p>
+              <p className="text-2xs text-amber-300">Lần này tạo trước khi đối soát gắn brand — xoá rồi tạo lại từ Lịch Sử Import.</p>
             )}
           </div>
 
@@ -948,7 +948,7 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
             </summary>
             <p className="text-2xs text-[var(--text-muted)] mt-1">
               Tổng các ca của nhóm phải bằng tổng phiên trong file. Bấm một dòng lỗi để nhảy tới phiên.
-              <InfoDot label="Nhóm liên thông là gì">Ca nối, restart và ngắt giữa chừng dính nhau qua cùng một phiên nên gom thành một nhóm, kiểm một phép duy nhất cho cả nhóm.</InfoDot>
+              <InfoDot label="Nhóm liên quan là gì">Ca nối, restart và ngắt giữa chừng dính nhau qua cùng một phiên nên gom thành một nhóm, kiểm một phép duy nhất cho cả nhóm.</InfoDot>
             </p>
             {check.issues.length === 0 ? (
               <p className="text-2xs text-emerald-300 mt-2 flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> Tổng các ca khớp file ở mọi nhóm.</p>
@@ -981,8 +981,8 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
               <div className="mt-3 border-t border-[var(--border)] pt-3">
                 <p className="text-2xs font-black text-[var(--text)]">Ca bị restart / ngắt giữa chừng · {mergeGroups.length} nhóm</p>
                 <p className="text-2xs text-[var(--text-muted)]">
-                  Gộp các mảnh của cùng một ca thành một phiên; tổng không đổi.
-                  <InfoDot label="Vì sao có mảnh thừa">Mỗi lần tắt bật stream, sàn sinh thêm một phiên mới — có khi chỉ 1–2 phút và không bán được gì.</InfoDot>
+                  Gộp các đoạn của cùng một ca thành một phiên; tổng không đổi.
+                  <InfoDot label="Vì sao có đoạn thừa">Mỗi lần tắt bật stream, sàn sinh thêm một phiên mới — có khi chỉ 1–2 phút và không bán được gì.</InfoDot>
                 </p>
                 <ul className="mt-2 space-y-1">
                   {mergeGroups.map((g) => {
@@ -998,7 +998,7 @@ export function ReconciliationPanel({ brandId, brandName, platform, sessions, re
                             className="w-3.5 h-3.5 accent-violet-500 cursor-pointer"
                           />
                           <span className="whitespace-nowrap text-[var(--text)]">{fmtTime(g.startedAt)} → {fmtTime(g.endedAt)}</span>
-                          <span>· {g.ids.length} phiên{g.blips > 0 ? ` (${g.blips} mảnh ngắn)` : ""} · {fmtVndFull(g.gmv)}</span>
+                          <span>· {g.ids.length} phiên{g.blips > 0 ? ` (${g.blips} đoạn ngắn)` : ""} · {fmtVndFull(g.gmv)}</span>
                         </label>
                       </li>
                     );

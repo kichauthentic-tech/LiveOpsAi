@@ -809,7 +809,7 @@ export const WeeklyReport: React.FC<WeeklyReportProps> = ({ platform, today, bra
       />
       {(!block || block.first) && <WeeklyPeriodBar value={period} today={today} onChange={setPeriod} />}
       {loading ? (
-        <p className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="w-4 h-4 animate-spin" /> Đang nạp kế hoạch tháng…</p>
+        <p className="flex items-center gap-2 text-sm text-[var(--text-muted)]"><Loader2 className="w-4 h-4 animate-spin" /> Đang tải kế hoạch tháng…</p>
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--text-muted)]">Không có kênh {platform} nào có ca hoặc kế hoạch trong tháng này.</p>
       ) : (

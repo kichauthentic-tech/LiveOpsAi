@@ -185,7 +185,7 @@ export default function OpsMonthView(props: OpsMonthViewProps) {
           {withRoom.find((c) => c.key === swingKey) && <SwingList channel={withRoom.find((c) => c.key === swingKey)!} />}
         </Card>
         <Card className="space-y-3">
-          <SectionTitle title={`Tải người tháng ${Number(month.slice(5))}`} note="Host + trợ, mọi kênh, gồm ca sắp tới — cùng số giờ tuần với cảnh báo quá tải lúc chốt ca" />
+          <SectionTitle title={`Khối lượng làm tháng ${Number(month.slice(5))}`} note="Host + trợ, mọi kênh, gồm ca sắp tới — cùng số giờ tuần với cảnh báo quá tải lúc chốt ca" />
           <PeopleLoadTable people={people} weekLimit={params.fatigueWeekHours} />
         </Card>
       </div>

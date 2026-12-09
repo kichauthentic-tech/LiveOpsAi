@@ -185,12 +185,12 @@ export function buildTodos(input: TodoInput): Todo[] {
         const set = collectRebase({ planDrafts: draftsFromSaved(input.coverage.slotsByPlan.get(cur.id) ?? []), sessions, shiftSlots: input.shiftSlots, brandId: b.id, platform: p, month, today });
         const outside = set.rows.filter((r) => r.source === "added" && !boostKeys.has(draftKeyOf(r.draft))).length;
         if (outside > 0) {
-          out.push({ id: `plan-outside-${b.id}${sfx}`, level: "medium", title: `${name}: ${outside} ca trên lịch chưa có trong kế hoạch tháng ${fmtMonth(month)}`, detail: "Ca nạp bù hoặc ca OP mở ngoài kế hoạch nên chưa có target. Ở Kế Hoạch Tháng bấm \"Chia lại theo lịch hiện có…\" để đưa vào và chia target.", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
+          out.push({ id: `plan-outside-${b.id}${sfx}`, level: "medium", title: `${name}: ${outside} ca trên lịch chưa có trong kế hoạch tháng ${fmtMonth(month)}`, detail: "Ca nhập bổ sung hoặc ca OPS mở ngoài kế hoạch nên chưa có target. Ở Kế Hoạch Tháng bấm \"Chia lại theo lịch hiện có…\" để đưa vào và chia target.", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
         }
         // 0186: DB tự điền target tạm lúc tạo ca ⇒ chỉ nhắc ca chưa có số nào (kế hoạch chưa đặt target).
         const pendingBoost = boost.filter(boostLacksTarget).length;
         if (pendingBoost > 0) {
-          out.push({ id: `plan-boost-${b.id}${sfx}`, level: "low", title: `${name}: ${pendingBoost} ca tăng cường chưa có target đề xuất`, detail: "Kế hoạch tháng chưa có target nên DB chưa tính được target tạm. Mở Kế Hoạch Tháng của kênh này: engine điền target đề xuất (không cộng vào target tháng).", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
+          out.push({ id: `plan-boost-${b.id}${sfx}`, level: "low", title: `${name}: ${pendingBoost} ca tăng cường chưa có target đề xuất`, detail: "Kế hoạch tháng chưa có target nên app chưa tính được target tạm. Mở Kế Hoạch Tháng của kênh này: engine điền target đề xuất (không cộng vào target tháng).", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
         }
       }
 
@@ -210,7 +210,7 @@ export function buildTodos(input: TodoInput): Todo[] {
     for (const p of platforms) {
       if (!input.commitments.some((c) => c.brandId === b.id && platformOf(c) === p && c.periodMonth.startsWith(month))) {
         const name = platforms.length > 1 ? `${b.name} ${p}` : b.name;
-        out.push({ id: `commit-${b.id}${platformIdSuffix(p)}`, level: "low", title: `${name} chưa có cam kết giờ tháng ${fmtMonth(month)}`, detail: "Đặt giờ cam kết của tháng ở Kế Hoạch Tháng (hoặc nhập hợp đồng ở CRM — app tự đổ ra từng tháng). Thiếu số này thì không so được giờ đã giao.", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
+        out.push({ id: `commit-${b.id}${platformIdSuffix(p)}`, level: "low", title: `${name} chưa có cam kết giờ tháng ${fmtMonth(month)}`, detail: "Đặt giờ cam kết của tháng ở Kế Hoạch Tháng (hoặc nhập hợp đồng ở CRM — app tự chia ra từng tháng). Thiếu số này thì không so được giờ đã giao.", tab: "month_plan", rememberBrandId: b.id, rememberPlatform: p, action: "Mở Kế Hoạch Tháng" });
       }
     }
 
@@ -240,10 +240,10 @@ export function buildTodos(input: TodoInput): Todo[] {
           id: `aff-late-${b.id}`,
           level: daysBetween(oldest, today) > 3 ? "high" : "medium",
           title: `${late.length} phiên Affiliate của ${b.name} đã qua ngày chưa có số liệu`,
-          detail: "Tải lên file Live Analysis (xem \"linked accounts\") ở Dữ Liệu Gốc, rồi Nạp Từ Dữ Liệu Gốc ở tab Affiliate. Phiên không diễn ra thì đánh dấu Huỷ / dời.",
+          detail: "Tải lên file Live Analysis (xem \"linked accounts\") ở Dữ Liệu Gốc, rồi Lấy Từ Dữ Liệu Gốc ở tab Affiliate. Phiên không diễn ra thì đánh dấu Huỷ / dời.",
           tab: "brand_affiliate",
           brandId: b.id,
-          action: "Nạp số Affiliate"
+          action: "Lấy số Affiliate"
         });
       }
 
@@ -282,7 +282,7 @@ export function buildTodos(input: TodoInput): Todo[] {
       id: "no-host",
       level: "medium",
       title: `${noHost.length} ca đã live chưa gán host`,
-      detail: allBackfill ? "Ca nhập từ file — vào Dữ Liệu Gốc, chọn loại Creator Live Performance, gán host ở lưới nạp bù." : "Mở Sổ Ca, bấm vào ca để gán host.",
+      detail: allBackfill ? "Ca nhập từ file — vào Dữ Liệu Gốc, chọn loại Creator Live Performance, gán host ở lưới nhập bổ sung." : "Mở Sổ Ca, bấm vào ca để gán host.",
       tab: allBackfill && oneBrand ? "brand_dataraw" : "sessions",
       brandId: allBackfill && oneBrand ? brandOf : undefined,
       action: "Gán host"

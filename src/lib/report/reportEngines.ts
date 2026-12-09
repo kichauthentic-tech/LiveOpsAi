@@ -83,7 +83,7 @@ const TIKTOK_ENGINE: ReportEngine = {
   // getter: chữ theo ngôn ngữ report đang hiện (lib/displayLang.ts).
   get description() {
     return t(
-      'Số liệu vận hành tính từ các ca có số liệu trong tháng (Dữ Liệu Gốc chỉ dự phòng) và được CHỐT tại một thời điểm — mở report không tính lại; ops bấm "Cập nhật số liệu" khi muốn lấy số mới. File Ads (TikTok Ads) tải ở tab {ads}; nhận xét cho brand viết bằng nút "Sửa Insight" ở từng phần.',
+      'Số liệu vận hành tính từ các ca có số liệu trong tháng (Dữ Liệu Gốc chỉ dự phòng) và được CHỐT tại một thời điểm — mở report không tính lại; OPS bấm "Cập nhật số liệu" khi muốn lấy số mới. File Ads (TikTok Ads) tải ở tab {ads}; nhận xét cho brand viết bằng nút "Sửa Insight" ở từng phần.',
       "Figures come from the month's live sessions with data and are locked at one point in time — opening the report does not recalculate them."
     );
   },

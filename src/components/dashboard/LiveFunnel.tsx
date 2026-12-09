@@ -3,7 +3,7 @@ import { LEVER_OWNER, watchRate, type FunnelRate, type FunnelView, type LiveFunn
 
 // Phễu LIVE của một kênh (TikTok: LIVE impressions → Views → Product clicks → Orders; Shopee: Viewers → ATC → Orders), số cộng từ ca
 // live các trợ lý đã nhập. Hai cửa sổ: Luỹ kế tháng (mặc định, so cùng khoảng ngày tháng trước) và 7 ngày (cảnh báo sớm). Mức báo tính
-// theo số ca của chính cửa sổ: vượt ngưỡng 95% = "gãy rõ" (đỏ, giảm) / "tốt rõ" (xanh, tăng) — chỉ "gãy rõ" vào Hành động đề xuất;
+// theo số ca của chính cửa sổ: vượt ngưỡng 95% = "giảm rõ" (đỏ, giảm) / "tốt rõ" (xanh, tăng) — chỉ "giảm rõ" vào Hành động đề xuất;
 // vượt ngưỡng 80% = "chú ý" (vàng, chỉ để ý). Chỉ trình bày — số do thẻ kênh tính (ChannelCard.funnels).
 
 const nf = (v: number) => Math.round(v).toLocaleString("vi-VN");
@@ -13,7 +13,7 @@ const band = (b: number | null) => (b == null ? "—" : `±${(b * 100).toLocaleS
 const pill = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[32px] ${on ? "border-[var(--accent)] bg-[var(--accent-soft,rgba(212,160,23,.15))] text-[var(--accent-text)]" : "border-[var(--border)] text-[var(--text-muted)]"}`;
 
 const level = (r: FunnelRate): { text: string; cls: string } | null =>
-  r.sig ? (r.change! < 0 ? { text: "gãy rõ", cls: "text-rose-400" } : { text: "tốt rõ", cls: "text-emerald-400" })
+  r.sig ? (r.change! < 0 ? { text: "giảm rõ", cls: "text-rose-400" } : { text: "tốt rõ", cls: "text-emerald-400" })
     : r.watch && r.change! < 0 ? { text: "chú ý", cls: "text-amber-300" } : null;
 
 export const LiveFunnel: React.FC<{ views: FunnelView[]; showAction?: boolean }> = ({ views, showAction = true }) => {
@@ -46,7 +46,7 @@ const FunnelBody: React.FC<{ funnel: LiveFunnelLite; showAction: boolean }> = ({
           return (
             <React.Fragment key={s.label}>
               {r && (
-                <div title={`Ngưỡng chú ý ${band(r.watchBand)} · gãy rõ ${band(r.band)} (tính theo số ca của kỳ này và kỳ so)`} className="md:flex-[0_0_132px] flex md:flex-col items-center justify-center text-center gap-x-2 gap-y-0.5 py-2 md:py-0 px-1 text-2xs text-[var(--text-muted)]">
+                <div title={`Ngưỡng chú ý ${band(r.watchBand)} · giảm rõ ${band(r.band)} (tính theo số ca của kỳ này và kỳ so)`} className="md:flex-[0_0_132px] flex md:flex-col items-center justify-center text-center gap-x-2 gap-y-0.5 py-2 md:py-0 px-1 text-2xs text-[var(--text-muted)]">
                   <b className="text-[var(--text)]">{r.label}</b>
                   <span className={`text-sm font-black tabular-nums ${lv?.cls ?? "text-[var(--text)]"}`}>{rt(r.cur)}</span>
                   <span className="text-lg leading-none text-[var(--accent-text)] rotate-90 md:rotate-0">→</span>
@@ -66,10 +66,10 @@ const FunnelBody: React.FC<{ funnel: LiveFunnelLite; showAction: boolean }> = ({
       {showAction && (
         <p className="text-xs text-[var(--text-muted)] leading-snug">
           {worst
-            ? <>Gãy rõ ở <b className="text-rose-300">{worst.label}</b> · đầu mối xử lý: {LEVER_OWNER[worst.label] ?? "xem chi tiết từng ca"}.</>
+            ? <>Giảm rõ ở <b className="text-rose-300">{worst.label}</b> · người xử lý: {LEVER_OWNER[worst.label] ?? "xem chi tiết từng ca"}.</>
             : watch
-              ? <>Cần chú ý <b className="text-amber-300">{watch.label}</b> — chưa tới mức gãy rõ.</>
-              : "Chưa có tỷ lệ nào gãy."}
+              ? <>Cần chú ý <b className="text-amber-300">{watch.label}</b> — chưa tới mức giảm rõ.</>
+              : "Chưa có tỷ lệ nào giảm."}
         </p>
       )}
     </div>

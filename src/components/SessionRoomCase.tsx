@@ -354,7 +354,7 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
       {embedded && !snapshot && <p className="text-2xs text-[var(--text-faint)]">Hiện ra sau khi tải file ở bước 1.</p>}
       {snapshot?.isEstimated && <p className="text-2xs text-amber-300">Số ca này đang chia ước lượng theo thời gian — tự cập nhật khi có file thật.</p>}
       {!snapshot && !embedded && (s.liveRoomIds?.length ?? 0) > 1 && (
-        <p className="text-2xs text-[var(--text-muted)]">{s.liveRoomIds!.length} {unit} theo số đã nạp.</p>
+        <p className="text-2xs text-[var(--text-muted)]">{s.liveRoomIds!.length} {unit} theo số đã nhập.</p>
       )}
 
       {/* Chỉ còn chữ khi có việc phải làm. */}

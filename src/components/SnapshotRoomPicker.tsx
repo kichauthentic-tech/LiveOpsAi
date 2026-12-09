@@ -73,7 +73,7 @@ export function SnapshotRoomPicker({ session: s, rows, fileName, untilMin, previ
       <div>
         <p className="text-xs font-bold text-[var(--text)]">{heading ?? `Chọn ${noun} live của ca này`}</p>
         <p className="text-2xs text-[var(--text-muted)]">
-          File <span className="font-mono">{fileName}</span> có <b>{rows.length}</b> {noun} (cả ngày). Tick đúng {noun} ca {s.startTime}–{s.endTime}
+          File <span className="font-mono">{fileName}</span> có <b>{rows.length}</b> {noun} (cả ngày). Chọn đúng {noun} ca {s.startTime}–{s.endTime}
           {untilMin != null ? ` tính tới ${endClock}` : ""} đang live — ca bị tắt/bật lại stream sẽ có nhiều {noun} liền nhau.
         </p>
       </div>

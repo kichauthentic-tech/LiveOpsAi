@@ -155,7 +155,7 @@ describe("File lịch .ics", () => {
     const [e] = F.feedEvents([s], segs, KHANH, "u");
     expect(new Date(e.start).toISOString()).toBe("2026-10-16T05:30:00.000Z");
     expect(e.summary).toBe("Franklin Shopee · Trợ live");
-    expect(e.description).toContain("Bạn đứng 12:30–14:00 của ca 11:00–14:00");
+    expect(e.description).toContain("Bạn làm 12:30–14:00 của ca 11:00–14:00");
   });
 
   test("RFC 5545: CRLF, escape dấu phẩy/chấm phẩy/xuống dòng, nhắc trước 60 phút, gấp dòng >75 byte không cắt giữa chữ có dấu", () => {

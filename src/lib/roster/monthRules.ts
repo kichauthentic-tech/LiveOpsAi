@@ -133,40 +133,40 @@ export function checkRule(rule: MonthRule, siblings: readonly MonthRule[], brand
   const cap = rule.maxHours ?? autoMax;
   // cap 0 = chưa biết trần (không đặt tay, chưa đủ lịch sử để tự suy) ⇒ bỏ mọi phép so với trần tháng.
   const known = cap > 0;
-  if (known && rule.firstHalfMax !== null && rule.firstHalfMax > cap) bad.push("Nửa đầu lớn hơn trần tháng");
+  if (known && rule.firstHalfMax !== null && rule.firstHalfMax > cap) bad.push("Nửa đầu lớn hơn giờ tối đa tháng");
   if (brandIds.length > 0 && brandIds.every((id) => rule.brands[id]?.hours === "x")) bad.push("Không nhận brand nào");
   for (const [id, b] of Object.entries(rule.brands)) {
-    if (known && typeof b.hours === "number" && b.hours > cap) bad.push(`${brandName(id)}: trần brand lớn hơn trần tháng`);
+    if (known && typeof b.hours === "number" && b.hours > cap) bad.push(`${brandName(id)}: tối đa brand lớn hơn tối đa tháng`);
   }
   for (const [k, v] of Object.entries(rule.lanes)) {
     if (typeof v !== "number") continue;
     const [brandId, platform] = k.split("|");
     const bh = rule.brands[brandId]?.hours;
-    if (typeof bh === "number" && v > bh) bad.push(`${brandName(brandId)} ${platform}: trần làn lớn hơn trần brand`);
+    if (typeof bh === "number" && v > bh) bad.push(`${brandName(brandId)} ${platform}: tối đa sàn lớn hơn tối đa brand`);
   }
   const all = siblings.some((r) => r.role === rule.role) ? siblings.map((r) => (r.role === rule.role ? rule : r)) : [rule, ...siblings];
   const other = all.find((r) => r.role !== rule.role);
   const word = (r: RuleRole) => (r === "host" ? "Host" : "Trợ");
   // Trần vai là trần riêng của vai: brand / làn của chính vai đó không vượt được (bộ xếp dừng ở trần vai trước).
   if (rule.roleHours !== null) {
-    for (const [id, b] of Object.entries(rule.brands)) if (typeof b.hours === "number" && b.hours > rule.roleHours) bad.push(`${brandName(id)}: trần brand lớn hơn trần vai ${rule.roleHours}h`);
+    for (const [id, b] of Object.entries(rule.brands)) if (typeof b.hours === "number" && b.hours > rule.roleHours) bad.push(`${brandName(id)}: tối đa brand lớn hơn tối đa theo vai ${rule.roleHours}h`);
     for (const [k, v] of Object.entries(rule.lanes)) {
       if (typeof v !== "number" || v <= rule.roleHours) continue;
       const [brandId, platform] = k.split("|");
-      bad.push(`${brandName(brandId)} ${platform}: trần làn lớn hơn trần vai ${rule.roleHours}h`);
+      bad.push(`${brandName(brandId)} ${platform}: tối đa sàn lớn hơn tối đa theo vai ${rule.roleHours}h`);
     }
   }
   if (other) {
-    // Không bắt buộc chia giờ giữa 2 vai (mỗi vai đã có trần brand / làn riêng); chỉ báo khi số đặt vượt trần tháng.
-    if (known && rule.roleHours !== null && other.roleHours !== null && rule.roleHours + other.roleHours > cap) bad.push(`Giờ 2 vai (${rule.roleHours + other.roleHours}h) vượt trần tháng ${cap}h`);
+    // Không bắt buộc chia giờ giữa 2 vai (mỗi vai đã có trần brand / làn riêng); chỉ báo khi số đặt vượt giờ tối đa tháng.
+    if (known && rule.roleHours !== null && other.roleHours !== null && rule.roleHours + other.roleHours > cap) bad.push(`Giờ 2 vai (${rule.roleHours + other.roleHours}h) vượt giờ tối đa tháng ${cap}h`);
     for (const [k, v] of Object.entries(rule.lanes)) {
       const o = other.lanes[k];
       if (!known || typeof v !== "number" || typeof o !== "number" || v + o <= cap) continue;
       const [brandId, platform] = k.split("|");
-      bad.push(`${brandName(brandId)} ${platform}: ${word(rule.role)} + ${word(other.role)} (${v + o}h) vượt trần tháng ${cap}h`);
+      bad.push(`${brandName(brandId)} ${platform}: ${word(rule.role)} + ${word(other.role)} (${v + o}h) vượt giờ tối đa tháng ${cap}h`);
     }
   }
-  // Cộng trần brand (gộp mọi vai của người) thấp hơn trần tháng ⇒ người đó không bao giờ đạt trần tháng. Chỉ khi MỌI vai đều đã đặt trần mọi brand còn nhận.
+  // Cộng trần brand (gộp mọi vai của người) thấp hơn tối đa tháng ⇒ người đó không bao giờ đạt trần tháng. Chỉ khi MỌI vai đều đã đặt trần mọi brand còn nhận.
   const openSum = (r: MonthRule): number | null => {
     const open = brandIds.filter((id) => r.brands[id]?.hours !== "x");
     if (open.length === 0) return 0;
@@ -176,9 +176,9 @@ export function checkRule(rule: MonthRule, siblings: readonly MonthRule[], brand
   const sums = all.map(openSum);
   if (known && bad.length === 0 && sums.every((x) => x !== null) && sums.some((x) => (x as number) > 0)) {
     const sum = sums.reduce((t: number, x) => t + (x as number), 0);
-    if (sum < cap) warn.push(`Cộng trần brand${all.length > 1 ? " cả 2 vai" : ""} ${sum}h thấp hơn trần tháng ${cap}h, hụt ${cap - sum}h`);
+    if (sum < cap) warn.push(`Cộng giờ tối đa brand${all.length > 1 ? " cả 2 vai" : ""} ${sum}h thấp hơn tối đa tháng ${cap}h, hụt ${cap - sum}h`);
   }
-  if (bad.length === 0 && rule.maxHours !== null && avgHours && avgHours > 0 && rule.maxHours < avgHours * 0.7) warn.push(`Thấp hơn TB ${Math.round((1 - rule.maxHours / avgHours) * 100)}%`);
+  if (bad.length === 0 && rule.maxHours !== null && avgHours && avgHours > 0 && rule.maxHours < avgHours * 0.7) warn.push(`Thấp hơn trung bình ${Math.round((1 - rule.maxHours / avgHours) * 100)}%`);
   return { level: bad.length ? "bad" : warn.length ? "warn" : "ok", messages: [...bad, ...warn] };
 }
 
@@ -189,7 +189,7 @@ const DAY_SHORT: Record<DayKind, string> = { weekend: "6-7-CN", camp: "Camp", re
 const NIGHT_TEXT: Record<NightRule, string> = { any: "", only: "chỉ ca đêm", no: "không ca đêm" };
 
 export function describeMonthRule(rule: MonthRule, brandName: (id: string) => string, autoMax: number): string {
-  const parts: string[] = [rule.maxHours !== null ? `≤${rule.maxHours}h/tháng` : autoMax > 0 ? `trần tự suy ${autoMax}h` : "chưa đủ lịch sử để tự suy trần"];
+  const parts: string[] = [rule.maxHours !== null ? `≤${rule.maxHours}h/tháng` : autoMax > 0 ? `app tự tính tối đa ${autoMax}h` : "chưa đủ lịch sử để app tự tính giờ tối đa"];
   if (rule.roleHours !== null) parts.push(`vai này ≤${rule.roleHours}h`);
   const g: string[] = [];
   if (rule.dayKinds.length) g.push(rule.dayKinds.map((d) => DAY_SHORT[d]).join("+"));

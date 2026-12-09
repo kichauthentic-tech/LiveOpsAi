@@ -174,11 +174,11 @@ export function buildGridCols(brands: readonly GridBrand[]): GridCol[] {
   const cols: GridCol[] = [
     { id: "name", group: "Người", label: "Tên", kind: "name", w: 120 },
     { id: "role", group: "Người", label: "Vai", kind: "role", w: 84 },
-    { id: "avg", group: "Giờ / tháng", label: "TB 3 tháng", kind: "avg", w: 92 },
-    { id: "auto", group: "Giờ / tháng", label: "Trần tự suy", kind: "auto", w: 96 },
-    { id: "max", group: "Giờ / tháng", label: "Trần tháng", kind: "max", w: 96 },
+    { id: "avg", group: "Giờ / tháng", label: "Trung bình 3 tháng", kind: "avg", w: 130 },
+    { id: "auto", group: "Giờ / tháng", label: "App tự tính", kind: "auto", w: 96 },
+    { id: "max", group: "Giờ / tháng", label: "Tối đa tháng", kind: "max", w: 96 },
     { id: "half", group: "Giờ / tháng", label: "Nửa đầu", kind: "half", w: 84 },
-    { id: "roleHours", group: "Giờ / tháng", label: "Trần giờ vai", kind: "roleHours", w: 104 },
+    { id: "roleHours", group: "Giờ / tháng", label: "Tối đa theo vai", kind: "roleHours", w: 116 },
     { id: "days", group: "Luật chung (mọi brand)", label: "Loại ngày", kind: "days", w: 150 },
     { id: "night", group: "Luật chung (mọi brand)", label: "Ca đêm", kind: "night", w: 104 }
   ];
@@ -252,7 +252,7 @@ export function checkOf(row: GridRow, ctx: GridCtx): RuleCheck {
     if (typeof v !== "number") continue;
     const [brandId, platform] = k.split("|");
     const kind = ctx.roleKind(brandId, platform, row.talentId);
-    if (kind && kind !== "both" && kind !== row.role) extra.push(`${ctx.brandName(brandId)} ${platform}: hồ sơ chỉ cho ${ROLE_WORD[kind]}, trần ${ROLE_WORD[row.role]} không dùng tới`);
+    if (kind && kind !== "both" && kind !== row.role) extra.push(`${ctx.brandName(brandId)} ${platform}: hồ sơ chỉ cho ${ROLE_WORD[kind]}, giờ tối đa ${ROLE_WORD[row.role]} không dùng tới`);
   }
   if (extra.length === 0) return base;
   return { level: base.level === "bad" ? "bad" : "warn", messages: [...base.messages, ...extra] };
@@ -287,7 +287,7 @@ export function cellView(row: GridRow, col: GridCol, ctx: GridCtx): CellView {
       return v(m ? `${autoHalf(m)}h` : "—", "auto");
     }
     case "roleHours":
-      return r.roleHours !== null ? v(`${r.roleHours}h`, "manual") : v(row.dual ? "không chia" : "= trần tháng", "auto");
+      return r.roleHours !== null ? v(`${r.roleHours}h`, "manual") : v(row.dual ? "không chia" : "= tối đa tháng", "auto");
     case "days":
       return r.dayKinds.length ? v(dayText(r.dayKinds), "manual", true, true) : v("mọi ngày", "auto", true, true);
     case "night":

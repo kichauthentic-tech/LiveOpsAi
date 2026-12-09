@@ -120,7 +120,7 @@ export const TalentToday: React.FC<Props> = ({
       {!myTalentId && (
         <div className="rounded-xl border border-amber-800 bg-amber-950/50 p-3 text-xs text-amber-200 flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>Tài khoản này chưa gắn với hồ sơ host/trợ live nào — nhờ OP gắn ở Phân Quyền & Role để thấy ca của bạn.</span>
+          <span>Tài khoản này chưa gắn với hồ sơ host/trợ live nào — nhờ OPS gắn ở Phân Quyền & Role để thấy ca của bạn.</span>
         </div>
       )}
 
@@ -147,7 +147,7 @@ export const TalentToday: React.FC<Props> = ({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
               <span>
                 <b className="text-rose-50">Bạn bị xếp {clashes.length} chỗ trùng giờ</b> · {[...new Set(clashes.map((c) => `${dayLabel(c.session.date)} ${c.session.startTime}`))].slice(0, 3).join(", ")}.
-                Một người chỉ đứng được một ca — bấm để xem, mở ca → "Không đi được ca này" để OP đổi người.
+                Một người chỉ làm được một ca — bấm để xem, mở ca → "Không đi được ca này" để OPS đổi người.
               </span>
             </button>
           )}
@@ -218,14 +218,14 @@ const HeroCard: React.FC<{
         <BrandLogo brand={brand ?? { name: s.brandName, logo: "" }} size="md" className="rounded-lg bg-white" />
         <div className="min-w-0">
           <p className="font-mono text-2xl sm:text-3xl font-black text-[var(--text)] leading-none">{hero.window.startTime}–{hero.window.endTime}</p>
-          {hero.window.partial && <p className="text-2xs text-[var(--text-muted)] mt-1">Bạn đứng một đoạn · cả ca {s.startTime}–{s.endTime}</p>}
+          {hero.window.partial && <p className="text-2xs text-[var(--text-muted)] mt-1">Bạn làm một đoạn · cả ca {s.startTime}–{s.endTime}</p>}
           <p className="text-sm font-bold text-[var(--text)] mt-1 flex flex-wrap items-center gap-1.5">{s.brandName} <PlatformChip platform={s.platform} /></p>
         </div>
       </div>
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
         <dt className="text-[var(--text-faint)]">Phòng</dt>
         <dd className="font-bold text-[var(--text)]">
-          {s.studioName || "chưa có phòng — hỏi OP"}
+          {s.studioName || "chưa có phòng — hỏi OPS"}
           {prep?.roomBefore && <span className="font-normal text-[var(--text-muted)]"> · có ca {prep.roomBefore.brandName} tới {prep.roomBefore.endTime}</span>}
         </dd>
         <dt className="text-[var(--text-faint)]">Vai của bạn</dt><dd className="font-bold text-[var(--text)]">{roleText}</dd>

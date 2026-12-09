@@ -157,7 +157,7 @@ export function handlingPlan(x: PlanInput): HandlingPlan {
       detail: `${h1(open.reduce((a, p) => a + p.hours, 0))} giờ đang nằm trong dự báo. Không ai nhận thì dự báo mất khoảng ${fmtVndShort(g)} GMV.`,
       gmv: g,
       hours: round1(open.reduce((a, p) => a + p.hours, 0)),
-      basis: "Ca mở trong lịch × dự báo từng ca (engine target v3: hình dạng tháng × mức đã cập nhật bằng số trong tháng; kênh chưa đủ lịch sử: GMV/giờ 28 ngày)."
+      basis: "Ca mở trong lịch × dự báo từng ca (engine target: hình dạng tháng × mức đã cập nhật bằng số trong tháng; kênh chưa đủ lịch sử: GMV/giờ 28 ngày)."
     });
   }
 

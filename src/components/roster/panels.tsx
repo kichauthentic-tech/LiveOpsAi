@@ -2,7 +2,7 @@ import { PersonPill } from "./PersonPill";
 import { NO_ASSISTANT_COLOR, type PersonColor } from "../../lib/roster/personColor";
 import { platformText } from "../../lib/metricGlossary";
 import React, { useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import type { Talent, TalentRateHistoryEntry } from "../../types";
 import type { SchedulePlatform } from "../../lib/reportPlatform";
 import { PlatformChip } from "../common/PlatformChip";
@@ -156,7 +156,7 @@ export const WeekGrid: React.FC<{
                             {showReg && (() => {
                               const nCo = s.registrants.filter((id) => roleOf?.(id) === "Assistant").length;
                               const nHost = s.registrants.length - nCo;
-                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} className={`ml-auto font-sans ${s.registrants.length > 0 ? "text-emerald-300" : "text-[var(--text-faint)]"}`}>ĐK {nHost}·{nCo}</span>;
+                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} aria-label={`Đăng ký: ${nHost} host, ${nCo} trợ`} className={`ml-auto inline-flex items-center gap-0.5 font-sans ${s.registrants.length > 0 ? "text-emerald-300" : "text-[var(--text-faint)]"}`}><Users className="h-3 w-3" aria-hidden="true" />{nHost}·{nCo}</span>;
                             })()}
                           </span>
                           <span className="grid grid-cols-2 items-center gap-1">
@@ -221,7 +221,7 @@ export const WeekGrid: React.FC<{
         <span>đứt = ca mở</span>
         <span className="line-through text-red-300/80">gạch = ca huỷ (vẫn gửi brand{onSelectCancelled ? ", bấm để mở lại" : ""})</span>
         <InfoDot label="Chú giải viền ca">
-          Viền đỏ: trùng người hoặc ca thiếu host. Chip &quot;cần trợ&quot;: chưa công bố tới khi có trợ live hoặc gắn No Asst.
+          Viền đỏ: trùng người hoặc ca thiếu host. Nhãn &quot;cần trợ&quot;: chưa công bố tới khi có trợ live hoặc gắn No Asst.
           Viền đứt: ca mở (nháp / chưa xếp), talent chưa thấy tên người.
         </InfoDot>
       </p>
@@ -403,7 +403,7 @@ export const MatrixPanel: React.FC<{ channels: ChannelRow[]; fam: FamiliarityMap
     .filter((x): x is NonNullable<typeof x> => !!x && x.pool.length > 0);
   return (
     <div className="space-y-4">
-      <p className="text-xs text-[var(--text-muted)]">Số ca 90 ngày của từng người ở từng kênh, dạng &quot;host / trợ&quot;.<InfoDot label="Cách đọc bảng kênh mỏng">Tính 90 ngày trước tuần đang xem. Dòng cuối: số host đã đứng ≥ 3 ca ở kênh đó. Kênh dưới 3 là kênh mỏng — một người nghỉ là thiếu.</InfoDot></p>
+      <p className="text-xs text-[var(--text-muted)]">Số ca 90 ngày của từng người ở từng kênh, dạng &quot;host / trợ&quot;.<InfoDot label="Cách đọc bảng kênh ít người">Tính 90 ngày trước tuần đang xem. Dòng cuối: số host đã làm ≥ 3 ca ở kênh đó. Kênh dưới 3 là kênh ít người — một người nghỉ là thiếu.</InfoDot></p>
       <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
         <table className="w-full text-xs">
           <thead>
@@ -514,7 +514,7 @@ export const HoursCostPanel: React.FC<{
         <section className="rounded-xl border border-[var(--border)] p-3 space-y-2">
           <h4 className="text-sm font-black text-[var(--text)]">Giảm chi phí trên nháp tuần này</h4>
           <p className="text-xs text-[var(--text-muted)]">
-            Thử đổi người ở {openDrafts} ca nháp sang người rẻ hơn ít nhất 15% trong nhóm đủ điều kiện: rảnh giờ đó, đã đứng kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Ca đã công bố không tự đổi (đổi phải có lý do). Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau) nên khoản tiết kiệm này không đổi bằng doanh thu.
+            Thử đổi người ở {openDrafts} ca nháp sang người rẻ hơn ít nhất 15% trong nhóm đủ điều kiện: rảnh giờ đó, đã làm kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Ca đã công bố không tự đổi (đổi phải có lý do). Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau) nên khoản tiết kiệm này không đổi bằng doanh thu.
           </p>
           <div className="flex flex-wrap items-end gap-2 text-xs">
             <label className="flex flex-col gap-1">
@@ -567,7 +567,7 @@ export const HoursCostPanel: React.FC<{
         <p className="text-xs text-[var(--text-muted)]">
           Vạch đỏ = {rules.maxWeekHours} giờ, vạch mờ = {rules.warnWeekHours} giờ.
           <InfoDot label="Giờ và tiền tính thế nào">
-            Giờ theo lịch, cả vai host và trợ live; ca đổi người giữa ca chỉ tính phần người đó đứng.
+            Giờ theo lịch, cả vai host và trợ live; ca đổi người giữa ca chỉ tính phần người đó làm.
             {showCost ? " Tiền công = rate × giờ theo lịch, chưa tính live quá giờ (OT) hay kết thúc sớm." : ""}
           </InfoDot>
         </p>

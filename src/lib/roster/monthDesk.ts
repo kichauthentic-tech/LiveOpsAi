@@ -167,19 +167,19 @@ export function nowActions(row: AccountRow, h: NowHours | null, fmtMoney: (v: nu
   const saveExtra = x.kind === "save" && x.extraHours != null ? x.extraHours : 0;
   const add = Math.max(commitExtra, saveExtra);
   if (add > 0.5) {
-    const why = saveExtra >= commitExtra ? "là dự báo đạt target" : `để đủ cam kết${h && h.buffer > 0.5 ? ` (gồm ~${vn(h.buffer)} giờ phòng hờ)` : ""}`;
+    const why = saveExtra >= commitExtra ? "là dự báo đạt target" : "để đủ cam kết";
     out.push({ tone: x.kind === "save" || commitExtra > 0.5 ? "bad" : "warn", text: `Xếp thêm ~${vn(add)} giờ live ${why}.` });
   }
   if (x.kind === "cannot" && x.needRate != null && x.nowRate != null)
     out.push({ tone: "warn", text: `Không thêm giờ vì GMV: cần ${fmtMoney(x.needRate)}/giờ, đang ${fmtMoney(x.nowRate)}/giờ. Báo brand sớm.` });
   if (h && h.committed > 0 && h.extra < -0.5 && x.kind !== "save" && x.kind !== "on_track")
-    out.push({ tone: "warn", text: `Lịch dư ~${vn(-h.extra)} giờ so với cam kết + phòng hờ mà thêm giờ không bù được target: cân nhắc bỏ bớt ca.` });
+    out.push({ tone: "warn", text: `Lịch dư ~${vn(-h.extra)} giờ so với cam kết mà thêm giờ không bù được target: cân nhắc bỏ bớt ca.` });
   if (x.kind === "on_track" && add <= 0.5) out.push({ tone: "good", text: "Đúng tiến độ target. Giữ lịch." });
   if (x.kind === "no_plan") out.push({ tone: "warn", text: "Chưa chốt Kế Hoạch Tháng nên chưa có target." });
   if (x.kind === "no_schedule") out.push({ tone: "bad", text: "Có cam kết giờ nhưng chưa có lịch live." });
   if (x.kind === "no_forecast") out.push({ tone: "off", text: "Kênh mới, chưa đủ lịch sử để dự báo GMV." });
   if (x.kind === "no_hours") out.push({ tone: "warn", text: "Không còn ca nào trong lịch để bù target." });
-  if (out.length === 0 && h && h.committed > 0 && h.extra <= 0.5) out.push({ tone: "good", text: "Đủ giờ cam kết (đã tính phòng hờ)." });
+  if (out.length === 0 && h && h.committed > 0 && h.extra <= 0.5) out.push({ tone: "good", text: "Đủ giờ cam kết." });
   return out;
 }
 

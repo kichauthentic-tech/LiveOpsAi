@@ -107,7 +107,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3" data-testid="forecast-training-card">
       <div className="flex items-center justify-between gap-2">
-        <h3 data-section="Dự báo GMV" className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5"><LineChart className="w-4 h-4 text-[var(--accent-text)]" /> Dự báo {platformText("GMV", platform)} tháng — engine v3</h3>
+        <h3 data-section="Dự báo GMV" className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5"><LineChart className="w-4 h-4 text-[var(--accent-text)]" /> Dự báo {platformText("GMV", platform)} tháng — engine</h3>
         {platforms.length > 1 && (
           <div className="flex gap-1">
             {platforms.map((p) => (
@@ -194,7 +194,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
             ) : ledger.error ? (
               <p className="text-rose-300">Không đọc được sổ: {ledger.error}</p>
             ) : ledgerMonths.length === 0 ? (
-              <p className="text-[var(--text-muted)]">Chưa có dòng nào. Sổ tự ghi khi ceo/ops/admin mở Dashboard tháng này (mỗi kênh một dòng/ngày) và khi Chốt Kế Hoạch Tháng (dự báo lúc lập).</p>
+              <p className="text-[var(--text-muted)]">Chưa có dòng nào. Sổ tự ghi khi ceo/OPS/admin mở Dashboard tháng này (mỗi kênh một dòng/ngày) và khi Chốt Kế Hoạch Tháng (dự báo lúc lập).</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-2xs">
@@ -226,7 +226,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
           </div>
 
           <div className="text-xs" data-testid="model-scoreboard">
-            <p className="font-bold text-[var(--text-muted)] mb-1">Chấm mô hình lúc lập: v3 (đang dùng) và bộ xếp ca</p>
+            <p className="font-bold text-[var(--text-muted)] mb-1">Chấm mô hình lúc lập: engine (đang dùng) và phần tự xếp lịch</p>
             {scores.length === 0 ? (
               <p className="text-[var(--text-muted)]">Chưa có tháng nào đã hết để chấm.</p>
             ) : (
@@ -237,7 +237,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
                       <th className="text-left font-normal py-1">Tháng</th>
                       <th className="font-normal px-1.5">{platformText("GMV", platform)}</th>
                       <th className="font-normal px-1.5">v3</th>
-                      <th className="font-normal px-1.5">Bộ xếp ca</th>
+                      <th className="font-normal px-1.5">Phần tự xếp lịch</th>
                       <th className="font-normal px-1.5">Nguồn</th>
                     </tr>
                   </thead>
@@ -280,7 +280,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
           <Explain summary="Đọc các con số này thế nào / muốn nâng cấp thì làm gì">
             <ul className="list-disc pl-4 space-y-0.5">
               <li>Lúc lập không thể ≤ 5%: mức {platformText("GMV/giờ", platform)} của brand tự lên xuống 5–30% mỗi tháng (Ads, voucher, hàng). Chỉ số đáng giữ là lệch hệ thống và dải 80%.</li>
-              <li>≤ 5% đạt được ở dự báo trong tháng từ khoảng ngày 15–18 và ở kết quả cuối tháng nếu làm đủ 3 mốc bù giờ (tab Action của Dashboard).</li>
+              <li>≤ 5% đạt được ở dự báo trong tháng từ khoảng ngày 15–18 và ở kết quả cuối tháng nếu làm đủ 3 mốc bù giờ (phần việc cần làm ở Dashboard).</li>
               <li>Ca đơn lẻ không bao giờ ≤ 5% (sàn ~18% kể cả khi biết trước) — đánh giá ca bằng dải, không bằng 100%.</li>
               <li>Sửa logic ở <code>src/lib/performance/monthForecast.ts</code>; mở bảng này cho cả hai sàn, chỉ nâng khi tốt hơn ≥ 2 tháng; chạy <code>npx vitest run tests/monthForecast.test.ts</code>. Đã thử và có hại: tự hiệu chỉnh lệch (CROCS T9 lệch 14% → 26%) — để tắt.</li>
             </ul>

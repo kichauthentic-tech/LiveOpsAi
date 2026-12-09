@@ -639,7 +639,7 @@ export const SessionLedger: React.FC<SessionLedgerProps> = ({
 const PipelineDots: React.FC<{ session: LiveSession; today: string }> = ({ session, today }) => {
   const relevant = needsClosing(session, today);
   if (!relevant) {
-    const why = session.status === "Cancelled" ? "Đã huỷ" : session.isBackfill ? "Nạp từ file" : session.status === "Live Now" ? "Đang live" : "Chưa diễn ra";
+    const why = session.status === "Cancelled" ? "Đã huỷ" : session.isBackfill ? "Nhập từ file" : session.status === "Live Now" ? "Đang live" : "Chưa diễn ra";
     return <span className={`text-2xs whitespace-nowrap ${session.status === "Live Now" ? "font-bold text-[var(--danger)]" : "text-[var(--text-faint)]"}`}>{why}</span>;
   }
   const steps: { label: string; done: boolean }[] = [

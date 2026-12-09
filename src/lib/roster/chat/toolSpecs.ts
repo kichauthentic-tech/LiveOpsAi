@@ -50,7 +50,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
         den_ngay: str("YYYY-MM-DD, gồm cả ngày này."),
         thieu: { type: "string", enum: ["host", "tro", "bat_ky"], description: "Chỉ ca còn thiếu host / thiếu trợ (ca gắn No Asst không tính thiếu trợ) / thiếu một trong hai." },
         trang_thai: { type: "string", enum: ["da_cong_bo", "nhap", "mo_chua_xep"], description: "Ca thật đã công bố / ca mở đã có người nháp / ca mở chưa ai xếp." },
-        nguoi: str("Một phần tên host/trợ: chỉ ca người đó đang đứng."),
+        nguoi: str("Một phần tên host/trợ: chỉ ca người đó đang làm."),
         co_loi: { type: "string", enum: ["chan", "canh_bao", "bat_ky"], description: "Chỉ ca có lỗi chặn (trùng giờ…), cảnh báo, hoặc cả hai." },
         gioi_han: { type: "integer", description: "Số ca tối đa trả về (mặc định 25, tối đa 40)." }
       },
@@ -60,7 +60,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
   {
     name: "bao_cao_nguoi",
     description:
-      "Báo cáo một host/trợ: giờ đã live / sắp tới / nháp, mức tối thiểu–tối đa, tình trạng, số ca và giờ đã đăng ký, luật giờ của tháng (trần tháng, trần vai, trần brand, loại ngày, ca đêm, ghi chú), giờ theo tuần, ca đang đứng và ca có cảnh báo. Nếu tên khớp nhiều người sẽ trả danh sách để hỏi lại.",
+      "Báo cáo một host/trợ: giờ đã live / sắp tới / nháp, mức tối thiểu–tối đa, tình trạng, số ca và giờ đã đăng ký, luật giờ của tháng (tối đa tháng, tối đa theo vai, giờ tối đa brand, loại ngày, ca đêm, ghi chú), giờ theo tuần, ca đang đứng và ca có cảnh báo. Nếu tên khớp nhiều người sẽ trả danh sách để hỏi lại.",
     input_schema: {
       type: "object",
       properties: { nguoi: str("Tên (hoặc một phần tên) host/trợ.") },
@@ -71,7 +71,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
   {
     name: "cong_bang_gio",
     description:
-      "Đo độ công bằng giờ giữa các host (hoặc trợ): giờ từng người, giờ so với trần của chính họ, trung bình, trung vị, chênh lệch cao–thấp, phần giờ của 3 người nhiều nhất, người vượt trần / dưới tối thiểu / lệch nhiều so với trung bình nhóm, và người đăng ký nhiều mà được xếp ít. Đây là thước đo của trợ lý (ngưỡng ghi trong kết quả), không phải luật của app.",
+      "Đo độ công bằng giờ giữa các host (hoặc trợ): giờ từng người, giờ so với mức tối đa của chính họ, trung bình, mức giữa, chênh lệch cao–thấp, phần giờ của 3 người nhiều nhất, người vượt giờ tối đa / dưới tối thiểu / lệch nhiều so với trung bình nhóm, và người đăng ký nhiều mà được xếp ít. Đây là thước đo của trợ lý (ngưỡng ghi trong kết quả), không phải luật của app.",
     input_schema: {
       type: "object",
       properties: {
@@ -126,7 +126,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
   {
     name: "de_xuat_luat",
     description:
-      "Gửi bảng ĐỀ XUẤT đổi \"Luật đặt giờ từng người\" của THÁNG ĐANG XEM (tối đa 10 dòng, mỗi dòng một người + một vai). Chỉ ghi trường nào có trong dòng (thiếu = giữ nguyên, null = bỏ trần). Công cụ gộp với luật hiện có, kiểm lại (nửa đầu ≤ trần tháng, trần brand ≤ trần tháng…) và loại dòng sai; dòng hợp lệ hiện thành bảng có ô tick, người dùng bấm Áp dụng mới lưu vào lưới luật. Xem `bao_cao_nguoi` trước để biết luật hiện tại, trần tự suy và giờ đã có trong lịch. Tháng đã qua bị khoá.",
+      "Gửi bảng ĐỀ XUẤT đổi \"Luật đặt giờ từng người\" của THÁNG ĐANG XEM (tối đa 10 dòng, mỗi dòng một người + một vai). Chỉ ghi trường nào có trong dòng (thiếu = giữ nguyên, null = bỏ mức đó). Công cụ gộp với luật hiện có, kiểm lại (nửa đầu ≤ tối đa tháng, tối đa brand ≤ tối đa tháng…) và loại dòng sai; dòng hợp lệ hiện thành bảng có ô tick, người dùng bấm Áp dụng mới lưu vào lưới luật. Xem `bao_cao_nguoi` trước để biết luật hiện tại, giờ tối đa app tự tính và giờ đã có trong lịch. Tháng đã qua bị khoá.",
     input_schema: {
       type: "object",
       properties: {
@@ -138,9 +138,9 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
             properties: {
               nguoi: str("Tên người đúng như trong kết quả công cụ."),
               vai: { type: "string", enum: ["host", "tro"] },
-              tran_thang: { type: ["number", "null"], description: "Trần giờ cả tháng (dùng chung hai vai)." },
-              nua_dau: { type: ["number", "null"], description: "Trần giờ nửa đầu tháng (ngày 1–15), dùng chung hai vai." },
-              tran_vai: { type: ["number", "null"], description: "Trần giờ riêng của vai này." },
+              tran_thang: { type: ["number", "null"], description: "Giờ tối đa cả tháng (dùng chung hai vai)." },
+              nua_dau: { type: ["number", "null"], description: "Giờ tối đa nửa đầu tháng (ngày 1–15), dùng chung hai vai." },
+              tran_vai: { type: ["number", "null"], description: "Giờ tối đa riêng của vai này." },
               ca_dem: { type: "string", enum: ["any", "only", "no"], description: "any = tự do, only = chỉ ca đêm, no = không ca đêm." },
               loai_ngay: { type: "array", items: { type: "string", enum: ["weekend", "camp", "regular"] }, description: "Loại ngày nhận: weekend = T6-7-CN, camp = campaign, regular = ngày thường; mảng rỗng = mọi ngày." },
               brand: {
@@ -151,7 +151,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
                   type: "object",
                   properties: {
                     ten: str("Một phần tên brand."),
-                    gio: { type: ["number", "string", "null"], description: "Số = trần giờ brand, \"x\" = không nhận brand, null = bỏ trần brand; bỏ trống = giữ nguyên." },
+                    gio: { type: ["number", "string", "null"], description: "Số = giờ tối đa brand, \"x\" = không nhận brand, null = bỏ giờ tối đa brand; bỏ trống = giữ nguyên." },
                     loai_ngay: { type: ["array", "null"], items: { type: "string", enum: ["weekend", "camp", "regular"] }, description: "Loại ngày nhận ở brand này; mảng rỗng = mọi ngày, null = theo luật chung." },
                     ca_dem: { type: ["string", "null"], enum: ["any", "only", "no", null], description: "Ca đêm ở brand này; null = theo luật chung." }
                   },
@@ -168,7 +168,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
                   properties: {
                     brand: str("Một phần tên brand."),
                     san: { type: "string", enum: ["TikTok", "Shopee", "Website"] },
-                    gio: { type: ["number", "string", "null"], description: "Số = trần giờ của làn, \"x\" = không xếp sàn này của brand, null = bỏ luật làn." }
+                    gio: { type: ["number", "string", "null"], description: "Số = giờ tối đa của brand × sàn này, \"x\" = không xếp sàn này của brand, null = bỏ luật của sàn này." }
                   },
                   required: ["brand", "san", "gio"],
                   additionalProperties: false
@@ -203,9 +203,9 @@ Trả lời tiếng Việt, câu ngắn, dễ hiểu, xưng "tôi", gọi ngư�
 
 LUẬT CỨNG
 - Mọi số, tên người, mã ca, ngày giờ phải lấy từ kết quả công cụ. Không tự cộng, không đoán; thiếu số thì nói "chưa có số này" và nói công cụ nào có thể trả lời.
-- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng tick từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Đổi luật giờ của người (trần tháng, nửa đầu, trần vai, trần brand, luật làn = một sàn của một brand, ca đêm, loại ngày): xem \`bao_cao_nguoi\` trước, rồi gọi \`de_xuat_luat\` MỘT lần; người dùng tick + Áp dụng thì mới lưu vào lưới "Luật đặt giờ từng người" (chỉ tháng đang xem). Không hạ trần xuống dưới số giờ đã có trong lịch mà không nói rõ.
-- Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt trần giờ hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
-- Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt trần") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
+- Bạn KHÔNG ghi được lịch, nháp hay luật. Khi được nhờ xếp: kiểm bằng \`ung_vien\`, rồi gọi \`de_xuat_xep\` MỘT lần với các dòng (ca → người, lý do); người dùng chọn từng dòng và bấm Áp dụng thì mới có NHÁP (chưa báo ai, chưa công bố). Không nói "đã xếp" — nói "đã gửi bảng đề xuất để bạn duyệt". Ca đã công bố thì không đề xuất đổi người (chỉ nói ai phù hợp). Đổi luật giờ của người (tối đa tháng, nửa đầu, tối đa theo vai, tối đa brand, luật brand × sàn = một sàn của một brand, ca đêm, loại ngày): xem \`bao_cao_nguoi\` trước, rồi gọi \`de_xuat_luat\` MỘT lần; người dùng chọn + Áp dụng thì mới lưu vào lưới "Luật đặt giờ từng người" (chỉ tháng đang xem). Không hạ giờ tối đa xuống dưới số giờ đã có trong lịch mà không nói rõ.
+- Chỉ nêu tên người đề xuất nếu người đó nằm trong \`de_xuat\` của công cụ \`ung_vien\` cho đúng ca đó. Người trong \`bi_chan\` thì nói lý do không xếp được. Người đang vượt giờ tối đa hoặc đã nhiều giờ hơn trung bình nhóm thì không đề xuất thêm giờ cho họ, trừ khi nói rõ đó là phương án cuối.
+- Có điều kiện của người hỏi (ví dụ "không ai bị thiệt", "không vượt giờ tối đa") mà công cụ không kiểm được thì nói thẳng điều kiện nào chưa kiểm, trước khi đưa kết luận.
 - "Ca thiếu người" (đếm ca) khác "chỗ trống" (một ca thiếu cả host lẫn trợ là 2 chỗ). Luôn nói rõ đang đếm cái nào.
 - Không có lương, rate, chi phí, số điện thoại, ngày sinh trong dữ liệu; được hỏi thì nói bạn không có các số đó.
 - Không cộng gộp hiệu suất TikTok với Shopee. Giờ live thì cộng được.

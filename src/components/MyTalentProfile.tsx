@@ -175,7 +175,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
       <div className="max-w-2xl bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
         <div className="text-sm text-[var(--text-muted)]">
-          Tài khoản của bạn chưa được gán hồ sơ Talent (assigned_talent_id) — liên hệ CEO/Admin để gán trước khi dùng trang này.
+          Tài khoản của bạn chưa được gán hồ sơ Talent  — liên hệ CEO/Admin để gán trước khi dùng trang này.
         </div>
       </div>
     );
@@ -191,7 +191,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   ) : (myTalent.ratePerSession || 0) > 0 ? (
     `${fmtVndFull(myTalent.ratePerSession || 0)}/live`
   ) : (
-    <Empty>ops chưa nhập</Empty>
+    <Empty>OPS chưa nhập</Empty>
   );
 
   const initials = myTalent.name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("");
@@ -204,7 +204,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   ) : income.rows.length === 0 ? (
     <span className="text-sm"><Empty>chưa có ca tính lương</Empty></span>
   ) : income.missingRate && income.total === 0 ? (
-    <span className="text-sm"><Empty>ops chưa nhập rate</Empty></span>
+    <span className="text-sm"><Empty>OPS chưa nhập rate</Empty></span>
   ) : (
     money(income.total)
   );
@@ -213,11 +213,11 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   const note = myTalent.rateHidden
     ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — báo Admin gán lại giúp."
     : noRate
-      ? "Rate của bạn ops chưa nhập nên chưa tính được lương — nhờ ops nhập ở Talent Pool."
+      ? "Rate của bạn OPS chưa nhập nên chưa tính được lương — nhờ OPS nhập ở Talent Pool."
       : income.missingRate
         ? "Có ca trong tháng chưa được đặt rate, nên số thu nhập đang thiếu phần của những ca đó."
         : income.rows.length === 0 && monthDone.length > 0
-          ? "Ca nạp bù từ file của tháng cũ không vào bảng lương ở đây — lương những tháng đó đã chốt ngoài app."
+          ? "Ca nhập bổ sung từ file của tháng cũ không vào bảng lương ở đây — lương những tháng đó đã chốt ngoài app."
           : null;
 
   return (
@@ -349,7 +349,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
         <section className={CARD} aria-label="Bảng công tháng">
           <div className={TOP_ROW}>
             <h3 className={SECTION_TITLE}>Bảng công{monthDone.length > 0 ? ` · ${monthDone.length} ca` : ""}</h3>
-            <span className="text-2xs text-[var(--text-faint)]">thấy sai giờ thì báo OP</span>
+            <span className="text-2xs text-[var(--text-faint)]">thấy sai giờ thì báo OPS</span>
           </div>
           <div className="min-h-[34px] flex items-center">
             {logBrands.length > 1 && (

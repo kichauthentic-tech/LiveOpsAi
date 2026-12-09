@@ -58,10 +58,10 @@ export const CalendarFeedCard: React.FC<{ compact?: boolean }> = ({ compact = fa
         <CalendarPlus className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
         <div className="min-w-0">
           <h3 className="text-sm font-black text-[var(--text)]">Thêm lịch ca vào điện thoại</h3>
-          <p className="text-xs text-[var(--text-muted)]">Thêm một lần: ca tự hiện trong lịch điện thoại, tự nhắc trước giờ live 1 tiếng, OP đổi giờ thì lịch tự đổi.</p>
+          <p className="text-xs text-[var(--text-muted)]">Thêm một lần: ca tự hiện trong lịch điện thoại, tự nhắc trước giờ live 1 tiếng, OPS đổi giờ thì lịch tự đổi.</p>
         </div>
       </div>
-      {state.kind === "off" && <p className="text-xs text-[var(--text-faint)]">Chưa bật — nhờ admin chạy cập nhật 0177.</p>}
+      {state.kind === "off" && <p className="text-xs text-[var(--text-faint)]">Chưa bật — nhắn admin cập nhật hệ thống.</p>}
       {state.kind === "error" && <p className="text-xs text-rose-300">Không lấy được link lịch: {state.message}</p>}
       {state.kind === "loading" && <p className="text-xs text-[var(--text-faint)]">Đang lấy link…</p>}
       {state.kind === "ready" && (

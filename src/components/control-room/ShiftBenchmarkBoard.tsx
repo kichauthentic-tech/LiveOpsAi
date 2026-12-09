@@ -21,7 +21,7 @@ const show = (item: BenchItem, v: number) => (item.kind === "rate" ? pct(v) : it
 
 const ZONE: Record<BenchZone, { label: string; text: string; chip: string }> = {
   off: { label: "Kết thúc sớm", text: "text-rose-400", chip: "bg-rose-500/15 text-rose-300" },
-  act: { label: "Cần action", text: "text-amber-300", chip: "bg-amber-500/15 text-amber-300" },
+  act: { label: "Cần xử lý", text: "text-amber-300", chip: "bg-amber-500/15 text-amber-300" },
   ok: { label: "Đúng target", text: "text-sky-300", chip: "bg-sky-500/15 text-sky-300" },
   ot: { label: "Có thể xin OT", text: "text-emerald-400", chip: "bg-emerald-500/15 text-emerald-300" }
 };
@@ -49,7 +49,7 @@ const TONE: Record<BenchZone, { box: string; text: string }> = {
   ok: { box: "border-emerald-500/50 bg-emerald-500/5", text: "text-emerald-300" },
   ot: { box: "border-emerald-400 bg-emerald-500/15", text: "text-emerald-300" }
 };
-const ZONE_WORD: Record<BenchZone, string> = { off: "gãy nặng", act: "gãy", ok: "ổn", ot: "tốt" };
+const ZONE_WORD: Record<BenchZone, string> = { off: "yếu nặng", act: "yếu", ok: "ổn", ot: "tốt" };
 
 interface LiveCell { value: string; onChange: (v: string) => void; guessed: boolean; row?: CheckRow; /** Ca nối: số của riêng ca này (đã trừ lúc giao ca); null = chưa trừ được vì thiếu số lúc giao ca. */ adj?: number | null }
 
@@ -367,7 +367,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
     <section id="shift-benchmark" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 scroll-mt-4" aria-label="Benchmark theo ca">
       <h2 className="text-sm font-black text-[var(--text)] flex items-center gap-2"><Gauge className="w-4 h-4 text-[var(--accent-text)]" aria-hidden />Phễu benchmark ca{hideChips && <span className="font-bold text-[var(--text-muted)]"> · {g.brandName} {g.platform} {g.session.startTime}–{g.session.endTime}</span>}</h2>
       {be && (
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp + chi phí công ty (ước) (dự kiến theo giờ lịch). Mức tham chiếu — OP đối chiếu Dashboard rồi tự quyết.">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp + chi phí công ty (ước) (dự kiến theo giờ lịch). Mức tham chiếu — OPS đối chiếu Dashboard rồi tự quyết.">
           <BeTile label="Hoà vốn cả ca" value={fmtVndShort(be.gmv)} accent />
           <BeTile label={`Hoà vốn sau ${Math.floor(hours)} giờ${hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}`} value={fmtVndShort(be.perHour * hours)} accent />
           <BeTile label="Target ca" value={g.session.targetGmv ? fmtVndShort(g.session.targetGmv) : "—"} />
@@ -443,7 +443,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
               <ExtraLine minutes={minutes} gmv={gmv} ads={ads} guessed={guessed} res={res} joint={joint} info=""
                 chips={chips}
                 optional={[...bench.funnel.filter((f) => OPTIONAL_STEPS.has(f.key)).map((f) => ({ key: f.key, label: `${f.label.replace("/giờ", "")} (không bắt buộc)`, value: counts[f.key] ?? "" })),
-                  ...(plain ? [{ key: "ctr", label: "CTR %", value: ctr, decimal: true }, { key: "co", label: "Click to Order %", value: co, decimal: true }, { key: "watch", label: "Xem TB (giây)", value: watch }] : [])]}
+                  ...(plain ? [{ key: "ctr", label: "CTR %", value: ctr, decimal: true }, { key: "co", label: "Click to Order %", value: co, decimal: true }, { key: "watch", label: "Xem trung bình (giây)", value: watch }] : [])]}
                 onMinutes={(v) => { setMinutes(v); unguess("minutes"); }} onGmv={setGmv} onAds={(v) => { setAds(v); unguess("ads"); }} onOptional={(k, v) => { unguess(k); if (k === "ctr") setCtr(v); else if (k === "co") setCo(v); else if (k === "watch") setWatch(v); else setCounts((c) => ({ ...c, [k]: v })); }} />
               <HandoverPanel on={joint} onToggle={toggleJoint} note={hNote} minutes={hMinutes} gmv={hGmv} ads={hAds} counts={hCounts} keys={bench.funnel.map((f) => ({ key: f.key, label: f.label.replace("/giờ", "") }))}
                 onMinutes={setHMinutes} onGmv={setHGmv} onAds={setHAds} onCount={(k, v) => setHCounts((c) => ({ ...c, [k]: v }))} />
@@ -456,7 +456,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
                   {res.breaks.map((b, i) => (
                     <li key={b.key} className="text-xs space-y-0.5">
                       <p className="font-bold text-[var(--text)]">
-                        {i === 0 ? "Gãy đầu tiên: " : "Gãy tiếp: "}{b.label}{" "}
+                        {i === 0 ? "Yếu đầu tiên: " : "Yếu tiếp: "}{b.label}{" "}
                         <span className={`tabular-nums ${ZONE[b.zone].text}`}>{show(b.item, b.kind === "volume" ? b.actual * res.hours : b.actual)}</span>
                         <span className="font-normal text-[var(--text-muted)] tabular-nums"> so với trung bình {show(b.item, b.kind === "volume" ? b.avg * res.hours : b.avg)} ({b.vsAvg < 0 ? "thấp hơn" : "cao hơn"} {Math.abs(Math.round(b.vsAvg * 100))}%)</span>
                       </p>

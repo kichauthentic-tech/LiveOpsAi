@@ -81,7 +81,7 @@ export const AiTrainingCenter: React.FC<AiTrainingCenterProps> = ({ prompts, loa
 
       {!loading && !error && prompts.length === 0 && (
         <div className="bg-[var(--surface)] p-8 rounded-2xl border border-[var(--border)] text-center text-[var(--text-muted)] text-sm">
-          Chưa có Agent nào được seed trong <code>ai_agent_prompts</code>.
+          Chưa có Agent nào — nhắn admin cập nhật hệ thống.
         </div>
       )}
 

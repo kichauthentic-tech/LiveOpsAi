@@ -192,9 +192,9 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
             <div className="flex items-start gap-2 min-w-0">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-bold text-emerald-300 truncate">{snapshot.fileName ?? "Đã nạp số liệu"}</p>
+                <p className="text-xs font-bold text-emerald-300 truncate">{snapshot.fileName ?? "Đã nhập số liệu"}</p>
                 <p className="text-2xs text-[var(--text-faint)]">
-                  Up lúc {fmtTime(snapshot.capturedAt)} · {snapshot.rowCount} {prof.liveFileRowNoun} trong file
+                  Tải lên lúc {fmtTime(snapshot.capturedAt)} · {snapshot.rowCount} {prof.liveFileRowNoun} trong file
                 </p>
               </div>
             </div>
@@ -340,7 +340,7 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
       {snapshot && (
         <button
           onClick={async () => {
-            if (partCount > 0 && !(await confirm("Tải lại file khác sẽ XOÁ hết mảnh room đã ngắt và tính lại từ đầu. Tiếp tục?", { danger: true }))) return;
+            if (partCount > 0 && !(await confirm("Tải lại file khác sẽ XOÁ hết đoạn room đã ngắt và tính lại từ đầu. Tiếp tục?", { danger: true }))) return;
             fileRef.current?.click();
           }}
           disabled={busy}

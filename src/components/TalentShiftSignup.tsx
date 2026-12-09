@@ -100,7 +100,7 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
   const outcomeOf = (slot: ShiftSlot): string => {
     if (slot.status === "cancelled") return "Ca đã huỷ";
     // 0237: ca đã chốt còn thiếu đúng vai này — đăng ký của mình vẫn chờ ops chọn.
-    if (slot.status === "finalized" && slot.openNeed && slot.date >= today) return "✓ Bạn đã đăng ký · chờ ops chọn";
+    if (slot.status === "finalized" && slot.openNeed && slot.date >= today) return "✓ Bạn đã đăng ký · chờ OPS chọn";
     if (slot.status === "finalized") {
       const sess = slot.sessionId ? sessionById.get(slot.sessionId) : undefined;
       return sess && sess.status !== "Cancelled" ? "✓ Đã xếp cho bạn" : "Đã chốt, không có tên bạn";
@@ -237,7 +237,7 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
 
       {!myTalentId && (
         <div className="bg-amber-950/85 border border-amber-800 rounded-xl p-4 text-sm text-amber-200">
-          Tài khoản của bạn chưa được gán hồ sơ host/trợ live — nhờ OP gán trước khi tự đăng ký ca.
+          Tài khoản của bạn chưa được gán hồ sơ host/trợ live — nhờ OPS gán trước khi tự đăng ký ca.
         </div>
       )}
 
@@ -246,7 +246,7 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
           {mode === "open"
             ? allOpen.length > 0
               ? "Bạn đã đăng ký hết các ca đang mở."
-              : "Hiện chưa có ca nào cần người. OP mở ca tháng sau khi chốt kế hoạch tháng — bạn sẽ nhận thông báo."
+              : "Hiện chưa có ca nào cần người. OPS mở ca tháng sau khi chốt kế hoạch tháng — bạn sẽ nhận thông báo."
             : "Bạn chưa đăng ký ca nào trong tháng này."}
           {onOpenTab && allOpen.length > 0 && (
             <button

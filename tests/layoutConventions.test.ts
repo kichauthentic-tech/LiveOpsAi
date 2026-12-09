@@ -433,9 +433,9 @@ test("Hồ Sơ Của Tôi (tab Tôi): số đứng trước, hai bảng một h�
   expect(src).toMatch(/const TD_ROW = "h-10 /);
   expect(src).toMatch(/\$\{PERF_COLS\} \$\{TD_ROW\}/);
   expect(src).toMatch(/\$\{LOG_COLS\} \$\{TD_ROW\}/);
-  // Rate chưa nhập phải nói "ops chưa nhập", không in "0/live". Không có ô hoa hồng theo GMV (user chốt 06/10: talent
+  // Rate chưa nhập phải nói "OPS chưa nhập", không in "0/live". Không có ô hoa hồng theo GMV (user chốt 06/10: talent
   // chỉ ăn rate giờ/phiên) — hiện lại "Hoa hồng ops chưa nhập" là hứa một khoản không tồn tại.
-  expect(src).toContain("ops chưa nhập");
+  expect(src).toContain("OPS chưa nhập");
   expect(src).toMatch(/\(myTalent\.ratePerSession \|\| 0\) > 0/);
   expect(src).not.toMatch(/commissionRate/);
   // Không có dòng lương nào thì không in tổng thu nhập (số 0 to ở màn lương của chính mình đọc như "không được trả đồng nào").

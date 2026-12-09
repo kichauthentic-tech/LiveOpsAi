@@ -24,7 +24,7 @@ export const ShiftSwapPanel: React.FC<{ session: LiveSession; allSessions: LiveS
               <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
               <span>
                 {r.kind === "swap" ? "Đổi ca với" : "Nhường ca cho"} <b>{r.toName}</b>
-                {r.status === "pending_peer" ? " — chờ họ đồng ý." : " — họ đã đồng ý, chờ trainer/OPs duyệt."} <b>Lịch chưa đổi.</b>
+                {r.status === "pending_peer" ? " — chờ họ đồng ý." : " — họ đã đồng ý, chờ trainer/OPS duyệt."} <b>Lịch chưa đổi.</b>
               </span>
             </p>
             <button type="button" onClick={() => void swap.cancel(r.id)} className="text-2xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] underline">

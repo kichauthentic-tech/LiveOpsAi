@@ -29,7 +29,7 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     key: "manage_roster",
     label: "Điều Phối Lịch Live",
     category: "Nhân sự",
-    description: "Mở Điều Phối Lịch Live: giờ cam kết + giờ phòng hờ từng kênh, mở lịch tháng sau, hạn đăng ký theo tháng, xếp nháp host/trợ, kiểm luật giờ làm, công bố lịch tuần, đổi người/dời ca có ghi lý do."
+    description: "Mở Điều Phối Lịch Live: giờ cam kết từng kênh, mở lịch tháng sau, hạn đăng ký theo tháng, xếp nháp host/trợ, kiểm luật giờ làm, công bố lịch tuần, đổi người/dời ca có ghi lý do."
   },
   {
     key: "manage_talents",

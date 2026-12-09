@@ -148,7 +148,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
           <summary>{t("Phương pháp", "Methodology")}</summary>
           <p>
             {t(
-              `Số Ads theo ngày lấy từ bảng Ads theo ngày của brand (Target và thực tế Live, Product, Creator do ops dán từ sheet)${hasCampaignFile ? "" : `, chưa có file Campaign overview tháng ${mm}`}. ROAS Live = LIVE GMV YFB ÷ Ads Live cùng ngày. Chênh lệch = thực tế ÷ Target − 1.`,
+              `Số Ads theo ngày lấy từ bảng Ads theo ngày của brand (Target và thực tế Live, Product, Creator do OPS dán từ sheet)${hasCampaignFile ? "" : `, chưa có file Campaign overview tháng ${mm}`}. ROAS Live = LIVE GMV YFB ÷ Ads Live cùng ngày. Chênh lệch = thực tế ÷ Target − 1.`,
               `Daily Ads figures come from the brand's daily Ads tracking sheet (Target and actual Live, Product, Creator)${hasCampaignFile ? "" : `; no Campaign overview file for ${monthLong(month)} yet`}. ROAS Live = YFB LIVE GMV ÷ same-day Ads Live. Gap = actual ÷ Target − 1.`
             )}
           </p>

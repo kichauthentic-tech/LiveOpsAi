@@ -125,7 +125,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
   }, [team, cur, nameOf]);
   const exportXlsx = () => {
     const teamRows = team.map((t) => ({
-      Tháng: t.month, "Host đứng ca": t.hosts, "Trợ live đứng ca": t.assistants, "Giờ host": Math.round(t.hostHours), "Giờ trợ": Math.round(t.assistantHours),
+      Tháng: t.month, "Host làm ca": t.hosts, "Trợ live làm ca": t.assistants, "Giờ host": Math.round(t.hostHours), "Giờ trợ": Math.round(t.assistantHours),
       "Người vào": t.joined.map(nameOf).join(", "), "Người nghỉ": t.left.map(nameOf).join(", "), [`Ca bật trễ >${TIME_TOLERANCE_MIN}'`]: t.late
     }));
     const people = [...(cur?.people ?? new Map<string, PersonMonth>())].map(([id, p]) => ({
@@ -223,8 +223,8 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
 
       {/* ---------------- Tầng 1: đội đổi gì ---------------- */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatTile frame="card" label="Host đứng ca" value={cur.hosts} hint={<Delta d={delta(cur.hosts, prev?.hosts)} />} />
-        <StatTile frame="card" label="Trợ live đứng ca" value={cur.assistants} hint={<Delta d={delta(cur.assistants, prev?.assistants)} />} />
+        <StatTile frame="card" label="Host làm ca" value={cur.hosts} hint={<Delta d={delta(cur.hosts, prev?.hosts)} />} />
+        <StatTile frame="card" label="Trợ live làm ca" value={cur.assistants} hint={<Delta d={delta(cur.assistants, prev?.assistants)} />} />
         <StatTile frame="card" label="Vào / nghỉ" value={`${cur.joined.length} / ${cur.left.length}`} hint={prev ? `${monthShort(prev.month)}: ${prev.joined.length} / ${prev.left.length}` : ""} />
         <StatTile frame="card" label={`Ca bật trễ >${TIME_TOLERANCE_MIN}'`} value={cur.late} hint={[prev ? `${monthShort(prev.month)}: ${prev.late}` : "", cur.lateNoReason ? `${cur.lateNoReason} chưa khai lý do` : ""].filter(Boolean).join(" · ")} />
       </div>
@@ -237,7 +237,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
         <div className={CARD}>
           <h3 className="text-xs font-black text-[var(--text)] flex items-center">
             Host chạy được từng kênh
-            <InfoDot label="Cách đếm">Số host đứng ≥{MIN_SHIFTS_MONTH} ca ở kênh đó trong tháng. Còn ≤{THIN_BENCH} người thì một người nghỉ là kênh hụt ca.</InfoDot>
+            <InfoDot label="Cách đếm">Số host làm ≥{MIN_SHIFTS_MONTH} ca ở kênh đó trong tháng. Còn ≤{THIN_BENCH} người thì một người nghỉ là kênh hụt ca.</InfoDot>
           </h3>
           <BenchTable team={team.slice(-3)} channels={channels} />
           {thin.length > 0 && <p className="text-2xs text-[var(--danger)] mt-2">Số đỏ = còn ≤{THIN_BENCH} host — một người nghỉ là hụt ca.</p>}
@@ -253,7 +253,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
               key={personId}
               id={personId}
               name={nameOf(personId)}
-              roleText={!me ? `không có ca ${monthShort(month)}` : me.assistant ? (cur.people.get(personId)?.hostHours ? "chủ yếu trợ live, có đứng host" : "trợ live") : "host"}
+              roleText={!me ? `không có ca ${monthShort(month)}` : me.assistant ? (cur.people.get(personId)?.hostHours ? "chủ yếu trợ live, có làm host" : "trợ live") : "host"}
               items={byPerson.get(personId) ?? []}
               isAssistantProfile={roleOf.get(personId) === "Assistant" && ![...points.keys()].some((k) => k.startsWith(`${personId}|`))}
               sessions={sessions}
@@ -320,8 +320,8 @@ const PeopleList: React.FC<{
         <h3 className="text-xs font-black text-[var(--text)] flex items-center">
           Người
           <InfoDot label="Luật lọc">
-            Không phải xếp hạng. Có chip khi: chỉ số 3 tháng ở một kênh có dải 80% nằm hẳn dưới/trên 1,0 (≥{MIN_SHIFTS_POOLED} ca); tăng đều 3 tháng; trên {OVERLOAD_HOURS} giờ;
-            giờ đổi quá 40% so tháng trước; ≥{LATE_WATCH} ca trễ (theo lý do chọn ở Giao ca; ca trước 09/12 chưa có lý do thì tính cả host và trợ; chỉ tính người đứng đầu ca; "Trợ vào muộn" quá 5' tính cho trợ); người mới 3 tháng đầu. Vàng = cần xem, xanh = ghi nhận, xám = theo dõi.
+            Không phải xếp hạng. Có nhãn khi: chỉ số 3 tháng ở một kênh có dải 80% nằm hẳn dưới/trên 1,0 (≥{MIN_SHIFTS_POOLED} ca); tăng đều 3 tháng; trên {OVERLOAD_HOURS} giờ;
+            giờ đổi quá 40% so tháng trước; ≥{LATE_WATCH} ca trễ (theo lý do chọn ở Giao ca; ca trước 09/12 chưa có lý do thì tính cả host và trợ; chỉ tính người vào đầu ca; "Trợ vào muộn" quá 5' tính cho trợ); người mới 3 tháng đầu. Vàng = cần xem, xanh = ghi nhận, xám = theo dõi.
           </InfoDot>
         </h3>
         <div className="flex gap-1" role="group" aria-label="Lọc người">
@@ -416,7 +416,7 @@ function watchAction(w: WatchItem, sessions: LiveSession[], month: string, chann
     }
     case "perfAbove": return "Ghi nhận; có thể kèm người mới";
     case "rising": return "Ghi nhận đà tăng";
-    case "overload": return "Hỏi tải; cân lại giờ tháng sau";
+    case "overload": return "Hỏi xem có quá sức không; cân lại giờ tháng sau";
     case "swing": return "Kiểm tra có chủ ý không";
     case "late": return "Nhắc giờ có mặt; hỏi nguyên nhân";
     case "newcomer": return "Xem replay vài ca; kèm host giỏi";
@@ -444,7 +444,7 @@ const TeamChart: React.FC<{ team: ReturnType<typeof teamMonths> }> = ({ team }) 
           </div>
         ))}
       </div>
-      <p className="text-2xs text-[var(--text-faint)] mt-2">Cột đậm = giờ host, nhạt = giờ trợ · số dưới = host/trợ đứng ca · ▲ vào ▼ không còn ca.</p>
+      <p className="text-2xs text-[var(--text-faint)] mt-2">Cột đậm = giờ host, nhạt = giờ trợ · số dưới = host/trợ làm ca · ▲ vào ▼ không còn ca.</p>
     </div>
   );
 };
@@ -561,7 +561,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
             </InfoDot>
           </h4>
           {series.length === 0 ? (
-            <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Trợ live không chấm theo GMV." : `Chưa đứng host ca nào có số trong ${WINDOW} tháng.`}</p>
+            <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Trợ live không chấm theo GMV." : `Chưa làm host ca nào có số trong ${WINDOW} tháng.`}</p>
           ) : (
             <>
               <IndexChart series={series} months={months} color={brandColor} channels={channels} />
@@ -624,7 +624,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
         <div>
           <h4 className={`${H4} flex items-center`}>
             Ca nên xem lại{shifts ? ` · ${monthShort(shifts.month)}` : ""}
-            <InfoDot label="Cách chọn ca">So trung vị ca cùng kênh, cùng khung giờ, đã gỡ ngày Campaign. Kém nhất trước, tốt nhất sau.</InfoDot>
+            <InfoDot label="Cách chọn ca">So mức giữa của ca cùng kênh, cùng khung giờ, đã gỡ ngày Campaign. Kém nhất trước, tốt nhất sau.</InfoDot>
           </h4>
           {!shifts ? (
             <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Không áp dụng cho trợ live." : "Chưa tháng nào đủ 3 ca host."}</p>
@@ -669,7 +669,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
                 </td>
               </tr>
               <KV k="Ca trễ tính cho người này" v={String(curP?.late ?? 0)} />
-              <KV k="Nhượng ca" v={`${gave} được duyệt · được nhờ nhận ${asked}`} />
+              <KV k="Nhường ca" v={`${gave} được duyệt · được nhờ nhận ${asked}`} />
             </tbody>
           </table>
         </div>

@@ -97,7 +97,7 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
     const name = t ? env.nameOf(t.id) : "?";
     const reject = (why: string) => rejected.push({ talentName: name, role: e.role, why });
     if (!env.loaded) {
-      reject("Luật tháng chưa nạp xong.");
+      reject("Luật tháng chưa tải xong.");
       continue;
     }
     if (isMonthLocked(env.month, env.today)) {
@@ -112,19 +112,19 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
       reject("Trùng người và vai.");
       continue;
     }
-    const nums: [string, number | null | undefined][] = [["trần tháng", e.maxHours], ["nửa đầu", e.firstHalfMax], ["trần vai", e.roleHours]];
+    const nums: [string, number | null | undefined][] = [["tối đa tháng", e.maxHours], ["nửa đầu", e.firstHalfMax], ["tối đa theo vai", e.roleHours]];
     const badNum = nums.find(([, v]) => v !== undefined && v !== null && !validHours(v));
     if (badNum) {
       reject(`Số giờ ${badNum[0]} không hợp lệ.`);
       continue;
     }
     if (e.brands?.some((b) => !brandIds.includes(b.brandId) || (typeof b.hours === "number" && !validHours(b.hours)))) {
-      reject("Brand hoặc trần brand sai.");
+      reject("Brand hoặc giờ tối đa brand sai.");
       continue;
     }
     const badLane = e.lanes?.find((l) => !env.brands.find((b) => b.id === l.brandId)?.platforms.includes(l.platform) || (typeof l.hours === "number" && !validHours(l.hours)));
     if (badLane) {
-      reject(`Làn ${brandName(badLane.brandId)} ${badLane.platform} không có hoặc trần sai.`);
+      reject(`${brandName(badLane.brandId)} ${badLane.platform} không có hoặc giờ tối đa sai.`);
       continue;
     }
 
@@ -164,7 +164,7 @@ export function checkRuleProposal(env: RuleEnv, edits: readonly RuleEdit[]): Rul
     }
     const warnings = [...check.messages];
     const scheduled = env.scheduledHours(t.id);
-    if (next.maxHours !== null && next.maxHours < scheduled) warnings.push(`Lịch đã có ${Math.round(scheduled)}h, vượt trần mới ${next.maxHours}h`);
+    if (next.maxHours !== null && next.maxHours < scheduled) warnings.push(`Lịch đã có ${Math.round(scheduled)}h, vượt mức tối đa mới ${next.maxHours}h`);
 
     seen.add(`${t.id}|${e.role}`);
     ok.push({

@@ -693,7 +693,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
         title={title}
         description={
           talentView
-            ? "Lịch ca của bạn và toàn agency theo tháng, tuần, ngày. Ca của bạn có chip \"Bạn\"; ca người khác chỉ xem kết quả."
+            ? "Lịch ca của bạn và toàn agency theo tháng, tuần, ngày. Ca của bạn có nhãn \"Bạn\"; ca người khác chỉ xem kết quả."
             : "Ca live theo tháng, tuần, phòng studio và host. Kéo thẻ ca sang hàng phòng khác để đổi phòng (giữ giờ), sang ngày khác để đổi ngày; đổi giờ thì mở ca → Sửa."
         }
         tabs={
@@ -1272,7 +1272,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                       </span>
                       {daySlots.length > 0 && (
                         <span className="text-2xs bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-700/50 font-bold px-2 py-0.5 rounded-full">
-                          {daySlots.length} chờ ĐK
+                          {daySlots.length} chờ đăng ký
                         </span>
                       )}
                     </div>

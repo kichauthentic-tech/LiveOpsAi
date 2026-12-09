@@ -53,7 +53,7 @@ export const SwapSendBox: React.FC<{
     <SwapSummary req={req} sessions={sessions} nameOf={nameOf} />
     <input value={reason} onChange={(e) => onReason(e.target.value)} placeholder="Lý do (vd: trùng lịch học, việc gia đình)" className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg p-2 text-[var(--text)] text-xs" />
     <p className="text-2xs text-[var(--text-muted)]">
-      <b>Lịch KHÔNG tự đổi</b> — {nameOf(req.toTalent)} đồng ý rồi trainer/OPs duyệt. Cả hai được báo ở mỗi bước.
+      <b>Lịch KHÔNG tự đổi</b> — {nameOf(req.toTalent)} đồng ý rồi trainer/OPS duyệt. Cả hai được báo ở mỗi bước.
     </p>
     <div className="flex justify-end">
       <button type="button" onClick={onSend} disabled={sending} className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-2xs">

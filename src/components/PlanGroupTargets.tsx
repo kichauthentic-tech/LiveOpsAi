@@ -49,7 +49,7 @@ export const PlanGroupTargetsBlock: React.FC<Props> = ({ rows, targets, targetTo
       </summary>
       <div className="mt-2 space-y-2">
         <p className="text-2xs text-[var(--text-faint)] leading-snug">
-          Nhập target từng nhóm thì ca của nhóm đó chia đúng số này; nhóm bỏ trống chia phần còn lại của Target tháng theo % cố định (D-Day 21% · Mid-Month 16% · Pay Day 18% · Daily 45%; camp nhiều/ít ngày hơn 3 thì % loại đó tăng/giảm theo số ngày){all ? ". Đã nhập đủ 4 nhóm: Target tháng = tổng 4 nhóm." : "."}
+          Nhập target từng nhóm thì ca của nhóm đó chia đúng số này; nhóm bỏ trống chia phần còn lại của Target tháng theo % cố định (D-Day 21% · Mid-Month 16% · Pay Day 18% · Daily 45%; Campaign nhiều/ít ngày hơn 3 thì % loại đó tăng/giảm theo số ngày){all ? ". Đã nhập đủ 4 nhóm: Target tháng = tổng 4 nhóm." : "."}
         </p>
         {given.length === 0 && editable && !locked && rows.some((r) => r.slotTarget > 0) && (
           <button onClick={fillFromEngine} className="min-h-6 px-2 py-1 text-2xs font-bold rounded-lg border border-[var(--border)] text-[var(--accent-text)] hover:bg-[var(--surface-elevated)]">

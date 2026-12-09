@@ -289,7 +289,7 @@ export function settleMonth(terms: CommercialTerms, input: SettlementInput): Set
         total += (Math.max(0, Math.min(value, upper) - t.from) * t.pct) / 100;
       });
       if (bonus.cap > 0) total = Math.min(total, bonus.cap);
-      if (total > 0) lines.push({ key: "gmv_bonus", label: "Thưởng vượt GMV", amount: total, detail: `${bonus.basis === "nmv" ? "NMV" : "GMV"} ${fmt(value)} vượt ngưỡng ${fmt(tiers[0].from)}${bonus.cap > 0 ? ` (trần ${fmt(bonus.cap)})` : ""}` });
+      if (total > 0) lines.push({ key: "gmv_bonus", label: "Thưởng vượt GMV", amount: total, detail: `${bonus.basis === "nmv" ? "NMV" : "GMV"} ${fmt(value)} vượt ngưỡng ${fmt(tiers[0].from)}${bonus.cap > 0 ? ` (tối đa ${fmt(bonus.cap)})` : ""}` });
     }
   }
 

@@ -92,11 +92,11 @@ describe("kiểm tra luật", () => {
     expect(M.checkRule({ ...host, roleHours: 30 }, [{ ...host, roleHours: 30 }, asst2], ["b1"], name, 30).level).toBe("ok");
   });
   test("2 vai: làn/brand lớn hơn trần vai = lỗi; Host + Trợ cùng làn vượt trần tháng = lỗi; trần chưa biết thì không so", () => {
-    expect(M.checkRule(rule({ roleHours: 10, lanes: { "b1|TikTok": 12 } }), [], ["b1"], name, 40).messages.join()).toMatch(/trần làn lớn hơn trần vai/);
-    expect(M.checkRule(rule({ roleHours: 10, brands: { b1: { hours: 15, days: null, night: null } } }), [], ["b1"], name, 40).messages.join()).toMatch(/trần brand lớn hơn trần vai/);
+    expect(M.checkRule(rule({ roleHours: 10, lanes: { "b1|TikTok": 12 } }), [], ["b1"], name, 40).messages.join()).toMatch(/tối đa sàn lớn hơn tối đa theo vai/);
+    expect(M.checkRule(rule({ roleHours: 10, brands: { b1: { hours: 15, days: null, night: null } } }), [], ["b1"], name, 40).messages.join()).toMatch(/tối đa brand lớn hơn tối đa theo vai/);
     const h = rule({ maxHours: 40, lanes: { "b1|Shopee": 25 } });
     const a = rule({ maxHours: 40, lanes: { "b1|Shopee": 20 } }, "w", "assistant");
-    expect(M.checkRule(h, [h, a], ["b1"], name, 30).messages.join()).toMatch(/Host \+ Trợ \(45h\) vượt trần tháng 40h/);
+    expect(M.checkRule(h, [h, a], ["b1"], name, 30).messages.join()).toMatch(/Host \+ Trợ \(45h\) vượt giờ tối đa tháng 40h/);
     expect(M.checkRule(h, [h, { ...a, lanes: { "b1|Shopee": 15 } }], ["b1"], name, 30).level).toBe("ok");
     const noCap = rule({ roleHours: 35 });
     expect(M.checkRule(noCap, [noCap, rule({ roleHours: 15 }, "w", "assistant")], ["b1"], name, 0).level).toBe("ok");

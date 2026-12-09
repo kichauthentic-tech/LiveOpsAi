@@ -17,7 +17,7 @@ export async function exportMonthReview(review: MonthReview, month: string, role
     { header: "STT", width: 5 },
     { header: isHost ? "HOST" : "TRỢ LIVE", width: 24 },
     { header: "MỨC CAST MỖI GIỜ", width: 16 },
-    { header: "GIỜ PLAN", width: 11 },
+    { header: "GIỜ KẾ HOẠCH", width: 11 },
     { header: "GIỜ NGHIỆM THU", width: 15 },
     { header: "CAST PLAN", width: 16 },
     { header: "CAST NGHIỆM THU", width: 20 },

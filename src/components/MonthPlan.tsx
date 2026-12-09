@@ -701,7 +701,7 @@ export default function MonthPlan({
     setMsg(
       (grouped ? "Đã chia theo target từng nhóm ngày bạn nhập (nhóm trống chia phần còn lại). " : "") +
       (allocator
-        ? `Đã chia ${fmtVndShort(total)} theo giờ × loại ngày${allocator.glm?.useBand ? " × khung giờ" : ""}${allocator.glm?.useCampPos ? " × vị trí ngày trong đợt Mid-Month/Pay Day" : ""} (lịch sử các tháng trước; ${allocator.glm && allocator.old ? `trộn ${Math.round(allocator.share * 100)}% mô hình v2 + ${Math.round((1 - allocator.share) * 100)}% cách cũ` : allocator.glm ? "mô hình v2" : "cách cũ — chưa đủ lịch sử cho v2"}).`
+        ? `Đã chia ${fmtVndShort(total)} theo giờ × loại ngày${allocator.glm?.useBand ? " × khung giờ" : ""}${allocator.glm?.useCampPos ? " × vị trí ngày trong đợt Mid-Month/Pay Day" : ""} (lịch sử các tháng trước; ${allocator.glm && allocator.old ? `trộn ${Math.round(allocator.share * 100)}% cách học hệ số + ${Math.round((1 - allocator.share) * 100)}% cách đơn giản` : allocator.glm ? "cách học hệ số" : "cách đơn giản — chưa đủ lịch sử để học hệ số"}).`
         : byForecast
           ? `Đã chia ${fmtVndShort(total)} theo dự báo từng ca (${history.sessions} ca lịch sử).`
           : `Brand chưa có lịch sử đối soát — đã chia ${fmtVndShort(total)} đều theo giờ.`)
@@ -1103,7 +1103,7 @@ export default function MonthPlan({
 ` +
           `• Ca chờ đăng ký đã sinh ra từ kế hoạch này (khoảng ${openFromPlan} ca đang mở) sẽ bị HUỶ.
 ` +
-          `• Ca đã chốt người thì KHÔNG xoá được — nếu có, DB sẽ chặn và bạn phải xử từng ca ở Bảng Vận Hành trước.
+          `• Ca đã chốt người thì KHÔNG xoá được — nếu có, app sẽ chặn và bạn phải xử từng ca ở Bảng Vận Hành trước.
 
 ` +
           `Không hoàn tác được.`,
@@ -1219,7 +1219,7 @@ export default function MonthPlan({
       : "";
   const reliability = forecaster ? forecastReliability(forecaster.pastErrors) : null;
   const reliabilityText = reliability && reliability.level !== "unknown"
-    ? `Độ tin dự báo kênh: ${RELIABILITY_LABEL[reliability.level]} · lệch TB ${Math.round(reliability.meanAbs! * 100)}% (${reliability.months} tháng)${reliability.bias !== null ? ` · thường ${reliability.bias > 0 ? "cao" : "thấp"} hơn thực tế ~${Math.round(Math.abs(reliability.bias) * 100)}%` : ""}`
+    ? `Độ tin dự báo kênh: ${RELIABILITY_LABEL[reliability.level]} · lệch trung bình ${Math.round(reliability.meanAbs! * 100)}% (${reliability.months} tháng)${reliability.bias !== null ? ` · thường ${reliability.bias > 0 ? "cao" : "thấp"} hơn thực tế ~${Math.round(Math.abs(reliability.bias) * 100)}%` : ""}`
     : reliability ? "Độ tin dự báo kênh: chưa đủ tháng để chấm" : null;
   const reliabilityTone = reliability?.level === "high" ? "text-emerald-400" : reliability?.level === "mid" ? "text-sky-400" : reliability?.level === "low" ? "text-amber-300" : "text-[var(--text-faint)]";
   const pastErrorsText = forecaster && forecaster.pastErrors.length > 0
@@ -1239,7 +1239,7 @@ export default function MonthPlan({
       <PageHeader
         icon={CalendarRange}
         title="Kế Hoạch Tháng"
-        description="Giờ cam kết + target của tháng → lưới ca → chốt (ca đổ xuống Bảng Vận Hành) → theo dõi ca đạt/hụt ngay trên lưới."
+        description="Giờ cam kết + target của tháng → lưới ca → chốt (ca tự tạo ở Bảng Vận Hành) → theo dõi ca đạt/hụt ngay trên lưới."
         actions={
           <>
             <select value={brandId} onChange={async (e) => { const v = e.target.value; if (!(await leaveDirty())) return; userPicked.current = true; setBrandId(v); }} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl px-3 py-2 text-[var(--text)] text-sm font-bold">
@@ -1332,7 +1332,7 @@ export default function MonthPlan({
           </div>
         ) : (
           <div className={TILE} data-testid="grid-forecast">
-            <span className={TILE_LABEL}>Dự báo lưới <Info of="Dự báo lưới" text={`Engine target v3: giờ × loại ngày × khung giờ × vị trí ngày, mức = trung bình nhân 28 ngày gần nhất và 3 tháng gần nhất. Lúc lập kế hoạch mọi cách tính đều lệch ~20–23% (thử 8 cách, 07/11) vì GMV/giờ của kênh tự trôi theo nhu cầu brand — Dải: kênh lớn ±22%, kênh nhỏ ±45%, kênh sai nhiều hơn thì nới theo sai số thật của kênh.${isAdmin ? pastErrorsText : ""}${calibration ? ` Đã hiệu chỉnh từ ${calibration.observations} ca kế hoạch có thực tế ở các tháng khác.` : ""}`} /></span>
+            <span className={TILE_LABEL}>Dự báo lưới <Info of="Dự báo lưới" text={`Engine target: giờ × loại ngày × khung giờ × vị trí ngày, mức = trung bình nhân 28 ngày gần nhất và 3 tháng gần nhất. Lúc lập kế hoạch mọi cách tính đều lệch ~20–23% (thử 8 cách, 07/11) vì GMV/giờ của kênh tự trôi theo nhu cầu brand — Dải: kênh lớn ±22%, kênh nhỏ ±45%, kênh sai nhiều hơn thì nới theo sai số thật của kênh.${isAdmin ? pastErrorsText : ""}${calibration ? ` Đã hiệu chỉnh từ ${calibration.observations} ca kế hoạch có thực tế ở các tháng khác.` : ""}`} /></span>
             <b className="text-xl font-black tabular-nums text-[var(--text)]">{gridOutlook ? fmtVndShort(gridOutlook.p50) : "—"}</b>
             <span className="text-2xs text-[var(--text-faint)] tabular-nums">
               {gridOutlook ? <>dải {fmtVndShort(gridOutlook.lo)} – {fmtVndShort(gridOutlook.hi)}</> : forecaster ? "lưới trống" : "kênh chưa đủ lịch sử"}
@@ -1346,7 +1346,7 @@ export default function MonthPlan({
         <div className={TILE}>
           {locked ? (
             <>
-              <span className={TILE_LABEL}>Ngoài kế hoạch <Info of="Ngoài kế hoạch" text={`Ca đã live nhưng không thuộc kế hoạch (target 0) — ${platformText("GMV", platform)} vẫn cộng vào thực đạt nên run-rate cao hơn thực. Ca tăng cường: OP mở thêm sau chốt, target đề xuất riêng, không cộng vào target tháng. Cả hai hiện viền đứt trong lưới.`} /></span>
+              <span className={TILE_LABEL}>Ngoài kế hoạch <Info of="Ngoài kế hoạch" text={`Ca đã live nhưng không thuộc kế hoạch (target 0) — ${platformText("GMV", platform)} vẫn cộng vào thực đạt nên run-rate cao hơn thực. Ca tăng cường: OPS mở thêm sau chốt, target đề xuất riêng, không cộng vào target tháng. Cả hai hiện viền đứt trong lưới.`} /></span>
               <b className={`text-xl font-black tabular-nums ${offPlan ? "text-sky-300" : "text-[var(--text)]"}`}>{offPlan ? `${offPlan.count} ca` : "0 ca"}</b>
               <span className="text-2xs text-[var(--text-faint)] tabular-nums">
                 {offPlan ? `${platformText("GMV", platform)} ${fmtVndShort(offPlan.gmv)}` : "không có"}
@@ -1521,7 +1521,7 @@ export default function MonthPlan({
               </>
             )}
             {editable && locked && !needsTarget && (
-              <button onClick={() => openRetarget()} disabled={!canRetarget} className="px-3 py-1.5 rounded-lg border border-[var(--accent)]/60 text-xs font-bold text-[var(--accent-text)] hover:bg-[var(--surface-elevated)] disabled:opacity-40 flex items-center gap-1.5" title="Chỉ ceo/admin. Lấy mọi ca đang có trên lịch (kể cả ca OP thêm và ca đã qua), bỏ ca huỷ, chia lại target tháng, có nhật ký"><Wand2 className="w-3.5 h-3.5" /> Chia lại theo lịch hiện có…</button>
+              <button onClick={() => openRetarget()} disabled={!canRetarget} className="px-3 py-1.5 rounded-lg border border-[var(--accent)]/60 text-xs font-bold text-[var(--accent-text)] hover:bg-[var(--surface-elevated)] disabled:opacity-40 flex items-center gap-1.5" title="Chỉ ceo/admin. Lấy mọi ca đang có trên lịch (kể cả ca OPS thêm và ca đã qua), bỏ ca huỷ, chia lại target tháng, có nhật ký"><Wand2 className="w-3.5 h-3.5" /> Chia lại theo lịch hiện có…</button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1552,8 +1552,8 @@ export default function MonthPlan({
               <p className="text-2xs text-[var(--text-muted)] max-w-3xl">
                 Nhập target tháng, chọn target từng đợt campaign nếu muốn, rồi Xem trước → Áp dụng là chia xuống lưới ca.
                 <InfoDot label="Chia xuống những ca nào">
-                  Mọi ca của kênh trong tháng (ca trong kế hoạch + ca OP thêm ngoài kế hoạch, kể cả ngày đã qua); ca huỷ về target 0; giờ ca không đổi.
-                  Ca OP thêm được đưa vào kế hoạch ngay. Ghi xong thì % Target ca đã xong, run-rate và Dashboard đổi theo; mỗi lần có nhật ký target cũ → mới. Chỉ ceo/admin ghi được.
+                  Mọi ca của kênh trong tháng (ca trong kế hoạch + ca OPS thêm ngoài kế hoạch, kể cả ngày đã qua); ca huỷ về target 0; giờ ca không đổi.
+                  Ca OPS thêm được đưa vào kế hoạch ngay. Ghi xong thì % Target ca đã xong, run-rate và Dashboard đổi theo; mỗi lần có nhật ký target cũ → mới. Chỉ ceo/admin ghi được.
                 </InfoDot>
               </p>
             </div>
@@ -1601,7 +1601,7 @@ export default function MonthPlan({
                 {intake.tier === "add" && (
                   <>
                     <p className="text-[var(--text)]">
-                      Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (trần +{Math.round(INTAKE_ADD_MAX * 100)}% = {fmtH(intake.hoursCap)}h). Gợi ý {intake.extras.length} ca bổ sung ở khung có dự báo GMV/giờ cao nhất, từ ngày mai. Ca bổ sung nằm TRONG kế hoạch (tính giờ + được chia target), không phải ca tăng cường. Mở ca trước, rồi mới chia target.
+                      Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (tối đa +{Math.round(INTAKE_ADD_MAX * 100)}% = {fmtH(intake.hoursCap)}h). Gợi ý {intake.extras.length} ca bổ sung ở khung có dự báo GMV/giờ cao nhất, từ ngày mai. Ca bổ sung nằm TRONG kế hoạch (tính giờ + được chia target), không phải ca tăng cường. Mở ca trước, rồi mới chia target.
                     </p>
                     {intake.extras.length === 0 ? (
                       <p className="text-amber-300">Hết chỗ xếp — nới khung live hoặc số ca mỗi ngày ở Tham số.</p>
@@ -1662,7 +1662,7 @@ export default function MonthPlan({
             return (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3 space-y-2">
                 <p className="text-[var(--text)]">
-                  <b>{pv.activeSlots}</b> ca còn chạy chia target · tổng <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> · chia theo <b>{retargetPreview.basis === "v2" ? "mô hình v2 (trộn với cách cũ)" : "dự báo engine"}</b>
+                  <b>{pv.activeSlots}</b> ca còn chạy chia target · tổng <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> · chia theo <b>{retargetPreview.basis === "v2" ? "trộn 2 cách (học hệ số và đơn giản)" : "dự báo engine"}</b>
                 </p>
                 <ul className="text-2xs text-[var(--text-muted)] space-y-0.5 list-disc pl-4">
                   <li><b className="text-[var(--text)]">{pv.changed}</b> ca trong kế hoạch đổi target (<b className={pv.pastChanged > 0 ? "text-amber-300" : "text-[var(--text)]"}>{pv.pastChanged} ca đã qua</b>)</li>
@@ -1757,7 +1757,7 @@ export default function MonthPlan({
             <input
               type="number" min="0" step="1000000"
               value={levelOverride || ""}
-              placeholder={autoLevel > 0 ? `${Math.round(autoLevel).toLocaleString("vi-VN")} (tự suy)` : "nhập số"}
+              placeholder={autoLevel > 0 ? `${Math.round(autoLevel).toLocaleString("vi-VN")} (app tự tính)` : "nhập số"}
               onChange={(e) => setLevelOverride(Number(e.target.value) || 0)}
               className="w-44 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-mono text-[var(--text)]"
             />
@@ -1767,7 +1767,7 @@ export default function MonthPlan({
                 : <span className="text-amber-300">Chưa có mức — nhập {platformText("Target GMV", platform)} tháng + giờ cần xếp ở Tham số, hoặc gõ thẳng vào đây.</span>}
             </span>
             {levelOverride > 0 && (
-              <button onClick={() => setLevelOverride(0)} className="text-2xs font-bold text-[var(--text-muted)] underline">về mức tự suy</button>
+              <button onClick={() => setLevelOverride(0)} className="text-2xs font-bold text-[var(--text-muted)] underline">về mức app tự tính</button>
             )}
           </div>
           {borrowLevel > 0 && !borrowedHistory && (
@@ -1920,7 +1920,7 @@ function SuggestionPanel({ platform, history: h, result: r, committedHours, targ
             ({h.borrowedFrom.sessions} ca / {h.borrowedFrom.months} tháng) · mức {fmtVndShort(h.brandGmvPerHour)}/giờ {h.borrowedFrom.levelSource}
           </span>
         ) : (
-          <span className="text-[var(--text-muted)]">Độ tin cậy: <b className="text-[var(--text)]">{CONF_LABEL[r.confidence]}</b> · {h.sessions} ca đối soát / {h.months} tháng{h.firstDate ? ` (${h.firstDate} → ${h.lastDate})` : ""} · {platformText("GMV/giờ", platform)} TB {fmtVndShort(h.brandGmvPerHour)}</span>
+          <span className="text-[var(--text-muted)]">Độ tin cậy: <b className="text-[var(--text)]">{CONF_LABEL[r.confidence]}</b> · {h.sessions} ca đối soát / {h.months} tháng{h.firstDate ? ` (${h.firstDate} → ${h.lastDate})` : ""} · {platformText("GMV/giờ", platform)} trung bình {fmtVndShort(h.brandGmvPerHour)}</span>
         )}
       </div>
       {r.notes.map((n, i) => <p key={i} className="text-2xs text-amber-300">{n}</p>)}

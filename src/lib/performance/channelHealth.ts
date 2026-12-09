@@ -401,7 +401,7 @@ export function funnelViews(x: {
     const raw = x.funnelOf(l, cvs);
     const funnel = raw ? { ...raw, windowTab: tab } : null;
     const a = camps(l.pairs.keys()), b = camps(l.pairs.values());
-    const note = funnel && a !== b ? `Kỳ này có ${a} ngày Campaign, kỳ so ${b} — tỷ lệ có thể lệch vì camp, đọc kèm.` : null;
+    const note = funnel && a !== b ? `Kỳ này có ${a} ngày Campaign, kỳ so ${b} — tỷ lệ có thể lệch vì Campaign, đọc kèm.` : null;
     return { key, tab, sub, funnel, empty: funnel ? null : thin(l), note };
   };
   const E = x.through;

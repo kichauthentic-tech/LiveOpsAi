@@ -311,8 +311,8 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
     });
     expect(res.hop_le).toHaveLength(0);
     const why = res.bi_loai.map((x: any) => x.ly_do_loai).join(" | ");
-    expect(why).toContain("Nửa đầu lớn hơn trần tháng");
-    expect(why).toContain("trần brand lớn hơn trần tháng");
+    expect(why).toContain("Nửa đầu lớn hơn giờ tối đa tháng");
+    expect(why).toContain("tối đa brand lớn hơn tối đa tháng");
     expect(why).toContain("không hợp lệ");
     expect(why).toContain("không có");
     expect(why).toContain("khớp nhiều người");
@@ -333,7 +333,7 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
 
   test("tháng đã qua bị khoá, luật chưa nạp xong thì không đề xuất; bỏ trần bằng null", async () => {
     expect(runWith({ today: "2026-11-15" }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] }).res.bi_loai[0].ly_do_loai).toContain("khoá");
-    expect(runWith({ rulesLoaded: false }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] }).res.bi_loai[0].ly_do_loai).toContain("chưa nạp");
+    expect(runWith({ rulesLoaded: false }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: 40 }] }).res.bi_loai[0].ly_do_loai).toContain("chưa tải");
     const emptyMonthRule = await MR();
     const existing = { ...emptyMonthRule(MONTH, "toan", "host"), maxHours: 50 };
     const clear = runWith({ monthRules: [existing] }, { dong: [{ nguoi: "Toàn", vai: "host", tran_thang: null }] });
@@ -366,8 +366,8 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
     expect(res.hop_le[0].sau).toContain("TikTok ≤20h");
     expect(res.hop_le[0].sau).toContain("không Shopee");
     const why = res.bi_loai.map((x: any) => `${x.nguoi}: ${x.ly_do_loai}`).join(" | ");
-    expect(why).toContain("Huệ: Làn JOCKEY Shopee không có");
-    expect(why).toContain("trần làn lớn hơn trần brand");
+    expect(why).toContain("Huệ: JOCKEY Shopee không có");
+    expect(why).toContain("tối đa sàn lớn hơn tối đa brand");
   });
 
   test("bỏ luật làn bằng null; luật làn có sẵn được giữ khi chỉ đổi trần tháng", async () => {

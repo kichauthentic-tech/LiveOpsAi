@@ -163,7 +163,7 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 text-xs" data-testid="rules-pointer">
         <span className="font-bold text-[var(--text)]">Giờ & luật từng người</span>
         <span className="text-[var(--text-muted)]">
-          {p.hoursCount} người có giờ cam kết · {p.ruleCount} người có luật ngày / brand / ca đêm · {Object.keys(p.autoCaps).length} người có trần tự suy
+          {p.hoursCount} người có giờ cam kết · {p.ruleCount} người có luật ngày / brand / ca đêm · {Object.keys(p.autoCaps).length} người có giờ tối đa app tự tính
         </span>
         <button type="button" onClick={p.onOpenRules} className="min-h-6 rounded-md border border-[var(--border)] px-2 font-bold text-[var(--text)] hover:bg-[var(--surface-hover)]">
           Mở bảng luật
@@ -179,7 +179,7 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
               <thead className="bg-[var(--surface-base)] text-[var(--text-muted)]">
                 <tr>
                   <th className="px-3 py-2 text-left font-bold">So sánh ba mục tiêu</th>
-                  <th className="px-3 py-2 text-right font-bold">Chỗ đã lấp</th>
+                  <th className="px-3 py-2 text-right font-bold">Chỗ đã xếp</th>
                   <th className="px-3 py-2 text-right font-bold">Chi phí người cả tháng</th>
                   <th className="px-3 py-2 text-right font-bold">Chỉ số host (theo giờ)</th>
                   <th className="px-3 py-2 text-right font-bold">Dưới tối thiểu</th>
@@ -210,14 +210,14 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
             </table>
           </div>
           <p className="text-2xs text-[var(--text-faint)]">
-            Chỉ số host: 1,00 = bằng kỳ vọng cùng kênh × khung giờ, đo trên {`90`} ngày gần nhất và co về 1,00 khi ít ca. Thành tích host tháng trước dự báo tháng sau yếu (đo 13/10: r từ −0,13 đến 0,23), nên đây là căn cứ phụ — chênh vài phần trăm đừng coi là hơn kém.
+            Chỉ số host: 1,00 = bằng kỳ vọng cùng kênh × khung giờ, đo trên {`90`} ngày gần nhất và kéo về mức trung bình (1,00) khi ít ca. Thành tích host tháng trước dự báo tháng sau yếu (đo 13/10: r từ −0,13 đến 0,23), nên đây là căn cứ phụ — chênh vài phần trăm đừng coi là hơn kém.
           </p>
 
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Metric label="Chỗ đã có người" value={`${T.filled}/${T.spots}`} sub={`${T.plannedCount} chỗ do gợi ý này lấp`} tone={T.filled < T.spots ? "warn" : "good"} />
+            <Metric label="Chỗ đã có người" value={`${T.filled}/${T.spots}`} sub={`${T.plannedCount} chỗ do gợi ý này xếp`} tone={T.filled < T.spots ? "warn" : "good"} />
             <Metric label="Chi phí người (ca mở)" value={p.showCost ? fmtVndShort(T.openCost) : "—"} sub={p.showCost ? `cả tháng ${fmtVndShort(T.cost)}` : undefined} tone={T.costMissing > 0 ? "warn" : undefined} />
             <Metric label="Dưới giờ tối thiểu" value={String(T.below)} sub="người đã đăng ký mà chưa đủ giờ" tone={T.below > 0 ? "warn" : "good"} />
-            <Metric label="Vượt giờ tối đa" value={String(T.over)} sub={plan.unfilled.length ? `${plan.unfilled.length} chỗ chưa lấp được` : undefined} tone={T.over > 0 ? "bad" : "good"} />
+            <Metric label="Vượt giờ tối đa" value={String(T.over)} sub={plan.unfilled.length ? `${plan.unfilled.length} chỗ chưa xếp được` : undefined} tone={T.over > 0 ? "bad" : "good"} />
           </div>
 
           <section aria-label="Lịch cả tháng" className="space-y-2">
@@ -249,7 +249,7 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
                         const u = unfilledBy.get(`${s.key}|${role}`);
                         return (
                           <span className="text-rose-400" title={u?.detail}>
-                            {s.kind === "session" ? "chưa có" : u?.reason === "no_registrant" ? "chưa ai đăng ký" : "chưa lấp được"}
+                            {s.kind === "session" ? "chưa có" : u?.reason === "no_registrant" ? "chưa ai đăng ký" : "chưa xếp được"}
                           </span>
                         );
                       };

@@ -328,7 +328,7 @@ export function buildWeeklyChannel(x: { card: ChannelCard; sessions: LiveSession
     const b = metrics.value(baseM, key);
     if (v == null || b == null || !(b > 0)) return null;
     const r = v / b;
-    return { key, label: def.label, value: v, base: b, ratio: r, text: `${def.label} ${metrics.fmt(def, v)} (nền ${metrics.fmt(def, b)}, ${r >= 1 ? "+" : "−"}${Math.round(Math.abs(r - 1) * 100)}%)` };
+    return { key, label: def.label, value: v, base: b, ratio: r, text: `${def.label} ${metrics.fmt(def, v)} (mức thường ${metrics.fmt(def, b)}, ${r >= 1 ? "+" : "−"}${Math.round(Math.abs(r - 1) * 100)}%)` };
   };
 
   // Phễu cả kỳ: kỳ này so với 28 ngày liền trước kỳ (không lẫn chính kỳ này vào nền).
@@ -513,10 +513,10 @@ export function channelHeadline(w: WeeklyChannel): string[] {
     if (best !== worst && (best.pct ?? 0) >= 1) out.push(`Đợt tốt: ${label(best)} đạt ${pctText(best.pct ?? 0)} target.`);
   }
   const who = (n: SessionNote) => `${dm(n.session.date)} ${n.session.startTime.slice(0, 5)} (${n.session.hostName || "chưa gán host"})`;
-  const result = (n: SessionNote) => (n.pct != null ? `đạt ${pctText(n.pct)} target` : `GMV/giờ ${pctText(n.rateRatio ?? 0)} so nền`);
+  const result = (n: SessionNote) => (n.pct != null ? `đạt ${pctText(n.pct)} target` : `GMV/giờ ${pctText(n.rateRatio ?? 0)} so mức thường`);
   const wk = w.weak[0];
   if (wk) {
-    const why = wk.breaks[0] ? `, gãy ở ${wk.breaks[0].label} (−${pctText(1 - wk.breaks[0].ratio)})` : "";
+    const why = wk.breaks[0] ? `, yếu ở ${wk.breaks[0].label} (−${pctText(1 - wk.breaks[0].ratio)})` : "";
     out.push(["Ca đáng lưu ý nhất:", who(wk), result(wk) + why].join(" ") + ".");
   }
   const st = w.strong[0];

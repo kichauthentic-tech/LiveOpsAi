@@ -45,7 +45,7 @@ const HAS_OFFLIVE: Record<SkuPlatform, boolean> = { TikTok: true, Shopee: false 
 type Cur = ReturnType<typeof perfIn>;
 interface Metric { label: string; hint: string; cell: (c: Cur) => string }
 const pct = (n: number, d: number) => (d > 0 ? `${fmtNum((n / d) * 100, 1)}%` : "—");
-const avgPrice: Metric = { label: "Giá bán TB", hint: "Doanh số ÷ số món bán trong kỳ (giá thực tế, đã gồm giảm giá)", cell: (c) => (c.items > 0 ? fmtVndShort(c.sales / c.items) : "—") };
+const avgPrice: Metric = { label: "Giá bán trung bình", hint: "Doanh số ÷ số món bán trong kỳ (giá thực tế, đã gồm giảm giá)", cell: (c) => (c.items > 0 ? fmtVndShort(c.sales / c.items) : "—") };
 const METRICS: Record<SkuPlatform, Metric[]> = {
   TikTok: [
     { label: "CTR", hint: "Lượt nhấp ÷ lượt hiển thị sản phẩm", cell: (c) => pct(c.clicks, c.impressions ?? 0) },

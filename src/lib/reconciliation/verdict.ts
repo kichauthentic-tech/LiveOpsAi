@@ -56,7 +56,7 @@ export function buildVerdict(input: VerdictInput): Verdict {
     return {
       tone: "bad",
       line: `File không khớp ca nào — ghi vào cũng không đổi số ca nào.`,
-      tasks: [{ id: "dead", kind: "dead", tone: "bad", title: "Tải file đúng kỳ, hoặc xoá lô này", detail: input.deadReason }]
+      tasks: [{ id: "dead", kind: "dead", tone: "bad", title: "Tải file đúng kỳ, hoặc xoá lần đối soát này", detail: input.deadReason }]
     };
   }
 
@@ -80,7 +80,7 @@ export function buildVerdict(input: VerdictInput): Verdict {
       id: "merge",
       kind: "merge",
       tone: "warn",
-      title: `${input.mergeGroups.length} nhóm mảnh restart nên gộp lại`,
+      title: `${input.mergeGroups.length} nhóm đoạn restart nên gộp lại`,
       detail: `${rows} dòng file → ${input.mergeGroups.length} phiên · tổng không đổi · không hoàn tác được`,
       count: input.mergeGroups.length
     });
@@ -137,7 +137,7 @@ export function buildVerdict(input: VerdictInput): Verdict {
     : must > 0
       ? `Số khớp file. Còn ${must} việc cần bạn quyết trước khi ghi vào ca.`
       : input.applied
-        ? "Số khớp file, không còn việc nào. Lô này đã ghi vào ca."
+        ? "Số khớp file, không còn việc nào. Lần đối soát này đã ghi vào ca."
         : "Số khớp file, không còn việc nào. Ghi vào ca được.";
 
   return { tone, line, tasks };

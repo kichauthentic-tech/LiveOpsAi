@@ -44,7 +44,7 @@ import { accountRevPerGmv } from "../lib/breakEven";
 import { useCompanyPerHour } from "../lib/useCompanyPerHour";
 import { inferRoleRows, type TalentBrandRole } from "../lib/roster/talentBrandRoles";
 import { analyzeRoster, buildBrandRuleIndex, buildCancelledShifts, buildRosterShifts, channelKeyOf, DEFAULT_ROSTER_RULES, noAssistantBlock, shiftHours, type RosterIssue, type RosterRole, type RosterRules, type RosterShift } from "../lib/roster/rules";
-import { buildFamiliarity, buildSlotFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
+import { buildFamiliarity, famOf, planCostCut, shiftCost, type CostMove, type RankContext, type RankMode } from "../lib/roster/candidates";
 import { ShiftPanel, dayLabel } from "./roster/ShiftPanel";
 import { CancelledShiftPanel } from "./roster/CancelledShiftPanel";
 import { QuickAssign } from "./roster/QuickAssign";
@@ -165,7 +165,7 @@ const clashNotice = (list: readonly RosterIssue[]) =>
 const loadMode = (): RankMode => {
   try {
     const m = localStorage.getItem("roster.mode");
-    return m === "cost" || m === "gmv" || m === "regular" ? m : "balance";
+    return m === "cost" || m === "gmv" ? m : "balance";
   } catch {
     return "balance";
   }
@@ -342,7 +342,6 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const talentById = useMemo(() => new Map(p.talents.map((t) => [t.id, t])), [p.talents]);
   const nameOf = useCallback((id: string) => talentShortName(talentById.get(id)) || "?", [talentById]);
   const fam = useMemo(() => buildFamiliarity(p.sessions, weekStart), [p.sessions, weekStart]);
-  const slotFam = useMemo(() => buildSlotFamiliarity(p.sessions, weekStart), [p.sessions, weekStart]);
   const familiar = useCallback((tid: string, ck: string) => {
     const f = famOf(fam, tid, ck);
     return f.host + f.co;
@@ -374,8 +373,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const hostPerf = useMemo(() => buildHostPerformance(p.sessions, getTodayDate()), [p.sessions]);
   const hostChGmv = useMemo(() => buildHostChannelGmv(p.sessions, getTodayDate()), [p.sessions]);
   const ctx: RankContext = useMemo(
-    () => ({ shifts, rules, weekStart, fam, talents: p.talents, history: p.talentRateHistory, mode, nameOf, brandRules, perf: hostPerf, chGmv: hostChGmv, monthRules: tuning.monthRules, slotFam }),
-    [shifts, rules, weekStart, fam, p.talents, p.talentRateHistory, mode, nameOf, brandRules, hostPerf, hostChGmv, tuning.monthRules, slotFam]
+    () => ({ shifts, rules, weekStart, fam, talents: p.talents, history: p.talentRateHistory, mode, nameOf, brandRules, perf: hostPerf, chGmv: hostChGmv, monthRules: tuning.monthRules }),
+    [shifts, rules, weekStart, fam, p.talents, p.talentRateHistory, mode, nameOf, brandRules, hostPerf, hostChGmv, tuning.monthRules]
   );
   const wk = useMemo(() => shifts.filter((s) => s.date >= weekStart && s.date <= weekEnd), [shifts, weekStart, weekEnd]);
   // "Theo người": cả tháng đang xem (+ 7 ngày trước để bắt khoảng nghỉ / chuỗi ngày, + 1 ngày sau cho ca qua đêm).
@@ -640,7 +639,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         showToast("Đã hoàn tác nháp");
         return;
       }
-      if (!s0.hostId) return showToast("Không hoàn tác được: ca trước đó chưa có host — dùng ngăn chi tiết ca.");
+      if (!s0.hostId) return showToast("Không hoàn tác được: ca trước đó chưa có host — dùng bảng chi tiết ca.");
       const saved = await rosterReassign(s0.sessionId!, s0.hostId, s0.coHostId ?? null, "Hoàn tác (bấm nhầm)");
       p.onSessionUpdated(saved);
       setChangesNonce((n) => n + 1);
@@ -952,7 +951,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       }
       persistAuto(nextAuto);
       const empty = plan.unfilled.filter((u) => u.reason === "no_registrant").length;
-      setPlanNote(`${GOAL_LABEL[g]} · ${planScopeLabel}: lấp ${plan.totals.plannedCount} chỗ vào nháp, còn ${plan.unfilled.length} chỗ trống${empty ? ` (${empty} chỗ chưa ai đăng ký)` : ""}.${wrongRole.length ? ` Đã gỡ ${wrongRole.length} ô đang sai vai (${[...new Set(wrongRole.map((w) => nameOf(w.talentId)))].slice(0, 4).join(", ")}${new Set(wrongRole.map((w) => w.talentId)).size > 4 ? "…" : ""}) để xếp lại.` : ""} Nháp, talent chưa thấy.`);
+      setPlanNote(`${GOAL_LABEL[g]} · ${planScopeLabel}: xếp ${plan.totals.plannedCount} chỗ vào nháp, còn ${plan.unfilled.length} chỗ trống${empty ? ` (${empty} chỗ chưa ai đăng ký)` : ""}.${wrongRole.length ? ` Đã gỡ ${wrongRole.length} ô đang sai vai (${[...new Set(wrongRole.map((w) => nameOf(w.talentId)))].slice(0, 4).join(", ")}${new Set(wrongRole.map((w) => w.talentId)).size > 4 ? "…" : ""}) để xếp lại.` : ""} Nháp, talent chưa thấy.`);
     });
   // Tuần (Thứ 2) có nháp trong phạm vi đang chọn. Từ 0227 chỉ công bố đúng khoảng ngày (không kéo cả tuần vắt biên).
   const rangeWeeks = useMemo(() => {
@@ -1050,7 +1049,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         setDrafts((prev) => [...prev.filter((d) => !rows.some((r) => r.slotId === d.slotId)), ...rows.filter((r) => r.hostId || r.coHostId)]);
       }
       persistAuto(nextAuto);
-      setPlanNote(`Đã gỡ phần tự fill của ${planScopeLabel}. Ô bạn xếp tay được giữ.`);
+      setPlanNote(`Đã gỡ phần tự xếp của ${planScopeLabel}. Ô bạn xếp tay được giữ.`);
     });
 
   const publish = () =>
@@ -1251,9 +1250,9 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            {/* Đợt 3: MỘT nút Công bố. Tháng đang xếp ⇒ công bố theo phạm vi ở hàng Tự fill; tháng đã chốt ⇒ công bố tuần đang xem (ca nháp lẻ). */}
+            {/* Đợt 3: MỘT nút Công bố. Tháng đang xếp ⇒ công bố theo phạm vi ở hàng Tự xếp; tháng đã chốt ⇒ công bố tuần đang xem (ca nháp lẻ). */}
             {scheduling ? (
-              <button type="button" disabled={readOnly || busy || rangeWeeks.length === 0} onClick={() => void publishRange()} title="Công bố một lần mọi ca có host trong phạm vi đang chọn ở hàng Tự fill; ca thiếu trợ vẫn chốt, ca thiếu host giữ mở" className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
+              <button type="button" disabled={readOnly || busy || rangeWeeks.length === 0} onClick={() => void publishRange()} title="Công bố một lần mọi ca có host trong phạm vi đang chọn ở hàng Tự xếp; ca thiếu trợ vẫn chốt, ca thiếu host giữ mở" className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
                 <Send className="w-4 h-4" /> {rangeTotal > 0 ? `Công bố ${scopeShort} · ${rangeTotal} ca` : `Chưa có nháp ${scopeShort}`}
               </button>
             ) : (
@@ -1309,7 +1308,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               <button
                 type="button"
                 onClick={() => p.onOpenVacancies?.(viewMonth)}
-                title="Mở màn Ca thiếu người (sidebar): mọi ca còn thiếu host / trợ, chép ảnh / chữ gửi nhóm Zalo"
+                title="Mở màn Ca thiếu người (menu trái): mọi ca còn thiếu host / trợ, chép ảnh / chữ gửi nhóm Zalo"
                 className={`px-2.5 py-1.5 rounded-lg border font-bold tabular-nums ${shortCount > 0 ? "border-amber-400/60 text-amber-300 hover:text-amber-200" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
               >
                 Ca thiếu người · {shortCount} ↗
@@ -1359,11 +1358,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
           </div>
           {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
           {scheduling && (
-          <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2" aria-label="Tự fill nháp theo mục tiêu">
+          <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2" aria-label="Tự xếp nháp theo mục tiêu">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
               <span className="font-black text-[var(--text)]">
-                Tự fill nháp
-                <InfoDot label="Tự fill nháp">Bấm một mục tiêu là ghi NHÁP ngay, talent chưa thấy. Chỉ lấy người đã đăng ký đúng ca, giữ giờ tối thiểu/tối đa và luật lịch. Ô bạn tự xếp không bị ghi đè.</InfoDot>
+                Tự xếp nháp
+                <InfoDot label="Tự xếp nháp">Bấm một mục tiêu là ghi NHÁP ngay, talent chưa thấy. Chỉ lấy người đã đăng ký đúng ca, giữ giờ tối thiểu/tối đa và luật lịch. Ô bạn tự xếp không bị ghi đè.</InfoDot>
               </span>
               <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 font-bold" role="group" aria-label="Phạm vi theo mốc chốt">
                 {(
@@ -1394,8 +1393,8 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 ))}
               </div>
               {/* Đợt 3: "Luật đặt giờ từng người" / "So sánh 3 mục tiêu" chỉ còn ở menu Thêm (một việc một cửa). */}
-              <button type="button" disabled={readOnly || busy || Object.keys(auto).length === 0} onClick={() => void clearAuto()} title="Gỡ các ô tự fill đã ghi trong phạm vi này; ô bạn tự xếp được giữ" className="ml-auto px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40">
-                Gỡ tự fill
+              <button type="button" disabled={readOnly || busy || Object.keys(auto).length === 0} onClick={() => void clearAuto()} title="Gỡ các ô tự xếp đã ghi trong phạm vi này; ô bạn tự xếp được giữ" className="ml-auto px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40">
+                Gỡ tự xếp
               </button>
             </div>
             {planNote && <p className="mt-1.5 text-2xs text-[var(--text-muted)]">{planNote}</p>}
@@ -1475,7 +1474,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           </div>
           <p className="text-2xs text-[var(--text-muted)]">
             Đậm nhất = đã live · đậm vừa = sắp tới · nhạt = nháp · vạch đứng = giờ tối thiểu
-            <InfoDot label="Chú giải thanh giờ">Nháp là ca chưa công bố. Vạch đứng là giờ tối thiểu (đảm bảo thu nhập), cuối thanh là giờ tối đa. Giờ tối đa lấy theo trần của từng người ở Luật giờ (trần tháng, trần riêng của vai); ai chưa đặt thì dùng mức chung.</InfoDot>
+            <InfoDot label="Chú giải thanh giờ">Nháp là ca chưa công bố. Vạch đứng là giờ tối thiểu (đảm bảo thu nhập), cuối thanh là giờ tối đa. Giờ tối đa lấy theo từng người ở Luật giờ (tối đa tháng, mức riêng của vai); ai chưa đặt thì dùng mức chung.</InfoDot>
           </p>
           <div className="grid gap-3 xl:grid-cols-2">
             {(["host", "assistant"] as const).map((role) => {
@@ -1554,7 +1553,6 @@ export const RosterBoard: React.FC<Props> = (p) => {
                   <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group" aria-label="Ưu tiên khi gợi ý người">
                     {(
                       [
-                        ["regular", "Người hay đi"],
                         ["balance", "Cân bằng"],
                         ["cost", "Tiết kiệm chi phí"],
                         ["gmv", "Tối ưu GMV"]

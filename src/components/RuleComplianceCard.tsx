@@ -13,7 +13,7 @@ import { talentShortName } from "../lib/talentName";
 import { fmtFixed, fmtVndShort } from "../lib/format";
 import { InfoDot } from "./common/InfoDot";
 
-// AI Training Center — "Tuân thủ luật Tự fill": lịch THẬT của một tháng có theo các luật của chị Trainer không, và giờ thực tế so với giờ cam kết.
+// AI Training Center — "Tuân thủ luật Tự xếp": lịch THẬT của một tháng có theo các luật của chị Trainer không, và giờ thực tế so với giờ cam kết.
 // Chỉ đọc. Đo trên ca thực tế (kể cả ca xếp tay), nên đây là thước đo cho cả quy trình chứ không riêng bộ xếp. Phép đo ở lib/roster/ruleCompliance.ts.
 
 interface Props {
@@ -68,8 +68,8 @@ export const RuleComplianceCard: React.FC<Props> = ({ sessions, talents, history
     <div className="space-y-3 border-t border-[var(--border)] pt-6" data-testid="rule-compliance">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 data-section="Tuân thủ luật" className="text-lg font-black text-[var(--text)] flex items-center gap-2">
-          <ClipboardCheck className="w-5 h-5 text-[var(--accent-text)]" /> Tuân thủ luật Tự fill
-          <InfoDot label="Cách đo">Đo trên lịch thực tế của tháng, gồm cả ca Trainer xếp tay. Giờ tính theo giờ ca; ca chưa có rate hoặc giới tính không vào mẫu số. Khung cao điểm và PFM tính từ dữ liệu trước tháng đó.</InfoDot>
+          <ClipboardCheck className="w-5 h-5 text-[var(--accent-text)]" /> Tuân thủ luật Tự xếp
+          <InfoDot label="Cách đo">Đo trên lịch thực tế của tháng, gồm cả ca Trainer xếp tay. Giờ tính theo giờ ca; ca chưa có rate hoặc giới tính không vào mẫu số. Khung cao điểm và hiệu suất tính từ dữ liệu trước tháng đó.</InfoDot>
         </h2>
         <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Tháng đo" className="rounded-lg border border-[var(--border)] bg-[var(--surface-base)] px-2 py-1 text-xs font-bold text-[var(--text)]">
           {months.map((m) => (
@@ -100,7 +100,7 @@ export const RuleComplianceCard: React.FC<Props> = ({ sessions, talents, history
             );
           })}
           <div className="flex justify-between gap-2 text-xs pt-2 border-t border-[var(--border)]">
-            <span className="text-[var(--text)] font-bold">PFM host · camp/cao điểm so với thường</span>
+            <span className="text-[var(--text)] font-bold">Hiệu suất host · Campaign/cao điểm so với thường</span>
             <span className="text-[var(--text-muted)]">
               <b className="text-[var(--text)]">{report.perf.peak === null ? "—" : fmtFixed(report.perf.peak, 2)}</b> so với <b className="text-[var(--text)]">{report.perf.regular === null ? "—" : fmtFixed(report.perf.regular, 2)}</b>
             </span>
@@ -110,7 +110,7 @@ export const RuleComplianceCard: React.FC<Props> = ({ sessions, talents, history
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4">
           <h3 className="text-sm font-bold text-[var(--text)] mb-2">
             Giờ cam kết so với thực tế
-            <InfoDot label="Đọc bảng">Cam kết là trần giờ tháng ở Điều Phối. Nửa đầu = giờ ngày 1–15 so với trần nửa đầu. “Dồn nửa đầu” khi vượt trần nửa đầu; “thiếu” khi tháng đã hết mà dưới 80% cam kết.</InfoDot>
+            <InfoDot label="Đọc bảng">Cam kết là giờ tối đa tháng ở Điều Phối. Nửa đầu = giờ ngày 1–15 so với giờ tối đa nửa đầu. “Dồn nửa đầu” khi vượt mức tối đa nửa đầu; “thiếu” khi tháng đã hết mà dưới 80% cam kết.</InfoDot>
           </h3>
           {report.people.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">Tháng này chưa đặt giờ cam kết cho ai.</p>

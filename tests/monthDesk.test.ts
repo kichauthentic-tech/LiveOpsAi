@@ -98,7 +98,7 @@ const fmt = (v: number) => `${v / 1e6}M`;
 test("việc nên làm: thêm giờ vì GMV chỉ khi bù được; không bù được thì báo brand, lịch dư thì cân nhắc bỏ ca", () => {
   expect(nowActions(row({ kind: "save", extraHours: 6 }), null, fmt)[0].text).toContain("Xếp thêm ~6 giờ live là dự báo đạt target");
   const c = nowActions(row({ kind: "cannot", needRate: 7e6, nowRate: 1.6e6 }), H(12), fmt).map((a) => a.text);
-  expect(c[0]).toContain("Xếp thêm ~12 giờ live để đủ cam kết (gồm ~2 giờ phòng hờ)");
+  expect(c[0]).toContain("Xếp thêm ~12 giờ live để đủ cam kết.");
   expect(c[1]).toBe("Không thêm giờ vì GMV: cần 7M/giờ, đang 1.6M/giờ. Báo brand sớm.");
   expect(nowActions(row({ kind: "cannot", needRate: 9e6, nowRate: 3e6 }), H(-19), fmt).map((a) => a.text)[1]).toContain("Lịch dư ~19 giờ");
   expect(nowActions(row({ kind: "on_track" }), H(0), fmt)).toEqual([{ tone: "good", text: "Đúng tiến độ target. Giữ lịch." }]);

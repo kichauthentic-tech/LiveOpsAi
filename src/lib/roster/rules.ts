@@ -377,7 +377,7 @@ export function brandRuleViolation(idx: BrandRuleIndex | undefined, brandId: str
   const kind = role ? idx.roleKind(brandId, platform, talentId) : undefined;
   if (role && kind && kind !== "both" && (kind === "host" ? "host" : "co_host") !== role) {
     const where = `${idx.brandName(brandId)}${platform ? ` ${platform}` : ""}${idx.roleInferred(brandId, platform, talentId) ? " (theo lịch sử, chưa cài tay)" : ""}`;
-    return { code: "brand_role", text: kind === "host" ? `chỉ được xếp host ở ${where}, không làm trợ` : `chỉ được xếp trợ live ở ${where}, không đứng host` };
+    return { code: "brand_role", text: kind === "host" ? `chỉ được xếp host ở ${where}, không làm trợ` : `chỉ được xếp trợ live ở ${where}, không làm host` };
   }
   if (idx.blocked.has(`${brandId}|${talentId}`)) return { code: "brand_blocked", text: `${idx.brandName(brandId)} không nhận host này` };
   const ex = idx.exclusive.get(talentId);
@@ -506,7 +506,7 @@ export function analyzeRoster(
       else add("no_co", sh, "Ca chưa có trợ live");
     }
     if (sh.hostId && familiar && familiar(sh.hostId, sh.channelKey) === 0) {
-      add("new_channel", sh, `${nameOf(sh.hostId)} chưa đứng hay trợ kênh này trong 90 ngày — nên có người kèm`, sh.hostId);
+      add("new_channel", sh, `${nameOf(sh.hostId)} chưa làm host hay trợ kênh này trong 90 ngày — nên có người kèm`, sh.hostId);
     }
   }
 

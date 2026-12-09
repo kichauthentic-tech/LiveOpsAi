@@ -133,7 +133,7 @@ describe("ads: adsHistoryOf / adviseAds", () => {
   test("lời khuyên: ads cao mà GMV dưới target ⇒ không tăng ads; ads không kéo GMV ⇒ không bảo tăng ads", () => {
     const low = gmvItem.p15 * 0.5, mid = (gmvItem.p15 + gmvItem.p40) / 2;
     expect(adviseAds(bench, flat, 1, 5_000_000, mid)!.advice).toMatch(/đừng tăng thêm ads/);
-    expect(adviseAds(bench, flat, 1, 1_500_000, mid)!.advice).toMatch(/không phải đòn bẩy/);
+    expect(adviseAds(bench, flat, 1, 1_500_000, mid)!.advice).toMatch(/không phải cách xử lý/);
     expect(adviseAds(bench, { ...flat, rho: 0.5 }, 1, 1_500_000, mid)!.advice).toMatch(/nâng ads/);
     expect(adviseAds(bench, flat, 1, 5_000_000, low)!.advice).toMatch(/kết thúc sớm/);
     expect(adviseAds(bench, flat, 1, 1_500_000, gmvItem.p75 * 2)!.zone).toBe("ot");

@@ -129,7 +129,7 @@ const SHOPEE_OUT: Def[] = [
   { key: "gmvPerHour", label: METRIC.gmvPerHour, kind: "money", perHour: true, lead: true, value: (s, h) => s.actualGmv / h },
   { key: "gpm", label: METRIC.gpm, kind: "money", perHour: false, lead: false, value: (s) => (s.totalViews > 0 ? (s.actualGmv / s.totalViews) * 1000 : null) },
   { key: "aov", label: METRIC.aov, kind: "money", perHour: false, lead: false, value: (s) => ratio(s.actualGmv, s.totalOrders) },
-  { key: "watch", label: "Xem TB (giây)", kind: "count", perHour: false, lead: false, value: (s) => (s.avgWatchTimeSeconds > 0 ? s.avgWatchTimeSeconds : null) }
+  { key: "watch", label: "Xem trung bình (giây)", kind: "count", perHour: false, lead: false, value: (s) => (s.avgWatchTimeSeconds > 0 ? s.avgWatchTimeSeconds : null) }
 ];
 
 const DEFS: Record<ReportPlatform, { funnel: Def[]; rates: Def[]; outcomes: Def[] }> = {
@@ -271,7 +271,7 @@ export function adviseAds(bench: ShiftBenchmark, hist: AdsHistory | null, hours:
     ? "Ads đã cao hơn mức thường mà GMV vẫn dưới target: đừng tăng thêm ads, kiểm tra sản phẩm gắn giỏ và kịch bản host trước."
     : lifts
       ? "GMV dưới target và ads chưa cao: có cơ sở thử nâng ads về mức thường, theo dõi 30 phút."
-      : "GMV dưới target: ads không phải đòn bẩy rõ ở brand này (chưa thấy ads kéo GMV), kiểm tra sản phẩm gắn giỏ và kịch bản host trước.";
+      : "GMV dưới target: ads không phải cách xử lý rõ ở brand này (chưa thấy ads kéo GMV), kiểm tra sản phẩm gắn giỏ và kịch bản host trước.";
   else if (zone === "off") advice = level === "high"
     ? "GMV thuộc nhóm yếu nhất dù ads cao: cân nhắc kết thúc sớm và cắt ads."
     : "GMV thuộc nhóm yếu nhất: cân nhắc kết thúc sớm; thêm ads không phải lối thoát nếu chưa thấy ads kéo GMV.";
@@ -432,10 +432,10 @@ export function checkShift(bench: ShiftBenchmark, input: ShiftSnapshotInput, his
   }
   const names = breaks.map((b) => b.label).join(", ");
   const headline =
-    verdict === "ot" ? "Phễu không gãy bậc nào và kết quả vượt trung bình ca cùng loại: có thể xin OT." :
-    verdict === "ok" ? "Phễu quanh mức trung bình ca cùng loại, không có chỗ gãy." :
-    verdict === "act" ? (breaks.length ? `Gãy ở ${names}.` : `Phễu không gãy bậc nào nhưng ${OUTCOME_LABEL} dưới trung bình.`) :
-    verdict === "off" ? `Gãy ở nhiều bậc (${names}) và ${OUTCOME_LABEL} thuộc nhóm yếu nhất: cân nhắc kết thúc sớm nếu xử lý xong mà chưa lên.` :
+    verdict === "ot" ? "Phễu không yếu bậc nào và kết quả vượt trung bình ca cùng loại: có thể xin OT." :
+    verdict === "ok" ? "Phễu quanh mức trung bình ca cùng loại, không có chỗ yếu." :
+    verdict === "act" ? (breaks.length ? `Yếu ở ${names}.` : `Phễu không yếu bậc nào nhưng ${OUTCOME_LABEL} dưới trung bình.`) :
+    verdict === "off" ? `Yếu ở nhiều bậc (${names}) và ${OUTCOME_LABEL} thuộc nhóm yếu nhất: cân nhắc kết thúc sớm nếu xử lý xong mà chưa lên.` :
     "";
 
   const ads = input.ads != null && input.ads > 0 ? adviseAds(bench, hist, hours, input.ads, g) : null;

@@ -267,7 +267,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
       pham_vi_gio: data.scopeLabel,
       khoi_luong: loads.length ? loads : "chưa có ca hay đăng ký nào trong phạm vi này",
       gio_theo_tuan: Object.fromEntries([...load.byWeek.entries()].sort().map(([w, h]) => [w, round1(h)])),
-      luat_gio_thang: rules.length ? rules : "chưa đặt luật riêng (dùng trần tự suy / mặc định)",
+      luat_gio_thang: rules.length ? rules : "chưa đặt luật riêng (dùng giờ tối đa app tự tính / mặc định)",
       tran_tu_suy: data.autoMax(t.id) || null,
       ca_dang_dung: mine.length,
       ca: mine.slice(0, 30).map(row),
@@ -302,7 +302,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     return {
       nhom: roleLabel(role),
       pham_vi: data.scopeLabel,
-      nguong_dung: `lệch nhiều = giờ/trần của người đó cách mức trung bình cả nhóm từ ${GAP * 100} điểm % trở lên; đăng ký nhiều mà xếp ít = đăng ký ≥ 8 giờ nhưng được xếp dưới nửa số đó. Đây là thước của trợ lý, không phải luật app.`,
+      nguong_dung: `lệch nhiều = giờ/mức tối đa của người đó cách mức trung bình cả nhóm từ ${GAP * 100} điểm % trở lên; đăng ký nhiều mà xếp ít = đăng ký ≥ 8 giờ nhưng được xếp dưới nửa số đó. Đây là thước của trợ lý, không phải luật app.`,
       so_nguoi_co_gio: withHours.length,
       tong_gio: round1(total),
       trung_binh_gio: round1(mean),

@@ -41,7 +41,7 @@ describe("Report Shopee — trạng thái rỗng", () => {
     expect(html).toContain("Chưa có file Live List");
     expect(html).toContain("Chưa có file overview");
     expect(html).toContain("Chưa có file Product List");
-    expect(html).toContain("Chỉ ops thấy");
+    expect(html).toContain("Chỉ OPS thấy");
     // cùng khung trang với TikTok: thanh trang + trang section#mr-* (Đơn huỷ ở vị trí trang NMV)
     for (const id of ["summary", "keymetrics", "nmv", "why", "products", "people", "ads", "next"]) expect(html).toContain(`id="mr-${id}"`);
     // brand: trang không có số (Đơn huỷ, Sản phẩm, Ads) bị ẩn khỏi thanh trang; Host luôn có như TikTok
@@ -111,7 +111,7 @@ describe.skipIf(!haveReal)("Report Shopee — 4 file thật VERA T9", () => {
     // Audit 27/10: bản brand không có chữ nội bộ (ca trong app, số tạm, đối soát, Dữ Liệu Gốc).
     // Chữ hiển thị (bỏ tooltip title= của từ điển chỉ số, dùng chung toàn app).
     const brandHtml = render(s, false, sessions).replace(/ title="[^"]*"/g, "");
-    for (const w of ["ca trong app", "Lịch ca trong app", "số tạm", "đối soát", "Dữ Liệu Gốc", "Chỉ ops thấy", ">Ca<"]) expect(brandHtml).not.toContain(w);
+    for (const w of ["ca trong app", "Lịch ca trong app", "số tạm", "đối soát", "Dữ Liệu Gốc", "Chỉ OPS thấy", ">Ca<"]) expect(brandHtml).not.toContain(w);
     expect(brandHtml).toContain(">Phiên<");
     expect(html).toContain("Sửa insight");
   });

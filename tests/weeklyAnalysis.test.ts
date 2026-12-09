@@ -74,7 +74,7 @@ describe("analyzeWeek", () => {
     const { card, sessions } = setup(week);
     const w = buildWeeklyChannel({ card, sessions, from: "2026-11-02", to: "2026-11-08", today: "2026-11-09" });
     const a = analyzeWeek({ w, card, sessions, next: { from: "2026-11-09", to: "2026-11-15" } });
-    expect(a.metrics.cols.map((c) => c.label)).toEqual(["TB T8–T10", "T10", "T9", "T8"]);
+    expect(a.metrics.cols.map((c) => c.label)).toEqual(["Trung bình T8–T10", "T10", "T9", "T8"]);
     const gph = a.metrics.rows.find((r) => r.key === "gmvPerHour")!.byGroup[0];
     expect(gph.cur).toBeCloseTo(45e6 / 6, 0);
     // T10: Daily 10M/giờ (ca D-Day 20M/giờ KHÔNG lẫn vào vì kỳ này toàn Daily)

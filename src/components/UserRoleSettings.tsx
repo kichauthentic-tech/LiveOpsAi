@@ -525,7 +525,7 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                       {roleKey === "operations" && "Lập kế hoạch tháng, xếp và chốt người cho ca, tải số liệu lên, đối soát, làm report. Không thấy P&L, Kế Toán."}
                       {roleKey === "trainer" && "Xếp lịch tuần: hạn đăng ký, chọn host/trợ cho ca, dời/thêm ca, công bố lịch. Thấy rate người làm; không thấy doanh thu, lãi."}
                       {roleKey === "brand" && "Chỉ thấy workspace của brand mình: lịch, sổ ca, report tháng đã phát hành, cam kết, kế hoạch tháng sau."}
-                      {roleKey === "talent" && "Ca của mình, lịch cả agency, đăng ký ca và hồ sơ cá nhân (giao ca do OP làm trên máy phòng live)."}
+                      {roleKey === "talent" && "Ca của mình, lịch cả agency, đăng ký ca và hồ sơ cá nhân (giao ca do OPS làm trên máy phòng live)."}
                     </p>
                   </div>
 
@@ -1029,7 +1029,7 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                   ) : (
                     <div className="space-y-2 text-xs text-amber-200">
                       <p><b>Host / trợ mới</b> (chưa có hồ sơ): thêm ở Talent Pool — tạo hồ sơ kèm tài khoản và rate một lần.</p>
-                      <p><b>Người đã đứng ca</b> (đã có hồ sơ): đóng form này, cấp ở khối "Host / trợ chưa có tài khoản" ngay trên danh sách — giữ nguyên ca cũ.</p>
+                      <p><b>Người đã làm ca</b> (đã có hồ sơ): đóng form này, cấp ở khối "Host / trợ chưa có tài khoản" ngay trên danh sách — giữ nguyên ca cũ.</p>
                       {onOpenTalentPool && (
                         <button type="button" onClick={() => { setIsUserModalOpen(false); onOpenTalentPool(); }} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] font-bold text-white">
                           Mở Talent Pool

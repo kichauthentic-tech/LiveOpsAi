@@ -351,10 +351,10 @@ export function decideProfileFromFolds(folds: BacktestFold[], params: AllocParam
   const base = { folds: n, wins, v2, profile };
   if (mode === 0) return { ...base, use: false, reason: "Đã tắt hồ sơ account" };
   if (mode >= 2) return { ...base, use: true, reason: "Ép dùng hồ sơ account" };
-  if (n < minFolds) return { ...base, use: false, reason: `Chưa đủ tháng để thử (${n}/${minFolds}) — dùng v2` };
-  if (wins < Math.ceil(GATE_WIN_SHARE * n)) return { ...base, use: false, reason: `Hồ sơ chỉ thắng v2 ${wins}/${n} tháng thử — dùng v2` };
-  if (v2! - profile! < margin) return { ...base, use: false, reason: `Chỉ hơn v2 ${fmtFixed((v2! - profile!) * 100, 1)} điểm % (cần ≥ ${fmtFixed(margin * 100, 0)})` };
-  return { ...base, use: true, reason: `Thắng v2 ${wins}/${n} tháng, sai số ${fmtFixed(profile! * 100, 1)}% so với ${fmtFixed(v2! * 100, 1)}%` };
+  if (n < minFolds) return { ...base, use: false, reason: `Chưa đủ tháng để thử (${n}/${minFolds}) — dùng cách mặc định` };
+  if (wins < Math.ceil(GATE_WIN_SHARE * n)) return { ...base, use: false, reason: `Hồ sơ chỉ hơn cách mặc định ${wins}/${n} tháng thử — dùng cách mặc định` };
+  if (v2! - profile! < margin) return { ...base, use: false, reason: `Chỉ hơn cách mặc định ${fmtFixed((v2! - profile!) * 100, 1)} điểm % (cần ≥ ${fmtFixed(margin * 100, 0)})` };
+  return { ...base, use: true, reason: `Hơn cách mặc định ${wins}/${n} tháng, sai số ${fmtFixed(profile! * 100, 1)}% so với ${fmtFixed(v2! * 100, 1)}%` };
 }
 
 const gateCache = new Map<string, ProfileGate>();
@@ -387,7 +387,7 @@ export function buildAccountAllocator(history: LiveSession[], month: string, par
   const a = buildAllocator(history, month, params, old);
   if (!a) return null;
   const profile = fitAccountProfile(history, month, params);
-  if (!profile) return { ...a, gate: { use: false, folds: 0, wins: 0, v2: null, profile: null, reason: "Chưa đủ lịch sử để lập hồ sơ — dùng v2" } };
+  if (!profile) return { ...a, gate: { use: false, folds: 0, wins: 0, v2: null, profile: null, reason: "Chưa đủ lịch sử để lập hồ sơ — dùng cách mặc định" } };
   const gate = profileGate(history, month, params);
   return { ...a, profile, useProfile: gate.use, gate };
 }
@@ -492,9 +492,9 @@ export function allocatorWeights(a: Allocator, slots: SlotLike[], bucketOf: Buck
 export type AllocMethod = "hours" | "old" | "glm" | "v2" | "profile";
 export const ALLOC_METHOD_LABEL: Record<AllocMethod, string> = {
   hours: "Chia đều theo giờ",
-  old: "Cách cũ (loại ngày + khung Daily + vị trí ngày)",
-  glm: "Mô hình v2 riêng",
-  v2: "v2 trộn với cách cũ (mặc định)",
+  old: "Cách đơn giản (loại ngày + khung Daily + vị trí ngày)",
+  glm: "Chỉ học hệ số",
+  v2: "Trộn 2 cách (mặc định)",
   profile: "Hồ sơ account (GMV/giờ từng ngày)"
 };
 export const ALLOC_METHODS: AllocMethod[] = ["hours", "old", "glm", "v2", "profile"];

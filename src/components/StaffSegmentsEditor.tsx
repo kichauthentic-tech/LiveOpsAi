@@ -157,7 +157,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
       </button>
 
       {totals.length > 0 && <p className="text-2xs text-[var(--text-muted)]">Giờ làm: {totals.join(" · ")}</p>}
-      {gaps.length > 0 && <p className="text-2xs text-amber-300">{gaps.join(" · ")} — không ai đứng ca khoảng này.</p>}
+      {gaps.length > 0 && <p className="text-2xs text-amber-300">{gaps.join(" · ")} — không ai làm ca khoảng này.</p>}
       {error && <p className="text-2xs text-rose-300 font-medium">{error}</p>}
 
       <label className="block">

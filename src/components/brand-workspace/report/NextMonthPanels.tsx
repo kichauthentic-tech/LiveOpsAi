@@ -340,7 +340,7 @@ export const RefundTrackPanel: React.FC<{
   };
   const anyOld = rows.some((r) => r.needsReupload);
   return (
-    <Panel title="Theo dõi hoàn hủy theo tháng" icon={<Undo2 className="w-4 h-4" />} sub="Refund rate = Refunds ÷ Total GMV (file Shop Analytics). Tạm tính = từ file; Chốt = tỷ lệ ops nhập sau khi sàn chốt (cuối tháng + 15 ngày).">
+    <Panel title="Theo dõi hoàn hủy theo tháng" icon={<Undo2 className="w-4 h-4" />} sub="Refund rate = Refunds ÷ Total GMV (file Shop Analytics). Tạm tính = từ file; Chốt = tỷ lệ OPS nhập sau khi sàn chốt (cuối tháng + 15 ngày).">
       <ReportTable head={["Tháng", "Mẫu file", "Refund rate từ file", "Trạng thái", "Refund rate chốt", "NMV"]} leftCols={[1, 3]}>
         {rows.map((r, idx) => (
           <tr key={r.month} style={rowStyle(idx)}>
@@ -381,7 +381,7 @@ export const RefundTrackPanel: React.FC<{
       </ReportTable>
       {error && <p className="text-xs font-semibold mt-2" style={{ color: PAL.red }}>{error}</p>}
       <p className="text-2xs mt-2" style={{ color: PAL.muted }}>
-        NMV của tháng chưa chốt luôn là ước tính (LIVE GMV × (1 − Refund rate)); khi ops nhập tỷ lệ chốt, tháng đó chuyển sang số thật và các tháng sau dùng tỷ lệ này để ước tính.
+        NMV của tháng chưa chốt luôn là ước tính (LIVE GMV × (1 − Refund rate)); khi OPS nhập tỷ lệ chốt, tháng đó chuyển sang số thật và các tháng sau dùng tỷ lệ này để ước tính.
         {anyOld && " Các tháng mẫu cũ (28 cột, thiếu cột Tổng doanh thu) chưa so sánh được với mẫu mới cho tới khi tải lại file Shop Analytics của tháng đó."}
       </p>
     </Panel>

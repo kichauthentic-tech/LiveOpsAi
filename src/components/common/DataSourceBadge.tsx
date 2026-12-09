@@ -74,7 +74,7 @@ export const DataSourceBadge: React.FC<DataSourceBadgeProps> = ({ dataSource, pl
   return (
     <span
       className={`inline-flex items-center gap-1 whitespace-nowrap text-2xs font-bold px-2 py-0.5 rounded-full border bg-amber-950 text-amber-300 border-amber-800 ${className}`}
-      title={`Số nạp từ bảng tính vận hành hoặc tự khai — chưa có số liệu lúc giao ca, chờ đối soát với báo cáo chính thức từ ${shop}`}
+      title={`Số nhập từ bảng tính vận hành hoặc tự khai — chưa có số liệu lúc giao ca, chờ đối soát với báo cáo chính thức từ ${shop}`}
     >
       <Clock className="w-3 h-3" /> Tạm Tính
     </span>

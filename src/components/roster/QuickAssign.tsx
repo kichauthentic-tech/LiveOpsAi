@@ -225,8 +225,8 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
                 >
                   <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">{nm(c.talentId)}</span>
                   {pastIds.has(c.talentId) && <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-1.5 text-2xs font-bold text-[var(--accent-text)]">từng xếp</span>}
-                  {c.registered && <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 text-2xs font-bold text-emerald-300">đã ĐK</span>}
-                  <span className="shrink-0 text-2xs tabular-nums text-[var(--text-muted)]" title="Số ca đã đứng đúng vai này ở kênh này (90 ngày)">
+                  {c.registered && <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 text-2xs font-bold text-emerald-300">đã đăng ký</span>}
+                  <span className="shrink-0 text-2xs tabular-nums text-[var(--text-muted)]" title="Số ca đã làm đúng vai này ở kênh này (90 ngày)">
                     {fam} ca kênh
                   </span>
                   <span className={`shrink-0 w-16 whitespace-nowrap text-right text-2xs tabular-nums ${after > ctx.rules.warnWeekHours ? "text-amber-300 font-bold" : "text-[var(--text-muted)]"}`} title="Giờ tuần sau khi xếp ca này">

@@ -179,7 +179,7 @@ export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) =>
       ) : null}
       {st && st.costPerHour > 0 && (
         <p className="mt-2 text-xs text-[var(--text-muted)]">
-          1 giờ OT (TB account): công {money(otHourOf(st).cost)}
+          1 giờ OT (trung bình account): công {money(otHourOf(st).cost)}
           {otHourOf(st).revenue != null ? ` · brand trả ${money(otHourOf(st).revenue)}` : otHourOf(st).needGmv ? ` · hoà vốn ${money(otHourOf(st).needGmv! + (perHour ?? 0) / st.revPerGmv)} GMV` : ""}
         </p>
       )}

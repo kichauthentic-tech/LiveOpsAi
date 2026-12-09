@@ -10,7 +10,7 @@ import { talentShortName } from "../lib/talentName";
 import { fmtFixed } from "../lib/format";
 import { InfoDot } from "./common/InfoDot";
 
-// AI Training Center — "Cơ cấu giờ & làn host". Chỉ đọc: đo cơ cấu giờ Campaign / cao điểm / thường của một tháng đã qua, host thật sự làm ở cơ cấu nào,
+// AI Training Center — "Cơ cấu giờ & nhóm ca của host". Chỉ đọc: đo cơ cấu giờ Campaign / cao điểm / thường của một tháng đã qua, host thật sự làm ở cơ cấu nào,
 // làn gợi ý, và nút "Thử xếp lại" (bộ xếp cũ vs bộ xếp có làn, không ghi gì). Phép đo ở lib/roster/lanes.ts.
 
 interface Props {
@@ -48,11 +48,11 @@ const MixBar: React.FC<{ mix: Record<Bucket, number> }> = ({ mix }) => {
 
 const ROWS: { label: string; get: (s: PlanScore) => string }[] = [
   { label: "Ca có host", get: (s) => pc(s.fillPct) },
-  { label: "PFM host ca Campaign + cao điểm", get: (s) => idx(s.perfHi) },
-  { label: "PFM host ca thường", get: (s) => idx(s.perfRegular) },
-  { label: "Cast ≤ trần · Daily TikTok", get: (s) => pc(s.castTiktokRegular) },
-  { label: "Cast ≤ trần · Shopee", get: (s) => pc(s.castShopee) },
-  { label: "Giờ khớp làn của host", get: (s) => pc(s.laneFitPct) },
+  { label: "Hiệu suất host ca Campaign + cao điểm", get: (s) => idx(s.perfHi) },
+  { label: "Hiệu suất host ca thường", get: (s) => idx(s.perfRegular) },
+  { label: "Cast ≤ mức tối đa · Daily TikTok", get: (s) => pc(s.castTiktokRegular) },
+  { label: "Cast ≤ mức tối đa · Shopee", get: (s) => pc(s.castShopee) },
+  { label: "Giờ đúng nhóm ca của host", get: (s) => pc(s.laneFitPct) },
   { label: "Chi phí host (K)", get: (s) => fmtFixed(s.hostCostK, 0) },
   { label: "Số host có ca", get: (s) => String(s.hostsUsed) },
   { label: "Giờ nhiều nhất một host", get: (s) => `${fmtFixed(s.maxHours, 0)}h` }
@@ -87,9 +87,9 @@ export const LaneMixCard: React.FC<Props> = ({ sessions, talents, history, brand
   return (
     <div className="space-y-3 border-t border-[var(--border)] pt-6" data-testid="lane-mix">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 data-section="Cơ cấu giờ & làn host" className="text-lg font-black text-[var(--text)] flex items-center gap-2">
-          <Layers className="w-5 h-5 text-[var(--accent-text)]" /> Cơ cấu giờ &amp; làn host
-          <InfoDot label="Cách đo">Giờ tính theo giờ ca đã diễn ra. Campaign = D-Day, Mid-Month, Pay Day. Cao điểm = khung giờ có GMV/giờ cao so với trung vị cùng kênh (tính từ dữ liệu trước tháng đó). Làn gợi ý từ rate và PFM tháng trước; chưa ảnh hưởng lịch cho tới khi bật điểm thưởng làn ở nhóm Tự fill lịch live.</InfoDot>
+        <h2 data-section="Cơ cấu giờ & nhóm ca của host" className="text-lg font-black text-[var(--text)] flex items-center gap-2">
+          <Layers className="w-5 h-5 text-[var(--accent-text)]" /> Cơ cấu giờ &amp; nhóm ca của host
+          <InfoDot label="Cách đo">Giờ tính theo giờ ca đã diễn ra. Campaign = D-Day, Mid-Month, Pay Day. Cao điểm = khung giờ có GMV/giờ cao so với mức giữa của kênh (tính từ dữ liệu trước tháng đó). Nhóm ca gợi ý từ rate và hiệu suất tháng trước; chưa ảnh hưởng lịch cho tới khi bật điểm thưởng nhóm ca ở mục Tự xếp lịch live.</InfoDot>
         </h2>
         <select value={month} onChange={(e) => changeMonth(e.target.value)} aria-label="Tháng đo" className="rounded-lg border border-[var(--border)] bg-[var(--surface-base)] px-2 py-1 text-xs font-bold text-[var(--text)]">
           {months.map((m) => (
@@ -105,7 +105,7 @@ export const LaneMixCard: React.FC<Props> = ({ sessions, talents, history, brand
           <div className="flex justify-between gap-2">
             <span className="font-bold text-[var(--text)]">Giờ cần xếp trong tháng</span>
             <span className="tabular-nums text-[var(--text-muted)]">
-              {fmtFixed(mixTotal(mix.total), 0)}h · cao điểm + camp {fmtFixed(demandHi * 100, 0)}%
+              {fmtFixed(mixTotal(mix.total), 0)}h · cao điểm + Campaign {fmtFixed(demandHi * 100, 0)}%
             </span>
           </div>
           <MixBar mix={mix.total} />
@@ -123,17 +123,17 @@ export const LaneMixCard: React.FC<Props> = ({ sessions, talents, history, brand
               Thử xếp lại
             </button>
             <label className="flex items-center gap-1 text-[var(--text-muted)]">
-              điểm thưởng làn
-              <input type="number" min={0.05} max={1} step={0.05} value={weight} onChange={(e) => setWeight(Number(e.target.value) || 0.3)} aria-label="Điểm thưởng làn khi thử" className="w-14 rounded-md border border-[var(--border)] bg-[var(--surface-base)] px-1.5 py-0.5 tabular-nums" />
+              điểm thưởng nhóm ca
+              <input type="number" min={0.05} max={1} step={0.05} value={weight} onChange={(e) => setWeight(Number(e.target.value) || 0.3)} aria-label="Điểm thưởng nhóm ca khi thử" className="w-14 rounded-md border border-[var(--border)] bg-[var(--surface-base)] px-1.5 py-0.5 tabular-nums" />
             </label>
-            <InfoDot label="Thử xếp lại">Dựng lại mọi ca thật của tháng thành ca mở, cho mọi host đã làm trong tháng đều đăng ký, rồi xếp bằng bộ xếp cũ và bộ xếp có làn. Là cận trên vì bỏ qua lịch rảnh thật. Không ghi gì vào app.</InfoDot>
+            <InfoDot label="Thử xếp lại">Dựng lại mọi ca thật của tháng thành ca mở, cho mọi host đã làm trong tháng đều đăng ký, rồi xếp hai lần: không tính và có tính nhóm ca. Là cận trên vì bỏ qua lịch rảnh thật. Không ghi gì vào app.</InfoDot>
           </div>
 
           {result === null && <p className="text-[var(--text-faint)]">Tháng này chưa có ca để thử.</p>}
           {result && (
             <div className="overflow-x-auto pt-1">
               <p className="pb-1 text-2xs text-[var(--text-muted)]">
-                {result.shifts} ca · {result.poolHosts} host + {result.poolAssistants} trợ trong nhóm · cao điểm + camp {fmtFixed(result.demandHiPct, 0)}%
+                {result.shifts} ca · {result.poolHosts} host + {result.poolAssistants} trợ trong nhóm · cao điểm + Campaign {fmtFixed(result.demandHiPct, 0)}%
               </p>
               <table className="w-full tabular-nums">
                 <thead>
@@ -141,7 +141,7 @@ export const LaneMixCard: React.FC<Props> = ({ sessions, talents, history, brand
                     <th className="py-1 font-bold" />
                     <th className="px-2 text-right font-bold">Thật</th>
                     <th className="px-2 text-right font-bold">Xếp cũ</th>
-                    <th className="px-2 text-right font-bold">Có làn</th>
+                    <th className="px-2 text-right font-bold">Có nhóm ca</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -166,7 +166,7 @@ export const LaneMixCard: React.FC<Props> = ({ sessions, talents, history, brand
                 <div className="flex justify-between gap-2">
                   <span className="truncate font-bold text-[var(--text)]">{nameOf(r.id)}</span>
                   <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
-                    {fmtFixed(mixTotal(r.mix), 0)}h · PFM {idx(r.pfm)} · làn {LANE_LABEL[r.lane.lane as HostLane].toLowerCase()}
+                    {fmtFixed(mixTotal(r.mix), 0)}h · hiệu suất {idx(r.pfm)} · nhóm ca {LANE_LABEL[r.lane.lane as HostLane].toLowerCase()}
                   </span>
                 </div>
                 <MixBar mix={r.mix} />

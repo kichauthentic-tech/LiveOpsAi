@@ -39,7 +39,7 @@ const render = (rules: MonthRule[], over: Record<string, unknown> = {}, hook: Pa
 describe("PersonRulesGrid", () => {
   it("mọi host/trợ một dòng, mỗi brand một nhóm cột, không có cột cast", () => {
     const html = render([]);
-    for (const n of ["B.Thy", "Q.An", "Nhi", "CROCS", "VERA", "Cả brand", "Website", "Trần tháng", "Nửa đầu", "Trần giờ vai", "Ca đêm", "Loại ngày"]) expect(html).toContain(n);
+    for (const n of ["B.Thy", "Q.An", "Nhi", "CROCS", "VERA", "Cả brand", "Website", "Tối đa tháng", "Nửa đầu", "Tối đa theo vai", "Ca đêm", "Loại ngày"]) expect(html).toContain(n);
     expect(html).not.toMatch(/Cast/);
     expect(html).toContain("chưa có luật riêng"); // tháng mở mà chưa có luật nào ⇒ gợi ý chép từ tháng trước
   });

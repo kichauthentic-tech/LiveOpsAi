@@ -1367,9 +1367,9 @@ export default function App() {
     requests: swaps.items,
     talents,
     create: (input: CreateSwapInput) =>
-      runSwap(async () => void (await createShiftSwap(input)), "Đã gửi — chờ người kia đồng ý, rồi trainer/OPs duyệt. Lịch chưa đổi.", "Không gửi được"),
+      runSwap(async () => void (await createShiftSwap(input)), "Đã gửi — chờ người kia đồng ý, rồi trainer/OPS duyệt. Lịch chưa đổi.", "Không gửi được"),
     respond: (id: string, accept: boolean) =>
-      runSwap(() => respondShiftSwap(id, accept), accept ? "Đã đồng ý — chờ trainer/OPs duyệt." : "Đã từ chối.", "Không trả lời được"),
+      runSwap(() => respondShiftSwap(id, accept), accept ? "Đã đồng ý — chờ trainer/OPS duyệt." : "Đã từ chối.", "Không trả lời được"),
     cancel: (id: string) => runSwap(() => cancelShiftSwap(id), "Đã thu hồi yêu cầu.", "Không thu hồi được"),
     decide: (id: string, approve: boolean, note: string) =>
       runSwap(() => decideShiftSwap(id, approve, note), approve ? "Đã duyệt — lịch đã đổi." : "Đã từ chối.", "Không duyệt được", approve)
@@ -1421,7 +1421,7 @@ export default function App() {
       setPlanSlotTargets(planTargets.slotTargets);
       setBoostTargetsBySlotId(boostTargets);
     } catch (e) {
-      showToast(`Không nạp lại được danh sách ca: ${errorMessage(e)}`);
+      showToast(`Không tải lại được danh sách ca: ${errorMessage(e)}`);
     }
   };
 
@@ -1934,7 +1934,7 @@ export default function App() {
               </span>
               <div>
                 <strong className="text-red-300 font-extrabold block mb-1">
-                  Lỗi Tải Dữ Liệu Từ Supabase:
+                  Không tải được dữ liệu:
                 </strong>
                 <ul className="list-disc list-inside space-y-0.5">
                   {dataLoadErrors.map((e) => (

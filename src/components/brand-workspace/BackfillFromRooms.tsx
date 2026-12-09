@@ -19,7 +19,7 @@ import { useToast } from "../../hooks/useToast";
 import { useConfirm, usePrompt } from "../../hooks/useConfirm";
 import { fmtVndFull } from "../../lib/format";
 
-// Nạp bù ca từ file số liệu theo ca của sàn — TikTok: Creator-Live-Performance (migration 0086), Shopee: Live List (0156, 08/10).
+// Nhập bổ sung ca từ file số liệu theo ca của sàn — TikTok: Creator-Live-Performance (migration 0086), Shopee: Live List (0156, 08/10).
 // 2 bước, nằm ngay trên ô import của tab file đó trong Dữ Liệu Gốc:
 //   1. "Sinh ca từ file": mỗi room → 1 ca Completed đã đối soát, host trống. Trước khi sinh, Ops phân loại từng room:
 //      "agency" (mặc định, sẽ thành ca) hay "inhouse" (brand tự live — chỉ ghi nhãn vào brand_inhouse_rooms, 0157, không thành ca).
@@ -256,7 +256,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
     return (
       <div className="bg-[var(--surface)] px-4 py-2.5 rounded-2xl border border-[var(--border)] flex items-center justify-between gap-2">
         <span className="font-bold text-[var(--text-muted)] text-xs flex items-center gap-2">
-          <Layers className="w-4 h-4" /> Nạp bù ca từ file {platform} — {brandName}
+          <Layers className="w-4 h-4" /> Nhập bổ sung ca từ file {platform} — {brandName}
         </span>
         <button type="button" onClick={toggleHidden} className="text-2xs font-bold text-[var(--accent-text)] flex items-center gap-1">
           Hiện <ChevronDown className="w-3.5 h-3.5" />
@@ -271,7 +271,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
     <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--border)] shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-bold text-[var(--text)] text-xs flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[var(--accent-text)]" /> Nạp bù ca từ file {platform} — {brandName}
+          <Layers className="w-4 h-4 text-[var(--accent-text)]" /> Nhập bổ sung ca từ file {platform} — {brandName}
         </h4>
         <div className="flex items-center gap-2">
           <select value={month} onChange={(e) => setMonth(e.target.value)} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs text-[var(--text)]">
@@ -508,7 +508,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
                               {s.isBackfill && (
                                 <button
                                   type="button"
-                                  title="Xoá ca nạp bù này (nạp nhầm, hoặc là ca inhouse)"
+                                  title="Xoá ca nhập bổ sung này (nhập nhầm, hoặc là ca inhouse)"
                                   disabled={deleting === s.id}
                                   onClick={() => handleDelete(s)}
                                   className="ml-auto p-1.5 -m-1.5 text-[var(--text-faint)] hover:text-rose-500 disabled:opacity-50"

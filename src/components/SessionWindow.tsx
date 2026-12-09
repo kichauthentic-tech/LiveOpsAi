@@ -255,7 +255,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
 
   const saveEdit = async () => {
     if (!onUpdateSession) return;
-    if (personBlocked) { showToast("Một người không đứng hai ca cùng lúc — đổi người hoặc giờ ca trước khi lưu."); return; }
+    if (personBlocked) { showToast("Một người không làm hai ca cùng lúc — đổi người hoặc giờ ca trước khi lưu."); return; }
     if (edit.startTime === edit.endTime) { showToast("Giờ bắt đầu và giờ kết thúc không được trùng nhau."); return; }
     const studioObj = studios?.find((x) => x.id === edit.studioId);
     const hostObj = talents?.find((t) => t.id === edit.hostId);
@@ -419,7 +419,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                       <TrustBadge session={s} />
                     ))}
                   {!isBrandView && s.isBackfill && (
-                    <span className="text-2xs font-bold px-2 py-0.5 rounded-full border bg-[var(--surface-elevated)] text-[var(--text-faint)] border-[var(--border)]">nạp bù từ file</span>
+                    <span className="text-2xs font-bold px-2 py-0.5 rounded-full border bg-[var(--surface-elevated)] text-[var(--text-faint)] border-[var(--border)]">nhập bổ sung từ file</span>
                   )}
                   {isMine && <span className="text-2xs font-bold px-2 py-0.5 rounded-full border bg-sky-950 text-sky-300 border-sky-800">ca của tôi</span>}
                 </div>
@@ -475,7 +475,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
             <div className="rounded-xl border border-rose-800 bg-rose-950/50 p-3 text-xs text-rose-200 flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
-                <b>Trùng người</b> — một người chỉ đứng một ca tại một thời điểm:
+                <b>Trùng người</b> — một người chỉ làm một ca tại một thời điểm:
                 {standingClashes.map((c, i) => {
                   const o = c.other ? (c.session.id === s.id ? c.other : c.session) : null;
                   return (
@@ -497,7 +497,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                   {conflicts.studio && <p>• Trùng Studio: "{conflicts.studio}"</p>}
                   {conflicts.host && <p>• Trùng Host: {conflicts.host}</p>}
                   {conflicts.coHost && <p>• Trùng Trợ live: {conflicts.coHost}</p>}
-                  {personBlocked && <p className="font-bold">Không lưu được: một người chỉ đứng một ca tại một thời điểm.</p>}
+                  {personBlocked && <p className="font-bold">Không lưu được: một người chỉ làm một ca tại một thời điểm.</p>}
                 </div>
               )}
               <div className="grid grid-cols-3 gap-2">
@@ -708,7 +708,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               {dropoutSent ? (
                 <p className="text-2xs text-emerald-300 flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" />
-                  Đã báo cho vận hành. <b>Lịch chưa đổi</b> — chờ ops xác nhận người thay, và nhớ theo dõi chuông.
+                  Đã báo cho vận hành. <b>Lịch chưa đổi</b> — chờ OPS xác nhận người thay, và nhớ theo dõi chuông.
                 </p>
               ) : !dropoutOpen ? (
                 <button onClick={() => setDropoutOpen(true)} className="inline-flex items-center gap-1.5 text-2xs font-bold text-amber-300 hover:text-amber-200 transition-colors">
@@ -718,7 +718,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                 <div className="rounded-xl border border-amber-800 bg-amber-950/40 p-3 space-y-2">
                   <p className="text-xs text-amber-200">
                     Gửi cho vận hành: bạn không đi được ca {fmtDate(s.date)} {s.startTime}–{s.endTime}. <b>Lịch KHÔNG tự đổi</b> —
-                    ops sẽ tìm người thay hoặc huỷ ca, và bạn nhận thông báo khi có kết quả. Báo càng sớm càng dễ thay.
+                    OPS sẽ tìm người thay hoặc huỷ ca, và bạn nhận thông báo khi có kết quả. Báo càng sớm càng dễ thay.
                   </p>
                   <input value={dropoutReason} onChange={(e) => setDropoutReason(e.target.value)} placeholder="Lý do (vd: bị bệnh, trùng lịch học, việc gia đình)" className={inputCls} />
                   <div className="flex flex-wrap gap-2 justify-end">

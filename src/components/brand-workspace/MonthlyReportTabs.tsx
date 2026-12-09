@@ -1773,7 +1773,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         <section id="mr-people" className="space-y-4 scroll-mt-16" style={secStyle("people")}>
           <PageHead {...head("people")} metrics={hostKpis(hostData)} no={secNo("people")} title={secTitle("people")} />
           <HostPageBody data={hostData}>
-            {canManage && hostOpsNote && warnBox(<>Chỉ ops thấy (không vào bản gửi brand): {hostOpsNote}</>)}
+            {canManage && hostOpsNote && warnBox(<>Chỉ OPS thấy (không vào bản gửi brand): {hostOpsNote}</>)}
             {canManage && hostQuality.reconciled < hostQuality.total && (
               <div className="mb-3">
                 {warnBox(
@@ -1808,7 +1808,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           {creatorRows.length > 0 ? (
             <AffiliateTrackPanel cols={trackCols} monthLabel={month.slice(5)} compare={trackSumPrev && trackSum.sessions > 0 ? { prevLabel: monthShort(prevMonth), prevPeriod: cmp.partial ? `1–${Number(cmp.prevEnd.slice(8))}/${prevMonth.slice(5)}` : monthShort(prevMonth), cur: trackSum, prev: trackSumPrev } : undefined} />
           ) : (
-            canManage && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Nạp Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
+            canManage && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Lấy Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
           )}
           {pageInsight("affiliate")}
         </section>
@@ -1859,7 +1859,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         {/* Chỉ là chỉ đường cho ops — report gửi brand là 7 phần ở trên (Phân tích sâu đã gộp vào, 2026-09-27). */}
         {canManage && (
           <p className="text-2xs pt-3" style={{ color: PAL.muted, borderTop: `1px solid ${PAL.line}`, order: 100 }}>
-            Chỉ ops thấy: target, khung campaign và lịch tháng nhập ở <b>Kế Hoạch Tháng</b>; bảng creator affiliate theo tháng ở trang <b>Affiliate</b>.
+            Chỉ OPS thấy: target, khung campaign và lịch tháng nhập ở <b>Kế Hoạch Tháng</b>; bảng creator affiliate theo tháng ở trang <b>Affiliate</b>.
           </p>
         )}
         {!showAll && (

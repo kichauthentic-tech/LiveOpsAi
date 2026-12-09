@@ -8,11 +8,11 @@ import { money } from "../shared";
 type Key = "hours" | "target" | "exec" | "combined" | "waiting";
 const DOT: Record<Key, string> = { hours: "bg-sky-400", target: "bg-amber-400", exec: "bg-violet-400", combined: "bg-amber-400", waiting: "bg-[var(--text-faint)]" };
 export const BRIDGE_OWNER: Record<Key, string> = {
-  hours: "OP, trainer",
+  hours: "OPS, trainer",
   target: "AM, brand",
   exec: "host, traffic",
   combined: "AM, brand, host",
-  waiting: "OP (Sổ Ca)"
+  waiting: "OPS (Sổ Ca)"
 };
 const TIP: Record<Key, string> = {
   hours: "ca huỷ còn giữ target, ca live ngắn hơn lịch; âm = live thêm giờ (ca mở thêm, ca dài hơn lịch)",

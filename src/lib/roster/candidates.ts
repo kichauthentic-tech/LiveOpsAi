@@ -1,6 +1,6 @@
 import type { LiveSession, Talent, TalentRateHistoryEntry } from "../../types";
 import { addDays, dateTimeRangesOverlap } from "../dateUtils";
-import { clockAtOffset, effectiveSegments } from "../staffSegments";
+import { effectiveSegments } from "../staffSegments";
 import { findTalentRateAsOf } from "../pnl";
 import { nightMinutesOfShift, nightPremium } from "../nightOt";
 import type { HostPerf } from "./monthPlanner";
@@ -62,28 +62,6 @@ export function buildFamiliarity(sessions: readonly LiveSession[], refDate: stri
   return out;
 }
 
-/** Khoá đếm "người hay đi" (04/12): người × vai × kênh × giờ bắt đầu (giờ chẵn, "19"). */
-export const slotFamKey = (talentId: string, role: RosterRole, channelKey: string, startTime: string) => `${talentId}|${role}|${channelKey}|${startTime.slice(0, 2)}`;
-
-/** Số ca (không huỷ) mỗi người đã đứng ĐÚNG vai ở ĐÚNG kênh và CÙNG giờ bắt đầu trong `days` ngày trước `refDate` — để chế độ "Người hay đi"
- *  đưa người quen khung ca đó lên đầu. Ca chia đoạn tính theo giờ bắt đầu của đoạn người đó đứng. */
-export function buildSlotFamiliarity(sessions: readonly LiveSession[], refDate: string, days = 90): Map<string, number> {
-  const from = addDays(refDate, -days);
-  const out = new Map<string, number>();
-  for (const s of sessions) {
-    if (s.status === "Cancelled" || s.date < from || s.date >= refDate) continue;
-    const ck = channelKeyOf(s.brandId, s.platform);
-    const counted = new Set<string>();
-    for (const g of effectiveSegments(s)) {
-      const k = slotFamKey(g.talentId, g.role === "host" ? "host" : "co_host", ck, clockAtOffset(s, g.fromMin));
-      if (counted.has(k)) continue;
-      counted.add(k);
-      out.set(k, (out.get(k) ?? 0) + 1);
-    }
-  }
-  return out;
-}
-
 export const famOf = (fam: FamiliarityMap, talentId: string, channelKey: string): ChannelFamiliarity =>
   fam.get(talentId)?.get(channelKey) ?? { host: 0, co: 0 };
 
@@ -131,8 +109,7 @@ export function plannedCost(t: Talent | undefined, history: readonly TalentRateH
 // "gmv" (09/11, user yêu cầu): ưu tiên host có chỉ số Performance cao (GMV/giờ ÷ kỳ vọng cùng kênh × khung giờ, co về 1,00 theo số
 // ca — cùng chỉ số "Xếp cả tháng"). Bằng chứng yếu (r = 0,23, xem chú thích đầu file) nên chỉ là chế độ trainer CHỦ ĐỘNG chọn, mặc định
 // vẫn "balance"; UI luôn ghi số ca làm căn cứ.
-// "regular" (04/12, user: "sắp xếp người ở ca theo người luôn đi cho dễ"): người hay đứng đúng vai ở đúng kênh × khung giờ này lên đầu.
-export type RankMode = "balance" | "cost" | "gmv" | "regular";
+export type RankMode = "balance" | "cost" | "gmv";
 
 export interface RankContext {
   shifts: RosterShift[];
@@ -152,8 +129,6 @@ export interface RankContext {
   /** Luật đặt giờ theo tháng × người × vai (lưới "Luật giờ từng người", 0229) — cùng dạng `plannerInputsFromRules().monthRules`.
    *  Chỉ áp cho ca thuộc đúng tháng của luật. "x" brand / làn ⇒ chặn; vượt trần giờ, ngoài loại ngày / ca đêm ⇒ cảnh báo. */
   monthRules?: Readonly<Record<string, Partial<Record<RosterRole, MonthRule>>>>;
-  /** Số ca theo người × vai × kênh × giờ bắt đầu (`buildSlotFamiliarity`) — chế độ "Người hay đi" + dòng "x ca khung này". */
-  slotFam?: ReadonlyMap<string, number>;
 }
 
 export interface Candidate {
@@ -163,8 +138,6 @@ export interface Candidate {
   score: number;
   famHost: number;
   famCo: number;
-  /** Số ca 90 ngày người này đứng đúng vai này ở kênh này, cùng giờ bắt đầu (0 khi không có `ctx.slotFam`). */
-  slotN: number;
   weekHours: number;
   issues: string[];
   /** Số cảnh báo trong `issues` chỉ là vượt TRẦN GIỜ của lưới Luật giờ (luật mềm): Tự fill ưu tiên người sạch, hết người sạch mới nhận người chỉ vướng trần. */
@@ -223,13 +196,13 @@ function whatIf(shift: RosterShift, talentId: string, role: RosterRole, ctx: Ran
     const h = shiftHours(shift);
     const over = (cur: number, cap: number | null, label: string) => {
       if (cap !== null && cur + h > cap + 1e-6) {
-        issues.push(`vượt trần ${label} (${fmtH(cur + h)}/${fmtH(cap)}h)`);
+        issues.push(`vượt giờ tối đa ${label} (${fmtH(cur + h)}/${fmtH(cap)}h)`);
         capIssues += 1;
       }
     };
-    over(sum(mine), caps.role, "giờ vai trong tháng");
-    over(sum(mine.filter((e) => e.shift.brandId === shift.brandId)), caps.brand, `giờ ${shift.brandName}`);
-    over(sum(mine.filter((e) => e.shift.channelKey === shift.channelKey)), caps.lane, `giờ ${shift.brandName} ${shift.platform}`);
+    over(sum(mine), caps.role, "của vai trong tháng");
+    over(sum(mine.filter((e) => e.shift.brandId === shift.brandId)), caps.brand, shift.brandName);
+    over(sum(mine.filter((e) => e.shift.channelKey === shift.channelKey)), caps.lane, `${shift.brandName} ${shift.platform}`);
     const sf = softFit(mr, rs);
     if (!sf.ok) issues.push(`ngoài luật tháng: ${sf.reason}`);
   }
@@ -276,9 +249,8 @@ export function rankCandidates(shift: RosterShift, role: RosterRole, ctx: RankCo
     const w = whatIf(shift, t.id, role, ctx, an);
     const cost = plannedCost(t, ctx.history, role, shift.date, h, shift.startTime);
     const registered = shift.registrants.includes(t.id);
-    const slotN = ctx.slotFam?.get(slotFamKey(t.id, role, shift.channelKey, shift.startTime)) ?? 0;
     if (w.blocked) {
-      out.push({ talentId: t.id, blocked: w.blocked, score: -Infinity, famHost: f.host, famCo: f.co, slotN, weekHours: w.weekHours, issues: [], capIssues: 0, cost, registered, qualified: false });
+      out.push({ talentId: t.id, blocked: w.blocked, score: -Infinity, famHost: f.host, famCo: f.co, weekHours: w.weekHours, issues: [], capIssues: 0, cost, registered, qualified: false });
       continue;
     }
     const famN = role === "host" ? f.host + 0.5 * f.co : f.co + 0.5 * f.host;
@@ -291,7 +263,7 @@ export function rankCandidates(shift: RosterShift, role: RosterRole, ctx: RankCo
     const perf = role === "host" ? ctx.perf?.get(t.id) : undefined;
     const chGmv = role === "host" ? ctx.chGmv?.get(hostChannelKey(t.id, shift.channelKey)) : undefined;
     const castPct = chGmv && chGmv.n >= CHANNEL_GMV_MIN_N && cost.hourly && !cost.missing && h > 0 ? cost.amount / h / chGmv.gmvPerHour : undefined;
-    out.push({ talentId: t.id, score, famHost: f.host, famCo: f.co, slotN, weekHours: w.weekHours, issues: w.issues, capIssues: w.capIssues, cost, registered, qualified, perf, chGmv, castPct });
+    out.push({ talentId: t.id, score, famHost: f.host, famCo: f.co, weekHours: w.weekHours, issues: w.issues, capIssues: w.capIssues, cost, registered, qualified, perf, chGmv, castPct });
   }
   // Cân bằng (09/11, demo user duyệt): thêm nhẹ hiệu suất (host) và chi phí tương đối trong danh sách — cùng tinh thần trọng số "Cân bằng"
   // của Xếp cả tháng. Không đủ rate thì phần chi phí = 0 (không phạt người thiếu rate ở chế độ này).
@@ -310,11 +282,6 @@ export function rankCandidates(shift: RosterShift, role: RosterRole, ctx: RankCo
         Number(ok(y)) - Number(ok(x)) ||
         (ok(x) && ok(y) ? (y.perf?.index ?? 1) - (x.perf?.index ?? 1) || y.score - x.score : y.score - x.score)
     );
-  }
-  if (ctx.mode === "regular") {
-    // Người hay đi: nhiều ca đúng khung giờ này (cùng vai, cùng kênh) trước, rồi nhiều ca ở kênh trong vai này, hoà thì điểm cân bằng.
-    const inRole = (c: Candidate) => (role === "host" ? c.famHost : c.famCo);
-    return out.sort((x, y) => Number(!!x.blocked) - Number(!!y.blocked) || y.slotN - x.slotN || inRole(y) - inRole(x) || y.score - x.score);
   }
   if (ctx.mode === "cost") {
     return out.sort(

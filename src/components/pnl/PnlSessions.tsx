@@ -100,7 +100,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
               return (
                 <g key={k}>
                   <line x1={X(be)} x2={X(be)} y1={T} y2={H - B} stroke={accColor(data.accounts.get(k))} strokeDasharray="4 3" />
-                  <text x={X(be) + 4} y={T + 12 + i * 13} fontSize={11} fill="var(--text-muted)">hoà vốn TB {accShort(data.accounts.get(k))} {money(be)}</text>
+                  <text x={X(be) + 4} y={T + 12 + i * 13} fontSize={11} fill="var(--text-muted)">hoà vốn trung bình {accShort(data.accounts.get(k))} {money(be)}</text>
                 </g>
               );
             })}

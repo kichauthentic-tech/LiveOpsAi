@@ -33,7 +33,7 @@ describe("AllocationTrainingCard", () => {
     expect(html).toContain("Đã học gì");
     expect(html).toContain("Trưa 11–14h");
     expect(html).toContain("Backtest");
-    expect(html).toContain("v2 trộn với cách cũ");
+    expect(html).toContain("Trộn 2 cách (mặc định)");
     expect(html).toMatch(/\d+,\d%/);
     expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
   });

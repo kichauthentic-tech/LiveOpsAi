@@ -202,7 +202,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
       conversionLever: "flash deal/voucher, kịch bản chốt đơn",
       lowConversionTip: "Khung này có Views tốt trong lịch sử nhưng CVR thấp — ưu tiên ưu đãi chốt đơn (flash deal, voucher). ",
       hasOrderFunnel: true,
-      inSessionTip: "Trong ca, ops so bằng mắt với dashboard TikTok: Views thấp → tăng traffic (Ads, nội dung mở phiên); LIVE CTR/CVR thấp → tối ưu ưu đãi/kịch bản chốt đơn; chi phí Ads vượt kế hoạch → giảm ngân sách."
+      inSessionTip: "Trong ca, OPS so bằng mắt với dashboard TikTok: Views thấp → tăng traffic (Ads, nội dung mở phiên); LIVE CTR/CVR thấp → tối ưu ưu đãi/kịch bản chốt đơn; chi phí Ads vượt kế hoạch → giảm ngân sách."
     },
     liveFileWhere: "TikTok Streamer (Creator Center)",
     liveFileRowNoun: "phòng",
@@ -247,7 +247,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
       conversionLever: "xu/voucher live, flash deal giờ vàng, kịch bản tăng ATC",
       lowConversionTip: "Khung này có Viewers tốt trong lịch sử nhưng tỷ lệ chốt đơn thấp — ưu tiên xu/voucher live để tăng ATC. ",
       hasOrderFunnel: false,
-      inSessionTip: "Trong ca, ops so bằng mắt với dashboard Shopee Creator Center: Viewers thấp → tăng traffic; ATC thấp → xu/voucher live, flash deal giờ vàng."
+      inSessionTip: "Trong ca, OPS so bằng mắt với dashboard Shopee Creator Center: Viewers thấp → tăng traffic; ATC thấp → xu/voucher live, flash deal giờ vàng."
     },
     liveFileWhere: "Shopee Seller Centre → Shopee Live → Live List (Export)",
     liveFileRowNoun: "phiên",

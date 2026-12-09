@@ -220,7 +220,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
         try {
           await importReconciliationFromParsed(justName, justParsed, brandId, platform);
           setReconKey((k) => k + 1);
-          setNotice("Đã lưu vào Dữ Liệu Gốc và tạo lần đối soát — xem rổ khớp ca ở mục Đối soát số liệu ngay bên dưới rồi bấm Áp dụng.");
+          setNotice("Đã lưu vào Dữ Liệu Gốc và tạo lần đối soát — xem danh sách khớp ca ở mục Đối soát số liệu ngay bên dưới rồi bấm Áp dụng.");
         } catch (e) {
           setError(`Đã lưu vào Dữ Liệu Gốc, nhưng chưa tạo được lần đối soát: ${errorMessage(e)}. Bấm "Đối soát" ở lần tải này trong Lịch Sử Import để thử lại.`);
         }
@@ -248,7 +248,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
       };
       await importReconciliationFromParsed(imp.fileName, parsed, brandId, platform);
       setReconKey((k) => k + 1);
-      setNotice(`Đã tạo lần đối soát từ ${formatPeriodShort(imp)} — xem rổ khớp ca ở mục Đối soát số liệu ngay bên dưới.`);
+      setNotice(`Đã tạo lần đối soát từ ${formatPeriodShort(imp)} — xem danh sách khớp ca ở mục Đối soát số liệu ngay bên dưới.`);
     } catch (e) {
       setError(errorMessage(e, "Không tạo được lần đối soát."));
     } finally {
@@ -428,7 +428,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
           điểm 9): trước đây chọn file ở dưới mà kết quả hiện ở trên nên thông báo phải viết "xem … phía trên". */}
       {!coreReady && isReconType && (
         <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--border)] text-xs text-[var(--text-muted)]">
-          Đang tải danh sách ca để đối soát / nạp bù — bạn vẫn có thể chọn file ở khung Import phía trên.
+          Đang tải danh sách ca để đối soát / nhập bổ sung — bạn vẫn có thể chọn file ở khung Import phía trên.
         </div>
       )}
 

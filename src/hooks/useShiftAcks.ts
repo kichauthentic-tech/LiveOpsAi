@@ -33,7 +33,7 @@ export function useShiftAcks(enabled: boolean) {
         setNonce((n) => n + 1);
         return true;
       } catch (e) {
-        showToast(`Không ghi được "Đã nhận": ${errorMessage(e)}`);
+        showToast(`Không ghi được "Đã xem": ${errorMessage(e)}`);
         return false;
       }
     },

@@ -108,7 +108,7 @@ export function collectRebase(input: CollectInput): RebaseSet {
       key: draft.key,
       source: "added",
       state: "active",
-      reason: c.date < today ? "ca OP thêm, đã qua" : "ca OP thêm",
+      reason: c.date < today ? "ca OPS thêm, đã qua" : "ca OPS thêm",
       link: c.kind === "session" ? { sessionId: c.id } : { shiftSlotId: c.id },
       draft
     });

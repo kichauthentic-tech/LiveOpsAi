@@ -160,8 +160,8 @@ const fmtH = (h: number) => `${round1(h).toLocaleString("vi-VN")}h`;
 function reasonsOf(cur: Acc, prev: Acc | undefined, role: ReviewRole, prevLabel: string): string[] {
   const out: string[] = [];
   const planH = cur.planMin / 60;
-  if (planH >= 8 && cur.actualHours < planH * 0.85) out.push(`Làm ít hơn plan ${fmtH(planH - cur.actualHours)} (${Math.round((1 - cur.actualHours / planH) * 100)}%)`);
-  else if (planH >= 8 && cur.actualHours > planH * 1.15) out.push(`Làm nhiều hơn plan ${fmtH(cur.actualHours - planH)}`);
+  if (planH >= 8 && cur.actualHours < planH * 0.85) out.push(`Làm ít hơn kế hoạch ${fmtH(planH - cur.actualHours)} (${Math.round((1 - cur.actualHours / planH) * 100)}%)`);
+  else if (planH >= 8 && cur.actualHours > planH * 1.15) out.push(`Làm nhiều hơn kế hoạch ${fmtH(cur.actualHours - planH)}`);
   if (prev && prev.actualHours >= 8) {
     const d = pct(cur.actualHours, prev.actualHours);
     if (Math.abs(d) >= 0.25) out.push(`Giờ ${d > 0 ? "tăng" : "giảm"} ${Math.round(Math.abs(d) * 100)}% so ${prevLabel} (${fmtH(prev.actualHours)} → ${fmtH(cur.actualHours)})`);

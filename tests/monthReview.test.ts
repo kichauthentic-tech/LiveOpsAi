@@ -105,7 +105,7 @@ describe("tổng kết tháng theo người", () => {
     ];
     const r = buildMonthReview({ sessions: [...aug, ...sep], talents, history: [], month: "2026-09", role: "host", today: "2026-10-01" });
     const reasons = r.rows[0].reasons.join(" | ");
-    expect(reasons).toMatch(/Làm ít hơn plan/);
+    expect(reasons).toMatch(/Làm ít hơn kế hoạch/);
     expect(reasons).toMatch(/giảm 80% so T8/);
   });
 });

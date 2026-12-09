@@ -40,7 +40,7 @@ const CARD = "bg-[var(--surface)] border border-[var(--border)] rounded-2xl";
 /** "+22% so trung vị"; làm tròn về 0 thì không ghi dấu (1,00 hiện "−0%" dễ đọc thành tụt). */
 const pctVsMedian = (index: number) => {
   const p = Math.round((index - 1) * 100) || 0; // || 0: Math.round(-0,4) = -0 in ra "-0"
-  return `${p > 0 ? "+" : ""}${fmtNum(p, 0)}% so trung vị`;
+  return `${p > 0 ? "+" : ""}${fmtNum(p, 0)}% so mức giữa`;
 };
 
 const initials = (name: string) => {
@@ -613,7 +613,7 @@ export const Leaderboard: React.FC<{ sessions: LiveSession[] }> = ({ sessions })
         description={
           <>
             Ba giải, mỗi giải xét riêng từng account (brand × sàn). <b>Ca đạt target</b>: ca ngày Campaign đạt ≥ 100% target ca là Mức 1, ≥ 120% là
-            Mức 2, suất chia theo phút từng người có mặt. <b>Host hiệu suất</b>: GMV/giờ so với trung vị cùng account, cùng khung giờ trong tháng; ca Campaign
+            Mức 2, suất chia theo phút từng người có mặt. <b>Host hiệu suất</b>: GMV/giờ so với mức giữa của cùng account, cùng khung giờ trong tháng; ca Campaign
             quy về mức Daily để người được xếp nhiều ngày sale không tự lên hạng; người ít ca được kéo về 1,00. <b>Trợ live xuất sắc</b>: tỷ lệ ca có mặt đạt target ca (mọi ngày trong tháng). Hai giải tháng cần ≥ {MIN_AWARD_SHIFTS}{" "}
             ca. Không xếp theo GMV tổng: đo T6–T10, người GMV cao nhất trùng người được xếp nhiều giờ nhất ở 18/23 account-tháng.
           </>
@@ -651,7 +651,7 @@ export const Leaderboard: React.FC<{ sessions: LiveSession[] }> = ({ sessions })
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <Podium
               title="Host hiệu suất"
-              method="GMV/giờ so với trung vị cùng khung giờ của account trong tháng, ca Campaign quy về mức Daily (1,00 = bằng trung vị)"
+              method="GMV/giờ so với mức giữa cùng khung giờ của account trong tháng, ca Campaign quy về mức Daily (1,00 = bằng mức giữa)"
               rows={monthly.hosts.map((r) => ({
                 talentId: r.talentId,
                 name: r.name,

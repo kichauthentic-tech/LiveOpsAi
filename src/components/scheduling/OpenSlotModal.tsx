@@ -128,7 +128,7 @@ export const OpenSlotModal: React.FC<OpenSlotModalProps> = ({
   }, [sessions, shiftSlots, date, start, end, studioId]);
 
   // Đ6 (2026-09-24): `lock_month_plan` (0099) BỎ QUA ca kế hoạch ở ngày đã qua, nhưng cửa này thì
-  // cho mở thoải mái và im lặng — hai cửa hai luật. Không chặn cứng vì nạp bù ca đã live là nhu cầu
+  // cho mở thoải mái và im lặng — hai cửa hai luật. Không chặn cứng vì nhập bổ sung ca đã live là nhu cầu
   // thật (CROCS T6–T9 vào app bằng đường này), chỉ nói rõ hệ quả: slot quá khứ không ai đăng ký nữa.
   const pastDays = useMemo(() => {
     const today = getTodayDate();
@@ -294,7 +294,7 @@ export const OpenSlotModal: React.FC<OpenSlotModalProps> = ({
             <p className="text-2xs text-amber-300 flex items-start gap-1.5 bg-amber-950/40 border border-amber-900 rounded-xl p-2.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
               <span>
-                <b>Ngày đã qua {pastDays} ngày.</b> Talent không đăng ký được ca ở quá khứ — chỉ mở nếu bạn đang <b>nạp bù ca đã live</b>, rồi tự chốt Host ở Bảng Vận Hành.
+                <b>Ngày đã qua {pastDays} ngày.</b> Talent không đăng ký được ca ở quá khứ — chỉ mở nếu bạn đang <b>nhập bổ sung ca đã live</b>, rồi tự chốt Host ở Bảng Vận Hành.
               </span>
             </p>
           )}

@@ -113,7 +113,7 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
           </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">Engine học từ ca đã đối soát rồi xếp ca theo tham số.</p>
           <Explain summary="Vì sao không có prompt để sửa" className="mt-0.5 max-w-2xl">
-            <p>"Huấn luyện" = xem engine học được gì theo brand, vặn tham số, thấy kết quả đổi ngay, rồi lưu. Kết quả lặp lại được và giải thích được — cần thế khi chốt lịch cho host.</p>
+            <p>"Huấn luyện" = xem engine học được gì theo brand, chỉnh tham số, thấy kết quả đổi ngay, rồi lưu. Kết quả lặp lại được và giải thích được — cần thế khi chốt lịch cho host.</p>
           </Explain>
         </div>
         <div className="shrink-0 text-xs md:text-right">
@@ -151,7 +151,7 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
             {!history || history.sessions === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">
             Brand chưa có ca đối soát nào — không có gì để học.
-            <InfoDot label="Làm sao có ca đối soát">Tải lên file ở Dữ Liệu Gốc của brand rồi Áp dụng đối soát, hoặc nạp bù ca từ file.</InfoDot>
+            <InfoDot label="Làm sao có ca đối soát">Tải lên file ở Dữ Liệu Gốc của brand rồi Áp dụng đối soát, hoặc nhập bổ sung ca từ file.</InfoDot>
           </p>
             ) : (
               <div className="text-xs space-y-3">

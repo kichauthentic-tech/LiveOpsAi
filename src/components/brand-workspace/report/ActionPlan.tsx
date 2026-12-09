@@ -76,7 +76,7 @@ const ActionEditor: React.FC<{
       dirty.current = false;
       setStatus("Đã lưu");
     } catch (e) {
-      const msg = errorMessage(e, "Lưu action plan thất bại");
+      const msg = errorMessage(e, "Lưu kế hoạch hành động thất bại");
       setStatus(/action_plan/.test(msg) ? featureOffText("lưu kế hoạch hành động") : msg);
     }
   };

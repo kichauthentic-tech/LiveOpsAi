@@ -12,7 +12,7 @@ import { PersonPill } from "./PersonPill";
 import { dayLabel } from "./ShiftPanel";
 
 // Nhật ký đổi lịch 30 ngày (thiết kế lại 09/12): ngày sửa → ca → từng lần đổi. Tên tô đúng màu như trên lưới; người cũ mờ,
-// người mới rõ; bấm vào ca là mở ngăn Chi tiết ca.
+// người mới rõ; bấm vào ca là mở bảng Chi tiết ca.
 
 const FILTERS: { key: ChangeFilter; label: string }[] = [
   { key: "all", label: "Tất cả" },
@@ -156,7 +156,7 @@ export const ChangeLogPanel: React.FC<Props> = ({ changes, sessions, nameOf, col
     <section className="space-y-3 border-t border-[var(--border)] pt-4 text-xs">
       <h4 className="flex items-center gap-1 text-sm font-black text-[var(--text)]">
         Nhật ký đổi lịch (30 ngày)
-        <InfoDot label="Nhật ký ghi những gì">Ghi các lần đổi ca đã chốt qua Điều Phối, và đổi ca chưa diễn ra từ Cửa sổ ca, Lịch hay Kế Hoạch Tháng. Lý do mặc định không hiện. Lịch sử cả lúc còn nháp xem ở ngăn Chi tiết ca.</InfoDot>
+        <InfoDot label="Nhật ký ghi những gì">Ghi các lần đổi ca đã chốt qua Điều Phối, và đổi ca chưa diễn ra từ Cửa sổ ca, Lịch hay Kế Hoạch Tháng. Lý do mặc định không hiện. Lịch sử cả lúc còn nháp xem ở bảng Chi tiết ca.</InfoDot>
       </h4>
       {changes === null && <p className="text-[var(--text-muted)]">Đang tải…</p>}
       {changes && changes.length === 0 && <p className="text-[var(--text-muted)]">Chưa có lần đổi nào.</p>}

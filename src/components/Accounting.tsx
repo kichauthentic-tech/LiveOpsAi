@@ -183,7 +183,7 @@ export const Accounting: React.FC<AccountingProps> = ({
       .catch((e) => {
         if (!alive) return;
         setContracts([]);
-        showToast(`Không nạp được hợp đồng: ${errorMessage(e)}`);
+        showToast(`Không tải được hợp đồng: ${errorMessage(e)}`);
       });
     return () => {
       alive = false;
@@ -351,7 +351,7 @@ export const Accounting: React.FC<AccountingProps> = ({
         )
       });
     if (close.backfillCount > 0)
-      notices.push({ tone: "slate", text: <>{close.backfillCount} ca nạp bù không tính (rate tháng đó không chuẩn).</> });
+      notices.push({ tone: "slate", text: <>{close.backfillCount} ca nhập bổ sung không tính (rate tháng đó không chuẩn).</> });
     for (const t of close.definitionWarnings) notices.push({ tone: "amber", text: t });
     for (const t of close.estimateNotes) notices.push({ tone: "slate", text: t });
     if (close.contracts.some((c) => c.basis.kind === "nmv_final" || (c.basis.kind === "terms" && c.basis.state === "final")))
@@ -381,7 +381,7 @@ export const Accounting: React.FC<AccountingProps> = ({
       />
 
       {!close || !s ? (
-        <p role="status" className="text-sm text-[var(--text-muted)]">Đang nạp hợp đồng và dữ liệu tháng…</p>
+        <p role="status" className="text-sm text-[var(--text-muted)]">Đang tải hợp đồng và dữ liệu tháng…</p>
       ) : (
         <>
           {/* P&L của Kế Toán chuyển sang menu P&L (06/12, components/pnl/PnlDashboard.tsx); ở đây còn Đối chiếu + Excel. */}

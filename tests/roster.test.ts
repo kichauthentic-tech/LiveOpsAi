@@ -221,29 +221,6 @@ describe("familiarity + candidates", () => {
     expect(list[0].qualified).toBe(true);
   });
 
-  test("người hay đi (04/12): ai đứng đúng vai, đúng kênh, cùng giờ bắt đầu nhiều ca nhất lên đầu; hoà thì nhiều ca ở kênh hơn", () => {
-    const shifts = R.buildRosterShifts([], [slot("o1")], [], [], WEEK, "2026-10-18");
-    const target = shifts[0]; // 14/10 19:00 CROCS TikTok
-    const an = R.analyzeRoster(shifts, rules, WEEK, name);
-    // Chưa ai từng đi khung 19h ⇒ xếp theo số ca host ở kênh: Henry 5 > Khanh 4.
-    const none = C.rankCandidates(target, "host", { ...ctxOf(shifts, "regular"), slotFam: C.buildSlotFamiliarity(past, WEEK) }, an);
-    expect(none[0].talentId).toBe("henry");
-    expect(none[0].slotN).toBe(0);
-    // Khanh đứng host 2 ca 19:00 CROCS ⇒ lên đầu dù ít ca kênh hơn; ca trợ 19h của Loan không tính vào vai host.
-    const withSlot = [
-      ...past,
-      ca("e1", { date: "2026-10-01", startTime: "19:00", endTime: "22:00", hostId: "khanh", coHostId: "loan", status: "Completed" }),
-      ca("e2", { date: "2026-10-03", startTime: "19:00", endTime: "22:00", hostId: "khanh", coHostId: "loan", status: "Completed" }),
-      ca("e3", { date: "2026-10-04", startTime: "19:00", endTime: "22:00", hostId: "khanh", status: "Cancelled" }) // huỷ không tính
-    ];
-    const slotFam = C.buildSlotFamiliarity(withSlot, WEEK);
-    const list = C.rankCandidates(target, "host", { ...ctxOf(shifts, "regular"), slotFam }, an);
-    expect(list[0].talentId).toBe("khanh");
-    expect(list[0].slotN).toBe(2);
-    expect(slotFam.get(C.slotFamKey("loan", "co_host", "crocs|TikTok", "19:00"))).toBe(2);
-    expect(slotFam.get(C.slotFamKey("loan", "host", "crocs|TikTok", "19:00"))).toBeUndefined();
-  });
-
   test("tối ưu GMV (09/11): host chỉ số Performance cao lên đầu; người chưa có chỉ số giữ ×1,00; vai trợ không dùng chỉ số", () => {
     const shifts = R.buildRosterShifts([], [slot("o1")], [], [], WEEK, "2026-10-18");
     const target = shifts[0];
@@ -289,7 +266,7 @@ describe("familiarity + candidates", () => {
     expect(C.rankCandidates(target, "host", ctx, an).find((c) => c.talentId === "henry")?.blocked).toBeUndefined();
     const k = C.rankCandidates(target, "host", ctx, an).find((c) => c.talentId === "khanh")!;
     expect(k.blocked).toBeUndefined();
-    expect(k.issues.some((i) => /vượt trần giờ CROCS TikTok \(6\/4h\)/.test(i))).toBe(true);
+    expect(k.issues.some((i) => /vượt giờ tối đa CROCS TikTok \(6\/4h\)/.test(i))).toBe(true);
     expect(k.capIssues).toBe(1); // trần giờ được đếm riêng: luật MỀM, Tự fill chỉ lùi về người vướng trần khi hết người sạch
     expect(k.issues.some((i) => /ngoài luật tháng: ngoài loại ngày/.test(i))).toBe(true);
     // Luật của tháng khác không áp cho ca tháng 10.

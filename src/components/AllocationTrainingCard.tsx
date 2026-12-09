@@ -51,7 +51,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 data-section="Chia target" className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5"><Target className="w-4 h-4 text-[var(--accent-text)]" /> Chia target ca — engine v2</h3>
+        <h3 data-section="Chia target" className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5"><Target className="w-4 h-4 text-[var(--accent-text)]" /> Chia target ca</h3>
         {platforms.length > 1 && (
           <div className="flex gap-1">
             {platforms.map((p) => (
@@ -61,7 +61,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
         )}
       </div>
       <Explain summary="Engine chia target thế nào">
-        <p>Target ca = Target tháng × (giờ ca × hệ số loại ngày × hệ số khung giờ bắt đầu × hệ số vị trí ngày trong đợt) ÷ tổng. Ba nhóm hệ số học đồng thời từ ca đã đối soát của riêng kênh này, rồi trộn với cách cũ. Mỗi nút ở cột Tham số (nhóm Target) vặn ngay ở đây.</p>
+        <p>Target ca = Target tháng × (giờ ca × hệ số loại ngày × hệ số khung giờ bắt đầu × hệ số vị trí ngày trong đợt) ÷ tổng. Ba nhóm hệ số học đồng thời từ ca đã đối soát của riêng kênh này, rồi trộn với cách đơn giản. Mỗi nút ở cột Tham số (nhóm Target) chỉnh ngay ở đây.</p>
       </Explain>
 
       {!platform || channel.length === 0 ? (
@@ -71,7 +71,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
           <div className="text-xs space-y-2">
             <p className="font-bold text-[var(--text-muted)]">Đã học gì {model ? <span className="font-normal text-[var(--text-faint)]">· {model.sessions} ca · {model.months.length} tháng ({platform})</span> : null}</p>
             {!model ? (
-              <p className="text-[var(--text-muted)]">Chưa đủ lịch sử cho mô hình v2 (cần ≥ {params.allocMinMonths} tháng, ≥ 15 ca có số liệu) — Kế Hoạch Tháng đang dùng cách cũ hoặc dự báo engine.</p>
+              <p className="text-[var(--text-muted)]">Chưa đủ lịch sử để học hệ số (cần ≥ {params.allocMinMonths} tháng, ≥ 15 ca có số liệu) — Kế Hoạch Tháng đang dùng cách đơn giản hoặc dự báo engine.</p>
             ) : (
               <>
                 <div className="grid grid-cols-4 gap-x-2 gap-y-0.5">
@@ -160,7 +160,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
                   </table>
                 </div>
                 <Explain summary="Cách đọc bảng" className="mt-1">
-                  <p>Mỗi tháng chỉ xem các tháng TRƯỚC nó, chia đúng tổng {platformText("GMV", platform)} đã đối soát xuống ca; sai số = Σ|target ca − {platformText("GMV", platform)} ca| ÷ Σ {platformText("GMV", platform)} (thấp hơn là tốt). Chỉ đo việc CHIA, không đo tổng target. Gộp theo ngày: {ALLOC_METHODS.filter((k) => result.pooled[k]).map((k) => `${{ hours: "theo giờ", old: "cũ", glm: "v2 riêng", v2: "v2 trộn", profile: "hồ sơ" }[k]} ${pct(result.pooled[k]!.day)}`).join(" · ")}. {result.folds.some((f) => f.partial) ? "* = tháng chưa trọn, chỉ để tham khảo. " : ""}Sai số quanh 22% là nhiễu từng ca; chênh dưới ~1 điểm % chưa đủ kết luận.</p>
+                  <p>Mỗi tháng chỉ xem các tháng TRƯỚC nó, chia đúng tổng {platformText("GMV", platform)} đã đối soát xuống ca; sai số = Σ|target ca − {platformText("GMV", platform)} ca| ÷ Σ {platformText("GMV", platform)} (thấp hơn là tốt). Chỉ đo việc CHIA, không đo tổng target. Gộp theo ngày: {ALLOC_METHODS.filter((k) => result.pooled[k]).map((k) => `${{ hours: "theo giờ", old: "cũ", glm: "chỉ học hệ số", v2: "trộn 2 cách", profile: "hồ sơ" }[k]} ${pct(result.pooled[k]!.day)}`).join(" · ")}. {result.folds.some((f) => f.partial) ? "* = tháng chưa trọn, chỉ để tham khảo. " : ""}Sai số quanh 22% là nhiễu từng ca; chênh dưới ~1 điểm % chưa đủ kết luận.</p>
                 </Explain>
               </>
             )}

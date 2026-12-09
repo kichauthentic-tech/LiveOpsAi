@@ -53,7 +53,7 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 min-w-0 text-sm font-bold text-[var(--text)]"><span className="truncate">{c.brandName}</span><PlatformChip platform={c.platform} /></span>
                     <span className="flex items-center gap-3 shrink-0">
-                      {be && <span className="text-right leading-tight" title={`GMV/giờ để doanh thu agency = công host + trợ + chi phí công ty (ước), bình quân ${be.n} ca của tháng theo lịch đã xếp. Mức tham chiếu, không phải target.`}><span className="block text-2xs text-[var(--text-muted)]">hoà vốn TB tháng</span><b className="text-sm font-black text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}/giờ</b></span>}
+                      {be && <span className="text-right leading-tight" title={`GMV/giờ để doanh thu agency = công host + trợ + chi phí công ty (ước), bình quân ${be.n} ca của tháng theo lịch đã xếp. Mức tham chiếu, không phải target.`}><span className="block text-2xs text-[var(--text-muted)]">hoà vốn trung bình tháng</span><b className="text-sm font-black text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}/giờ</b></span>}
                       <span className="sc-brief-day"><span>target ngày</span><b>{fmtVndShort(c.dayTarget)}</b></span>
                     </span>
                   </div>

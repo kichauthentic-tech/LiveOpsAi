@@ -36,8 +36,24 @@ const BANNED: [RegExp, string][] = [
   [/Scheme khuyến mãi|`KM: |\bset rate\b|% commission/, "chương trình khuyến mãi / đơn giá / % hoa hồng"],
   [/[Nn]gưỡng mệt|cảnh báo mệt|tay nghề cao/, "quá tải / hiệu suất cao"],
   [/không chạm|dự báo chạm|vượt sức lịch sử/, "không đạt / dự báo đạt / vượt năng lực theo lịch sử"],
-  [/ vs (tháng|file) /, "so với"]
+  [/ vs (tháng|file) /, "so với"],
+  // Rà từ khó hiểu 09/12 (user: "sao dùng từ kỳ quá"). User GIỮ: sa bàn, engine, backtest, phân vị, dải.
+  [/hay đi ·|[Nn]gười hay đi|phòng hờ/, "bỏ (tính năng không còn)"],
+  [/(?<!\p{L})[Đđ]ứng (ca|host|kênh)(?!\p{L})/u, "làm ca / làm host"],
+  [/(?<!\p{L})[Gg]ãy(?!\p{L})/u, "yếu / giảm rõ"],
+  [/(?<!\p{L})[Tt]rần(?!\p{L})/u, "giờ tối đa / mức tối đa"],
+  [/tự suy|co về [1×]|ca ảo|giờ ảo/, "app tự tính / kéo về mức trung bình"],
+  [/[Ll]àn host|điểm thưởng làn|[Bb]ộ xếp|[Tt]ự fill\b|[Tt]ự lấp/, "nhóm ca của host / phần tự xếp lịch / Tự xếp"],
+  [/rổ khớp|[Ll]ô đối soát|[Nn]ạp (bù|từ|Từ|số)|[Đđ]ang nạp|[Kk]hông nạp/, "danh sách khớp / lần đối soát / nhập, tải"],
+  [/ngăn chi tiết|Tải người|Hỏi tải|đòn bẩy|[Đđ]ầu mối|ngắm không mua/, "bảng chi tiết / khối lượng làm / cách xử lý / người xử lý"],
+  [/[Tt]rung vị/, "mức giữa"],
+  [/\bPFM\b|(?<![\p{L}_])(TB|ĐK)(?![\p{L}_])/u, "hiệu suất / trung bình / đăng ký"],
+  [/[Nn]hượng ca|cap ảnh|Up lúc|\bOPs\b|(ca|nhờ|chờ|báo|hỏi) OP(?![\p{L}_])/u, "Nhường ca / chụp ảnh / Tải lên lúc / OPS"]
 ];
+
+// Report gửi brand GIỮ "Host PFM" và "trung vị" (user 09/12: trả lại) — chỉ các file này được dùng hai từ đó.
+const BRAND_REPORT = /brand-workspace\/report\/(HostPage|HostPerformancePanel|ProductsPage|ShopeeShopPages|Visuals)\.tsx$|lib\/report\/sectionInsights\.ts$/;
+const BRAND_REPORT_WORDS = /Host PFM|[Tt]rung vị/g;
 
 function* sourceFiles(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
@@ -57,7 +73,8 @@ test("chữ hiển thị không dùng khẩu ngữ thay cho thuật ngữ chuyê
       .forEach((line, i) => {
         const t = line.trim();
         if (t.startsWith("//") || t.startsWith("*") || t.startsWith("/*") || t.startsWith("{/*")) return;
-        const code = line.replace(/\/\/.*$/, "");
+        let code = line.replace(/\/\/.*$/, "");
+        if (BRAND_REPORT.test(file)) code = code.replace(BRAND_REPORT_WORDS, "");
         for (const [re, fix] of BANNED) if (re.test(code)) hits.push(`${file.split("/src/")[1]}:${i + 1} → dùng "${fix}": ${t.slice(0, 120)}`);
       });
   }
@@ -83,10 +100,15 @@ test("chữ trong hàm SQL bản mới nhất không dùng khẩu ngữ", () => 
     }
     for (const d of sql.matchAll(/drop\s+function\s+(?:if\s+exists\s+)?([\w.]+)/gi)) latest.delete(d[1].toLowerCase().replace(/^public\./, ""));
   }
+  // 0253 thay chữ NGAY TRÊN định nghĩa đang chạy (pg_get_functiondef), không chép lại thân hàm — áp cùng bảng thay trước khi xét.
+  const patched = [...readFileSync(join(dir, "0253_plain_words.sql"), "utf8").matchAll(/\['([^']+)', '([^']+)'\]/g)];
+  expect(patched.length).toBeGreaterThan(5);
   const hits: string[] = [];
   for (const [fn, [file, body]] of latest)
-    for (const lit of body.matchAll(/'((?:[^']|'')*)'/g))
-      for (const [re, fix] of BANNED) if (re.test(lit[1])) hits.push(`${file} ${fn} → dùng "${fix}": ${lit[1].slice(0, 100)}`);
+    for (const lit of body.matchAll(/'((?:[^']|'')*)'/g)) {
+      const text = patched.reduce((s, [, from, to]) => s.split(from).join(to), lit[1]);
+      for (const [re, fix] of BANNED) if (re.test(text)) hits.push(`${file} ${fn} → dùng "${fix}": ${text.slice(0, 100)}`);
+    }
   expect(latest.size).toBeGreaterThan(100);
   expect(hits).toEqual([]);
 });

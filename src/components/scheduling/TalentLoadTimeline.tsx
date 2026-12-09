@@ -185,7 +185,7 @@ export const TalentLoadTimeline: React.FC<Props> = ({ date, sessions, talents, t
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
         <div>
-          <h3 className="font-bold text-[var(--text)] text-base">Ai đang đứng ca — ai còn rảnh</h3>
+          <h3 className="font-bold text-[var(--text)] text-base">Ai đang làm ca — ai còn rảnh</h3>
           <p className="text-xs text-[var(--text-muted)]">
             {busy.length} người có ca · {free.length} người rảnh cả ngày. Chia nhóm theo vai chính trong ngày; người làm cả hai vai chỉ hiện một hàng, giờ cộng dồn; khuyên dùng tối đa {MAX_RECOMMENDED_HOURS} giờ/ngày.
           </p>
@@ -293,7 +293,7 @@ export const TalentLoadTimeline: React.FC<Props> = ({ date, sessions, talents, t
         </div>
       ) : (
         <p className="text-sm text-[var(--text-muted)] italic py-6 text-center">
-          {hasSessionFilter || talentFilter !== "ALL" ? "Không có talent nào có ca khớp bộ lọc trong ngày này." : "Chưa có ai đứng ca trong ngày này."}
+          {hasSessionFilter || talentFilter !== "ALL" ? "Không có talent nào có ca khớp bộ lọc trong ngày này." : "Chưa có ai làm ca trong ngày này."}
         </p>
       )}
 

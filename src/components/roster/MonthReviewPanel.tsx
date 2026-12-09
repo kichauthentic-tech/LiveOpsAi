@@ -82,8 +82,8 @@ export const MonthReviewPanel: React.FC<{
         </button>
       </div>
       <p className="text-2xs text-[var(--text-muted)]">
-        Plan là giờ và tiền cast theo lịch đã xếp. Nghiệm thu là số thực tế (đã cộng OT, trừ ca kết thúc sớm).
-        {review.hasUpcoming && " Tháng còn ca chưa diễn ra nên nghiệm thu thấp hơn plan."}
+        Kế hoạch là giờ và tiền cast theo lịch đã xếp. Nghiệm thu là số thực tế (đã cộng OT, trừ ca kết thúc sớm).
+        {review.hasUpcoming && " Tháng còn ca chưa diễn ra nên nghiệm thu thấp hơn kế hoạch."}
       </p>
       <div className="overflow-auto rounded-xl border border-[var(--border)] max-h-[560px]">
         <table className="w-full text-xs">
@@ -91,9 +91,9 @@ export const MonthReviewPanel: React.FC<{
             <tr>
               <th className="px-3 py-2 text-left font-bold">{isHost ? "Host" : "Trợ live"}</th>
               <th className={th} title="Rate theo giờ tại ngày ca">Mức cast/giờ</th>
-              <th className={th}>Giờ plan</th>
+              <th className={th}>Giờ kế hoạch</th>
               <th className={th}>Giờ nghiệm thu</th>
-              <th className={th}>Cast plan</th>
+              <th className={th}>Cast kế hoạch</th>
               <th className={th}>Cast nghiệm thu</th>
               {isHost && REPORT_PLATFORMS.map((p) => <th key={p} className={th} title={`Tiền cast ÷ GMV host mang về trên ${p}. Rê chuột vào số để xem GMV.`}>Cast/GMV {p}</th>)}
               <th className="px-3 py-2 text-left font-bold">So tháng trước</th>

@@ -64,7 +64,7 @@ export function evaluateRow(shift: RosterShift, t: Talent, role: RosterRole, ctx
   const w = checkPlacement(shift, t.id, role, { ...ctx, weekStart: isoWeekStart(shift.date) }, entries);
   if (w.blocked) return { blocked: w.blocked, issues: [] };
   const issues = [...w.issues];
-  if (role === "host" && !canHost(t, ctx.fam) && !hostAllowedAt(ctx.brandRules, shift, t.id)) issues.push("hồ sơ chưa phải host, chưa đứng host ở kênh này");
+  if (role === "host" && !canHost(t, ctx.fam) && !hostAllowedAt(ctx.brandRules, shift, t.id)) issues.push("hồ sơ chưa phải host, chưa làm host ở kênh này");
   if (role === "co_host" && !shift.hostId) issues.push("ca chưa có host — nháp chỉ có trợ thì chưa công bố được");
   return { issues };
 }

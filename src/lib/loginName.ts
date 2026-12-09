@@ -59,7 +59,7 @@ export function resolveLoginInput(input: string, suggested: string): { email: st
   if (s === "") return { email: aliasEmail(suggested) };
   if (s.includes("@")) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return { error: "Email chưa đúng dạng (vd: ten@gmail.com)." };
-    if (isAliasEmail(s)) return { error: "Gõ tên đăng nhập trần (không kèm @), hoặc email thật." };
+    if (isAliasEmail(s)) return { error: "Chỉ gõ tên đăng nhập (không kèm @), hoặc email thật." };
     return { email: s };
   }
   if (!isLoginName(s)) return { error: "Tên đăng nhập chỉ gồm chữ không dấu, số, dấu . _ - (3–30 ký tự)." };

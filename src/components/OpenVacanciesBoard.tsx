@@ -165,7 +165,7 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
 
   return (
     <div className="space-y-4 max-w-3xl lg:max-w-none">
-      <PageHeader icon={Users} title="Ca thiếu người" description="Mọi ca còn thiếu Host hoặc Trợ live — cap ảnh hoặc chép chữ gửi nhóm Zalo để talent vào Đăng ký ca." />
+      <PageHeader icon={Users} title="Ca thiếu người" description="Mọi ca còn thiếu Host hoặc Trợ live — chụp ảnh hoặc chép chữ gửi nhóm Zalo để talent vào Đăng ký ca." />
       {draftsErr && <p className="text-xs text-amber-300">Không đọc được nháp xếp người ({draftsErr}) — ca mở có thể chưa đủ.</p>}
 
       {all.length === 0 ? (

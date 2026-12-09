@@ -729,7 +729,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     notes.push(
       history.sessions === 0
         ? "Brand chưa có ca đối soát nào — không có lịch sử để gợi ý. Dùng quy tắc lặp, hoặc mượn hình dạng toàn agency (nhập GMV/giờ kỳ vọng)."
-        : `Lịch sử mỏng (${history.sessions} ca, ${history.months} tháng; cần ≥ ${P.minHistorySessions} ca và ≥ ${P.minHistoryMonths} tháng) — gợi ý chỉ để tham khảo.`
+        : `Lịch sử còn ít (${history.sessions} ca, ${history.months} tháng; cần ≥ ${P.minHistorySessions} ca và ≥ ${P.minHistoryMonths} tháng) — gợi ý chỉ để tham khảo.`
     );
   }
   if (brandGph <= 0) {
@@ -1004,7 +1004,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       top?.tag === "traffic_low_cvr" ? "traffic cao, CVR thấp — ca tăng New followers / giới thiệu sản phẩm" : "",
       eventByDate.get(s.date) ? `${eventByDate.get(s.date)!.label} ×${fmtFixed(history.eventMultipliers[eventByDate.get(s.date)!.kind], 2)}${history.eventLearned[eventByDate.get(s.date)!.kind] ? "" : " (chưa có lịch sử, chỉ ghi nhãn)"}` : "",
       schemeOf(s.date) ? `trùng khuyến mãi ×${fmtFixed(history.schemeMultiplier, 2)}${history.schemeLearned ? "" : " (chưa học được)"}` : "",
-      fixedKeys.has(`${s.date}|${toHhmm(s.start)}`) ? "ops đặt tay" : ""
+      fixedKeys.has(`${s.date}|${toHhmm(s.start)}`) ? "OPS đặt tay" : ""
     ].filter(Boolean);
     return {
       date: s.date,

@@ -115,5 +115,5 @@ export async function unregisterFromSlot(slotId: string, talentId: string): Prom
     .select("id");
   if (error) throw error;
   // 0133: ca đã chốt người/huỷ thì RLS lọc mất dòng (0 dòng, không lỗi) — đăng ký lúc đó chỉ còn là lịch sử.
-  if (((data as unknown[]) ?? []).length === 0) throw new Error("Ca này đã chốt người hoặc đã huỷ — không huỷ đăng ký được nữa. Không đi được thì báo ops ở Cửa sổ Ca Live.");
+  if (((data as unknown[]) ?? []).length === 0) throw new Error("Ca này đã chốt người hoặc đã huỷ — không huỷ đăng ký được nữa. Không đi được thì báo OPS ở Cửa sổ Ca Live.");
 }

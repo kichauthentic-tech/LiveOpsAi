@@ -217,7 +217,7 @@ export function actualOf(t: ActionTarget, ctx: ActionGradeContext): number | nul
 export function gradeAction(item: ActionItem, ctx: ActionGradeContext): ActionGrade {
   if (!item.target) {
     const auto = autoResultText(item.autoKey, ctx.auto);
-    if (item.manual) return { status: item.manual.status, actual: null, actualText: auto ?? "ops chấm", onTrack: null, manual: true };
+    if (item.manual) return { status: item.manual.status, actual: null, actualText: auto ?? "OPS chấm", onTrack: null, manual: true };
     return { status: ctx.final ? "awaiting" : "tracking", actual: null, actualText: auto ?? "—", onTrack: null, manual: true };
   }
   const t = item.target;

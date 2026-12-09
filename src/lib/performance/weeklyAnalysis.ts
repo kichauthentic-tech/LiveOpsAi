@@ -221,7 +221,7 @@ export function baseMonthsOf(month: string): string[] {
 }
 const mLabel = (m: string) => `T${Number(m.slice(5, 7))}`;
 /** Nhãn mức thường, vd "TB T9–T11". */
-export const baseLabelOf = (month: string) => { const ms = baseMonthsOf(month); return `TB ${mLabel(ms[ms.length - 1])}–${mLabel(ms[0])}`; };
+export const baseLabelOf = (month: string) => { const ms = baseMonthsOf(month); return `Trung bình ${mLabel(ms[ms.length - 1])}–${mLabel(ms[0])}`; };
 
 /** Mức thường của cả báo cáo: trung bình (theo giờ) các ca cùng loại ngày trong 3 tháng tròn liền trước. */
 export function buildBaseline(sessions: LiveSession[], month: string, bucketAt: (d: string) => CampDayBucket, platform: ReportPlatform): Baseline {
@@ -291,7 +291,7 @@ export function diagnose(part: Pick<DriverPart, "key" | "change">, cur: Agg, exp
       const ctrUp = cur.views > 0 && exp.views > 0 && cur.clicks / cur.views > (exp.clicks / exp.views) * 1.05;
       return up
         ? { reason: "Bấm vào là chốt đơn tốt", action: "Giữ giá cuối / voucher / SKU đang ghim" }
-        : { reason: ctrUp ? "Bấm nhiều nhưng không mua (ngắm không mua)" : "Bấm vào nhưng ít chốt đơn", action: "Giá cuối sau voucher, size / tồn kho SKU ghim" };
+        : { reason: ctrUp ? "Bấm nhiều nhưng không mua" : "Bấm vào nhưng ít chốt đơn", action: "Giá cuối sau voucher, size / tồn kho SKU ghim" };
     }
     case "ordersPerViewer":
       return up ? { reason: "Người xem ra đơn tốt", action: "Giữ voucher / SKU chủ lực" } : { reason: "Người xem ít ra đơn", action: "Giá cuối, voucher live, tồn kho SKU ghim" };
@@ -748,7 +748,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
       if (g.kind !== "delta" || Math.abs(g.value) < minAmt) continue;
       const good = g.value > 0;
       const money = `${good ? "+" : "−"}${fmtVndShort(Math.abs(g.value))}`;
-      if (g.key === "lost") findings.push({ tone: "bad", title: `Mất ${fmtVndShort(-g.value)} target vì ca không chạy / chưa có số`, evidence: g.note ?? "", reason: "Lịch, không phải hiệu suất", action: "Nạp số ca thiếu; ca huỷ thì dời target sang ca khác", amount: g.value });
+      if (g.key === "lost") findings.push({ tone: "bad", title: `Mất ${fmtVndShort(-g.value)} target vì ca không chạy / chưa có số`, evidence: g.note ?? "", reason: "Lịch, không phải hiệu suất", action: "Nhập số ca thiếu; ca huỷ thì dời target sang ca khác", amount: g.value });
       else if (g.key === "level") {
         const usual = planExpected && planAgg.plannedHours > 0 ? planExpected.gmv / planAgg.plannedHours : null;
         const need = planAgg.plannedHours > 0 ? planRows.reduce((a, r) => a + r.target, 0) / planAgg.plannedHours : null;
@@ -757,7 +757,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
           title: good ? `Target kỳ thấp hơn năng suất thường (${money})` : `Target kỳ cao hơn năng suất thường (${money})`,
           evidence: `Target cần ${fmtVndShort(need)}/giờ · thường đạt ${fmtVndShort(usual)}/giờ (cùng loại ngày)`,
           reason: good ? "Dư địa vượt target nếu giữ mức thường" : "Làm đúng mức thường vẫn hụt phần này",
-          action: good ? undefined : "Bù bằng đòn bẩy cụ thể (giờ, Ads, deal) hoặc dời target sang campaign",
+          action: good ? undefined : "Bù bằng cách cụ thể (giờ, Ads, deal) hoặc dời target sang campaign",
           amount: g.value
         });
       } else if (g.key === "offplan") findings.push({ tone: "good", title: `Ca mở thêm mang về ${fmtVndShort(g.value)}`, evidence: "Ngoài kế hoạch, target 0", amount: g.value });
@@ -782,11 +782,11 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
       const label = (downs[0].parts as DriverPart[]).find((p) => p.key === k)?.label ?? k;
       const loss = downs.reduce((a, r) => a + ((r.parts as DriverPart[]).find((p) => p.key === k)?.value ?? 0), 0);
       const hosts = new Set(downs.filter((r) => [...(r.parts as DriverPart[])].sort((a, b) => a.value - b.value)[0]?.key === k).map((r) => r.session.hostName)).size;
-      const note = `Gãy ở ${c}/${downs.length} ca cần lưu ý, ${hosts} host khác nhau ⇒ lỗi chung của kênh (giá, deal, SKU, Ads) hơn là lỗi từng host`;
+      const note = `Yếu ở ${c}/${downs.length} ca cần lưu ý, ${hosts} host khác nhau ⇒ lỗi chung của kênh (giá, deal, SKU, Ads) hơn là lỗi từng host`;
       // Đã có dòng của cùng chỉ số (từ cây tuần) thì gắn thêm bằng chứng vào đó, không thêm dòng trùng ý.
       const same = findings.find((f) => f.tone === "bad" && f.title.startsWith(`${label} `));
       if (same) same.reason = `${same.reason ? `${same.reason}. ` : ""}${note}`;
-      else findings.push({ tone: "bad", title: `${label} là điểm gãy chung: ${c}/${downs.length} ca cần lưu ý`, evidence: `${hosts} host khác nhau (${fmtVndShort(Math.abs(loss))})`, reason: note, action: diagnose({ key: k, change: -1 }, planAgg, planExpected ?? planAgg, platform).action, amount: loss });
+      else findings.push({ tone: "bad", title: `${label} là điểm yếu chung: ${c}/${downs.length} ca cần lưu ý`, evidence: `${hosts} host khác nhau (${fmtVndShort(Math.abs(loss))})`, reason: note, action: diagnose({ key: k, change: -1 }, planAgg, planExpected ?? planAgg, platform).action, amount: loss });
     }
   }
   // Buổi và host: nhóm ≥ 2 ca lệch ≥ 15% mức thường.

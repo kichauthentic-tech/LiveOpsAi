@@ -25,7 +25,7 @@ export const GOAL_LABEL: Record<PlanGoal, string> = { performance: "Tối ưu Pe
 
 export const GOALS: PlanGoal[] = ["performance", "balance", "cost"];
 export const GOAL_HINT: Record<PlanGoal, string> = {
-  performance: "Ưu tiên host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ (chỉ số đã co về 1,00 theo số ca)",
+  performance: "Ưu tiên host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ (ít ca thì chỉ số được kéo về mức trung bình 1,00)",
   cost: "Ưu tiên người rẻ hơn trong số đã đăng ký, vẫn giữ giờ tối thiểu từng người",
   balance: "Cân hiệu suất, chi phí, độ quen kênh và giờ tối thiểu"
 };
@@ -436,15 +436,15 @@ class Roster {
     };
     if (inM) note("vượt giờ tối đa tháng", this.hoursInMonth(id, month), max);
     const rc = this.rangeCaps.get(id);
-    if (rc && inM && shift.date <= rc.to) note("đủ trần giờ nửa đầu, chừa cho nửa sau", this.hoursThrough(id, month, rc.to), rc.max);
+    if (rc && inM && shift.date <= rc.to) note("đủ giờ tối đa nửa đầu, chừa cho nửa sau", this.hoursThrough(id, month, rc.to), rc.max);
     const mr = role ? this.monthRules?.[id]?.[role] : undefined;
     if (mr && inM) {
       const caps = hourCapsFor(mr, shift);
       const mine = list.filter((e) => e.role === role && inMonth(e.date, month));
       const sum = (rows: typeof mine) => rows.reduce((t, e) => t + e.hours, 0);
-      if (caps.role !== null) note("vượt trần giờ của vai trong tháng", sum(mine), caps.role);
-      if (caps.brand !== null) note("vượt trần giờ brand", sum(mine.filter((e) => e.channel.split("|")[0] === shift.brandId)), caps.brand);
-      if (caps.lane !== null) note("vượt trần giờ làn brand × sàn", sum(mine.filter((e) => e.channel === shift.channelKey)), caps.lane);
+      if (caps.role !== null) note("vượt giờ tối đa của vai trong tháng", sum(mine), caps.role);
+      if (caps.brand !== null) note("vượt giờ tối đa brand", sum(mine.filter((e) => e.channel.split("|")[0] === shift.brandId)), caps.brand);
+      if (caps.lane !== null) note("vượt giờ tối đa brand × sàn", sum(mine.filter((e) => e.channel === shift.channelKey)), caps.lane);
     }
     return worst;
   }

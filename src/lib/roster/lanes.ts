@@ -77,9 +77,9 @@ export function suggestLanes(hostIds: readonly string[], talents: readonly Talen
     const p = perf.get(id);
     if (!c || c.missing || !c.hourly) return { talentId: id, lane: "balanced" as const, why: "chưa có rate" };
     const strong = !!p && p.n >= 6 && p.index >= 1.05;
-    if (c.amount > params.rosterRegularCastCap + 1) return strong ? { talentId: id, lane: "peak" as const, why: "rate cao hơn trần cast Daily, PFM cao" } : { talentId: id, lane: "balanced" as const, why: "rate cao hơn trần cast Daily, PFM chưa nổi bật" };
-    if (strong) return { talentId: id, lane: "balanced" as const, why: "rate thấp, PFM cao" };
-    return { talentId: id, lane: "regular" as const, why: "rate trong trần cast Daily" };
+    if (c.amount > params.rosterRegularCastCap + 1) return strong ? { talentId: id, lane: "peak" as const, why: "rate cao hơn mức cast tối đa Daily, hiệu suất cao" } : { talentId: id, lane: "balanced" as const, why: "rate cao hơn mức cast tối đa Daily, hiệu suất chưa nổi bật" };
+    if (strong) return { talentId: id, lane: "balanced" as const, why: "rate thấp, hiệu suất cao" };
+    return { talentId: id, lane: "regular" as const, why: "rate trong mức cast tối đa Daily" };
   });
 }
 

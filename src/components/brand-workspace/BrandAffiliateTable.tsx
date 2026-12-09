@@ -56,7 +56,7 @@ interface BrandAffiliateTableProps {
   currentRole: UserRole;
   // Nhảy sang tab "Dữ Liệu Gốc" — trước đây openImport() chỉ NHẮC tên tab bằng chữ trong thông
   // báo lỗi khi chưa có batch Live Analysis, ops phải tự tìm trong sidebar. Chỉ được gọi từ
-  // đường canManage (nút "Nạp Từ Dữ Liệu Gốc" đã tự gate canManage) nên không cần gate lại ở đây.
+  // đường canManage (nút "Lấy Từ Dữ Liệu Gốc" đã tự gate canManage) nên không cần gate lại ở đây.
   onOpenDataRaw?: () => void;
 }
 
@@ -648,7 +648,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
         title={`Affiliate — ${brandName}`}
         description={
           mode === "plan"
-            ? "Lập kế hoạch từng phiên creator affiliate trước (dán từ Google Sheet được). Sau khi live, nạp file Live Analysis từ Dữ Liệu Gốc — số thực tế tự khớp vào đúng dòng kế hoạch."
+            ? "Lập kế hoạch từng phiên creator affiliate trước (dán từ Google Sheet được). Sau khi live, lấy file Live Analysis từ Dữ Liệu Gốc — số thực tế tự khớp vào đúng dòng kế hoạch."
             : 'Mỗi phiên live đã diễn ra là 1 cột. Số tự động đọc từ file "Live Analysis" (Dữ Liệu Gốc); Target / Ads cost / Quy mô nhập tay hoặc lấy từ kế hoạch.'
         }
       >
@@ -696,7 +696,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
                 </button>
               )}
               <button onClick={openImport} disabled={importing || loading} className={`${btn} disabled:opacity-60`} title="Đọc file Live Analysis trong Dữ Liệu Gốc và khớp vào kế hoạch">
-                {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />} Nạp Từ Dữ Liệu Gốc
+                {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />} Lấy Từ Dữ Liệu Gốc
               </button>
               <button onClick={() => void handleSave()} disabled={saving || (!dirty && !fxDirty)} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Lưu
@@ -718,7 +718,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
       )}
       {metaMissing && canManage && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
-          Database chưa có bảng trạng thái kế hoạch Affiliate (migration 0155). Chạy file <code>supabase/migrations/0155_affiliate_plan_first.sql</code> trên Supabase trước khi lưu kế hoạch — lưu bây giờ sẽ báo lỗi.
+          Chưa bật lưu kế hoạch Affiliate — nhắn admin cập nhật hệ thống. Lưu bây giờ sẽ báo lỗi.
         </div>
       )}
       {savedAt && !dirty && <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">Đã lưu lúc {savedAt}.</div>}
@@ -930,7 +930,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
           <div className="p-8 text-center text-sm text-[var(--text-faint)] border border-dashed border-[var(--border)] rounded-xl">
             {canManage ? (
               <>
-                Chưa có kế hoạch Affiliate cho {fmtMonth(planMonth)}. Bấm <b>Dán từ Google Sheet</b> để đưa bản kế hoạch ops đang lập vào, hoặc <b>Thêm phiên</b> để nhập từng dòng.
+                Chưa có kế hoạch Affiliate cho {fmtMonth(planMonth)}. Bấm <b>Dán từ Google Sheet</b> để đưa bản kế hoạch OPS đang lập vào, hoặc <b>Thêm phiên</b> để nhập từng dòng.
               </>
             ) : (
               <>
@@ -984,7 +984,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
           ) : (
             <>
               Chưa có phiên affiliate nào đã live trong dải tháng này.
-              {canManage && <> Bấm <b>Nạp Từ Dữ Liệu Gốc</b> để đọc từ file Live Analysis (khớp vào kế hoạch), hoặc thêm cột thủ công bên dưới.</>}
+              {canManage && <> Bấm <b>Lấy Từ Dữ Liệu Gốc</b> để đọc từ file Live Analysis (khớp vào kế hoạch), hoặc thêm cột thủ công bên dưới.</>}
             </>
           )}
         </div>

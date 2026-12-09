@@ -125,7 +125,7 @@ export const TalentBrandRolesPanel: React.FC<Props> = ({ talent, brands, session
                     <span className="text-[var(--text-muted)]">
                       {p}
                       {h && <span className="text-2xs text-[var(--text-faint)]"> · {h.host} ca host · {h.assist} ca trợ</span>}
-                      {guess && <span className="text-2xs text-amber-300"> · tự suy: {TALENT_BRAND_ROLE_LABEL[guess]}</span>}
+                      {guess && <span className="text-2xs text-amber-300"> · app tự tính: {TALENT_BRAND_ROLE_LABEL[guess]}</span>}
                     </span>
                     <span className="flex border border-[var(--border)] rounded-lg overflow-hidden text-2xs font-bold" role="group" aria-label={`Vai ở ${brand.name} ${p}`}>
                       {OPTIONS.map((o) => (
@@ -150,7 +150,7 @@ export const TalentBrandRolesPanel: React.FC<Props> = ({ talent, brands, session
         })}
       </ul>
       <p className="text-2xs text-[var(--text-faint)] leading-relaxed">
-        Chưa cài: từ {INFER_MIN_SESSIONS} ca chỉ một vai thì bộ xếp tự suy ("tự suy"). Viền vàng = gợi ý theo lịch sử. Chọn "Cả hai" để bỏ hạn chế.
+        Chưa cài: từ {INFER_MIN_SESSIONS} ca chỉ một vai thì app tự tính ("app tự tính"). Viền vàng = gợi ý theo lịch sử. Chọn "Cả hai" để bỏ hạn chế.
       </p>
       {error && <p className="text-2xs text-rose-300">{error}</p>}
     </div>
