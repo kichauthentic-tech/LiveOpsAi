@@ -52,7 +52,8 @@ export const SNAPSHOT_VERSION = 3;
 // đổi" ⇒ bấm Cập nhật số liệu là có; trước đó các cột mới hiện "—".
 // v3 (2026-10-28): ShopDayLite thêm liveDirect/liveIndirect/affDirect/affIndirect (khối Direct vs Indirect ở trang Toàn shop).
 // v4 (2026-11-27): topPromo lưu đủ mọi chương trình trong tháng + cột Loại + Tỷ lệ giảm giá trung bình (CTKM gom theo loại).
-const PIECE_VERSION = 4;
+// v5/v6 (2026-12-11): gifts lưu thêm spansBeyondMonth (file Sản Phẩm phủ nhiều tháng ⇒ UPT toàn shop "—" thay vì món 6 tháng ÷ đơn 1 tháng); shopDays đọc thêm "GMV nhờ video của nhà sáng tạo" (TikTok đổi tên cột video) + `card` = "GMV thẻ sản phẩm".
+const PIECE_VERSION = 6;
 
 export interface SnapshotPiece<T = unknown> {
   stamp: string;

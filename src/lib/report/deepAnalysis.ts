@@ -33,6 +33,9 @@ export interface GiftSlice {
   hasAnyBatch: boolean;
   periodStart?: string;
   periodEnd?: string;
+  /** File Sản Phẩm phủ nhiều tháng: số món là tổng cả file, kỳ ở trên đã cắt về trong tháng ⇒ KHÔNG chia cho đơn của tháng được
+   *  (FUJIWA T10: 6.762 món của 04/05–31/10 ÷ 678 đơn của riêng T10 ra UPT 9,97; thật ≈ 1,3). */
+  spansBeyondMonth?: boolean;
   /** Tổng số món bán (mọi SKU, mọi kênh — file Sản Phẩm). */
   items: number;
   giftItems: number;
@@ -45,7 +48,7 @@ export function isGiftSku(gmv: number, itemsSold: number): boolean {
   return itemsSold > 0 && gmv / itemsSold < GIFT_MAX_PRICE;
 }
 
-export function giftSliceFromAgg(src: { agg: ProductListAgg; periodStart: string; periodEnd: string } | null): GiftSlice {
+export function giftSliceFromAgg(src: { agg: ProductListAgg; periodStart: string; periodEnd: string; spansBeyondMonth?: boolean } | null): GiftSlice {
   if (!src) return { hasAnyBatch: false, items: 0, giftItems: 0, giftSkus: 0, top: [] };
   let items = 0, giftItems = 0, giftSkus = 0;
   const gifts: [string, number, number][] = [];
@@ -57,7 +60,7 @@ export function giftSliceFromAgg(src: { agg: ProductListAgg; periodStart: string
     gifts.push([name, itemsSold, gmv / itemsSold]);
   }
   gifts.sort((a, b) => b[1] - a[1]);
-  return { hasAnyBatch: true, periodStart: src.periodStart, periodEnd: src.periodEnd, items, giftItems, giftSkus, top: gifts.slice(0, 3) };
+  return { hasAnyBatch: true, periodStart: src.periodStart, periodEnd: src.periodEnd, ...(src.spansBeyondMonth ? { spansBeyondMonth: true } : {}), items, giftItems, giftSkus, top: gifts.slice(0, 3) };
 }
 
 export interface GiftStats {
@@ -86,6 +89,7 @@ export function giftCoverageGap(gift: GiftSlice | null | undefined, shop: ShopDa
  *  File shop không phủ đủ kỳ đó ⇒ null (xem giftCoverageGap). */
 export function giftStats(gift: GiftSlice | null | undefined, shop: ShopDaysMonthSlice | null | undefined): GiftStats | null {
   if (!gift?.hasAnyBatch || !gift.periodStart || !gift.periodEnd || !shop?.hasAnyBatch) return null;
+  if (gift.spansBeyondMonth) return null;
   if (giftCoverageGap(gift, shop)) return null;
   const orders = shop.days.filter((d) => d.date >= gift.periodStart! && d.date <= gift.periodEnd!).reduce((a, d) => a + d.orders, 0);
   if (orders <= 0 || gift.items <= 0) return null;

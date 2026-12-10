@@ -469,6 +469,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       last4Months.map((m) => {
         const shop = shopTotals(shopDaysOf(m), monthRangeLocal(m).start, cutEndOf(m));
         if (trendDay) return channelMix(m, shop, shop ? Math.max(0, shop.gmv - shop.liveLinked - shop.affiliate - shop.video) : null);
+        // Shop Analytics có sẵn thẻ SP từng ngày (cắt tháng đúng); file Sản Phẩm chỉ là tổng cả file, có thể phủ nhiều tháng.
+        if (shop?.card != null) return channelMix(m, shop, shop.card);
         const card = hiddenMonths.has(m) ? null : view.cardGmv[m];
         return channelMix(m, shop, card?.hasAnyBatch ? card.cardGmv : null);
       }),

@@ -6794,3 +6794,10 @@ Bước 1 của P&L cả agency. Đề xuất https://claude.ai/artifact/RHsutJD
 **Không đưa vào (đã đo/đã chốt):** xếp hạng host theo lãi (thứ hạng tháng này không dự báo tháng sau, Spearman −0,04), kế hoạch theo từng ca (target ca = 0), lãi theo SKU (không có dữ liệu), thưởng/Ads/studio/lương VP (Kế Toán).
 
 **Bẫy verify:** cổng :3101/:62131 mở trang đăng nhập (phiên admin chỉ có ở origin :3100 — server dev của phiên khác cùng thư mục, có HMR nên chạy code mới). Đổi tháng bằng nút "Tháng trước" (ref), không click toạ độ.
+
+## 11/12/2026 — FUJIWA T11: bảng kênh + UPT sai sau khi up file mới (PIECE_VERSION 4→6)
+- TikTok đổi tên cột Shop Analytics "GMV đến từ video liên kết" → "GMV nhờ video của nhà sáng tạo": Video T11 đọc thiếu (4M thay vì 51,3M). `readShopDays` nhận cả hai tên.
+- Product card lấy từ cột "GMV thẻ sản phẩm" của Shop Analytics (`ShopDayLite.card`, cắt đúng tháng); file Sản Phẩm chỉ là dự phòng. Trước đó file Sản Phẩm phủ 04/05–31/10 bị gán nguyên 206,3M cho cả T9 và T10. Kiểm: Seller LIVE + Video + Thẻ SP = Total GMV cả T9/T10/T11.
+- UPT toàn shop T8–T10 sai (8,9–9,97): số món của file 6 tháng chia cho đơn của MỘT tháng. `GiftSlice.spansBeyondMonth` ⇒ `giftStats` trả null ("—"); T11 1,39 đúng (1.197 món ÷ 864 đơn). Thật ≈ 1,2–1,4 mọi tháng.
+- Ads FUJIWA T11 nạp vào `brand_ads_daily` từ file Fujiwa Monitor (Target = Plan tháng chia đều, không có Creator).
+- Test: `tests/deepAnalysis.test.ts` (UPT file nhiều tháng).

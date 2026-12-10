@@ -56,6 +56,8 @@ export interface ShopDayRow {
   sellerLiveIndirect: number;
   creatorVideoAttr: number;
   linkedVideoAttr: number;
+  /** "GMV thẻ sản phẩm" — có sẵn từng ngày trong file; null = file không có cột này. */
+  productCard: number | null;
 }
 
 export function readShopDays(columns: DataRawColumn[], rows: Record<string, unknown>[], start: string, end: string): ShopDayRow[] {
@@ -82,7 +84,8 @@ export function readShopDays(columns: DataRawColumn[], rows: Record<string, unkn
     linkedLiveAttr: findCol(columns, /^(?:GMV nhờ buổi LIVE của tài khoản kết nối|Linked account LIVE-attributed GMV)$/i),
     sellerLiveDirect: findCol(columns, /^(?:GMV LIVE của người bán|Seller LIVE GMV)$/i),
     sellerLiveIndirect: findCol(columns, /^(?:GMV gián tiếp từ buổi LIVE của người bán|Seller LIVE indirect GMV)$/i),
-    creatorVideoAttr: findCol(columns, /^(?:GMV đến từ video liên kết|Creator video-attributed GMV)$/i),
+    creatorVideoAttr: findCol(columns, /^(?:GMV đến từ video liên kết|GMV nhờ video của nhà sáng tạo|Creator video-attributed GMV)$/i),
+    productCard: findCol(columns, /^(?:GMV thẻ sản phẩm|Product card GMV)$/i),
     linkedVideoAttr: findCol(columns, /^(?:GMV nhờ video của tài khoản kết nối|Linked account video-attributed GMV)$/i)
   };
   if (!c.date) return [];
@@ -116,7 +119,8 @@ export function readShopDays(columns: DataRawColumn[], rows: Record<string, unkn
       sellerLiveDirect: g(c.sellerLiveDirect),
       sellerLiveIndirect: g(c.sellerLiveIndirect),
       creatorVideoAttr: g(c.creatorVideoAttr),
-      linkedVideoAttr: g(c.linkedVideoAttr)
+      linkedVideoAttr: g(c.linkedVideoAttr),
+      productCard: c.productCard ? numRaw(raw[c.productCard]) : null
     });
   }
   return out;

@@ -184,3 +184,17 @@ test("độ tin cậy host: chỉ kết luận khi khoảng tin cậy nằm hẳ
   expect(t95(58)).toBe(2.04);
   expect(t95(200)).toBe(1.96);
 });
+
+test("UPT: file Sản Phẩm phủ nhiều tháng ⇒ không chia món cả file cho đơn của một tháng (FUJIWA T10: 6.762 món ÷ 678 đơn = 9,97)", () => {
+  const six = giftSliceFromAgg({
+    agg: { v: 2, skus: [sku("Thùng 24 chai", 1_143_924_904, 6762)], cardGmv: 0, hasSkuCols: true, hasCardCol: true, rowCount: 1 },
+    periodStart: "2026-10-01",
+    periodEnd: "2026-10-31",
+    spansBeyondMonth: true
+  });
+  const oct = { hasAnyBatch: true, days: Array.from({ length: 31 }, (_, i) => ({ date: `2026-10-${String(i + 1).padStart(2, "0")}`, gmv: 0, refunds: 0, orders: 22, visitors: 0, liveLinked: 0, affiliate: 0, video: 0 })) };
+  expect(giftStats(six, oct)).toBeNull();
+  // File đúng một tháng thì vẫn tính.
+  const one = giftSliceFromAgg({ agg: { v: 2, skus: [sku("Thùng 24 chai", 192_973_507, 1197)], cardGmv: 0, hasSkuCols: true, hasCardCol: true, rowCount: 1 }, periodStart: "2026-10-01", periodEnd: "2026-10-31" });
+  expect(giftStats(one, oct)!.uptShop).toBeCloseTo(1197 / 682, 2);
+});

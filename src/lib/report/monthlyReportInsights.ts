@@ -300,6 +300,8 @@ export interface ShopTotals {
   liveLinked: number;
   affiliate: number;
   video: number;
+  /** GMV thẻ sản phẩm cộng từ Shop Analytics; null khi có ngày không có cột này. */
+  card?: number | null;
   days: number;
   through: string | null;
 }
@@ -317,6 +319,7 @@ export function shopTotals(slice: ShopDaysMonthSlice | null | undefined, start: 
     liveLinked: sum("liveLinked"),
     affiliate: sum("affiliate"),
     video: sum("video"),
+    card: days.every((d) => d.card != null) ? sum("card") : null,
     days: days.length,
     through: days[days.length - 1].date
   };

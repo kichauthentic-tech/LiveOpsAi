@@ -390,6 +390,8 @@ export interface ShopDayLite {
    *  Optional: bản chụp trước PIECE_VERSION 3 không có ⇒ khối Direct/Indirect hiện "bấm Cập nhật". */
   liveDirect?: number;
   liveIndirect?: number;
+  /** GMV thẻ sản phẩm của ngày (cột "GMV thẻ sản phẩm" của Shop Analytics). Thiếu = file/bản chụp cũ ⇒ report lấy từ file Sản Phẩm. */
+  card?: number;
 }
 
 export interface ShopDaysMonthSlice {
@@ -415,7 +417,8 @@ export async function fetchShopDaysMonthSlice(brandId: string, monthStart: strin
       affiliate: d.creatorLiveAttr,
       video: d.creatorVideoAttr + d.linkedVideoAttr,
       liveDirect: d.sellerLiveDirect,
-      liveIndirect: d.sellerLiveIndirect
+      liveIndirect: d.sellerLiveIndirect,
+      ...(d.productCard != null ? { card: d.productCard } : {})
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
   return { days, hasAnyBatch: true, template: detectShopFileTemplate(columns.map((c) => c.label)), exportedAt: vnDateOfTimestamp(importedAt) };
