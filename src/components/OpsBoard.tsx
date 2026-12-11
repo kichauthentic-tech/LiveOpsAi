@@ -1,7 +1,7 @@
 import { platformText } from "../lib/metricGlossary";
 import React, { useContext, useEffect, useMemo, useState } from "react";
 import { SESSION_STATUS_CLS, SESSION_STATUS_LABEL_VI } from "../lib/sessionStatusUi";
-import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Radio, UserX, X } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Radio, UserX, X } from "lucide-react";
 import { Brand, BrandPlatformRate, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, UserRole, AuditLogEntry } from "../types";
 import type { TermsPeriod } from "../lib/commercial/terms";
 import { accountBreakEvens, sessionBreakEven, type PlannedCostRow } from "../lib/breakEven";
@@ -369,6 +369,9 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   }, [beMonth, canSeeBreakEven, staffSig]);
   const returnRateOf = useMemo(() => (brandId: string, platform: ReportPlatform) => brandPlatformRates?.find((r) => r.brandId === brandId && r.platform === platform)?.returnRate ?? 0, [brandPlatformRates]);
   const sessionById = useMemo(() => new Map(sessions.map((s) => [s.id, s])), [sessions]);
+  // Ẩn mốc hoà vốn khi cần chụp màn hình gửi target cho team (nhớ lựa chọn trên máy này).
+  const [beHidden, setBeHidden] = useState(() => { try { return localStorage.getItem("liveops.hideBreakEven") === "1"; } catch { return false; } });
+  const toggleBeHidden = () => setBeHidden((v) => { const n = !v; try { localStorage.setItem("liveops.hideBreakEven", n ? "1" : "0"); } catch { /* ignore */ } return n; });
   const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(s.date.slice(0, 7))) : undefined; };
   const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(beMonth)), [sessions, beMonth, beCost, termPeriods, returnRateOf, companyPerHourOf]);
   const accountBreakEvenOf = (brandId: string, platform: ReportPlatform) => accountBe.get(`${brandId}|${platform}`);
@@ -564,6 +567,11 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
                 ))}
               </div>
             )}
+            {view === "day" && canSeeBreakEven && (
+              <button type="button" onClick={toggleBeHidden} aria-pressed={beHidden} title={beHidden ? "Đang ẩn mốc hoà vốn — bấm để hiện lại" : "Ẩn mốc hoà vốn để chụp gửi target cho team"} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border mr-1 ${beHidden ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                {beHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />} {beHidden ? "Đang ẩn hoà vốn" : "Ẩn hoà vốn"}
+              </button>
+            )}
             {view === "day" && (["past", "today", "tomorrow", "week", "day"] as Range[]).map((r) => (
               <button key={r} onClick={() => { setRange(r); setFilter(null); if (r === "today") setAnchor(today); }} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${range === r && !filter ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                 {r === "past" ? "7 ngày qua" : r === "today" ? "Hôm nay" : r === "tomorrow" ? "Ngày mai" : r === "week" ? "Tuần" : "Ngày…"}
@@ -593,8 +601,8 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
 
       {isOps && (
         <div hidden={view !== "day"} className="space-y-4">
-          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={accountBreakEvenOf} sessionBreakEvenOf={(id) => breakEvenOf(id)?.gmv} /></div>
-          <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={breakEvenOf} />
+          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={beHidden ? undefined : accountBreakEvenOf} sessionBreakEvenOf={beHidden ? undefined : (id) => breakEvenOf(id)?.gmv} /></div>
+          <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={beHidden ? undefined : breakEvenOf} />
         </div>
       )}
       {monthSeen && monthView && <div hidden={view !== "month"} className="space-y-4">{monthView}</div>}
