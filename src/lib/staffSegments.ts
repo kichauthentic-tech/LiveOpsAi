@@ -159,17 +159,26 @@ export function validateSegments(s: Pick<LiveSession, "startTime" | "endTime">, 
   return null;
 }
 
-/** Trợ vào muộn (0241, user 05/12): số phút trợ chính vào sau lúc ca bắt đầu — đoạn duy nhất của ca là "trợ chính, từ phút
- *  X tới hết ca". 0 = ca chưa chia đoạn (trợ làm cả ca). null = ca đã đổi người giữa ca kiểu khác, hoặc không có trợ: khi đó
- *  không sửa ở Giao ca mà ở "Đổi người giữa ca". Cùng luật với RPC `set_co_host_late_start`. */
-export function coHostLateMinutes(s: Pick<LiveSession, "coHostId" | "startTime" | "endTime" | "staffSegments">): number | null {
-  if (!s.coHostId) return null;
+/** Vào muộn (0241 trợ 05/12, 0256 host 11/12): số phút NGƯỜI CHÍNH của vai vào sau lúc ca bắt đầu — mỗi vai tối đa một đoạn
+ *  "người chính, từ phút X tới hết ca". 0 = vai đó chưa chia đoạn (làm cả ca). null = vai không có người, hoặc ca đã đổi người giữa
+ *  ca kiểu khác: khi đó không sửa ở Giao ca mà ở "Đổi người giữa ca". Cùng luật với RPC `set_role_late_start`. */
+function roleLateMinutes(s: Pick<LiveSession, "hostId" | "coHostId" | "startTime" | "endTime" | "staffSegments">, role: StaffRole): number | null {
+  const id = role === "host" ? s.hostId : s.coHostId;
+  if (!id) return null;
   const segs = s.staffSegments ?? [];
-  if (segs.length === 0) return 0;
-  const g = segs[0];
-  if (segs.length === 1 && g.role === "co_host" && g.talentId === s.coHostId && g.toMin === sessionMinutes(s)) return g.fromMin;
-  return null;
+  const dur = sessionMinutes(s);
+  let mine = 0;
+  for (const g of segs) {
+    const primary = g.role === "host" ? s.hostId : s.coHostId;
+    if (g.talentId !== primary || g.toMin !== dur) return null;
+    if (g.role === role) mine = g.fromMin;
+  }
+  if (segs.filter((g) => g.role === "host").length > 1 || segs.filter((g) => g.role === "co_host").length > 1) return null;
+  return mine;
 }
+
+export const coHostLateMinutes = (s: Pick<LiveSession, "hostId" | "coHostId" | "startTime" | "endTime" | "staffSegments">): number | null => roleLateMinutes(s, "co_host");
+export const hostLateMinutes = (s: Pick<LiveSession, "hostId" | "coHostId" | "startTime" | "endTime" | "staffSegments">): number | null => roleLateMinutes(s, "host");
 
 /** Hiệu hai đồng hồ HH:MM theo phút, đưa về (−720, 720] — giờ tới qua nửa đêm vẫn đúng. */
 function clockDiff(a: string, b: string): number {
@@ -181,7 +190,7 @@ function clockDiff(a: string, b: string): number {
 
 /** Phút trợ vào muộn khi trợ tới lúc `arrival` (HH:MM) và ca thật sự bắt đầu lúc `realStart` (HH:MM — giờ room bật / ca trước
  *  giao theo luật 0213; không có thì giờ lịch). Tới trước lúc ca bắt đầu = 0; giữ dưới độ dài ca `durMin`. */
-export function coHostLateFromArrival(durMin: number, arrival: string, realStart: string): number {
+export function lateFromArrival(durMin: number, arrival: string, realStart: string): number {
   if (!/^\d{2}:\d{2}$/.test(arrival) || !/^\d{2}:\d{2}$/.test(realStart)) return 0;
   return Math.min(Math.max(0, clockDiff(arrival, realStart)), Math.max(0, durMin - 1));
 }
@@ -203,3 +212,6 @@ export function describeStaff(s: LiveSession): string[] {
   }
   return out;
 }
+
+/** Tên cũ (0241). */
+export const coHostLateFromArrival = lateFromArrival;

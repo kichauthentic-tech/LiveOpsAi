@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { LiveSession } from "../types";
-import { setCoHostLateStart, submitFileHandover } from "../lib/db/handovers";
+import { setCoHostLateStart, setHostLateStart, submitFileHandover } from "../lib/db/handovers";
 import { errorMessage } from "../lib/errorMessage";
 import { hasSnapshot } from "../lib/sessionLedger";
 import { SessionLiveSnapshotUpload } from "./SessionLiveSnapshotUpload";
 import { SessionRoomCase } from "./SessionRoomCase";
-import { HandoverIncidents, incidentsFromReport, incidentValues, troLateValue, type TroLateInfo } from "./HandoverIncidents";
-import { coHostLateMinutes, sessionMinutes } from "../lib/staffSegments";
+import { HandoverIncidents, hostLateValue, incidentsFromReport, incidentValues, troLateValue, type TroLateInfo } from "./HandoverIncidents";
+import { coHostLateMinutes, hostLateMinutes, sessionMinutes } from "../lib/staffSegments";
 import { fetchSnapshotParts } from "../lib/db/sessionRoomLinks";
 import { adjacentShiftChain, suggestedRestartCount } from "../lib/liveSnapshot/roomCases";
 import { profileOf } from "../lib/platforms/profiles";
@@ -38,7 +38,8 @@ interface Props {
 export function FileHandover({ session: s, isOps = false, allSessions, onSaved, onCancel }: Props) {
   // Trợ vào muộn (0241): đã ghi từ lần giao trước thì mở lại đúng số phút. null = ca không có trợ / đã đổi người giữa ca kiểu khác.
   const troSaved = coHostLateMinutes(s);
-  const [incidents, setIncidents] = useState(() => incidentsFromReport(s.report, troSaved ?? 0));
+  const hostSaved = hostLateMinutes(s);
+  const [incidents, setIncidents] = useState(() => incidentsFromReport(s.report, troSaved ?? 0, hostSaved ?? 0));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileDone = hasSnapshot(s);
@@ -117,11 +118,16 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
   const tro: TroLateInfo | null =
     troSaved == null ? null : { name: s.coHostName || "Trợ", realStart: check ? vnClock(Date.parse(check.startAt)) : s.startTime.slice(0, 5), durMin: sessionMinutes(s) };
 
+  const host: TroLateInfo | null =
+    hostSaved == null ? null : { name: s.hostName || "Host", realStart: tro?.realStart ?? (check ? vnClock(Date.parse(check.startAt)) : s.startTime.slice(0, 5)), durMin: sessionMinutes(s) };
+
   const submit = async () => {
     setSaving(true);
     setError(null);
     try {
       // Giờ trợ trước, giao ca sau: giao ca đọc lại cả ca (kèm đoạn trợ). Lỗi ở bước trợ thì chưa giao, bấm lại là đủ.
+      const hostLate = host ? hostLateValue(shown) : null;
+      if (hostLate != null && hostLate !== hostSaved) await setHostLateStart(s.id, hostLate);
       const troLate = tro ? troLateValue(shown) : null;
       if (troLate != null && troLate !== troSaved) await setCoHostLateStart(s.id, troLate);
       // Lý do trễ ghi trước giao ca: lỗi thì chưa giao. Ca hết trễ (file mới) thì bỏ lý do cũ.
@@ -169,7 +175,7 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
             askLate != null && <LateQuestion minutes={askLate} lost={lateLost} onChange={setLateLost} />
           )}
           <div className={needReason ? "pt-1" : undefined}>
-            <HandoverIncidents value={shown} onChange={changeIncidents} tro={tro} label={needReason ? "Sự cố khác (nếu có)" : undefined} delayed={needReason || !!inherited || askLate != null || sug.lateMinutes != null} />
+            <HandoverIncidents value={shown} onChange={changeIncidents} tro={tro} host={host} label={needReason ? "Sự cố khác (nếu có)" : undefined} delayed={needReason || !!inherited || askLate != null || sug.lateMinutes != null} />
           </div>
         </Step>
       </ol>

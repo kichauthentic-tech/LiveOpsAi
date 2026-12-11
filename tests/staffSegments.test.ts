@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
-const { clockAfter, clockAtOffset, coHostLateFromArrival, coHostLateMinutes, effectiveSegments, offsetOfClock, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
+const { clockAfter, clockAtOffset, coHostLateFromArrival, coHostLateMinutes, effectiveSegments, hostLateMinutes, offsetOfClock, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
   await import("../src/lib/staffSegments");
 const { computeSessionPnl, computeTalentMonthlyIncome } = await import("../src/lib/pnl");
 const { personClash } = await import("../src/lib/scheduling/conflicts");
@@ -239,5 +239,28 @@ describe("trợ vào muộn (Giao ca)", () => {
       host_id: "linh", host_name: "Khánh Linh", co_host_id: "nhu", co_host_name: "Trúc Như", actual_gmv: 1_000_000, is_backfill: false } as unknown as Parameters<typeof payLines>[0];
     const lines = payLines(feed, undefined, [{ session_id: "s1", talent_id: "nhu", role: "co_host", from_min: 20, to_min: 150 }], new Map());
     expect(lines.map((l) => [l.pid, l.role, l.minutes])).toEqual([["linh", "host", 150], ["nhu", "co_host", 130]]);
+  });
+});
+
+// Host vào muộn (0256, user 11/12): cùng dạng đoạn với trợ, mỗi vai một đoạn "người chính từ phút X tới hết ca".
+describe("host vào muộn (Giao ca)", () => {
+  test("nhận đúng dạng; host và trợ cùng muộn vẫn sửa được ở Giao ca", () => {
+    expect(hostLateMinutes(ca())).toBe(0);
+    expect(hostLateMinutes(ca({ staffSegments: [seg("linh", "host", 15, 150)] }))).toBe(15);
+    expect(coHostLateMinutes(ca({ staffSegments: [seg("linh", "host", 15, 150)] }))).toBe(0);
+    const both = ca({ staffSegments: [seg("linh", "host", 15, 150), seg("nhu", "co_host", 20, 150)] });
+    expect(hostLateMinutes(both)).toBe(15);
+    expect(coHostLateMinutes(both)).toBe(20);
+    expect(hostLateMinutes(ca({ staffSegments: [seg("mia", "host", 0, 150)] }))).toBeNull(); // đổi host giữa ca
+    expect(hostLateMinutes(ca({ staffSegments: [seg("linh", "host", 0, 60)] }))).toBeNull(); // về giữa ca
+    expect(hostLateMinutes(ca({ hostId: undefined, hostName: "" }))).toBeNull();
+  });
+
+  test("công host trừ đúng phút muộn, trợ giữ nguyên", () => {
+    const base = pnlOf(ca());
+    const late = pnlOf(ca({ staffSegments: [seg("linh", "host", 15, 150)] }));
+    const h = (r: typeof base, role: string) => r.payouts?.find((x) => x.role === role)?.hours;
+    expect(h(late, "host")).toBeCloseTo((h(base, "host") ?? 0) - 0.25, 5);
+    expect(h(late, "co_host")).toBeCloseTo(h(base, "co_host") ?? 0, 5);
   });
 });

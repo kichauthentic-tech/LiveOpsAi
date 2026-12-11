@@ -37,7 +37,7 @@ import { ReasonChips } from "./common/ReasonChips";
 import { changeReasonChoices, effectiveChangeReason } from "../lib/scheduling/changeReasons";
 import { SessionActionsContext } from "../lib/sessionActionsContext";
 import { CLOSED_MONTH_NOTICE } from "../lib/closedMonth";
-import { coHostLateMinutes, describeStaff, effectiveSegments, hasStaffSegments } from "../lib/staffSegments";
+import { coHostLateMinutes, describeStaff, hostLateMinutes, effectiveSegments, hasStaffSegments } from "../lib/staffSegments";
 import { HostChangeReports } from "./HostChangeReports";
 import { StaffSegmentsEditor } from "./StaffSegmentsEditor";
 import { METRIC, metricHint } from "../lib/metricGlossary";
@@ -401,8 +401,11 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               </p>
               {!isBrandView && hasStaffSegments(s) && (
                 <p className="text-2xs text-amber-300 truncate" title={describeStaff(s).join(" · ")}>
-                  {(coHostLateMinutes(s) ?? 0) > 0
-                    ? `Trợ ${s.coHostName || ""} vào muộn ${coHostLateMinutes(s)}'`
+                  {(coHostLateMinutes(s) ?? 0) > 0 || (hostLateMinutes(s) ?? 0) > 0
+                    ? [
+                        (hostLateMinutes(s) ?? 0) > 0 ? `Host ${s.hostName || ""} vào muộn ${hostLateMinutes(s)}'` : "",
+                        (coHostLateMinutes(s) ?? 0) > 0 ? `Trợ ${s.coHostName || ""} vào muộn ${coHostLateMinutes(s)}'` : ""
+                      ].filter(Boolean).join(" · ")
                     : `Đổi người giữa ca — ${describeStaff(s).join(" · ")}`}
                 </p>
               )}
