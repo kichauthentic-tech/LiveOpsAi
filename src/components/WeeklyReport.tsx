@@ -1,6 +1,6 @@
 import React, { useContext, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AlertTriangle, ArrowRight, CalendarRange, CheckCircle2, Download, Loader2, MinusCircle, Sparkles, TrendingDown, TrendingUp, Wrench, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarRange, CheckCircle2, Download, Loader2, MinusCircle, Sparkles, Wrench, XCircle } from "lucide-react";
 import type { Brand, BrandChannel, LiveSession, ShiftSlot, UserRole } from "../types";
 import type { EngineParams } from "../lib/scheduling/engineParams";
 import { fmtFixed, fmtVndFull, fmtVndShort } from "../lib/format";
@@ -11,8 +11,8 @@ import { profileOf } from "../lib/platforms/profiles";
 import { downloadSheetsAsXlsx, xlsxFailText } from "../lib/exportXlsx";
 import { buildWeeklyChannel, weeklyBounds, WEEKLY_THRESHOLDS, type PaceLevel, type WeeklyChannel } from "../lib/performance/weeklyReport";
 import {
-  analyzeWeek, baseLabelOf, bucketShort, dayPartOf, WA, WEEK_SPEC, weekMetricDefs,
-  type CampaignLine, type Finding, type GapBar, type MetricKind, type WeeklyAnalysis, type WeekSession
+  analyzeWeek, baseLabelOf, bucketShort, WA, WEEK_SPEC,
+  type CampaignLine, type Finding, type GapBar, type MetricKind, type WeeklyAnalysis
 } from "../lib/performance/weeklyAnalysis";
 import { channelRefs, useChannelCards } from "./dashboard/useChannelCards";
 import { useToast } from "../hooks/useToast";
@@ -432,99 +432,6 @@ const NextWeekBlock: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
   );
 };
 
-// ---------- 7. Chi tiết từng ca ----------
-
-const VERDICT: Record<WeekSession["verdict"], { label: string; color: string; Icon: React.ComponentType<{ className?: string }> } | null> = {
-  up: { label: "Phát huy", color: C.good, Icon: TrendingUp },
-  down: { label: "Cần lưu ý", color: C.bad, Icon: TrendingDown },
-  normal: null,
-  nodata: { label: "Thiếu số", color: C.warn, Icon: AlertTriangle }
-};
-
-const SessionTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
-  const [onlyFlag, setOnlyFlag] = useState(false);
-  const cols = WEEK_SPEC[a.platform].sessionCols;
-  const defs = weekMetricDefs(a.platform).filter((m) => cols.includes(m.key));
-  const rows = onlyFlag ? a.sessions.filter((r) => r.verdict !== "normal") : a.sessions;
-  const flagged = a.sessions.filter((r) => r.verdict !== "normal").length;
-  const N = profileOf(a.platform).names;
-  return (
-    <div className="space-y-2">
-      <label className="inline-flex items-center gap-2 text-xs text-[var(--text-muted)]">
-        <input type="checkbox" checked={onlyFlag} onChange={(e) => setOnlyFlag(e.target.checked)} /> Chỉ ca cần chú ý ({flagged}/{a.sessions.length})
-      </label>
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="text-left text-2xs text-[var(--text-faint)] border-b border-[var(--border)]">
-              <th className="py-1.5 pr-2 font-medium">Ca</th>
-              <th className="py-1.5 pr-2 font-medium">Host</th>
-              <th className="py-1.5 pr-2 font-medium text-right">{N.gmv} / target</th>
-              <th className="py-1.5 pr-2 font-medium text-right" title="So mức thường cùng loại ngày">{N.gmvPerHour}</th>
-              {defs.map((d) => <th key={d.key} className="py-1.5 pr-2 font-medium text-right">{d.label}</th>)}
-              <th className="py-1.5 pr-2 font-medium">Đánh giá</th>
-              <th className="py-1.5 font-medium min-w-64">Lý do · gợi ý</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const s = r.session;
-              const v = VERDICT[r.verdict];
-              return (
-                <tr key={s.id} className="border-b border-[var(--border-muted)] align-top">
-                  <td className="py-1.5 pr-2 whitespace-nowrap">
-                    <span className="font-bold text-[var(--text)]">{DOW[dowOf(s.date)]} {dm(s.date)}</span> <span className="text-[var(--text-muted)]">{s.startTime?.slice(0, 5)}–{s.endTime?.slice(0, 5)}</span>
-                    <span className="block text-2xs" style={{ color: r.bucket === "daily" ? "var(--text-faint)" : bucketColor(r.bucket) }}>{bucketShort(r.bucket)} · {dayPartOf(s)}{r.offPlan ? " · mở thêm" : ""}{r.fallback ? " · *" : ""}</span>
-                  </td>
-                  <td className="py-1.5 pr-2 text-[var(--text)] whitespace-nowrap">{s.hostName || "—"}</td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums whitespace-nowrap">
-                    {r.state === "done" ? fmtVndShort(r.agg.gmv) : "—"}{r.target > 0 && <span className="text-[var(--text-faint)]"> / {fmtVndShort(r.target)}</span>}
-                    {r.pct != null && <span className={`block text-2xs font-bold ${toneClass(r.pct)}`}>{pctStr(r.pct)}</span>}
-                  </td>
-                  <td className="py-1.5 pr-2 text-right tabular-nums whitespace-nowrap">
-                    {r.state === "done" ? fmtVndShort(r.hours > 0 ? r.agg.gmv / r.hours : null) : "—"}
-                    {r.ratio != null && <span className="block text-2xs font-bold" style={{ color: changeColor(r.ratio - 1, true, Math.abs(r.ratio - 1) >= 0.1) }}>{signed(r.ratio - 1)}</span>}
-                  </td>
-                  {defs.map((d) => {
-                    const ch = r.delta[d.key] ?? null;
-                    const val = r.state === "done" ? weekValue(d.key, r) : null;
-                    return (
-                      <td key={d.key} className="py-1.5 pr-2 text-right tabular-nums whitespace-nowrap">
-                        <span className="text-[var(--text-muted)]">{fmtMetric(d.kind, val)}</span>
-                        {ch != null && <span className="block text-2xs font-bold" style={{ color: changeColor(ch, true, Math.abs(ch) >= 0.1) }}>{signed(ch)}</span>}
-                      </td>
-                    );
-                  })}
-                  <td className="py-1.5 pr-2 whitespace-nowrap">{v ? <span className="inline-flex items-center gap-1 text-2xs font-black" style={{ color: v.color }}><v.Icon className="w-3 h-3" />{v.label}</span> : <span className="text-2xs text-[var(--text-faint)]">bình thường</span>}</td>
-                  <td className="py-1.5 text-2xs">
-                    {r.reason && <span className="text-[var(--text)]">{r.reason}</span>}
-                    {r.action && <span className="block" style={{ color: v?.color ?? "var(--text-muted)" }}>→ {r.action}</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-2xs text-[var(--text-faint)]">% dưới mỗi số = so mức thường cùng loại ngày (tô khi ≥ 10%). Phát huy / cần lưu ý = {N.gmvPerHour} lệch ≥ {WA.flag * 100}% mức thường, hoặc đạt &lt; {WA.lowPct * 100}% target. Lý do = chỉ số làm chênh nhiều tiền nhất trong cây {WEEK_SPEC[a.platform].formula} (thêm {N.liveHours}). * = loại ngày chưa đủ {WA.minBase} ca để so, dùng mức chung.</p>
-    </div>
-  );
-};
-
-/** Giá trị một chỉ số của một ca (đọc qua chính định nghĩa của bảng Key metrics). */
-function weekValue(key: string, r: WeekSession): number | null {
-  const a = r.agg;
-  switch (key) {
-    case "viewsPerHour": return a.hours > 0 ? a.views / a.hours : null;
-    case "err": return a.impressions > 0 ? (a.views / a.impressions) * 100 : null;
-    case "liveCtr": return a.views > 0 && a.clicks > 0 ? (a.clicks / a.views) * 100 : null;
-    case "ctor": return a.clicks > 0 ? (a.orders / a.clicks) * 100 : null;
-    case "ordersPerViewer": return a.views > 0 && a.orders > 0 ? (a.orders / a.views) * 100 : null;
-    case "aov": return a.orders > 0 ? a.gmv / a.orders : null;
-    default: return null;
-  }
-}
-
 // ---------- tăng trưởng so cùng kỳ ----------
 
 const growthText = (change: number | null | undefined) => (change == null ? "—" : `${change >= 0 ? "+" : "−"}${fmtFixed(Math.abs(change), 0)}%`);
@@ -574,9 +481,10 @@ const GrowthTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
 
 // ---------- một account ----------
 
-interface Row { w: WeeklyChannel; a: WeeklyAnalysis }
-
 const fcOf = (m: WeeklyAnalysis["month"]) => m.forecast?.p50 ?? m.keepPace;
+
+
+interface Row { w: WeeklyChannel; a: WeeklyAnalysis }
 
 export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "logo"> }> = ({ row, brand }) => {
   const { w, a } = row;
@@ -642,10 +550,6 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
       {/* 6 — tuần sau */}
       <Step n={6} title={`Dự báo tuần sau · ${dm(a.next.from)}–${dm(a.next.to)}`} line="Giờ trong lịch × GMV/giờ thường đạt cùng loại ngày; bản thứ hai nhân thêm phong độ kỳ này." />
       <Card title="Lịch và dự báo"><NextWeekBlock a={a} /></Card>
-
-      {/* 7 — từng ca */}
-      <Step n={7} title="Chi tiết từng ca" line="Từng ca, từng chỉ số so mức thường cùng loại ngày." />
-      <Card title="Bảng ca"><SessionTable a={a} /></Card>
 
       <p className="text-2xs text-[var(--text-faint)]">
         {w.targetSource === "plan" ? "Target: Kế Hoạch Tháng đã chốt (ca mở thêm target 0)." : w.targetSource === "sessions" ? "Kế hoạch tháng chưa chốt — target lấy từ target từng ca." : "Chưa có target."}
@@ -788,7 +692,7 @@ export const WeeklyReport: React.FC<WeeklyReportProps> = ({ platform, today, bra
         { name: "Highlight - cai thien", rows: rows.flatMap(({ w, a }) => [...a.highlights, ...a.improvements].map((f) => ({ Account: w.name, Loại: f.tone === "good" ? "Highlight" : "Cần cải thiện", "Kết luận": f.title, "Số": f.evidence, "Vì sao": f.reason ?? "", "Làm gì": f.action ?? "", "Tiền tác động": num(f.amount) }))) },
         { name: "Campaign", rows: rows.flatMap(({ w, a }) => a.campaigns.map((c) => ({ Account: w.name, "Đợt": c.label, "Trạng thái": STATUS_TEXT[c.status], Target: c.target, "Thực đạt": c.actual, "% target": num(c.pct), "Dự báo": num(c.forecast), "Dự báo / target": num(c.forecastPct), "Cần GMV/giờ": num(c.needPerHour), "Thường đạt GMV/giờ": num(c.usualPerHour), "Ca chưa host": c.noHost }))) },
         { name: "Key metrics 3 thang", rows: rows.flatMap(({ w, a }) => a.metrics.rows.flatMap((m) => a.metrics.groups.map((g, gi) => ({ Account: w.name, "Chỉ số": m.label, "Nhóm ngày": g.label, "Kỳ này": num(m.byGroup[gi].cur), ...Object.fromEntries(a.metrics.cols.flatMap((c, ci) => [[c.label, num(m.byGroup[gi].vals[ci].v)], [`% so ${c.label}`, num(m.byGroup[gi].vals[ci].change)]])) })))) },
-        { name: "Tung ca", rows: rows.flatMap(({ w, a }) => a.sessions.map((r) => ({ Account: w.name, "Ngày": r.session.date, "Giờ": `${r.session.startTime?.slice(0, 5)}-${r.session.endTime?.slice(0, 5)}`, "Loại ngày": CAMP_DAY_BUCKET_LABEL[r.bucket], Host: r.session.hostName ?? "", Target: r.target, GMV: r.state === "done" ? r.agg.gmv : "", "% target": num(r.pct), "Giờ live": num(r.hours), "GMV/giờ so mức thường": num(r.ratio), "Đánh giá": r.verdict === "up" ? "Phát huy" : r.verdict === "down" ? "Cần lưu ý" : r.verdict === "nodata" ? "Thiếu số" : "", "Lý do": r.reason ?? "", "Gợi ý": r.action ?? "" }))) },
+        { name: "Tung ca", rows: rows.flatMap(({ w, a }) => a.sessions.map((r) => ({ Account: w.name, "Ngày": r.session.date, "Giờ": `${r.session.startTime?.slice(0, 5)}-${r.session.endTime?.slice(0, 5)}`, "Loại ngày": CAMP_DAY_BUCKET_LABEL[r.bucket], Host: r.session.hostName ?? "", Target: r.target, GMV: r.state === "done" ? r.agg.gmv : "", "% target": num(r.pct), "Giờ live": num(r.hours), "GMV/giờ so mức thường": num(r.ratio), "Đánh giá": r.targetHigh ? "Target cao" : r.verdict === "up" ? "Phát huy" : r.verdict === "down" ? "Cần lưu ý" : r.verdict === "nodata" ? "Thiếu số" : "", "Lý do": r.reason ?? "", "Gợi ý": r.action ?? "" }))) },
         { name: "Tuan sau", rows: rows.flatMap(({ w, a }) => a.next.byDay.map((d) => ({ Account: w.name, "Ngày": d.date, "Loại ngày": CAMP_DAY_BUCKET_LABEL[d.bucket], "Số ca": d.slots, Target: d.target, "Dự báo mức thường": num(d.base), "Ca chưa host": d.noHost }))) }
       ],
       `BaoCaoTuan_${platform}_${bounds.from}_${bounds.to}.xlsx`
