@@ -5,7 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
-const { clockAfter, clockAtOffset, coHostLateFromArrival, coHostLateMinutes, effectiveSegments, hostLateMinutes, offsetOfClock, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
+const { clockAfter, clockAtOffset, coHostLateFromArrival, coHostLateMinutes, effectiveSegments, hostLateMinutes, neighbourShift, offsetOfClock, outsideShift, personRoleMinutes, personWindows, roleShares, segmentRange, sessionMinutes, validateSegments } =
   await import("../src/lib/staffSegments");
 const { computeSessionPnl, computeTalentMonthlyIncome } = await import("../src/lib/pnl");
 const { personClash } = await import("../src/lib/scheduling/conflicts");
@@ -89,6 +89,25 @@ describe("validateSegments — cùng luật với RPC", () => {
     expect(validateSegments(s, [seg("nhu", "co_host", 60, 60)])).toMatch(/sau giờ vào/);
     expect(validateSegments(s, [seg("nhu", "co_host", 0, 100), seg("thao", "co_host", 90, 150)])).toMatch(/cùng một vai/);
     expect(validateSegments(s, [seg("nhu", "co_host", 0, 100), seg("nhu", "host", 50, 150)])).toMatch(/hai vai/);
+  });
+});
+
+describe("giờ gõ ngoài ca (15/12: CROCS 21:00–00:00, trợ ghi từ 20:00)", () => {
+  const s = ca({ startTime: "21:00", endTime: "00:00" });
+  const g = (from: string, to: string) => ({ talentId: "nhu", role: "co_host" as const, fromMin: offsetOfClock(s, from)!, toMin: offsetOfClock(s, to)! });
+  const prev = ca({ id: "truoc", startTime: "18:00", endTime: "21:00" });
+
+  test("báo đúng lỗi 'ngoài ca', không phải 'giờ ra phải sau giờ vào'", () => {
+    expect(validateSegments(s, [g("20:00", "00:00")])).toMatch(/nằm trong ca/);
+    expect(outsideShift(s, g("20:00", "00:00"))).toEqual({ field: "from", min: -60 });
+    expect(outsideShift(s, g("21:00", "01:00"))).toEqual({ field: "to", min: 240 });
+    expect(outsideShift(s, g("21:00", "00:00"))).toBeNull();
+  });
+
+  test("chỉ ra ca đang giữ giờ đó", () => {
+    expect(neighbourShift([s, prev], s, { field: "from", min: -60 })?.id).toBe("truoc");
+    expect(neighbourShift([s, { ...prev, status: "Cancelled" }], s, { field: "from", min: -60 })).toBeNull();
+    expect(neighbourShift([s, prev], s, { field: "to", min: 240 })).toBeNull();
   });
 });
 

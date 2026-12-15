@@ -171,13 +171,41 @@ export function roleShares(s: LiveSession, role: StaffRole): StaffShare[] {
   return [...by.values()].map((p) => ({ ...p, share: total > 0 ? p.minutes / total : 0 })).sort((a, b) => b.minutes - a.minutes);
 }
 
+/** Ô giờ của đoạn đang nằm NGOÀI ca (null = trong ca). Giờ gõ trước lúc ca bắt đầu bị offsetOfClock đọc thành hôm sau (20:00 ở ca
+ *  21:00–00:00 = phút 1380), nên đưa về đúng phía: `min` âm = trước ca, lớn hơn độ dài ca = sau ca. */
+export function outsideShift(
+  s: Pick<LiveSession, "startTime" | "endTime">,
+  g: Pick<StaffSegment, "fromMin" | "toMin">
+): { field: "from" | "to"; min: number } | null {
+  const dur = sessionMinutes(s);
+  for (const field of ["from", "to"] as const) {
+    const m = field === "from" ? g.fromMin : g.toMin;
+    if (!Number.isFinite(m) || (m >= 0 && m <= dur)) continue;
+    return { field, min: 1440 - m < m - dur ? m - 1440 : m };
+  }
+  return null;
+}
+
+/** Ca cùng brand + sàn đang giữ giờ ngoài ca đó (người vào sớm / ở lại thì đoạn ghi ở ca ấy). `edge` = đó là giờ vào hay giờ ra. */
+export function neighbourShift(all: LiveSession[], s: LiveSession, at: { field: "from" | "to"; min: number }): LiveSession | null {
+  const start = (x: LiveSession) => Date.parse(`${x.date}T00:00:00Z`) / 60000 + toMin(x.startTime);
+  const t = start(s) + at.min;
+  return (
+    all.find((x) => {
+      if (x.id === s.id || x.brandId !== s.brandId || x.platform !== s.platform || x.status === "Cancelled") return false;
+      const a = start(x), b = a + sessionMinutes(x);
+      return at.field === "from" ? a <= t && t < b : a < t && t <= b;
+    }) ?? null
+  );
+}
+
 /** Kiểm đoạn trước khi gửi DB — cùng luật với RPC (DB vẫn kiểm lần nữa). Trả lời nhắc tiếng Việt hoặc null. */
 export function validateSegments(s: Pick<LiveSession, "startTime" | "endTime">, segs: Pick<StaffSegment, "talentId" | "role" | "fromMin" | "toMin">[]): string | null {
   const dur = sessionMinutes(s);
   for (const g of segs) {
     if (!g.talentId) return "Có đoạn chưa chọn người.";
     if (!Number.isFinite(g.fromMin) || !Number.isFinite(g.toMin)) return "Có đoạn thiếu giờ vào/ra.";
-    if (g.fromMin < 0 || g.toMin > dur) return `Giờ của đoạn phải nằm trong ca (${s.startTime}–${s.endTime}).`;
+    if (g.fromMin < 0 || g.fromMin > dur || g.toMin > dur) return `Giờ của đoạn phải nằm trong ca (${s.startTime}–${s.endTime}).`;
     if (g.toMin <= g.fromMin) return "Giờ ra phải sau giờ vào.";
   }
   for (let i = 0; i < segs.length; i++) {

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import SearchSelect from "./ui/SearchSelect";
 import { Plus, Trash2, Users } from "lucide-react";
 import type { LiveSession, StaffSegment, Talent } from "../types";
-import { clockAtOffset, effectiveSegments, hasStaffSegments, offsetOfClock, segmentRange, sessionMinutes, validateSegments } from "../lib/staffSegments";
+import { clockAtOffset, effectiveSegments, hasStaffSegments, neighbourShift, offsetOfClock, outsideShift, segmentRange, sessionMinutes, validateSegments } from "../lib/staffSegments";
 import { personClash } from "../lib/scheduling/conflicts";
 import { useConfirm } from "../hooks/useConfirm";
 
@@ -50,9 +50,24 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
   );
   const error = useMemo(() => validateSegments(s, parsed), [parsed, s]);
 
+  // Giờ ngoài ca (16:00 ở ca 18h): chỉ đúng dòng, đúng giờ, và ca nào đang giữ giờ đó (15/12 — trước chỉ báo "Giờ ra phải sau giờ vào").
+  const outside = useMemo(
+    () =>
+      parsed.map((g, i) => {
+        const at = outsideShift(s, g);
+        if (!at) return "";
+        const clock = rows[i][at.field];
+        const x = neighbourShift(allSessions, s, at);
+        const hint = x ? ` ${clock} thuộc ca ${x.startTime}–${x.endTime}${x.date === s.date ? "" : ` ngày ${x.date.slice(8)}/${x.date.slice(5, 7)}`}: vào thay giờ đó thì ghi ở ca ấy.` : "";
+        return `${clock} nằm ngoài giờ ca ${s.startTime}–${s.endTime}.${hint}`;
+      }),
+    [parsed, rows, allSessions, s]
+  );
+
   const clashes = useMemo(
     () =>
       parsed.map((g) => {
+        if (outsideShift(s, g)) return "";
         if (!g.talentId || !Number.isFinite(g.fromMin) || !Number.isFinite(g.toMin) || g.toMin <= g.fromMin) return "";
         const c = personClash(allSessions, segmentRange(s, g), g.talentId, s.id);
         return c ? `Trùng ca ${c.brandName} ${c.startTime}–${c.endTime}` : "";
@@ -64,7 +79,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
   const gaps = useMemo(() => {
     const out: string[] = [];
     for (const role of ["host", "co_host"] as const) {
-      const segs = parsed.filter((g) => g.role === role && Number.isFinite(g.fromMin) && Number.isFinite(g.toMin) && g.toMin > g.fromMin).sort((a, b) => a.fromMin - b.fromMin);
+      const segs = parsed.filter((g) => g.role === role && !outsideShift(s, g) && Number.isFinite(g.fromMin) && Number.isFinite(g.toMin) && g.toMin > g.fromMin).sort((a, b) => a.fromMin - b.fromMin);
       if (segs.length === 0) continue;
       let cursor = 0;
       for (const g of segs) {
@@ -79,7 +94,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
   const totals = useMemo(() => {
     const m = new Map<string, number>();
     for (const g of parsed) {
-      if (!g.talentId || !Number.isFinite(g.fromMin) || !Number.isFinite(g.toMin) || g.toMin <= g.fromMin) continue;
+      if (!g.talentId || outsideShift(s, g) || !Number.isFinite(g.fromMin) || !Number.isFinite(g.toMin) || g.toMin <= g.fromMin) continue;
       const k = `${g.talentId}|${g.role}`;
       m.set(k, (m.get(k) ?? 0) + (g.toMin - g.fromMin));
     }
@@ -88,7 +103,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
       return `${nameOf(id) || "?"} ${role === "host" ? "host" : "trợ"} ${fmtH(min)}`;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nameOf đọc talents
-  }, [parsed, talents]);
+  }, [parsed, talents, s]);
 
   const update = (i: number, patch: Partial<Row>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const add = () =>
@@ -147,6 +162,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
+            {outside[i] && <p className="text-2xs text-rose-300 pl-1">{nameOf(r.talentId) || "Người này"}: {outside[i]}</p>}
             {clashes[i] && <p className="text-2xs text-rose-300 pl-1">{nameOf(r.talentId) || "Người này"}: {clashes[i]}</p>}
           </div>
         ))}
