@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageSquareText } from "lucide-react";
+import { MessageSquareText, PackageSearch, ScanSearch } from "lucide-react";
 import type { Brand, BrandChannel, BrandMonthPlan, BrandStudio, LiveSession, ShiftSlot } from "../types";
 import { DEFAULT_ENGINE_PARAMS, type EngineParams } from "../lib/scheduling/engineParams";
 import { effectiveCamp, resolveCampBucketType } from "../lib/campaignDays";
@@ -22,6 +22,9 @@ import { Card, SectionTitle, useTooltip } from "./dashboard/shared";
 import { Sandbox } from "./control-room/Sandbox";
 import { ChannelChips, PeopleLoadTable, SwingList } from "./control-room/Panels";
 import { AskPanel } from "./control-room/AskPanel";
+import { ProductReadingPanel } from "./control-room/ProductReadingPanel";
+import { PerformanceReadingPanel } from "./control-room/PerformanceReadingPanel";
+import type { ProductReading } from "../lib/liveReading/productReading";
 import type { RoomChannel } from "./control-room/types";
 
 // BẢNG VẬN HÀNH · CẢ THÁNG (24/10: gộp Phòng Điều Hành 11/10 vào Bảng Vận Hành — cùng người dùng, cùng "ca sắp tới", chỉ khác tầm
@@ -55,6 +58,9 @@ export default function OpsMonthView(props: OpsMonthViewProps) {
   const [budget, setBudget] = useState(8);
   const [objective, setObjective] = useState<PlanObjective>("probability");
   const [askOpen, setAskOpen] = useState(false);
+  const [readingOpen, setReadingOpen] = useState(false);
+  const [performanceOpen, setPerformanceOpen] = useState(false);
+  const [products, setProducts] = useState<ProductReading | null>(null);
   const [swingPick, setSwingPick] = useState<string | null>(null);
 
   useEffect(() => {
@@ -166,8 +172,14 @@ export default function OpsMonthView(props: OpsMonthViewProps) {
       {/* Mô tả tháng nằm ở tiêu đề Bảng Vận Hành; hàng này chỉ còn nút. */}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setPerformanceOpen(true)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border border-[var(--accent)] text-[var(--accent-text)] min-h-[40px]">
+            <ScanSearch className="w-4 h-4" />Đọc hiệu suất
+          </button>
           <button type="button" onClick={() => setAskOpen(true)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border border-[var(--accent)] text-[var(--accent-text)] min-h-[40px]">
             <MessageSquareText className="w-4 h-4" />Hỏi số liệu
+          </button>
+          <button type="button" onClick={() => setReadingOpen(true)} className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] min-h-[40px]">
+            <PackageSearch className="w-4 h-4" />Ca sau đẩy gì
           </button>
         </div>
       </div>
@@ -191,6 +203,8 @@ export default function OpsMonthView(props: OpsMonthViewProps) {
       </div>
 
       <AskPanel open={askOpen} onClose={() => setAskOpen(false)} buildContext={askContext} />
+      <ProductReadingPanel open={readingOpen} onClose={() => setReadingOpen(false)} onRead={setProducts} />
+      <PerformanceReadingPanel open={performanceOpen} onClose={() => setPerformanceOpen(false)} channels={channels} today={today} products={products} />
     </div>
   );
 }
