@@ -53,6 +53,7 @@ export const BRAND_TAB_LABELS: Record<string, string> = {
   brand_affiliate: "Affiliate",
   brand_ads_report: "Nhập Ads",
   brand_dataraw: "Dữ Liệu Gốc",
+  brand_price_plan: "Scheme & Giá",
   account_settings: "Tài Khoản Của Tôi"
 };
 

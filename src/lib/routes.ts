@@ -49,6 +49,7 @@ const BRAND_TAB_SLUGS: Record<string, string> = {
   brand_affiliate: "affiliate",
   brand_ads_report: "nhap-ads",
   brand_dataraw: "du-lieu-goc",
+  brand_price_plan: "gia-du-kien",
   account_settings: "tai-khoan"
 };
 

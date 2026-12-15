@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Tag, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -38,7 +38,8 @@ export const TAB_CHANNEL_SCOPE: Record<string, "all" | "one"> = {
   brand_next_month_plan: "one",
   brand_affiliate: "one",
   brand_ads_report: "one",
-  brand_dataraw: "one"
+  brand_dataraw: "one",
+  brand_price_plan: "one"
 };
 
 export interface NavGroup {
@@ -267,6 +268,7 @@ export function brandNavGroups(currentRole: UserRole): NavGroup[] {
         currentRole === "brand"
           ? []
           : [
+              { id: "brand_price_plan", label: "Scheme & Giá", icon: Tag, perm: undefined },
               { id: "brand_ads_report", label: "Nhập Ads", icon: Megaphone, perm: undefined },
               { id: "brand_dataraw", label: "Dữ Liệu Gốc", icon: Database, perm: undefined }
             ]

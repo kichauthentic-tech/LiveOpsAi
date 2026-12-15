@@ -87,6 +87,7 @@ import { roleLabel } from "./lib/roleLabel";
 // Mỗi tab một chunk riêng, tải khi mở tab (xem src/lib/lazyNamed.ts). Chỉ dùng bên trong <Suspense> của khu nội dung tab.
 const BrandCalendar = lazyNamed(() => import("./components/brand-workspace/BrandCalendar"), "BrandCalendar");
 const BrandLiveBasket = lazyNamed(() => import("./components/brand-workspace/BrandLiveBasket"), "BrandLiveBasket");
+const BrandScheme = lazyNamed(() => import("./components/brand-workspace/BrandScheme"), "BrandScheme");
 const BrandSkuShowcase = lazyNamed(() => import("./components/brand-workspace/BrandSkuShowcase"), "BrandSkuShowcase");
 const BrandMonthlyReport = lazyNamed(() => import("./components/brand-workspace/BrandMonthlyReport"), "BrandMonthlyReport");
 const BrandDashboard = lazyNamed(() => import("./components/brand-workspace/BrandDashboard"), "default");
@@ -157,6 +158,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   brand_calendar: [BrandCalendar],
   brand_sessions: [SessionLedger],
   brand_skus: [BrandSkuShowcase],
+  brand_price_plan: [BrandScheme],
   brand_live_basket: [BrandLiveBasket],
   brand_monthly_report: [BrandMonthlyReport],
   brand_commitment_view: [BrandCommitmentView],
@@ -2516,6 +2518,10 @@ export default function App() {
                     onUpdateSku={handleUpdateBrandSku}
                     onDeleteSku={handleDeleteBrandSku}
                   />
+                )}
+
+                {activeTab === "brand_price_plan" && effectiveWorkspace.type === "brand" && (
+                  <BrandScheme brandId={currentBrandId!} currentRole={currentRole} platformScope={brandScope === "all" ? null : brandScope} />
                 )}
 
                 {activeTab === "brand_live_basket" && effectiveWorkspace.type === "brand" && (
