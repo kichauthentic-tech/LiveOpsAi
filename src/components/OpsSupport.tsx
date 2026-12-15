@@ -94,7 +94,7 @@ export default function OpsSupport({ win, expected, sessions, promoSchemes, engi
           {b.cellTags.includes("weak") ? "Khung giờ hiệu suất thấp trong lịch sử." : ""}
         </p>
       )}
-      <p className="text-2xs text-[var(--text-faint)]">{platformText("GMV", win.platform)} kỳ vọng cùng số với sa bàn ở "Cả tháng". Phễu theo thứ × giờ trong lịch sử brand. {funnel.inSessionTip}</p>
+      <p className="text-2xs text-[var(--text-faint)]">{platformText("GMV", win.platform)} kỳ vọng tính từ lịch sử của kênh. Phễu theo thứ × giờ trong lịch sử brand. {funnel.inSessionTip}</p>
     </div>
   );
 }

@@ -32,7 +32,7 @@ import type { ShiftWindow } from "./OpsSupport";
 
 // Bảng Vận Hành — màn của NHỊP HẰNG NGÀY (tái cấu trúc 2026-09-21): ca nào, ai trực, phòng nào, ca nào còn thiếu gì. Click ca → Cửa sổ
 // Ca Live. Không đặt ca ở đây — đặt ca là việc lập kế hoạch (Kế Hoạch Tháng). Màn "Ca của tôi" của talent đã thay bằng app talent (11/10).
-//  24/10: gộp Phòng Điều Hành — hai chế độ "Hôm nay & tuần" và "Cả tháng" (`monthView`, giữ nguyên sau lần mở đầu để không tính lại).
+//  24/10 gộp Phòng Điều Hành vào đây thành hai chế độ; 15/12 chế độ "Cả tháng" đã xoá theo user (không ai dùng, mở rất chậm) — chỉ còn nhịp hằng ngày.
 //  25/10 (audit 24/10, user chốt cả 3 đề xuất; demo https://claude.ai/artifact/HTPVorM52vK9VyYvooyzVW):
 //   • Khối "Cần xử lý" đầu trang: ca đã qua giờ chưa có số (trước chỉ thấy khi sang Sổ Ca — màn mở ở "Hôm nay" nên 30 ca tồn không hiện),
 //     chỗ trùng người theo ngày, chip lọc ca hôm nay chưa có host / chưa có phòng / chưa nhận lịch. Bỏ khối trùng người đỏ riêng.
@@ -67,11 +67,6 @@ export interface OpsBoardProps {
   onOpenRequestHandled?: () => void;
   // Cột phải (Việc cần làm): màn rộng đứng cạnh danh sách ca và dính khi cuộn; màn hẹp nằm ngay dưới tiêu đề.
   aside?: React.ReactNode;
-  /** Chế độ xem (App giữ — việc cần làm đổi được). Vắng = chỉ "Hôm nay & tuần". */
-  view?: OpsView;
-  onViewChange?: (v: OpsView) => void;
-  /** Nội dung chế độ "Cả tháng" (khối lập kế hoạch + OpsMonthView). */
-  monthView?: React.ReactNode;
   /** App yêu cầu mở sẵn một chỗ (bấm việc cần làm) — bảng mở rồi báo lại để App xoá yêu cầu. */
   requestRange?: BoardView | null;
   onRangeRequestHandled?: () => void;
@@ -83,8 +78,6 @@ export interface OpsBoardProps {
   termPeriods?: TermsPeriod[] | null;
   brandPlatformRates?: BrandPlatformRate[];
 }
-
-export type OpsView = "day" | "month";
 
 type Range = "past" | "today" | "tomorrow" | "week" | "day" | "backlog";
 type Filter = "nohost" | "noroom" | "unack";
@@ -127,7 +120,7 @@ const onKeyOpen = (fn: () => void) => (e: React.KeyboardEvent) => {
 };
 
 const Expect: React.FC<{ value: number | null | undefined }> = ({ value }) => (
-  <span className="order-5 md:order-none text-right text-xs font-bold tabular-nums text-[var(--text)] leading-tight" title={`${platformText("GMV", "all")} kỳ vọng ở mức hiện tại của kênh — cùng số với sa bàn Cả tháng`}>
+  <span className="order-5 md:order-none text-right text-xs font-bold tabular-nums text-[var(--text)] leading-tight" title={`${platformText("GMV", "all")} kỳ vọng ở mức hiện tại của kênh`}>
     {value === null ? "…" : value === undefined ? "—" : fmtVndShort(value)}
     <span className="block text-2xs font-medium text-[var(--text-faint)]">kỳ vọng</span>
   </span>
@@ -313,9 +306,6 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   requestOpenSessionId = null,
   onOpenRequestHandled,
   aside,
-  view = "day",
-  onViewChange,
-  monthView,
   requestRange = null,
   onRangeRequestHandled,
   expectedOf,
@@ -381,9 +371,6 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   };
   const [openSlotId, setOpenSlotId] = useState<string | null>(null);
   const [expandId, setExpandId] = useState<string | null>(null);
-  // "Cả tháng" dựng một lần rồi giữ (ẩn khi về "Hôm nay & tuần") — trước 25/10 mỗi lần bấm tính lại ~0,8 giây.
-  const [monthSeen, setMonthSeen] = useState(view === "month");
-  if (view === "month" && !monthSeen) setMonthSeen(true);
 
   const pickDay = (date: string) => {
     setFilter(null);
@@ -416,7 +403,7 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   // "Đã nhận lịch" (0169) — chỉ để chip lọc "chưa nhận lịch · ca trong 12 giờ". Lỗi / DB chưa chạy ⇒ không có chip.
   const [acks, setAcks] = useState<ShiftAck[] | null>(null);
   useEffect(() => {
-    if (!isOps || view !== "day") return;
+    if (!isOps) return;
     let alive = true;
     fetchShiftAcks(today)
       .then((a) => alive && setAcks(a))
@@ -427,7 +414,7 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
     return () => {
       alive = false;
     };
-  }, [isOps, view, today]);
+  }, [isOps, today]);
   const [nowMs] = useState(() => Date.now());
   const unackBySession = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -555,29 +542,20 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
       <PageHeader
         icon={Radio}
         title="Bảng Vận Hành"
-        description={view === "month" ? `Tháng ${Number(today.slice(5, 7))}: lập kế hoạch, cam kết giờ, thêm ca để kịp target, ai đang nhận nhiều giờ nhất.` : "Việc cần xử lý trước, rồi lịch."}
+        description="Việc cần xử lý trước, rồi lịch."
         actions={
           <>
-            {monthView && onViewChange && (
-              <div className="flex rounded-lg border border-[var(--border)] p-0.5 mr-1" role="group" aria-label="Chế độ xem">
-                {(["day", "month"] as OpsView[]).map((v) => (
-                  <button key={v} type="button" aria-pressed={view === v} onClick={() => onViewChange(v)} className={`px-3 py-1.5 rounded-md text-xs font-bold ${view === v ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
-                    {v === "day" ? "Hôm nay & tuần" : "Cả tháng"}
-                  </button>
-                ))}
-              </div>
-            )}
-            {view === "day" && canSeeBreakEven && (
+            {canSeeBreakEven && (
               <button type="button" onClick={toggleBeHidden} aria-pressed={beHidden} title={beHidden ? "Đang ẩn mốc hoà vốn — bấm để hiện lại" : "Ẩn mốc hoà vốn để chụp gửi target cho team"} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border mr-1 ${beHidden ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                 {beHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />} {beHidden ? "Đang ẩn hoà vốn" : "Ẩn hoà vốn"}
               </button>
             )}
-            {view === "day" && (["past", "today", "tomorrow", "week", "day"] as Range[]).map((r) => (
+            {(["past", "today", "tomorrow", "week", "day"] as Range[]).map((r) => (
               <button key={r} onClick={() => { setRange(r); setFilter(null); if (r === "today") setAnchor(today); }} className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${range === r && !filter ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                 {r === "past" ? "7 ngày qua" : r === "today" ? "Hôm nay" : r === "tomorrow" ? "Ngày mai" : r === "week" ? "Tuần" : "Ngày…"}
               </button>
             ))}
-            {view === "day" && (range === "week" || range === "day") && (
+            {(range === "week" || range === "day") && (
               <div className="flex items-center gap-1">
                 <button onClick={() => setAnchor(addDays(anchor, range === "week" ? -7 : -1))} className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)]" aria-label="Lùi"><ChevronLeft className="w-4 h-4" /></button>
                 <input type="date" value={anchor} onChange={(e) => e.target.value && setAnchor(e.target.value)} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-mono text-[var(--text)]" />
@@ -600,16 +578,15 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
       )}
 
       {isOps && (
-        <div hidden={view !== "day"} className="space-y-4">
+        <div className="space-y-4">
           <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={beHidden ? undefined : accountBreakEvenOf} sessionBreakEvenOf={beHidden ? undefined : (id) => breakEvenOf(id)?.gmv} /></div>
           <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={beHidden ? undefined : breakEvenOf} />
         </div>
       )}
-      {monthSeen && monthView && <div hidden={view !== "month"} className="space-y-4">{monthView}</div>}
       {/* Cả hai chế độ giữ nguyên khi chuyển qua lại (ẩn bằng `hidden`) — không dựng lại việc cần làm / không tải lại dữ liệu.
           Thứ tự DOM = thứ tự màn hẹp: Cần xử lý → việc cần làm → danh sách ca. Màn rộng: việc cần làm là cột phải dính khi cuộn. */}
       {(
-        <div hidden={view !== "day"} className={aside ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr] items-start" : "space-y-4"}>
+        <div className={aside ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:grid-rows-[auto_1fr] items-start" : "space-y-4"}>
             {isOps && (
               <div className="min-w-0 xl:col-start-1 xl:row-start-1 space-y-4">
               <NeedsQueue
