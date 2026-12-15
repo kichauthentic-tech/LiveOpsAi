@@ -22,8 +22,8 @@ test("chốt người vào ca mở (finalize_shift_slot): chỉ Điều Phối L
   expect(users(/onFinalizeSlot/).filter((p) => !p.startsWith("lib/"))).toEqual(["App.tsx", "components/RosterBoard.tsx"]);
 });
 
-test("duyệt đổi ca: hàng đợi duyệt chỉ ở Điều Phối Lịch Live", () => {
-  expect(users(/<SwapApprovalQueue\b/)).toEqual(["components/RosterBoard.tsx"]);
+test("duyệt đổi ca: hàng đợi duyệt chỉ ở Bảng Vận Hành (Operation duyệt)", () => {
+  expect(users(/<SwapApprovalQueue\b/)).toEqual(["components/OpsBoard.tsx"]);
 });
 
 test("không còn đường ca nháp sa bàn (tạo / nhận / bỏ) — thêm ca + xếp người chỉ ở Điều Phối Lịch Live", () => {

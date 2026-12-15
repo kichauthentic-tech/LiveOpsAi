@@ -1560,13 +1560,13 @@ export default function App() {
   const hiddenBrandTabs = new Set(
     effectiveWorkspace.type === "brand" ? profileOf(currentBrandPlatforms[0]).hiddenBrandTabs.filter((t) => currentBrandPlatforms.every((p) => profileOf(p).hiddenBrandTabs.includes(t))) : []
   );
-  // Yêu cầu đổi/nhường ca đã được người kia đồng ý, chờ trainer/OPs duyệt (0212): số đỏ ở mục nơi duyệt — thấy từ mọi màn, bấm vào là tới thẻ duyệt.
-  const swapWaiting = isOpsRole || currentRole === "trainer" ? swaps.items.filter((r) => r.status === "pending_ops").length : 0;
+  // Yêu cầu đổi/nhường ca đã được người kia đồng ý, chờ trainer/OPs duyệt (0212): số đỏ ở mục nơi duyệt (Bảng Vận Hành) — thấy từ mọi màn, bấm vào là tới thẻ duyệt.
+  const swapWaiting = isOpsRole ? swaps.items.filter((r) => r.status === "pending_ops").length : 0;
   // Workspace "<brand> Website" (sàn chỉ lịch, 20/11): chỉ có Lịch Vận Hành — không số liệu/report/hợp đồng.
   const WEBSITE_NAV_GROUPS = BRAND_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.id === "brand_calendar") })).filter((g) => g.items.length > 0);
   const baseNavGroups =
     isWebsiteWs ? WEBSITE_NAV_GROUPS : effectiveWorkspace.type === "brand" ? BRAND_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !hiddenBrandTabs.has(i.id)) })) : AGENCY_NAV_GROUPS;
-  const navGroups = swapWaiting > 0 ? baseNavGroups.map((g) => ({ ...g, items: g.items.map((i) => (i.id === "roster" ? { ...i, count: swapWaiting } : i)) })) : baseNavGroups;
+  const navGroups = swapWaiting > 0 ? baseNavGroups.map((g) => ({ ...g, items: g.items.map((i) => (i.id === "calendar" ? { ...i, count: swapWaiting } : i)) })) : baseNavGroups;
   // Brand có kênh trên một sàn — danh sách brand của màn số liệu agency theo sàn đó.
   const brandsOn = (p: ReportPlatform) => visibleBrands.filter((b) => (brandPlatformsMap[b.id] ?? []).includes(p));
   // Màn "mọi kênh" của agency khi đang "Tất cả": mỗi sàn một khối (đầu khối có nhãn sàn), số hiệu suất không cộng giữa hai sàn.
@@ -1612,8 +1612,9 @@ export default function App() {
     void notifications.markRead([n.id]);
     if (n.kind === "shift_open" || n.kind === "signup_open") setActiveTab("shift_scheduling");
     else if (currentRole === "talent") setActiveTab("my_shifts");
-    // Duyệt đổi ca chỉ ở Điều Phối Lịch Live (Đợt 2 gom việc trên ca, 21/11).
-    else if (currentRole === "trainer" || n.kind === "swap_pending_ops") setActiveTab("roster");
+    // Duyệt đổi ca chỉ ở Bảng Vận Hành, Operation duyệt (15/12; trước đó ở Điều Phối).
+    else if (n.kind === "swap_pending_ops") setActiveTab("calendar");
+    else if (currentRole === "trainer") setActiveTab("roster");
     else setActiveTab("calendar");
     if (n.sessionId) setNotifOpenSessionId(n.sessionId);
     setMobileMenuOpen(false);

@@ -1,7 +1,7 @@
 import { platformText } from "../lib/metricGlossary";
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { SESSION_STATUS_CLS, SESSION_STATUS_LABEL_VI } from "../lib/sessionStatusUi";
-import { ArrowLeftRight, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Radio, UserX, X } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Eye, EyeOff, Radio, UserX, X } from "lucide-react";
 import { Brand, BrandPlatformRate, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, UserRole, AuditLogEntry } from "../types";
 import type { TermsPeriod } from "../lib/commercial/terms";
 import { accountBreakEvens, sessionBreakEven, type PlannedCostRow } from "../lib/breakEven";
@@ -22,7 +22,7 @@ import { unackedSoon } from "../lib/talent/acks";
 import type { BoardView } from "../lib/todoList";
 import { SessionWindow } from "./SessionWindow";
 import { ShiftTimeQueue } from "./ShiftTimeQueue";
-import { SessionActionsContext } from "../lib/sessionActionsContext";
+import { SwapApprovalQueue } from "./shiftSwap/SwapApprovalQueue";
 import { PageHeader } from "./common/PageHeader";
 import { StatTile } from "./common/StatTile";
 import { SlotDetailModal } from "./scheduling/SlotDetailModal";
@@ -313,7 +313,6 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
 }) => {
   const today = getTodayDate();
   const isOps = OPS_ROLES.includes(currentRole);
-  const swapWaiting = (useContext(SessionActionsContext).swap?.requests ?? []).filter((r) => r.status === "pending_ops").length;
   const confirm = useConfirm();
   const [zeroMsg, setZeroMsg] = useState<string | null>(null);
   // "Bán 0" (07/11, đề xuất dự báo): ca qua giờ không có số mà ops biết là có live, không đơn nào. Trước đó ca nằm mãi ở "chưa có số" và
@@ -566,16 +565,9 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
         }
       />
 
-      {/* Yêu cầu đổi/nhường ca chờ duyệt (0212): duyệt ở MỘT chỗ là Điều Phối Lịch Live (Đợt 2 gom việc trên ca, 21/11) — ở đây chỉ báo
-          số đang chờ, ngay dưới tiêu đề (user 10/11: thông báo chuông dễ miss). */}
-      {isOps && swapWaiting > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
-          <p className="flex items-center gap-2 text-sm font-bold text-[var(--text)]"><ArrowLeftRight className="w-4 h-4 text-amber-400" /> {swapWaiting} yêu cầu đổi ca chờ duyệt</p>
-          {onOpenRoster && (
-            <button type="button" onClick={() => onOpenRoster()} className="px-3 py-1.5 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]">Duyệt ở Điều Phối Lịch Live</button>
-          )}
-        </div>
-      )}
+      {/* Yêu cầu đổi/nhường ca chờ duyệt (0212): duyệt ở MỘT chỗ là Bảng Vận Hành, do Operation duyệt (user 15/12, đảo lại 21/11) —
+          ngay dưới tiêu đề (user 10/11: thông báo chuông dễ miss). Không có yêu cầu thì không hiện gì. */}
+      {isOps && <SwapApprovalQueue sessions={allSessions} />}
 
       {isOps && (
         <div className="space-y-4">
