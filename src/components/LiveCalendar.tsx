@@ -12,7 +12,7 @@ import { BrandLogo } from "./ui/BrandLogo";
 import { getBrandTheme } from "../lib/brandTheme";
 
 import { CampaignDayRibbon, CampaignDayBanner } from "./ui/CampaignDayRibbon";
-import { isMine, myStatus, myWindow } from "../lib/talent/myShifts";
+import { isMine, myStatus } from "../lib/talent/myShifts";
 import {
   SessionEventCard,
   SESSION_TONE,
@@ -151,13 +151,14 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
     const t = setInterval(() => setClockMs(Date.now()), 60_000);
     return () => clearInterval(t);
   }, [talentView]);
-  // Giờ + trạng thái hiện trên thẻ: talent thấy ĐOẠN của mình (12:00–12:30), không phải cả room (12:00–14:00). Ops/brand: cả ca.
+  // Giờ hiện trên đầu thẻ luôn là GIỜ CA THẬT (18:00–21:00) — không thu theo đoạn của talent (18:00–20:00), vì sẽ bị đọc nhầm
+  // thành "ca 18–20". Đoạn của chính talent vẫn hiện ở từng dòng trong thẻ (giờ vào · tên · số giờ, xem buildSessionMeta).
+  // Trạng thái (Đang live / Đã xong) vẫn theo cách nhìn của talent: đoạn của tôi đã hết thì "Đã xong" đúng giờ.
   const cardTime = (s: LiveSession) => {
     if (!talentView || !myTalentId || !isMine(s, myTalentId)) return { startTime: s.startTime, endTime: s.endTime, tone: SESSION_TONE[s.status] };
-    const w = myWindow(s, myTalentId);
     return {
-      startTime: w.startTime,
-      endTime: w.endTime,
+      startTime: s.startTime,
+      endTime: s.endTime,
       tone: SESSION_TONE[myStatus(s, myTalentId, clockMs)]
     };
   };
