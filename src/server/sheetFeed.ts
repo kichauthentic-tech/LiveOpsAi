@@ -256,7 +256,30 @@ export function payLines(s: FeedSession, report: FeedReport | undefined, segs: F
   return out;
 }
 
-export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs: FeedSegment[], talents: Map<string, FeedTalent>): SheetRow {
+/** Trễ theo giờ room bật thật (session_time_checks, 0213) + lý do người giao ca chọn (session_late_reasons, 0249). */
+export interface FeedLate {
+  fileLateMinutes: number | null;
+  /** Ca nối sau: giờ bắt đầu thật so với lịch (phút), chỉ có khi có ca trước. */
+  inheritedPush: number | null;
+  reasons: string[];
+}
+const LATE_TOLERANCE = 5;
+const REASON_TEXT: Record<string, string> = { host: "Host", tro: "Trợ", other: "Không do host/trợ" };
+
+/** Chữ cột Trễ: khai tay (trừ công) > room bật trễ thật > lùi do ca trước; kèm "do ai". Dưới 5' bỏ qua như app. */
+export function lateCell(report: FeedReport | undefined, late: FeedLate | undefined): string {
+  const manual = pos(report?.late_minutes);
+  const file = late?.fileLateMinutes && late.fileLateMinutes > LATE_TOLERANCE ? late.fileLateMinutes : 0;
+  let text = "";
+  if (manual) text = `Trễ ${durLabel(manual)}`;
+  else if (file) text = `Trễ ${durLabel(file)}`;
+  else if (late?.inheritedPush && late.inheritedPush > LATE_TOLERANCE) return `Lùi ${durLabel(late.inheritedPush)} do ca trước`;
+  else if (report?.host_late) return "Có";
+  if (text && late?.reasons.length) text += ` · ${late.reasons.map((r) => REASON_TEXT[r] ?? r).join(" + ")}`;
+  return text;
+}
+
+export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs: FeedSegment[], talents: Map<string, FeedTalent>, lateInfo?: FeedLate): SheetRow {
   const platform = s.platform || "TikTok";
   const brand = (s.brand_name || "").trim();
   const host = roleCell(s, "host", segs, talents);
@@ -289,8 +312,7 @@ export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs:
   if (pos(report?.early_leave_minutes)) notes.push(`Kết thúc sớm ${durLabel(report!.early_leave_minutes!)}`);
   if (report?.status_note?.trim()) notes.push(report.status_note.trim());
 
-  const lateMin = pos(report?.late_minutes);
-  const late = lateMin ? `Trễ ${durLabel(lateMin)}` : report?.host_late ? "Có" : "";
+  const late = lateCell(report, lateInfo);
 
   let source = SOURCE_LABEL[s.data_source ?? ""] ?? "";
   if (!happened && state === "active") source = "Chưa live";
@@ -335,11 +357,11 @@ export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs:
   };
 }
 
-export function buildSheetRows(sessions: FeedSession[], reports: FeedReport[], segs: FeedSegment[], talents: FeedTalent[]): SheetRow[] {
+export function buildSheetRows(sessions: FeedSession[], reports: FeedReport[], segs: FeedSegment[], talents: FeedTalent[], lates?: Map<string, FeedLate>): SheetRow[] {
   const rep = new Map(reports.map((r) => [r.session_id, r]));
   const tal = new Map(talents.map((t) => [t.id, t]));
   return sessions
-    .map((s) => toSheetRow(s, rep.get(s.id), segs, tal))
+    .map((s) => toSheetRow(s, rep.get(s.id), segs, tal, lates?.get(s.id)))
     .sort((a, b) => a.tabKey.localeCompare(b.tabKey) || a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
 
@@ -493,6 +515,27 @@ export function registerSheetFeedRoutes(
         // Bảng đoạn giờ chưa có (DB cũ) ⇒ coi như không đổi người, không làm hỏng cả lượt.
         if (!g.error) segs.push(...((g.data ?? []) as unknown as FeedSegment[]));
       }
+      // Trễ thật: giờ room bật (0213) + lý do (0249). Bảng chưa có / lỗi ⇒ bỏ qua, cột Trễ như cũ.
+      const lates = new Map<string, FeedLate>();
+      const byId = new Map(sessions.map((x) => [x.id, x]));
+      for (const part of chunks(sids, ID_CHUNK)) {
+        const [tc, lr] = await Promise.all([
+          db.from("session_time_checks").select("session_id,prev_session_id,start_at,file_late_minutes").in("session_id", part),
+          db.from("session_late_reasons").select("session_id,reasons").in("session_id", part)
+        ]);
+        if (!tc.error)
+          for (const c of (tc.data ?? []) as { session_id: string; prev_session_id: string | null; start_at: string; file_late_minutes: number | null }[]) {
+            const ss = byId.get(c.session_id);
+            const plan = ss ? Date.parse(`${ss.date}T${ss.start_time.slice(0, 5)}:00+07:00`) : NaN;
+            const push = c.prev_session_id && !Number.isNaN(plan) ? Math.round((Date.parse(c.start_at) - plan) / 60000) : null;
+            lates.set(c.session_id, { fileLateMinutes: c.file_late_minutes, inheritedPush: push, reasons: [] });
+          }
+        if (!lr.error)
+          for (const r of (lr.data ?? []) as { session_id: string; reasons: string[] }[]) {
+            const cur = lates.get(r.session_id) ?? { fileLateMinutes: null, inheritedPush: null, reasons: [] };
+            lates.set(r.session_id, { ...cur, reasons: r.reasons });
+          }
+      }
       const talentIds = [...new Set([...sessions.flatMap((s) => [s.host_id, s.co_host_id]), ...segs.map((g) => g.talent_id)].filter(Boolean) as string[])];
       const talents: FeedTalent[] = [];
       for (const part of chunks(talentIds, ID_CHUNK)) {
@@ -502,7 +545,7 @@ export function registerSheetFeedRoutes(
       }
 
       res.setHeader("Cache-Control", "no-store");
-      res.json({ unchanged: false, full: plan.full, stamp, since: nextSince, from, to, rows: buildSheetRows(sessions, reports, segs, talents), windowIds, windowCount });
+      res.json({ unchanged: false, full: plan.full, stamp, since: nextSince, from, to, rows: buildSheetRows(sessions, reports, segs, talents, lates), windowIds, windowCount });
     } catch (e) {
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
     }

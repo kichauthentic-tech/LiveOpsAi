@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { describe, expect, test } from "vitest";
 import {
   buildSheetRows,
+  lateCell,
   normalizeRequest,
   planFeed,
   tokenOk,
@@ -673,5 +674,18 @@ describe("Apps Script: Chấm công (sổ công + bảng tháng cho kế toán)"
     g.run("buildSummary_()");
     expect(sumTab.dump()[1][1]).toBe("Tháng 11/2026");
     expect(sumTab.dump().some((r) => r[0] === "VERA TTS.")).toBe(true);
+  });
+});
+
+describe("cột Trễ lấy giờ room bật thật + lý do", () => {
+  const L = (o: Partial<{ fileLateMinutes: number | null; inheritedPush: number | null; reasons: string[] }>) => ({ fileLateMinutes: null, inheritedPush: null, reasons: [], ...o });
+  test("room bật trễ > 5' kèm do ai; ≤ 5' bỏ qua", () => {
+    expect(lateCell(undefined, L({ fileLateMinutes: 12, reasons: ["host", "tro"] }))).toBe("Trễ 12p · Host + Trợ");
+    expect(lateCell(undefined, L({ fileLateMinutes: 12, reasons: ["other"] }))).toBe("Trễ 12p · Không do host/trợ");
+    expect(lateCell(undefined, L({ fileLateMinutes: 4 }))).toBe("");
+  });
+  test("ca nối sau lùi do ca trước; không có dữ liệu thì như cũ", () => {
+    expect(lateCell(undefined, L({ inheritedPush: 20 }))).toBe("Lùi 20p do ca trước");
+    expect(lateCell(undefined, undefined)).toBe("");
   });
 });
