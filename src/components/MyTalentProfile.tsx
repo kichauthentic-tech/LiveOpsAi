@@ -14,7 +14,6 @@ import { monthSummary, myRole } from "../lib/talent/myShifts";
 import { channelReach, myChannelRoleSummary } from "../lib/talent/channelSummary";
 import { sessionMinutes } from "../lib/staffSegments";
 import { PlatformChip } from "./common/PlatformChip";
-import { CalendarFeedCard } from "./talent/CalendarFeedCard";
 import { RateLockGate } from "./talent/RateLockGate";
 import { useAuth } from "../hooks/useAuth";
 import { isRateUnlocked } from "../lib/talent/rateLock";
@@ -244,9 +243,6 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
         <MonthPicker value={incomeMonth} onChange={setIncomeMonth} size="sm" />
       </header>
 
-      {/* Lịch điện thoại: một hàng nút, chỉ trên điện thoại — máy tính vào từ trang Tài khoản như cũ. */}
-      <CalendarFeedCard row className="md:hidden px-1" />
-
       {/* Tháng này: 4 con số trả lời "tháng này tôi thế nào" trong một hàng */}
       {month && (
         <section aria-label="Tổng quan tháng" className="space-y-2">
@@ -444,18 +440,14 @@ export const MyTalentProfile: React.FC<MyTalentProfileProps> = (props) => {
   if (!unlocked) {
     const myTalent = props.talents.find((t) => t.id === props.activeUser.assignedTalentId);
     return (
-      <>
-        <RateLockGate
-          name={myTalent?.name ?? props.activeUser.name}
-          onUnlocked={() => {
-            lastActive.current = Date.now();
-            setUnlocked(true);
-          }}
-          onSignOut={() => void signOut()}
-        />
-        {/* Lịch không có rate/thu nhập nên để NGOÀI khoá — talent thêm lịch không phải nhập mật khẩu. */}
-        {myTalent && <CalendarFeedCard row className="md:hidden max-w-sm mx-auto mt-4" />}
-      </>
+      <RateLockGate
+        name={myTalent?.name ?? props.activeUser.name}
+        onUnlocked={() => {
+          lastActive.current = Date.now();
+          setUnlocked(true);
+        }}
+        onSignOut={() => void signOut()}
+      />
     );
   }
   return <MyTalentProfileBody {...props} />;

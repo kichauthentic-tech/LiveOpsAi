@@ -6,14 +6,15 @@ import { errorMessage } from "../../lib/errorMessage";
 // "Thêm lịch ca vào điện thoại" (app talent bản 2, 0177). Thêm MỘT lần: ca tự hiện trong Google Calendar / Lịch iPhone, đổi ca
 // thì lịch tự đổi (ứng dụng lịch tải lại file, thường trong khoảng 1 giờ; Google có thể chậm vài giờ). Không phải mở app để biết
 // lịch — đo 16/10 chỉ 1/39 host/trợ từng mở app.
-// Hai dáng: `row` = một hàng hai nút ở tab Tôi (điện thoại, chỉ hiện khi đã có link); mặc định = thẻ ở trang Tài khoản, có hướng
-// dẫn thêm thủ công + đổi link và nói rõ khi chưa lấy được link. Không hứa "tự nhắc": iPhone/Google có thể bỏ lời nhắc của lịch đăng ký.
+// Hai dáng: `chip` = một nút nhỏ ngay trên lịch ở tab "Ca của tôi" (LiveCalendar, cách nhìn talent; chỉ hiện khi đã có link —
+// user 15/12: "đưa nó ra ngay trên calendar"; tab Tôi bị khoá mật khẩu nên không để ở đó); mặc định = thẻ ở trang Tài khoản, có
+// hướng dẫn thêm thủ công + đổi link và nói rõ khi chưa lấy được link. Không hứa "tự nhắc": iPhone/Google có thể bỏ lời nhắc của lịch đăng ký.
 
 type State = { kind: "loading" } | { kind: "ready"; links: CalendarLinks } | { kind: "off" } | { kind: "error"; message: string };
 
 const isIos = () => typeof navigator !== "undefined" && /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
-export const CalendarFeedCard: React.FC<{ row?: boolean; className?: string }> = ({ row = false, className = "" }) => {
+export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> = ({ chip = false, className = "" }) => {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [copied, setCopied] = useState(false);
   // Trình duyệt chặn chép (một số webview trong Zalo) ⇒ hiện link để người dùng tự chọn và chép.
@@ -30,7 +31,7 @@ export const CalendarFeedCard: React.FC<{ row?: boolean; className?: string }> =
     };
   }, []);
 
-  if (row && state.kind !== "ready") return null;
+  if (chip && state.kind !== "ready") return null;
 
   const copy = async (text: string) => {
     try {
@@ -52,28 +53,40 @@ export const CalendarFeedCard: React.FC<{ row?: boolean; className?: string }> =
     }
   };
   const btn = "inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded-lg text-xs font-bold border";
+  const addLink = state.kind === "ready" ? (isIos() ? state.links.webcal : state.links.google) : "#";
+  const CopyBtn = ({ iconOnly }: { iconOnly?: boolean }) =>
+    state.kind === "ready" ? (
+      <button type="button" onClick={() => copy(state.links.https)} aria-label="Chép link lịch" title="Chép link lịch" className={`${btn} border-[var(--border)] text-[var(--text)] ${iconOnly ? "px-2.5" : ""}`}>
+        <Copy className="w-4 h-4" /> {!iconOnly && (copied ? "Đã chép" : "Chép link")}
+        {iconOnly && copied && <span className="text-2xs">Đã chép</span>}
+      </button>
+    ) : null;
+
+  if (chip) {
+    return (
+      <div className={className}>
+        <div className="flex items-center gap-1.5">
+          <a href={addLink} target={isIos() ? undefined : "_blank"} rel="noopener noreferrer" title="Thêm một lần, đổi ca thì lịch điện thoại tự cập nhật" className={`${btn} bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]`}>
+            <CalendarPlus className="w-4 h-4" /> {isIos() ? "Thêm vào iPhone" : "Thêm vào Google Calendar"}
+          </a>
+          <CopyBtn iconOnly />
+        </div>
+        {showLink && state.kind === "ready" && <p className="mt-1.5 text-2xs font-mono break-all select-all rounded-lg bg-[var(--surface-base)] border border-[var(--border)] p-2 text-[var(--text-muted)]">{state.links.https}</p>}
+      </div>
+    );
+  }
+
   const actions = state.kind === "ready" && (
     <>
       <div className="flex gap-2">
-        <a href={isIos() ? state.links.webcal : state.links.google} target={isIos() ? undefined : "_blank"} rel="noopener noreferrer" className={`${btn} flex-1 bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]`}>
+        <a href={addLink} target={isIos() ? undefined : "_blank"} rel="noopener noreferrer" className={`${btn} flex-1 bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]`}>
           <CalendarPlus className="w-4 h-4" /> {isIos() ? "Thêm vào Lịch iPhone" : "Thêm vào Google Calendar"}
         </a>
-        <button type="button" onClick={() => copy(state.links.https)} className={`${btn} border-[var(--border)] text-[var(--text)]`}>
-          <Copy className="w-4 h-4" /> {copied ? "Đã chép" : "Chép link"}
-        </button>
+        <CopyBtn />
       </div>
       {showLink && <p className="text-2xs font-mono break-all select-all rounded-lg bg-[var(--surface-base)] border border-[var(--border)] p-2 text-[var(--text-muted)]">{state.links.https}</p>}
     </>
   );
-
-  if (row) {
-    return (
-      <section className={`space-y-1 ${className}`} aria-label="Thêm lịch vào điện thoại">
-        {actions}
-        <p className="text-2xs text-[var(--text-faint)]">Thêm một lần, đổi ca thì lịch điện thoại tự cập nhật.</p>
-      </section>
-    );
-  }
 
   return (
     <section className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2 ${className}`} aria-label="Thêm lịch vào điện thoại">

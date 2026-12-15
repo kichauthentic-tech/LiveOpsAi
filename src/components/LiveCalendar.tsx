@@ -37,6 +37,7 @@ import { planScheduledChange } from "../lib/scheduling/scheduledChange";
 import { talentRoleLabel } from "../lib/talentName";
 import { platformsWithValue, sumByPlatform } from "../lib/platforms/perf";
 import { changeReasonChoices } from "../lib/scheduling/changeReasons";
+import { CalendarFeedCard } from "./talent/CalendarFeedCard";
 interface LiveCalendarProps {
   sessions: LiveSession[];
   shiftSlots?: ShiftSlot[];
@@ -827,6 +828,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             <Plus className="w-4 h-4" /> Mở ca ở Điều Phối Lịch Live
           </button>
           ) : null}
+          {/* Talent: nút thêm lịch ca vào điện thoại ngay trên lịch (link .ics riêng, 0177) — user 15/12. */}
+          {talentView && <CalendarFeedCard chip />}
           </>
         }
       >
