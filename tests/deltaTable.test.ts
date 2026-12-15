@@ -102,7 +102,12 @@ test("talent chỉ tải ca mở từ hôm nay + cặp slot → ca; target gắn
   // 0237: ca mở + ca đã chốt còn thiếu host/trợ (open_need) — vẫn lọc trong DB, không đọc trọn bảng.
   expect(fn).toContain('.or("status.eq.open,and(status.eq.finalized,open_need.not.is.null)")');
   expect(fn).toContain('.gte("date", today)');
-  expect(fn).toContain('.not("session_id", "is", null)');
+  // Cặp slot → ca: một hàm riêng (15/12) để làm mới nền gọi lại được mà không tải lại cả ca mở.
+  expect(fn).toContain("fetchTalentSlotLinkRows(linksFrom)");
+  expect(db.slice(db.indexOf("async function fetchTalentSlotLinkRows("), db.indexOf("export async function fetchTalentShiftSlots("))).toContain('.not("session_id", "is", null)');
+  // 15/12: ca vừa công bố lúc talent đang mở app phải có target — danh sách ca đổi ⇒ nạp lại cặp slot → ca + target.
+  expect(hook).toMatch(/if \(seq > 1 && talentTargetRefresh\.current\) talentTargetRefresh\.current\(\);/);
+  expect(hook).toMatch(/fetchTalentSlotSessionLinks\(getTodayDate\(\)\)/);
   // 25/11: ca MÌNH đã đăng ký mà không còn mở (chốt/huỷ) vẫn tải để "Ca đã đăng ký" xem lại được — lọc qua embed theo talent.
   expect(fn).toContain('session_availability!inner(talent_id)');
   expect(fn).toContain('.eq("session_availability.talent_id", talentId)');

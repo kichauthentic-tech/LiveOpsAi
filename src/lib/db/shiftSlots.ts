@@ -129,6 +129,28 @@ export async function fetchShiftSlots(): Promise<ShiftSlot[]> {
  * Cặp slot → ca chỉ từ đầu tháng trước (cùng cửa sổ đăng ký ca): ca cũ hơn trên lịch talent không hiện target nữa — có chủ ý.
  * Không giữ kho làm mới theo phần đổi (bản thiếu) — nơi gọi `refreshShiftSlots` (chỉ màn ops) sẽ tải trọn.
  */
+async function fetchTalentSlotLinkRows(linksFrom: string): Promise<{ id: string; session_id: string }[]> {
+  return fetchAllPages<{ id: string; session_id: string }>((from, to) =>
+    supabase
+      .from("shift_slots")
+      .select("id,session_id")
+      .not("session_id", "is", null)
+      .gte("date", linksFrom)
+      .order("id", { ascending: true })
+      .range(from, to)
+      .returns<{ id: string; session_id: string }[]>()
+  );
+}
+
+/**
+ * Chỉ cặp slot → ca (không kèm ca mở): app talent nạp lại khi danh sách ca ĐỔI (trainer công bố / chốt thêm ca lúc talent đang mở
+ * app) — nếu không, ca mới hiện ra mà không có cặp ⇒ thẻ không có target tới khi tải lại trang.
+ */
+export async function fetchTalentSlotSessionLinks(today: string): Promise<Map<string, string>> {
+  const links = await fetchTalentSlotLinkRows(registrationWindowStart(today));
+  return new Map(links.map((r) => [r.id, r.session_id]));
+}
+
 export async function fetchTalentShiftSlots(today: string, talentId?: string): Promise<{ slots: ShiftSlot[]; sessionBySlot: Map<string, string> }> {
   const linksFrom = registrationWindowStart(today);
   const [open, links, mine] = await Promise.all([
@@ -145,16 +167,7 @@ export async function fetchTalentShiftSlots(today: string, talentId?: string): P
         .range(from, to)
         .returns<DbShiftSlot[]>()
     ),
-    fetchAllPages<{ id: string; session_id: string }>((from, to) =>
-      supabase
-        .from("shift_slots")
-        .select("id,session_id")
-        .not("session_id", "is", null)
-        .gte("date", linksFrom)
-        .order("id", { ascending: true })
-        .range(from, to)
-        .returns<{ id: string; session_id: string }[]>()
-    ),
+    fetchTalentSlotLinkRows(linksFrom),
     // Ca talent ĐÃ đăng ký nhưng không còn "mở" (trainer chốt / huỷ) — giữ lại để "Ca đã đăng ký" vẫn cho xem lại sau hạn.
     // Chỉ từ đầu tháng này; đầy đủ cột (khác `links`), lọc qua embed session_availability!inner.
     talentId

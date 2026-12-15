@@ -43,7 +43,7 @@ import { fetchTalentBrandRoles } from "../lib/db/talentBrandRoles";
 import type { TalentBrandRole } from "../lib/roster/talentBrandRoles";
 import { fetchMonthFeeInputs, fetchTalentRules, fetchTermsPeriods } from "../lib/db/brandTerms";
 import type { BrandTalentRule, MonthFeeInputs, TermsPeriod } from "../lib/commercial/terms";
-import { fetchShiftSlots, fetchTalentShiftSlots, __resetShiftSlotStore } from "../lib/db/shiftSlots";
+import { fetchShiftSlots, fetchTalentShiftSlots, fetchTalentSlotSessionLinks, __resetShiftSlotStore } from "../lib/db/shiftSlots";
 import { getTodayDate } from "../lib/dateUtils";
 import { fetchShiftRegistrations, registrationWindowStart, __resetShiftRegistrationStore } from "../lib/db/shiftRegistrations";
 import { fetchTalentRateHistory } from "../lib/db/talentRateHistory";
@@ -136,6 +136,8 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
   const [rawSessions, setSessionsRaw] = useState<LiveSession[]>([]);
   // Mọi lần ghi ca từ màn (lưu, huỷ, giao ca…) đi qua đây để lượt nạp lại nền biết có bản mới hơn nó (xem effect nạp lại).
   const lastLocalSessionWrite = useRef(0);
+  // App talent: nạp lại cặp slot → ca + target ca (gắn ở effect nạp slot bên dưới; null = không phải talent). Xem `load` của danh sách ca.
+  const talentTargetRefresh = useRef<(() => void) | null>(null);
   const setSessions = useCallback<React.Dispatch<React.SetStateAction<LiveSession[]>>>((v) => {
     lastLocalSessionWrite.current = Date.now();
     setSessionsRaw(v);
@@ -354,6 +356,9 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
         latestApplied = seq;
         setSessionsRaw(s);
         setSessionsError(null);
+        // App talent: cặp slot → ca và target nạp MỘT lần lúc mở app, còn danh sách ca nạp lại nền ⇒ ca vừa được công bố / chốt thêm
+        // hiện ra mà thiếu target tới khi tải lại trang (user 15/12). Danh sách ca đổi thật (s !== null) ⇒ nạp lại hai thứ nhỏ này.
+        if (seq > 1 && talentTargetRefresh.current) talentTargetRefresh.current();
       });
     };
     load(1, true)
@@ -548,12 +553,22 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
       .catch((err) => { if (!cancelled) setPhase14Error(err.message ?? "Không tải được danh sách ca chờ đăng ký — thử tải lại trang."); });
     // Talent: target ca qua RPC 0240 (cùng cửa sổ cặp slot → ca). Lỗi ⇒ thẻ không có target như trước, không chặn màn.
     if (slotMode === "talent") {
-      fetchTalentShiftTargets(registrationWindowStart(getTodayDate()))
-        .then((t) => { if (!cancelled) setTalentTargets(t); })
-        .catch(() => {});
-    }
+      const loadTargets = () =>
+        fetchTalentShiftTargets(registrationWindowStart(getTodayDate()))
+          .then((t) => { if (!cancelled) setTalentTargets(t); })
+          .catch(() => {});
+      loadTargets();
+      // Danh sách ca đổi giữa chừng (làm mới nền 5 phút / quay lại tab): nạp lại cặp slot → ca + target, ~25 KB + ~60 KB, chỉ khi ca đổi thật.
+      talentTargetRefresh.current = () => {
+        fetchTalentSlotSessionLinks(getTodayDate())
+          .then((links) => { if (!cancelled) setTalentSessionBySlot(links); })
+          .catch(() => {});
+        loadTargets();
+      };
+    } else talentTargetRefresh.current = null;
     return () => {
       cancelled = true;
+      talentTargetRefresh.current = null;
     };
   }, [authUserId, slotMode, registrationScope]);
 
