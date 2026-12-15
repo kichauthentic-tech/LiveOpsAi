@@ -4,7 +4,7 @@ import { Building2, CheckCircle2, Clock, LucideIcon, Mic, Users, XCircle } from 
 import { Brand, LiveSession, ShiftSlot, Talent } from "../../types";
 import { talentShortName } from "../../lib/talentName";
 import { durationDeviationInfo, minutesLabel, targetPct } from "../../lib/sessionStatus";
-import { clockAtOffset, hasStaffSegments, segmentsOfRole } from "../../lib/staffSegments";
+import { clockAtOffset, hasStaffSegments, roleTimeline, segmentsOfRole } from "../../lib/staffSegments";
 import { BrandTheme } from "../../lib/brandTheme";
 import { getBrandLogoAsset } from "../../lib/brandLogos";
 import { getBrandEmoji } from "../../lib/brandIcons";
@@ -29,6 +29,18 @@ export interface SessionCardMeta {
   /** Chip cảnh báo (đỏ): thiếu người, v.v. — thứ ops phải xử lý, khác chip tên người. */
   warn?: boolean;
   /** Chip của chính người đang xem (app talent: "Bạn") — nền đảo màu để thấy ngay ca mình trên lịch toàn agency. */
+  me?: boolean;
+  /** Vai có đổi người / vào muộn: vẽ bảng "giờ vào · tên · làm bao lâu" thay cho chip (`label` chỉ còn là tóm tắt tên). */
+  rows?: SessionCardSegRow[];
+}
+
+export interface SessionCardSegRow {
+  time: string;
+  name: string;
+  dur: string;
+  title: string;
+  /** Khoảng chưa có người. */
+  gap?: boolean;
   me?: boolean;
 }
 
@@ -179,12 +191,25 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
 
         {meta.length > 0 && (
           <div className="sc-who">
-            {meta.map((m, i) => (
-              <span key={i} title={m.title ?? m.label} className="sc-chip" data-warn={m.warn ? "true" : undefined} data-me={m.me ? "true" : undefined}>
-                {m.icon && <m.icon aria-hidden />}
-                <span>{m.label}</span>
-              </span>
-            ))}
+            {meta.map((m, i) =>
+              m.rows ? (
+                <div key={i} className="sc-seg" title={m.title}>
+                  {m.icon && <m.icon className="sc-seg-icon" aria-hidden />}
+                  {m.rows.map((r) => (
+                    <div key={r.time} className="sc-seg-row" title={r.title}>
+                      <time>{r.time}</time>
+                      <span data-gap={r.gap ? "true" : undefined} data-me={r.me ? "true" : undefined}>{r.name}</span>
+                      <em>{r.dur}</em>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <span key={i} title={m.title ?? m.label} className="sc-chip" data-warn={m.warn ? "true" : undefined} data-me={m.me ? "true" : undefined}>
+                  {m.icon && <m.icon aria-hidden />}
+                  <span>{m.label}</span>
+                </span>
+              )
+            )}
           </div>
         )}
 
@@ -282,14 +307,28 @@ export const buildSessionMeta = (
 ): SessionCardMeta[] => {
   // Nền tảng KHÔNG nằm trong meta nữa — thẻ vẽ logo sàn qua prop `platform`.
   const meta: SessionCardMeta[] = [];
-  // Một vai có thể do nhiều người đứng nối nhau (đổi người giữa ca, 0138): "Dung → Thịnh", tooltip ghi giờ đổi.
+  // Một vai có thể do nhiều người đứng nối nhau (đổi người giữa ca, 0138): thẻ vẽ bảng giờ vào · tên · số giờ (`rows`, 15/12).
   const roleChip = (role: "host" | "co_host", icon: LucideIcon, fallbackName: string, fallbackId: string | undefined, roleLabel: string): SessionCardMeta | null => {
     if (hasStaffSegments(s, role)) {
       const segs = segmentsOfRole(s, role);
       const names = segs.map((g) => (meId && g.talentId === meId ? "Bạn" : talentShortName(lookup?.(g.talentId), g.talentName)));
       const label = names.filter((n, i) => n !== names[i - 1]).join(" → ");
       const title = `${roleLabel}: ${segs.map((g) => `${g.talentName || "?"} ${clockAtOffset(s, g.fromMin)}–${clockAtOffset(s, g.toMin)}`).join(" → ")}`;
-      return label ? { icon, label, title, me: !!meId && segs.some((g) => g.talentId === meId) } : null;
+      const rows = roleTimeline(s, role)?.map((g): SessionCardSegRow => {
+        const gap = !g.talentId;
+        const me = !!meId && g.talentId === meId;
+        const dur = minutesLabel(g.toMin - g.fromMin);
+        const who = gap ? "chưa có người" : g.talentName || "?";
+        return {
+          time: clockAtOffset(s, g.fromMin),
+          name: gap ? "trống" : me ? "Bạn" : talentShortName(lookup?.(g.talentId!), g.talentName),
+          dur,
+          title: `${roleLabel}: ${who} ${clockAtOffset(s, g.fromMin)}–${clockAtOffset(s, g.toMin)} (${dur})`,
+          gap,
+          me
+        };
+      });
+      return label ? { icon, label, title, rows, me: !!meId && segs.some((g) => g.talentId === meId) } : null;
     }
     if (!fallbackName) return null;
     const me = !!meId && fallbackId === meId;

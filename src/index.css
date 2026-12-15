@@ -839,6 +839,42 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 .sc-chip[data-me="true"] > svg { opacity: 1; }
 .sc-chip > svg { width: 11px; height: 11px; flex: none; opacity: .7; }
 .sc-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Bảng đổi người trong ca (15/12): mỗi người một dòng "giờ vào · tên · làm bao lâu"; giờ ra = giờ vào của dòng dưới. */
+.sc-seg { flex: 1 0 100%; width: 100%; min-width: 0; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; column-gap: 5px; padding: 2px 5px; border-radius: 5px; background: color-mix(in srgb, var(--text) 8%, transparent); font-size: 11px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.sc-seg-row { display: contents; }
+/* Icon vai (mic = host, hai người = trợ) như ở chip — cột đầu, cạnh dòng đầu. */
+.sc-seg-icon { grid-column: 1; grid-row: 1; align-self: center; width: 11px; height: 11px; flex: none; opacity: .7; }
+.sc-seg time { grid-column: 2; font-weight: 800; }
+.sc-seg span { grid-column: 3; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-seg span[data-me="true"] { justify-self: start; max-width: 100%; padding: 0 3px; border-radius: 3px; background: var(--text); color: var(--surface); }
+.sc-seg span[data-gap="true"] { font-weight: 800; color: #be123c; }
+.dark .sc-seg span[data-gap="true"] { color: #fda4af; }
+.sc-seg em { grid-column: 4; font-style: normal; text-align: right; color: var(--text-muted); }
+/* Ô lịch tháng ở màn 1440px chỉ rộng ~125px: bóp đệm để còn cột số giờ. Hẹp hơn nữa mới bỏ (rê chuột vào dòng vẫn đọc được). */
+@container (max-width: 139px) {
+  .sc-seg { flex-basis: calc(100% + 4px); width: calc(100% + 4px); margin: 0 -2px; column-gap: 3px; padding: 2px; grid-template-columns: auto minmax(0, 1fr) auto; }
+  /* Ô hẹp không đủ chỗ cho cột icon (tên bị cắt): icon đứng một dòng riêng trên bảng. */
+  .sc-seg-icon { grid-column: 1 / -1; }
+  .sc-seg time { grid-column: 1; }
+  .sc-seg span { grid-column: 2; }
+  .sc-seg em { grid-column: 3; }
+}
+@container (max-width: 117px) {
+  .sc-seg { grid-template-columns: auto minmax(0, 1fr); }
+  .sc-seg em { display: none; }
+}
+/* Màn < 1280px đã bỏ icon ở chip của thẻ gọn — bảng ở cỡ không có cột icon cũng bỏ. */
+@media (max-width: 1279px) {
+  @container (100px < width < 140px) {
+    .sc-seg-icon { display: none; }
+  }
+}
+/* Thẻ hàng ngang (>=460px): các dòng nằm nối nhau để hàng không cao lên. */
+@container (min-width: 460px) {
+  .sc-seg { display: flex; flex-wrap: wrap; flex: 0 1 auto; width: auto; column-gap: 10px; }
+  .sc-seg-row { display: inline-flex; gap: 4px; }
+  .sc-seg-icon { align-self: center; }
+}
 .sc-foot { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .sc-foot:not(:has(.sc-pill)) { display: none; }
 .sc-title { display: none; font-size: 11px; font-weight: 600; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

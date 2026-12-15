@@ -50,6 +50,30 @@ describe("chip trên thẻ", () => {
     expect(host.title).toBe("Host: Nguyễn Thị Mai Anh 11:00–12:30 → Lê Văn Thịnh 12:30–14:00");
     expect(host.warn).toBeUndefined();
   });
+  describe("bảng đổi ca (15/12)", () => {
+    const seg = (talentId: string, talentName: string, fromMin: number, toMin: number, role = "host") => ({ talentId, talentName, role, fromMin, toMin });
+    const ca = (staffSegments: ReturnType<typeof seg>[]) => ({ ...session, startTime: "13:00", endTime: "16:00", staffSegments }) as LiveSession;
+    const hostRows = (s: LiveSession, meId?: string) => buildSessionMeta(s, undefined, undefined, meId)[0].rows?.map((r) => `${r.time} ${r.name} ${r.dur}`);
+
+    it("pass một đoạn → mỗi người một dòng giờ vào + số giờ", () => {
+      expect(hostRows(ca([seg("h", "Dung", 0, 120), seg("t", "Thịnh", 120, 180)]))).toEqual(["13:00 Dung 2h", "15:00 Thịnh 1h"]);
+    });
+    it("pass hẳn (một người trọn ca) và ca không chia đoạn → chip tên như cũ", () => {
+      expect(hostRows(ca([seg("t", "Thịnh", 0, 180)]))).toBeUndefined();
+      expect(hostRows(ca([]))).toBeUndefined();
+    });
+    it("vào muộn → một dòng ghi giờ vào thật, không có dòng 'trống'", () => {
+      expect(hostRows(ca([seg("h", "Dung", 15, 180)]))).toEqual(["13:15 Dung 2h45"]);
+    });
+    it("khoảng chưa có người → dòng 'trống'; đoạn liền nhau của một người gộp lại; chính mình ghi 'Bạn'", () => {
+      const s = ca([seg("h", "Dung", 0, 30), seg("h", "Dung", 30, 60), seg("t", "Thịnh", 90, 150)]);
+      expect(hostRows(s, "t")).toEqual(["13:00 Dung 1h", "14:00 trống 30p", "14:30 Bạn 1h", "15:30 trống 30p"]);
+    });
+    it("ca qua đêm", () => {
+      const s = { ...ca([seg("h", "Dung", 0, 90), seg("t", "Thịnh", 90, 180)]), startTime: "23:00", endTime: "02:00" } as LiveSession;
+      expect(hostRows(s)).toEqual(["23:00 Dung 1h30", "00:30 Thịnh 1h30"]);
+    });
+  });
   it("ca chờ đăng ký: chỉ phòng + ghi chú, không có chip nền tảng", () => {
     const slot = { platform: "Shopee", studioName: "P2 - Tầng 3", notes: "gấp" } as ShiftSlot;
     expect(buildSlotMeta(slot).map((m) => m.label)).toEqual(["P2", "gấp"]);

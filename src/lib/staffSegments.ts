@@ -58,6 +58,40 @@ export function segmentsOfRole(s: LiveSession, role: StaffRole): StaffSegment[] 
     .sort((a, b) => a.fromMin - b.fromMin);
 }
 
+/** Một dòng của bảng đổi ca trên thẻ ca. `talentId` null = khoảng vai đó chưa có người. */
+export interface TimelineRow {
+  talentId: string | null;
+  talentName: string;
+  fromMin: number;
+  toMin: number;
+}
+
+/** Ai vào lúc nào trong một vai (bảng đổi ca trên thẻ, user chốt 15/12). null = một người làm trọn ca ⇒ thẻ vẽ chip tên như
+ *  thường (gồm cả pass hẳn: DB xoá đoạn và đổi host_id). Đoạn liền nhau của cùng một người gộp một dòng. Khoảng hở thành dòng
+ *  "trống", trừ khoảng đầu của người vào muộn (một đoạn duy nhất tới hết ca): giờ của dòng đã nói họ vào lúc nào. */
+export function roleTimeline(s: LiveSession, role: StaffRole): TimelineRow[] | null {
+  if (!hasStaffSegments(s, role)) return null;
+  const dur = sessionMinutes(s);
+  const gap = (fromMin: number, toMin: number): TimelineRow => ({ talentId: null, talentName: "", fromMin, toMin });
+  const rows: TimelineRow[] = [];
+  for (const g of segmentsOfRole(s, role)) {
+    const last = rows[rows.length - 1];
+    if (last && last.talentId === g.talentId && g.fromMin <= last.toMin) {
+      last.toMin = g.toMin;
+      continue;
+    }
+    if (last && g.fromMin > last.toMin) rows.push(gap(last.toMin, g.fromMin));
+    rows.push({ talentId: g.talentId, talentName: g.talentName, fromMin: g.fromMin, toMin: g.toMin });
+  }
+  const first = rows[0];
+  const late = rows.length === 1 && first.toMin >= dur;
+  if (late && first.fromMin <= 0) return null;
+  if (!late && first.fromMin > 0) rows.unshift(gap(0, first.fromMin));
+  const end = rows[rows.length - 1].toMin;
+  if (end < dur) rows.push(gap(end, dur));
+  return rows;
+}
+
 /** Số phút một người làm một vai trong ca (cộng mọi đoạn của người đó ở vai đó). */
 export function personRoleMinutes(s: LiveSession, talentId: string, role: StaffRole): number {
   return segmentsOfRole(s, role).filter((g) => g.talentId === talentId).reduce((sum, g) => sum + (g.toMin - g.fromMin), 0);
