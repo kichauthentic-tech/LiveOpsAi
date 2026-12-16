@@ -474,15 +474,27 @@ export async function fetchBoostTargets(): Promise<Map<string, number>> {
 
 // Target ca cho app talent (0240): RLS kế hoạch tháng + ca tăng cường không cho talent đọc ⇒ RPC chỉ trả id shift_slot + target.
 // DB chưa chạy 0240 ⇒ null (không target, như trước) — không báo lỗi.
+// RPC 0240/0258 trả ~1.400 dòng (plan đã chốt từ đầu tháng trước) — PostgREST cắt 1.000 dòng mỗi response, nên cuộn trang
+// (fetchAllPages) và RPC có thứ tự ổn định (0258 + .order): thiếu một trong hai thì ca nửa sau danh sách mất target.
 export async function fetchTalentShiftTargets(from: string): Promise<{ plan: Map<string, number>; boost: Map<string, number> } | null> {
-  const { data, error } = await supabase.rpc("talent_shift_targets", { p_from: from });
-  if (error) {
-    if (error.code === "PGRST202" || error.code === "42883") return null;
-    throw error;
+  let rows: { slot_id: string; target_gmv: number | string; is_boost: boolean }[];
+  try {
+    rows = await fetchAllPages<{ slot_id: string; target_gmv: number | string; is_boost: boolean }>((pageFrom, pageTo) =>
+      supabase
+        .rpc("talent_shift_targets", { p_from: from })
+        .order("slot_id", { ascending: true })
+        .order("is_boost", { ascending: true })
+        .order("target_gmv", { ascending: true })
+        .range(pageFrom, pageTo)
+    );
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === "PGRST202" || code === "42883") return null;
+    throw err;
   }
   const plan = new Map<string, number>();
   const boost = new Map<string, number>();
-  for (const r of (data as { slot_id: string; target_gmv: number | string; is_boost: boolean }[] | null) ?? []) {
+  for (const r of rows) {
     (r.is_boost ? boost : plan).set(r.slot_id, Number(r.target_gmv) || 0);
   }
   return { plan, boost };

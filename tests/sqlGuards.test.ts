@@ -474,3 +474,15 @@ test("0240 talent_shift_targets: chỉ talent, chỉ plan locked, 3 cột, revok
   expect(sql).toMatch(/p\.status\s*=\s*'locked'/i);
   expect(sql).toMatch(/revoke\s+all\s+on\s+function\s+public\.talent_shift_targets\(date\)\s+from\s+public,\s*anon/i);
 });
+
+// 0258: RPC talent_shift_targets trả thứ tự ỔN ĐỊNH (client cuộn trang 1.000 dòng/lần). Giữ: vẫn đúng 3 cột + revoke anon,
+// có ORDER BY theo slot_id/is_boost/target_gmv, và vẫn chỉ role talent nhận dòng (cả hai nhánh union).
+test("0258 talent_shift_targets: thứ tự ổn định, vẫn chỉ talent + plan locked + revoke anon", () => {
+  const sql = sqlOnly(readFileSync(join(DIR, "0258_talent_shift_targets_ordered.sql"), "utf8"));
+  expect(sql).toMatch(/create\s+or\s+replace\s+function\s+public\.talent_shift_targets\(p_from\s+date\)/i);
+  expect(sql).toMatch(/returns\s+table\s*\(\s*slot_id\s+uuid,\s*target_gmv\s+numeric,\s*is_boost\s+boolean\s*\)/i);
+  expect(sql).toMatch(/order\s+by\s+r\.slot_id,\s*r\.is_boost,\s*r\.target_gmv/i);
+  expect(sql.match(/\(select current_user_role\(\)\)\s*=\s*'talent'/gi)?.length).toBe(2);
+  expect(sql).toMatch(/p\.status\s*=\s*'locked'/i);
+  expect(sql).toMatch(/revoke\s+all\s+on\s+function\s+public\.talent_shift_targets\(date\)\s+from\s+public,\s*anon/i);
+});
