@@ -1043,7 +1043,7 @@ live = `sessionHours`. GMV/giờ đem NHÂN với giờ lịch thì chia trên g
   Việc không đo bằng số ⇒ ops chấm ở report tháng sau, ghi ngược vào `items[].manual` của dòng tháng viết plan. Tiền in đủ số (`fmtVndFull`).
 - **Report gửi brand (24/10; ngưỡng đổi 27/11 theo user):** % đổi so tháng/kỳ trước chỉ tô màu và chỉ nêu trong kết luận khi **từ 10%**
   (`isBigChange`, so trên số làm tròn nên ô % phải hiện 0 số lẻ), mọi bảng kể cả ít phiên — user đã biết tab Campaign ~9 phiên sẽ tô cả dao động ngẫu
-  nhiên. Ô tô % mới phải gọi `isBigChange`, không tô theo dấu. Chỉ số quy mô + giờ live không đánh giá tốt/xấu. Mọi phép so có
+  nhiên. Ô tô % mới phải gọi `isBigChange`, không tô theo dấu. Chỉ số quy mô + giờ live không đánh giá tốt/xấu (Báo Cáo Tuần, 16/12: hàng GMV ở Key metrics vẫn điền cột tháng = GMV/giờ tháng đó × giờ kỳ này, trung bình không tô; Giờ live để —). Mọi phép so có
   dùng file shop đi qua `shopCompareWindow` (cắt cả hai tháng tới ngày cuối file shop); Key Metrics chỉ đọc số phiên nên chỉ cắt khi số PHIÊN còn dở.
 - Số "live agency" lấy TỪ CA; Shop Analytics "Linked account" chỉ dùng cho vế "phần còn lại của shop". File Live Performance
   Core Stats gồm cả creator affiliate — không dùng làm số agency. CTOR = Orders ÷ Product clicks. Kết luận về host cần

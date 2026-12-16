@@ -364,7 +364,7 @@ const MetricsTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
           </tbody>
         </table>
       </div>
-      <p className="text-2xs text-[var(--text-faint)]">Mỗi cột tháng = năng suất của tháng đó <b>theo cùng loại ngày</b>, quy về đúng số giờ và cơ cấu ngày của kỳ này (tháng nhiều ngày sale không được cộng điểm). "Kỳ này ±%" = kỳ này so với cột đó; tô khi ≥ 10% (luật Report Tháng). GMV, Giờ live là số quy mô — không so. * = loại ngày đó trong tháng ấy chưa đủ {WA.minBase} ca, dùng mức chung của tháng.</p>
+      <p className="text-2xs text-[var(--text-faint)]">Mỗi cột tháng = năng suất của tháng đó <b>theo cùng loại ngày</b>, quy về đúng số giờ và cơ cấu ngày của kỳ này (tháng nhiều ngày sale không được cộng điểm). "Kỳ này ±%" = kỳ này so với cột đó; tô khi ≥ 10% (luật Report Tháng). Cột tháng của GMV = GMV nếu kỳ này chạy đúng mức tháng đó (cùng số giờ, cùng cơ cấu ngày) nên % trùng GMV/giờ; Giờ live là số quy mô — không so. * = loại ngày đó trong tháng ấy chưa đủ {WA.minBase} ca, dùng mức chung của tháng.</p>
     </div>
   );
 };

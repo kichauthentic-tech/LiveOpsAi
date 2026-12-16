@@ -646,8 +646,9 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
         return {
           cur,
           vals: g.exp.map((e) => {
-            // Số quy mô (GMV, giờ) không so — cột tháng chỉ là năng suất quy về giờ kỳ này.
-            const v = d.goodWhenUp == null || !e ? null : d.of(e.agg);
+            // Giờ live không so. GMV: cột tháng = GMV nếu chạy đúng mức tháng đó với đúng số giờ × cơ cấu ngày kỳ này
+            // (quy về cùng giờ nên so được, % trùng GMV/giờ) — vẫn trung tính, không tô để khỏi tô đôi với GMV/giờ.
+            const v = !e ? null : d.key === "gmv" ? (e.agg.gmv > 0 ? e.agg.gmv : null) : d.goodWhenUp == null ? null : d.of(e.agg);
             const change = v == null || cur == null || !(v > 0) ? null : (cur / v - 1) * 100;
             return { v, change, big: isBigChange(change), fallback: e?.fallback ?? false };
           })

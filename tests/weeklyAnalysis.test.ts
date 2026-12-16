@@ -83,8 +83,12 @@ describe("analyzeWeek", () => {
     expect(gph.vals[1].change).toBeCloseTo(-25, 5);
     expect(gph.vals[1].big).toBe(true);
     expect(gph.vals[3].v).toBeNull(); // T8 không có ca
-    // số quy mô không so
-    expect(a.metrics.rows.find((r) => r.key === "gmv")!.byGroup[0].vals.every((v) => v.v == null)).toBe(true);
+    // Giờ live không so; GMV cột tháng = GMV/giờ tháng đó × giờ kỳ này (% trùng GMV/giờ)
+    expect(a.metrics.rows.find((r) => r.key === "hours")!.byGroup[0].vals.every((v) => v.v == null)).toBe(true);
+    const gmvRow = a.metrics.rows.find((r) => r.key === "gmv")!.byGroup[0];
+    expect(gmvRow.vals[1].v).toBeCloseTo(10e6 * 6, 0);
+    expect(gmvRow.vals[1].change).toBeCloseTo(gph.vals[1].change!, 5);
+    expect(gmvRow.vals[3].v).toBeNull();
   });
 
   test("cây khoảng hụt cộng đúng: Target + các phần = Thực đạt", () => {
