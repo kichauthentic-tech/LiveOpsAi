@@ -1,6 +1,8 @@
 import type { LiveSession } from "../../types";
 import { METRIC } from "../metricGlossary";
 import { sumByPlatform } from "../platforms/perf";
+import { sessionDurationHours } from "../pnl";
+import { plausibleLiveMinutes } from "../sessionStatus";
 import type { ReportPlatform } from "../reportPlatform";
 
 // Benchmark theo ca cho OP (01/11/2026). OP đọc số trên TikTok/Shopee Dashboard rồi đối chiếu với thang này — app KHÔNG nhận số real-time
@@ -63,9 +65,16 @@ export function benchBandOf(startTime: string): BenchBand {
   return h < 12 ? "Sáng" : h < 18 ? "Chiều" : h < 22 ? "Tối" : "Khuya";
 }
 
+/** Phút live dùng cho mốc: số phút vượt khung ca quá nhiều là file gán nhầm room ⇒ lấy khung ca (`plausibleLiveMinutes`); chưa có số phút = 0. */
+function benchMinutes(s: LiveSession): number {
+  if (!((s.liveDurationMinutes ?? 0) > 0)) return 0;
+  const planned = sessionDurationHours(s.startTime, s.endTime) * 60;
+  return plausibleLiveMinutes(planned, s.liveDurationMinutes) ?? planned;
+}
+
 /** Ca lịch sử đủ làm mốc: đã xong, có doanh thu, có số giờ live thật ≥ 1 giờ (ca ngắn nhân theo giờ sẽ méo). */
 export function isBenchHistory(s: LiveSession): boolean {
-  return s.status === "Completed" && !s.excludedFromReports && s.actualGmv > 0 && (s.liveDurationMinutes ?? 0) >= MIN_LIVE_MINUTES;
+  return s.status === "Completed" && !s.excludedFromReports && s.actualGmv > 0 && benchMinutes(s) >= MIN_LIVE_MINUTES;
 }
 
 /** Phân vị có trọng số, nội suy theo điểm giữa của từng mẫu; trọng số bằng nhau cho kết quả như phân vị thường. */
@@ -140,7 +149,7 @@ const DEFS: Record<ReportPlatform, { funnel: Def[]; rates: Def[]; outcomes: Def[
 function items(defs: Def[], rows: { s: LiveSession; w: number }[]): BenchItem[] {
   const out: BenchItem[] = [];
   for (const d of defs) {
-    const xs = rows.map(({ s, w }) => ({ v: d.value(s, (s.liveDurationMinutes ?? 0) / 60), w })).filter((x): x is { v: number; w: number } => x.v != null && Number.isFinite(x.v) && x.v > 0);
+    const xs = rows.map(({ s, w }) => ({ v: d.value(s, benchMinutes(s) / 60), w })).filter((x): x is { v: number; w: number } => x.v != null && Number.isFinite(x.v) && x.v > 0);
     if (xs.length < MIN_BENCH_N) continue;
     // Phân vị tính trên log (đúng như backtest): chỉ số nhân tính nên trung bình hình học hợp lý hơn.
     const sorted = xs.map((x) => ({ v: Math.log(x.v), w: x.w })).sort((a, b) => a.v - b.v);
@@ -227,7 +236,7 @@ export function adsHistoryOf(history: LiveSession[], adsByDate: { date: string; 
   for (const a of adsByDate) {
     const rows = byDay.get(a.date);
     if (!rows || a.live == null || a.live <= 0) continue;
-    const hours = rows.reduce((h, s) => h + (s.liveDurationMinutes ?? 0) / 60, 0);
+    const hours = rows.reduce((h, s) => h + benchMinutes(s) / 60, 0);
     if (hours < 2) continue;
     perHour.push(a.live / hours);
     gmvPerHour.push(sumByPlatform(rows, (s) => s.actualGmv)[platform] / hours);

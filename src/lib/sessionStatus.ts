@@ -98,6 +98,17 @@ export function isUnconfirmedPast(s: LiveSession): boolean {
 export const DURATION_DEVIATION_MIN = 10;
 export const OT_MAX_MIN = 180;
 
+/** Giờ live "tin được" để cộng vào báo cáo: số phút từ file đối soát đôi khi gán nhầm room khác vào ca (VERA Shopee 11/11:
+ *  ca 3 giờ ra 543 phút, cả ngày 16 giờ lịch ra 23 giờ) ⇒ giờ live T11 phình, GMV/giờ thấp giả. Ca không thể live dài hơn khung
+ *  của nó nhiều: quá khung hơn max(45 phút, 25%) coi là gán nhầm ⇒ `null` (nơi gọi dùng giờ kế hoạch như ca chưa có số phút).
+ *  Đo 1.661 ca xong từ T8: 1.542 ca ≤ 110% khung; chỉ 41 ca > 125% (đuôi lỗi). `null` cũng khi chưa có số phút. */
+export const LIVE_OVER_PLAN_MIN = 45;
+export const LIVE_OVER_PLAN_RATIO = 0.25;
+export function plausibleLiveMinutes(plannedMinutes: number, liveMinutes: number | null | undefined): number | null {
+  if (!liveMinutes || !(liveMinutes > 0)) return null;
+  return liveMinutes - plannedMinutes > Math.max(LIVE_OVER_PLAN_MIN, plannedMinutes * LIVE_OVER_PLAN_RATIO) ? null : liveMinutes;
+}
+
 export interface DurationDeviationInfo {
   kind: "ot" | "early";
   /** Phút lệch (luôn dương). */

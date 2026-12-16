@@ -4,10 +4,11 @@ import { byHostDayType, dayTypeDriverLines, dayTypeMetrics, dayTypeTeamTotals } 
 import type { LiveSession } from "../src/types";
 import type { CampDayBucket } from "../src/lib/campaignDays";
 
+// Khung ca = đúng số phút live (số phút vượt khung quá nhiều bị coi là gán nhầm room — `plausibleLiveMinutes`).
 const ca = (date: string, host: string, coHost: string, gmv: number, minutes: number): LiveSession =>
   ({
     id: `${date}-${host}`, date, hostId: host, hostName: host, coHostId: coHost || undefined, coHostName: coHost,
-    actualGmv: gmv, liveDurationMinutes: minutes, startTime: "20:00", endTime: "23:00", status: "Completed", platform: "TikTok"
+    actualGmv: gmv, liveDurationMinutes: minutes, startTime: "00:00", endTime: `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(Math.round(minutes % 60)).padStart(2, "0")}`, status: "Completed", platform: "TikTok"
   }) as LiveSession;
 
 const bucketOf = (d: string): CampDayBucket => (d === "2026-08-08" ? "dday" : d === "2026-08-14" ? "midmonth" : d === "2026-08-25" ? "payday" : "daily");

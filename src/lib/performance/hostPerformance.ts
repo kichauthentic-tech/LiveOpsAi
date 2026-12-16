@@ -7,6 +7,7 @@ import { METRIC } from "../metricGlossary";
 import { assertOnePlatform } from "../platforms/perf";
 import { addKeyInput, emptyKeyCounts, keyInputFromSession, keyMetrics, type KeyCounts, type KeyMetrics } from "../report/keyMetrics";
 import { dataSourceTier, hasHandoverOrBetter } from "../dataSource";
+import { plausibleLiveMinutes } from "../sessionStatus";
 import { byLang, t } from "../displayLang";
 
 // Giai đoạn 3 của tầng dữ liệu gốc mới: đọc ra hiệu suất thật để làm nền cho việc SẮP LỊCH.
@@ -34,9 +35,11 @@ export interface DataQuality {
 
 // Giờ live THỰC TẾ nếu có (đọc từ file), nếu chưa có thì tạm dùng giờ kế hoạch của ca. Dùng giờ
 // kế hoạch cho GMV/giờ sẽ hơi lệch, nhưng bỏ ca đó ra khỏi thống kê còn sai hơn.
+// Số phút vượt khung ca quá nhiều là file gán nhầm room (`plausibleLiveMinutes`) ⇒ cũng dùng giờ kế hoạch.
 export function sessionHours(s: LiveSession): number {
-  if (s.liveDurationMinutes && s.liveDurationMinutes > 0) return s.liveDurationMinutes / 60;
-  return sessionDurationHours(s.startTime, s.endTime);
+  const planned = sessionDurationHours(s.startTime, s.endTime);
+  const m = plausibleLiveMinutes(planned * 60, s.liveDurationMinutes);
+  return m != null ? m / 60 : planned;
 }
 
 // "Ca có số" — MỘT định nghĩa cho mọi màn cộng hiệu suất (audit 2026-09-28 mục 6; `hasLiveNumbers` của Report là

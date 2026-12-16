@@ -22,6 +22,8 @@ import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
 import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
 import { hasLiveNumbers, sessionsInRange } from "./sessionsLivePerf";
 import { platformOf } from "../reportPlatform";
+import { sessionDurationHours } from "../pnl";
+import { plausibleLiveMinutes } from "../sessionStatus";
 import { PLATFORM_PROFILES } from "../platforms/profiles";
 import { normalizeCutoff, withinCutoff } from "./reportCutoff";
 
@@ -534,7 +536,8 @@ export function snapshotHeadline(s: MonthlyReportSnapshot): SnapshotHeadline {
   return {
     totalGmv: completed.reduce((a, x) => a + (x.actualGmv || 0), 0),
     sessionsWithNumbers: numbered.length,
-    liveHours: numbered.reduce((a, x) => a + (x.liveDurationMinutes ?? 0) / 60, 0),
+    // Số phút vượt khung ca quá nhiều là file gán nhầm room (`plausibleLiveMinutes`) ⇒ lấy giờ kế hoạch; ca không có số phút vẫn 0.
+    liveHours: numbered.reduce((a, x) => { const planned = sessionDurationHours(x.startTime ?? "", x.endTime ?? ""); return a + (plausibleLiveMinutes(planned * 60, x.liveDurationMinutes) ?? (x.liveDurationMinutes ? planned * 60 : 0)) / 60; }, 0),
     videoGmv: (v.shopDays[s.month]?.days ?? []).reduce((a, d) => a + d.video, 0),
     shopGmv: (v.shopDays[s.month]?.days ?? []).reduce((a, d) => a + d.gmv, 0),
     cardGmv: v.cardGmv[s.month]?.cardGmv ?? 0,
