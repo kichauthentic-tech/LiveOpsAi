@@ -48,7 +48,7 @@ export const ROSTER_TOOL_SPECS: RosterToolSpec[] = [
         san: { type: "string", enum: ["TikTok", "Shopee", "Website"], description: "Sàn." },
         tu_ngay: str("YYYY-MM-DD."),
         den_ngay: str("YYYY-MM-DD, gồm cả ngày này."),
-        thieu: { type: "string", enum: ["host", "tro", "bat_ky"], description: "Chỉ ca còn thiếu host / thiếu trợ (ca gắn No Asst không tính thiếu trợ) / thiếu một trong hai." },
+        thieu: { type: "string", enum: ["host", "tro", "bat_ky"], description: "Chỉ ca còn thiếu host / thiếu trợ (ca gắn No Asst không tính thiếu trợ) / thiếu một trong hai. Khi dùng bộ lọc này mà không nêu tu_ngay, chỉ tính ca từ hôm nay và bỏ ca huỷ (giống nút \"Ca thiếu người\" trên màn hình)." },
         trang_thai: { type: "string", enum: ["da_cong_bo", "nhap", "mo_chua_xep"], description: "Ca thật đã công bố / ca mở đã có người nháp / ca mở chưa ai xếp." },
         nguoi: str("Một phần tên host/trợ: chỉ ca người đó đang làm."),
         co_loi: { type: "string", enum: ["chan", "canh_bao", "bat_ky"], description: "Chỉ ca có lỗi chặn (trùng giờ…), cảnh báo, hoặc cả hai." },

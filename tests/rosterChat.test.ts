@@ -139,6 +139,18 @@ describe("tong_quan / tim_ca", () => {
     expect(run("tim_ca", { nguoi: "không có ai" }).khong_thay_nguoi).toBe("không có ai");
   });
 
+  test("hỏi thiếu người không nêu ngày ⇒ chỉ tính từ hôm nay, giống nút 'Ca thiếu người'; muốn ca đã qua phải nêu tu_ngay", () => {
+    const rt = Tools.createRosterToolRuntime({ ...data(), today: "2026-10-15" });
+    const r = rt.run("tim_ca", { thieu: "bat_ky" }) as Record<string, any>;
+    expect(r.ca.every((c: any) => c.ngay >= "2026-10-15")).toBe(true);
+    expect(r.ghi_chu_pham_vi).toContain("2026-10-15");
+    const all = rt.run("tim_ca", { thieu: "bat_ky", tu_ngay: "2026-10-01" }) as Record<string, any>;
+    expect(all.tong_khop).toBeGreaterThan(r.tong_khop); // s3 (14/10, thiếu trợ) chỉ hiện khi xin rõ ca đã qua
+    expect(all.ghi_chu_pham_vi).toBeUndefined();
+    // Không lọc thiếu người thì vẫn trả đủ cả tháng như cũ.
+    expect((rt.run("tim_ca", {}) as Record<string, any>).ghi_chu_pham_vi).toBeUndefined();
+  });
+
   test("ca thật có mã ngắn ổn định giữa hai lần dựng, không có rate / chi phí / SĐT trong kết quả", () => {
     const a = run("tim_ca", {});
     const b = run("tim_ca", {});
@@ -173,6 +185,17 @@ describe("bao_cao_nguoi / cong_bang_gio", () => {
     expect(r.he_so_gini).toBeGreaterThan(0);
     expect(r.he_so_gini).toBeLessThan(1);
     expect(r.nguong_dung).toContain("không phải luật app");
+  });
+
+  test("nhóm đông (27 người): có sẵn 3 người nhiều / ít giờ nhất và danh sách không bị cắt mất đuôi", () => {
+    const many = Array.from({ length: 27 }, (_, i) => load(`p${i}`, i + 1, 40));
+    const nm = (id: string) => `P${id.slice(1)}`;
+    const rt = Tools.createRosterToolRuntime({ ...data(), workload: many, nameOf: nm });
+    const r = rt.run("cong_bang_gio", { vai: "host" }) as Record<string, any>;
+    expect(r.ba_nguoi_nhieu_gio_nhat.map((x: any) => x.nguoi)).toEqual(["P26", "P25", "P24"]);
+    expect(r.ba_nguoi_it_gio_nhat.map((x: any) => x.nguoi)).toEqual(["P0", "P1", "P2"]);
+    expect(r.tung_nguoi).toHaveLength(27);
+    expect(r.con_lai).toBeUndefined();
   });
 
   test("nhóm trợ chưa có ai ⇒ nói thẳng, không bịa số", () => {

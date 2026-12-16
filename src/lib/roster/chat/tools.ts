@@ -206,9 +206,12 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
   const timCa = (input: Json): Json => {
     const brand = typeof input.brand === "string" ? fold(input.brand) : "";
     const san = typeof input.san === "string" ? PLATFORM_FOLD(input.san) : "";
-    const from = typeof input.tu_ngay === "string" ? input.tu_ngay : monthFirst;
-    const to = typeof input.den_ngay === "string" ? input.den_ngay : monthLast;
     const thieu = input.thieu as string | undefined;
+    // Hỏi "thiếu người" mà không nêu ngày ⇒ chỉ tính từ hôm nay và bỏ ca huỷ — cùng cách đếm của nút "Ca thiếu người" trên màn hình.
+    // (Ca đã qua ngày hoặc đã huỷ không còn ai đăng ký được; ai muốn xem vẫn truyền tu_ngay.)
+    const explicitFrom = typeof input.tu_ngay === "string";
+    const from = explicitFrom ? (input.tu_ngay as string) : thieu && data.today > monthFirst ? data.today : monthFirst;
+    const to = typeof input.den_ngay === "string" ? input.den_ngay : monthLast;
     const status = input.trang_thai as string | undefined;
     const coLoi = input.co_loi as string | undefined;
     const who = typeof input.nguoi === "string" && input.nguoi.trim() ? findPerson(input.nguoi) : null;
@@ -218,6 +221,7 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     const limit = Math.max(1, Math.min(40, Number(input.gioi_han) || 25));
     const rows = data.shifts
       .filter((s) => s.date >= from && s.date <= to)
+      .filter((s) => !thieu || !s.cancelled)
       .filter((s) => !brand || fold(s.brandName).includes(brand))
       .filter((s) => !san || PLATFORM_FOLD(s.platform) === san)
       .filter((s) => thieu !== "host" || needsHost(s))
@@ -231,7 +235,12 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
         return coLoi === "chan" ? l.some((i) => i.severity === "block") : coLoi === "canh_bao" ? l.some((i) => i.severity === "warn") : l.length > 0;
       })
       .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.brandName.localeCompare(b.brandName));
-    return { tong_khop: rows.length, hien_thi: Math.min(rows.length, limit), ca: rows.slice(0, limit).map(row) };
+    return {
+      tong_khop: rows.length,
+      hien_thi: Math.min(rows.length, limit),
+      ...(thieu && !explicitFrom && from > monthFirst ? { ghi_chu_pham_vi: `Chỉ tính ca từ hôm nay (${from}), bỏ ca huỷ — giống nút "Ca thiếu người" trên màn hình. Muốn xem cả ca đã qua, truyền tu_ngay.` } : {}),
+      ca: rows.slice(0, limit).map(row)
+    };
   };
 
   const baoCaoNguoi = (input: Json): Json => {
@@ -298,7 +307,9 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
     const GAP = 0.25;
     const name = (l: PersonLoad) => data.nameOf(l.talentId);
     const sorted = [...rows].sort((a, b) => b.hours - a.hours);
-    const LIMIT = 24;
+    // Danh sách đầy đủ vài chục người vẫn nhỏ; cắt ở 24 từng làm mất đúng nhóm "ít giờ nhất" (xếp giảm dần ⇒ đuôi bị bỏ).
+    const LIMIT = 45;
+    const pick = (l: PersonLoad) => ({ nguoi: name(l), gio: round1(l.hours), toi_thieu: round1(l.min), da_dang_ky_gio: round1(l.registeredHours) });
     return {
       nhom: roleLabel(role),
       pham_vi: data.scopeLabel,
@@ -309,6 +320,8 @@ export function createRosterToolRuntime(data: RosterChatData): RosterToolRuntime
       trung_vi_gio: round1(median),
       cao_nhat: withHours.length ? { nguoi: name([...withHours].sort((a, b) => b.hours - a.hours)[0]), gio: round1(Math.max(...hours)) } : null,
       thap_nhat: withHours.length ? { nguoi: name([...withHours].sort((a, b) => a.hours - b.hours)[0]), gio: round1(Math.min(...hours)) } : null,
+      ba_nguoi_nhieu_gio_nhat: sorted.slice(0, 3).map(pick),
+      ba_nguoi_it_gio_nhat: sorted.slice(-3).reverse().map(pick),
       chenh_cao_thap_gio: hours.length ? round1(hours[hours.length - 1] - hours[0]) : 0,
       ba_nguoi_nhieu_nhat_chiem: total > 0 ? `${Math.round((top3 / total) * 100)}% tổng giờ` : null,
       he_so_gini: round1(gini * 100) / 100,
