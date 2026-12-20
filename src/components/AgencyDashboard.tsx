@@ -22,6 +22,8 @@ import { ddmm, useTooltip } from "./dashboard/shared";
 import { AllAccounts } from "./dashboard/period/AllAccounts";
 import { BrandTab } from "./dashboard/period/BrandTab";
 import { MonthlyResults } from "./dashboard/period/MonthlyResults";
+import { DashboardNotesProvider, NoteWeekBar } from "./dashboard/DashboardNotes";
+import { isoWeekStart } from "../lib/dateUtils";
 import type { AccountVM } from "./runrate/types";
 
 // Dashboard agency — 2 trang (đề xuất 06/12/2026, user chốt; thay 3 tab Tổng quan account / Toàn sàn / Brand):
@@ -91,6 +93,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
   const brandId = lockBrandId ?? brandPick;
   const curMonth = today.slice(0, 7);
   const [month, setMonth] = useState(curMonth);
+  const [noteWeek, setNoteWeek] = useState(() => isoWeekStart(today));
   const isCur = month === curMonth;
   const months = useMemo(() => {
     const out = [curMonth];
@@ -147,6 +150,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
   const seg = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs font-bold min-h-[30px] transition-colors whitespace-nowrap ${on ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`;
 
   return (
+    <DashboardNotesProvider week={noteWeek} enabled={currentRole === "ceo" || currentRole === "operations" || currentRole === "admin"}>
     <div className="space-y-5" onMouseMove={tooltip.onMove} onMouseLeave={tooltip.onLeave}>
       <PageHeader icon={LayoutDashboard} title={lockBrandId && pickedBrand ? `Dashboard · ${pickedBrand.name}` : "Dashboard"} tabs={<>
           {!lockBrandId && <div className="flex gap-1 rounded-xl border border-[var(--border)] p-1" role="tablist" aria-label="Trang của Dashboard">
@@ -168,6 +172,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
         </p>}
       </PageHeader>
       <SectionNav />
+      <NoteWeekBar week={noteWeek} onChange={setNoteWeek} today={today} />
 
       {view === "history" ? (
         <MonthlyResults platforms={allPlatforms} brands={allBrands} brandChannels={brandChannels} sessions={sessions} shiftSlots={shiftSlots} today={today} onOpen={openAccount} />
@@ -193,5 +198,6 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
       ) : null}
       {tooltip.node}
     </div>
+    </DashboardNotesProvider>
   );
 };

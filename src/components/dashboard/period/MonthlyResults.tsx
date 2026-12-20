@@ -10,6 +10,7 @@ import { TONE_VAR, toneOfPct } from "../../runrate/parts";
 import { Card, money, pct } from "../shared";
 import { channelRefs, type ChannelRef } from "../useChannelCards";
 import { resultKey, useMonthlyResults } from "../useMonthlyResults";
+import { InsightNote } from "../DashboardNotes";
 import type { BrandChannel } from "../../../types";
 
 // Trang "Qua các tháng" của Dashboard (yêu cầu 19/12/2026): % KPI thực đạt của từng account qua từng tháng, mỗi sàn một bảng
@@ -101,6 +102,7 @@ const PlatformTable: React.FC<{
           </div>
         )}
       </div>
+      <InsightNote noteKey={`hist:${platform}`} label={`KPI qua các tháng ${platform}`} className="mt-3" />
     </Card>
   );
 };

@@ -15,6 +15,7 @@ import { BrandLogo } from "../../ui/BrandLogo";
 import { PlatformChip } from "../../common/PlatformChip";
 import { CardPill, TONE_FILL } from "../ChannelCardView";
 import { LANDING_LABEL } from "../../../lib/performance/forecastCone";
+import { InsightNote } from "../DashboardNotes";
 import { Card, chartColor, ddmm, money, pct, WEEKDAY, weekdayIdx } from "../shared";
 import { CumulativeChart, CumulativeLegend, DayBars, DayBarsLegend, RunRateGauge, TONE_VAR, toneOfPct } from "../../runrate/parts";
 import { SHIFT_STATE_LABEL } from "../../../lib/performance/runRateUpdate";
@@ -79,6 +80,7 @@ export const BrandTab: React.FC<{
     return { by: "Kỳ ở thanh trên", label: rangeLabel(P.start, P.end), baseLabel: P.noBase ? "—" : rangeLabel(P.prevStart, P.prevEnd), cur: ranIn(sessions, P.start, P.end), base: P.noBase ? [] : ranIn(sessions, P.prevStart, P.prevEnd), unit: null };
   }, [live, r, weeks, waves, pick, ran, bucketOf, P, sessions]);
 
+  const nk = `acc:${brand.id}:${platform}`;
   const set = (p: Partial<LensPick>) => setPick((x) => ({ ...x, ...p }));
   const slotScope = { cur: scope.cur, prev: scope.base.length || P.noBase ? scope.base : null, label: scope.label, prevLabel: scope.baseLabel };
 
@@ -93,6 +95,7 @@ export const BrandTab: React.FC<{
       {r || isCur ? (
         <>
           {r ? <RunRateHead vm={vm!} onNavigate={onNavigate} /> : <NoPlan vm={vm} brand={brand} platform={platform} onOpenMonthPlan={onOpenMonthPlan} />}
+          <InsightNote noteKey={`${nk}:head`} label="run-rate & dự báo" />
           {/* Bản tin cho brand (cổng brand 0179) — một hàng gọn, không còn là khối lớn (user 22/10). */}
           {isCur && card && card.state !== "off" && <BulletinComposer card={card} />}
         </>
@@ -145,6 +148,7 @@ export const BrandTab: React.FC<{
             </Card>
           )}
           {lens === "shift" && <ShiftPicker r={r} day={pick.day ?? r.asOf!} shiftId={pick.shiftId} sessions={ran} onDay={(d) => set({ day: d, shiftId: null })} onShift={(id) => set({ shiftId: id })} />}
+          <InsightNote noteKey={`${nk}:lens:${lens}`} label={`tiến độ · ${LENSES.find((l) => l.id === lens)?.label ?? ""}`.replace(/ · $/, "")} />
         </>
       )}
 
@@ -152,11 +156,13 @@ export const BrandTab: React.FC<{
         <ScopeFunnel platform={platform} scope={scope} sessions={sessions} />
         {live && lens === "month" && card && <TreeSection card={card} sessions={sessions} platform={platform} files={files} />}
       </KeyMetrics>
+      <InsightNote noteKey={`${nk}:metrics`} label="Key Metrics" />
 
       {(lens === "month" || lens === "wave") && (
         <>
           <SlotTable s={slotScope} within={lens === "wave" ? "đợt" : "kỳ"} />
           {lens === "month" && card && <SlotSuggestions card={card} sessions={sessions} />}
+          <InsightNote noteKey={`${nk}:slots`} label="khung giờ" />
         </>
       )}
     </div>

@@ -15,6 +15,7 @@ import { TONE_VAR, toneOfPct } from "../../runrate/parts";
 import { Card, chartColor, ddmm, money, pct } from "../shared";
 import { BridgeLines, DifficultyCell } from "./bridgeParts";
 import { CumChart } from "./periodCharts";
+import { InsightNote } from "../DashboardNotes";
 
 // Trang "Tất cả account" của Dashboard (đề xuất 06/12/2026, user chốt — thay hai tab Tổng quan account + Toàn sàn): dải số theo sàn
 // (mỗi sàn tính riêng, không cộng chéo), bảng một dòng mỗi kênh brand × sàn, rồi luỹ kế các brand theo sàn. Mỗi cột trả lời một câu:
@@ -63,7 +64,7 @@ export const AllAccounts: React.FC<{
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2 items-start">
         {platforms.map((p) => <PlatformStrip key={p} platform={p} cards={cards.filter((c) => c.platform === p)} closed={closed} />)}
       </div>
 
@@ -84,6 +85,7 @@ export const AllAccounts: React.FC<{
           </div>
           {rows.map((r) => <AccountLine key={r.card.key} r={r} brand={brandOf.get(r.card.brandId)} closed={closed} onOpen={onOpen} />)}
           {rows.length === 0 && <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Chưa có kênh nào. Thêm kênh cho brand ở CRM.</div>}
+          <InsightNote noteKey="all:table" label="các account" />
         </div>
       )}
 
@@ -91,7 +93,7 @@ export const AllAccounts: React.FC<{
         const cs = cards.filter((c) => c.platform === p && c.state !== "off");
         const ids = new Set(cs.map((c) => c.brandId));
         const xs = sessions.filter((s) => platformOf(s) === p && ids.has(s.brandId));
-        return cs.length ? <CumChart key={p} sessions={xs} P={periodOf(p)} cards={cs} title={`${platformText("GMV", p)} luỹ kế · các brand ${p}`} /> : null;
+        return cs.length ? <div key={p} className="space-y-2"><CumChart sessions={xs} P={periodOf(p)} cards={cs} title={`${platformText("GMV", p)} luỹ kế · các brand ${p}`} /><InsightNote noteKey={`all:cum:${p}`} label={`luỹ kế ${p}`} /></div> : null;
       })}
     </div>
   );
@@ -123,6 +125,7 @@ const PlatformStrip: React.FC<{ platform: ReportPlatform; cards: ChannelCard[]; 
         {closed ? tile("Kết quả tháng", sp.target ? pct(sp.actual / sp.target) : "—", "đã đạt ÷ target tháng") : tile("Dự báo cuối tháng", sp.target ? `~${money(sp.forecast)}` : "—", sp.target ? `${pct(sp.forecast / sp.target)} target` : "chưa có target")}
         {tile("Account dưới 85%", withRr.length ? `${below}/${withRr.length}` : "—", "theo run-rate", below > 0 ? "var(--danger)" : undefined)}
       </div>
+      <InsightNote noteKey={`all:strip:${platform}`} label={`tổng ${platform}`} className="mt-3" />
     </Card>
   );
 };
