@@ -1380,15 +1380,34 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             laneEnds[it.lane] = it.e;
           }
           // Phòng trống thu thấp (vẫn đủ chỗ cho chữ "Trống" + thả/bấm đôi) — không chiếm cao bằng hàng có ca.
-          if (items.length === 0) return { items, height: EMPTY_ROW_H };
+          if (items.length === 0) return { items, height: EMPTY_ROW_H, laneH: LANE_H };
           const lanes = laneEnds.length;
-          return { items, height: LANE_PAD * 2 + lanes * LANE_H + (lanes - 1) * LANE_GAP };
+          // Chiều cao làn = đủ cho thẻ cần nhiều chỗ nhất trong hàng (bảng đổi người 3 dòng + huy hiệu Trễ/Off xuống dòng
+          // làm thẻ cao hơn 124px ⇒ chân thẻ/Target GMV tràn xuống đè hàng dưới, 20/12). Mọi thẻ trong hàng vẫn cùng chiều cao.
+          const laneH = Math.max(LANE_H, ...items.map(cardNeedH));
+          return { items, height: LANE_PAD * 2 + lanes * laneH + (lanes - 1) * LANE_GAP, laneH };
         };
-        const renderLaneItem = (it: LaneItem) => {
+        // Ước chiều cao nội dung thẻ (px) theo bề rộng tối thiểu của nó trên trục; ước dư vài px còn hơn tràn.
+        const cardNeedH = (it: LaneItem) => {
+          const w = ((it.e - it.s) / 60) * HOUR_PX;
+          const meta = it.session ? buildSessionMeta(it.session, talentLookup, undefined, talentView ? myTalentId : undefined) : buildSlotMeta(it.slot!);
+          const badges = it.session ? (lateStarts.get(it.session.id) !== undefined && !!buildLateBadge(it.session, lateStarts.get(it.session.id), "agency")) || !!buildDurationBadge(it.session, "agency") : false;
+          const headH = 22 + (badges && w < 330 ? 21 : 0);
+          const chips = meta.filter((m) => !m.rows).length;
+          const perLine = w >= 220 ? 2 : 1;
+          const chipLines = Math.ceil(chips / perLine);
+          const segH = meta.reduce((n, m) => n + (m.rows ? 4 + m.rows.length * 15 : 0), 0);
+          const segCount = meta.filter((m) => m.rows).length;
+          const whoLines = chipLines + segCount;
+          const whoH = whoLines === 0 ? 0 : chipLines * 21 + segH + (whoLines - 1) * 4;
+          const footH = it.session?.targetGmv ? 25 : 0;
+          return 15 + headH + (whoH ? 5 + whoH : 0) + footH + 4;
+        };
+        const renderLaneItem = (it: LaneItem, laneH: number) => {
           const start = it.slot?.startTime ?? it.session!.startTime;
           const end = it.slot?.endTime ?? it.session!.endTime;
           return (
-            <div key={it.id} className="absolute px-0.5" style={{ ...pos(start, end), top: LANE_PAD + it.lane * (LANE_H + LANE_GAP), height: LANE_H }}>
+            <div key={it.id} className="absolute px-0.5" style={{ ...pos(start, end), top: LANE_PAD + it.lane * (laneH + LANE_GAP), height: laneH }}>
               {it.slot ? (
                 <SessionEventCard
                   theme={getBrandTheme(it.slot.brandName)}
@@ -1495,7 +1514,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                       {hours.map((m) => (
                         <span key={m} className="absolute top-0 bottom-0 border-l border-[var(--border)]/40" style={{ left: `${((m - axisStart) / span) * 100}%` }} />
                       ))}
-                      {rowLayout.items.map(renderLaneItem)}
+                      {rowLayout.items.map((it) => renderLaneItem(it, rowLayout.laneH))}
                       {rowSessions.length === 0 && rowSlots.length === 0 && (
                         <span className="absolute inset-0 flex items-center justify-center text-2xs text-[var(--text-faint)] pointer-events-none">
                           {hovered ? "Thả vào đây để đổi phòng" : "Trống"}
@@ -1512,7 +1531,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     <p className="text-2xs text-[var(--text-muted)]">mở ca → sửa phòng</p>
                   </div>
                   <div className="relative flex-1" style={{ height: noRoomLayout.height, minWidth: timelineMinWidth }}>
-                    {noRoomLayout.items.map(renderLaneItem)}
+                    {noRoomLayout.items.map((it) => renderLaneItem(it, noRoomLayout.laneH))}
                   </div>
                 </div>
               )}
