@@ -222,7 +222,7 @@ export function groupShares(anyDate: string, bucketOf: (date: string) => CampDay
   }
   raw.daily = Math.max(0, 100 - campSum);
   const keys = GROUP_BUCKETS.filter((b) => present.has(b));
-  let total = keys.reduce((a, b) => a + raw[b], 0);
+  const total = keys.reduce((a, b) => a + raw[b], 0);
   const out: Partial<Record<CampDayBucket, number>> = {};
   if (!(total > 0)) {
     keys.forEach((b) => (out[b] = 100 / keys.length));

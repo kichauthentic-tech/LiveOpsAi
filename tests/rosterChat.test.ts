@@ -90,7 +90,21 @@ function data() {
     autoMax: () => 0
   };
 }
-const run = (name: string, input: unknown = {}) => Tools.createRosterToolRuntime(data()).run(name, input) as Record<string, any>;
+/** Phần test đọc tới trong kết quả công cụ (JSON trả cho AI). Công cụ trả gì thì khai ở đây, không dùng any. */
+interface ToolRow {
+  ma: string; ngay: string; host: string; nguoi: string; loi: string; ly_do: string; ly_do_loai: string;
+  tong_gio: number; toi_da: number; gio_thang: number; tran_gio: number; gio_tuan_sau_ca: number; da_dang_ky: boolean;
+  thay_nhap_cua: string; truoc: string; sau: string; canh_bao: string[]; de_xuat: ToolRow[]; bi_chan: ToolRow[];
+}
+interface ToolOut {
+  loi?: string; ket_qua: string; can_hoi_lai?: unknown; khong_thay_nguoi?: string; ghi_chu_pham_vi?: string; con_lai?: unknown;
+  so_ca: number; da_cong_bo: number; nhap: number; mo_chua_xep: number; ca_thieu_host: number; ca_thieu_tro: number; tong_khop: number;
+  nguoi: string; ca_dang_dung: number; tong_gio: number; he_so_gini: number; nguong_dung: string; cao_nhat: unknown; ba_nguoi_nhieu_nhat_chiem: string;
+  ca: ToolRow[]; khoi_luong: ToolRow[]; vuot_tran: ToolRow[]; duoi_toi_thieu: ToolRow[]; dang_ky_nhieu_xep_it: ToolRow[];
+  lech_nhieu_so_voi_trung_binh: ToolRow[]; ba_nguoi_nhieu_gio_nhat: ToolRow[]; ba_nguoi_it_gio_nhat: ToolRow[]; tung_nguoi: ToolRow[];
+  hop_le: ToolRow[]; bi_loai: ToolRow[];
+}
+const run = (name: string, input: unknown = {}) => Tools.createRosterToolRuntime(data()).run(name, input) as unknown as ToolOut;
 
 describe("đặc tả công cụ dùng chung với server", () => {
   test("mọi công cụ trong đặc tả đều có bộ chạy, và ngược lại công cụ lạ thì báo lỗi", () => {
@@ -141,21 +155,21 @@ describe("tong_quan / tim_ca", () => {
 
   test("hỏi thiếu người không nêu ngày ⇒ chỉ tính từ hôm nay, giống nút 'Ca thiếu người'; muốn ca đã qua phải nêu tu_ngay", () => {
     const rt = Tools.createRosterToolRuntime({ ...data(), today: "2026-10-15" });
-    const r = rt.run("tim_ca", { thieu: "bat_ky" }) as Record<string, any>;
-    expect(r.ca.every((c: any) => c.ngay >= "2026-10-15")).toBe(true);
+    const r = rt.run("tim_ca", { thieu: "bat_ky" }) as unknown as ToolOut;
+    expect(r.ca.every((c) => c.ngay >= "2026-10-15")).toBe(true);
     expect(r.ghi_chu_pham_vi).toContain("2026-10-15");
-    const all = rt.run("tim_ca", { thieu: "bat_ky", tu_ngay: "2026-10-01" }) as Record<string, any>;
+    const all = rt.run("tim_ca", { thieu: "bat_ky", tu_ngay: "2026-10-01" }) as unknown as ToolOut;
     expect(all.tong_khop).toBeGreaterThan(r.tong_khop); // s3 (14/10, thiếu trợ) chỉ hiện khi xin rõ ca đã qua
     expect(all.ghi_chu_pham_vi).toBeUndefined();
     // Không lọc thiếu người thì vẫn trả đủ cả tháng như cũ.
-    expect((rt.run("tim_ca", {}) as Record<string, any>).ghi_chu_pham_vi).toBeUndefined();
+    expect((rt.run("tim_ca", {}) as unknown as ToolOut).ghi_chu_pham_vi).toBeUndefined();
   });
 
   test("ca thật có mã ngắn ổn định giữa hai lần dựng, không có rate / chi phí / SĐT trong kết quả", () => {
     const a = run("tim_ca", {});
     const b = run("tim_ca", {});
-    expect(a.ca.map((c: any) => c.ma)).toEqual(b.ca.map((c: any) => c.ma));
-    expect(new Set(a.ca.map((c: any) => c.ma)).size).toBe(a.ca.length);
+    expect(a.ca.map((c) => c.ma)).toEqual(b.ca.map((c) => c.ma));
+    expect(new Set(a.ca.map((c) => c.ma)).size).toBe(a.ca.length);
     const text = JSON.stringify([run("tong_quan"), a, run("bao_cao_nguoi", { nguoi: "toan" }), run("cong_bang_gio", { vai: "host" })]);
     expect(text).not.toContain("777");
     expect(text).not.toContain("0900000000");
@@ -175,10 +189,10 @@ describe("bao_cao_nguoi / cong_bang_gio", () => {
 
   test("công bằng: vượt trần, dưới tối thiểu, đăng ký nhiều xếp ít, lệch so với trung bình nhóm", () => {
     const r = run("cong_bang_gio", { vai: "host" });
-    expect(r.vuot_tran.map((x: any) => x.nguoi)).toEqual(["Giang"]);
-    expect(r.duoi_toi_thieu.map((x: any) => x.nguoi)).toEqual(["Bình"]);
-    expect(r.dang_ky_nhieu_xep_it.map((x: any) => x.nguoi)).toEqual(["Bình"]);
-    expect(r.lech_nhieu_so_voi_trung_binh.map((x: any) => x.nguoi).sort()).toEqual(["Bình", "Giang"]);
+    expect(r.vuot_tran.map((x) => x.nguoi)).toEqual(["Giang"]);
+    expect(r.duoi_toi_thieu.map((x) => x.nguoi)).toEqual(["Bình"]);
+    expect(r.dang_ky_nhieu_xep_it.map((x) => x.nguoi)).toEqual(["Bình"]);
+    expect(r.lech_nhieu_so_voi_trung_binh.map((x) => x.nguoi).sort()).toEqual(["Bình", "Giang"]);
     expect(r.tong_gio).toBe(75);
     expect(r.cao_nhat).toEqual({ nguoi: "Giang", gio: 40 });
     expect(r.ba_nguoi_nhieu_nhat_chiem).toBe("96% tổng giờ"); // (40+20+12)/75
@@ -191,9 +205,9 @@ describe("bao_cao_nguoi / cong_bang_gio", () => {
     const many = Array.from({ length: 27 }, (_, i) => load(`p${i}`, i + 1, 40));
     const nm = (id: string) => `P${id.slice(1)}`;
     const rt = Tools.createRosterToolRuntime({ ...data(), workload: many, nameOf: nm });
-    const r = rt.run("cong_bang_gio", { vai: "host" }) as Record<string, any>;
-    expect(r.ba_nguoi_nhieu_gio_nhat.map((x: any) => x.nguoi)).toEqual(["P26", "P25", "P24"]);
-    expect(r.ba_nguoi_it_gio_nhat.map((x: any) => x.nguoi)).toEqual(["P0", "P1", "P2"]);
+    const r = rt.run("cong_bang_gio", { vai: "host" }) as unknown as ToolOut;
+    expect(r.ba_nguoi_nhieu_gio_nhat.map((x) => x.nguoi)).toEqual(["P26", "P25", "P24"]);
+    expect(r.ba_nguoi_it_gio_nhat.map((x) => x.nguoi)).toEqual(["P0", "P1", "P2"]);
     expect(r.tung_nguoi).toHaveLength(27);
     expect(r.con_lai).toBeUndefined();
   });
@@ -209,12 +223,12 @@ describe("ung_vien / hien_ca", () => {
   test("người đã đăng ký nhưng trùng giờ nằm ở bi_chan kèm lý do, không nằm trong de_xuat", () => {
     const r = run("ung_vien", { ma_ca: [o1()], vai: "host" });
     const c = r.ca[0];
-    const proposed = c.de_xuat.map((x: any) => x.nguoi);
+    const proposed = c.de_xuat.map((x) => x.nguoi);
     expect(proposed).toContain("Toàn");
     expect(proposed).not.toContain("Bình");
-    expect(c.bi_chan.map((x: any) => x.nguoi)).toEqual(["Bình"]);
+    expect(c.bi_chan.map((x) => x.nguoi)).toEqual(["Bình"]);
     expect(c.bi_chan[0].ly_do).toBeTruthy();
-    const toan = c.de_xuat.find((x: any) => x.nguoi === "Toàn");
+    const toan = c.de_xuat.find((x) => x.nguoi === "Toàn")!;
     expect(toan.da_dang_ky).toBe(true);
     expect(toan.gio_thang).toBe(12);
     expect(toan.tran_gio).toBe(20);
@@ -227,7 +241,7 @@ describe("ung_vien / hien_ca", () => {
 
   test("hien_ca ghi nhớ khoá ca, bỏ mã sai", () => {
     const rt = Tools.createRosterToolRuntime(data());
-    const code = (rt.run("tim_ca", {}).ca as any[])[0].ma;
+    const code = (rt.run("tim_ca", {}) as unknown as ToolOut).ca[0].ma;
     expect(rt.run("hien_ca", { ma_ca: [code, "xxx"] })).toEqual({ da_hien: 1, ma_sai: ["xxx"] });
     expect(rt.shownKeys()).toHaveLength(1);
   });
@@ -236,9 +250,9 @@ describe("ung_vien / hien_ca", () => {
 describe("de_xuat_xep (Đợt 2): chỉ kiểm + gửi bảng, không ghi", () => {
   const rt = () => Tools.createRosterToolRuntime(data());
   const codes = (r: ReturnType<typeof rt>) => ({
-    o1: (r.run("tim_ca", { trang_thai: "mo_chua_xep" }).ca as any[])[0].ma as string,
-    o2: (r.run("tim_ca", { trang_thai: "nhap" }).ca as any[])[0].ma as string,
-    s1: (r.run("tim_ca", { nguoi: "toan", tu_ngay: "2026-10-13", den_ngay: "2026-10-13" }).ca as any[])[0].ma as string
+    o1: (r.run("tim_ca", { trang_thai: "mo_chua_xep" }) as unknown as ToolOut).ca[0].ma,
+    o2: (r.run("tim_ca", { trang_thai: "nhap" }) as unknown as ToolOut).ca[0].ma,
+    s1: (r.run("tim_ca", { nguoi: "toan", tu_ngay: "2026-10-13", den_ngay: "2026-10-13" }) as unknown as ToolOut).ca[0].ma
   });
 
   test("dòng hợp lệ vào bảng; người trùng giờ, ca đã công bố, hai người một chỗ bị loại kèm lý do", () => {
@@ -253,27 +267,27 @@ describe("de_xuat_xep (Đợt 2): chỉ kiểm + gửi bảng, không ghi", () =
         { ma_ca: "zzz", vai: "host", nguoi: "Huệ" },
         { ma_ca: c.o1, vai: "host", nguoi: "Không ai" }
       ]
-    }) as any;
-    expect(res.hop_le.map((x: any) => x.nguoi)).toEqual(["Toàn"]);
+    }) as unknown as ToolOut;
+    expect(res.hop_le.map((x) => x.nguoi)).toEqual(["Toàn"]);
     expect(res.hop_le[0].gio_tuan_sau_ca).toBeGreaterThan(0);
-    const why = res.bi_loai.map((x: any) => x.ly_do_loai).join(" | ");
+    const why = res.bi_loai.map((x) => x.ly_do_loai).join(" | ");
     expect(why).toContain("cùng một chỗ");
     expect(why).toContain("đã công bố");
     expect(why).toContain("Mã ca sai");
     expect(why).toContain("Không thấy người");
-    expect(res.bi_loai.some((x: any) => x.nguoi === "Bình")).toBe(true); // trùng giờ ca s3
+    expect(res.bi_loai.some((x) => x.nguoi === "Bình")).toBe(true); // trùng giờ ca s3
     expect(r.proposal().map((x) => `${x.talentName}:${x.role}`)).toEqual(["Toàn:host"]);
   });
 
   test("trợ chỉ nhận khi ca đã có host (kể cả host vừa đề xuất trong cùng bảng); thay nháp có ghi người bị thay", () => {
     const r = rt();
     const c = codes(r);
-    const a = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }] }) as any;
+    const a = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }] }) as unknown as ToolOut;
     expect(a.bi_loai[0].ly_do_loai).toContain("chưa có host");
     expect(r.proposal()).toHaveLength(0);
-    const b = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "host", nguoi: "Toàn" }, { ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }, { ma_ca: c.o2, vai: "host", nguoi: "Huệ" }] }) as any;
+    const b = r.run("de_xuat_xep", { dong: [{ ma_ca: c.o1, vai: "host", nguoi: "Toàn" }, { ma_ca: c.o1, vai: "tro", nguoi: "Huệ" }, { ma_ca: c.o2, vai: "host", nguoi: "Huệ" }] }) as unknown as ToolOut;
     expect(b.hop_le).toHaveLength(3);
-    expect(b.hop_le.find((x: any) => x.ma === c.o2).thay_nhap_cua).toBe("Giang");
+    expect(b.hop_le.find((x) => x.ma === c.o2)!.thay_nhap_cua).toBe("Giang");
   });
 
   test("lần gọi sau thay hẳn bảng cũ; không có dòng nào ⇒ báo lỗi, không gửi bảng", () => {
@@ -307,7 +321,7 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
   const MR = async () => (await import("../src/lib/roster/monthRules")).emptyMonthRule;
   const runWith = (over: Record<string, unknown>, input: unknown) => {
     const rt = Tools.createRosterToolRuntime({ ...data(), ...over });
-    return { res: rt.run("de_xuat_luat", input) as any, rt };
+    return { res: rt.run("de_xuat_luat", input) as unknown as ToolOut, rt };
   };
 
   test("dòng hợp lệ gộp thành luật mới (before/after đọc được), vai trợ ⇒ assistant, ghi nhận vào ruleProposal()", () => {
@@ -333,7 +347,7 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
       ]
     });
     expect(res.hop_le).toHaveLength(0);
-    const why = res.bi_loai.map((x: any) => x.ly_do_loai).join(" | ");
+    const why = res.bi_loai.map((x) => x.ly_do_loai).join(" | ");
     expect(why).toContain("Nửa đầu lớn hơn giờ tối đa tháng");
     expect(why).toContain("tối đa brand lớn hơn tối đa tháng");
     expect(why).toContain("không hợp lệ");
@@ -382,13 +396,13 @@ describe("de_xuat_luat (Đợt 3): đề xuất đổi luật giờ, người d�
         { nguoi: "Giang", vai: "host", lan: [{ brand: "croc", san: "TikTok", gio: 30 }] }
       ]
     });
-    expect(res.hop_le.map((x: any) => x.nguoi)).toEqual(["Toàn", "Giang"]);
+    expect(res.hop_le.map((x) => x.nguoi)).toEqual(["Toàn", "Giang"]);
     const rule = rt.ruleProposal()[0].rule;
     expect(rule.lanes).toEqual({ "crocs|TikTok": 20, "crocs|Shopee": "x" });
     expect(rule.brands.crocs).toEqual({ hours: 30, days: ["weekend"], night: "no" });
     expect(res.hop_le[0].sau).toContain("TikTok ≤20h");
     expect(res.hop_le[0].sau).toContain("không Shopee");
-    const why = res.bi_loai.map((x: any) => `${x.nguoi}: ${x.ly_do_loai}`).join(" | ");
+    const why = res.bi_loai.map((x) => `${x.nguoi}: ${x.ly_do_loai}`).join(" | ");
     expect(why).toContain("Huệ: JOCKEY Shopee không có");
     expect(why).toContain("tối đa sàn lớn hơn tối đa brand");
   });
