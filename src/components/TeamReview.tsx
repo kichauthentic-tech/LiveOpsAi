@@ -491,10 +491,32 @@ interface ProfileProps {
 const H4 = "text-xs font-black text-[var(--text)]";
 const SECTION = "pt-4 mt-4 border-t border-[var(--border)]/60";
 
+interface ProfileSeries { key: string; cells: (IndexCell | null)[]; total: number }
+
+/** Phễu của kênh nhiều ca nhất ở tháng gần nhất có ≥ MIN_SHIFTS_MONTH ca host. */
+function topChannelFunnel(series: ProfileSeries[], months: string[], sessions: LiveSession[], id: string, channels: Map<string, ReviewChannel>) {
+  for (const m of [...months].reverse()) {
+    const ranked = series.map((s) => ({ key: s.key, n: s.cells[months.indexOf(m)]?.shifts ?? 0 })).filter((x) => x.n >= MIN_SHIFTS_MONTH).sort((a, b) => b.n - a.n);
+    if (!ranked.length) continue;
+    const key = ranked[0].key;
+    const v = funnelVsChannel(sessions, id, key, m);
+    if (!v) continue;
+    const platform = channels.get(key)?.platform;
+    if (!platform) continue;
+    const keys = FUNNEL_KEYS[platform].filter((k) => v[k] != null);
+    const weak = keys.filter((k) => k !== "gph").sort((a, b) => v[a]! - v[b]!)[0];
+    // Khâu yếu nhất dưới 1 ở bao nhiêu tháng đủ ca.
+    let below = 0, counted = 0;
+    if (weak) for (const mm of months) { const f = funnelVsChannel(sessions, id, key, mm); if (f?.[weak] != null) { counted++; if (f[weak]! < 1) below++; } }
+    return { key, month: m, v, keys, weak, below, counted, platform };
+  }
+  return null;
+}
+
 // Hồ sơ = MỘT thẻ, các phần ngăn bằng gạch mảnh (trước: 5 thẻ lồng trong một khung — rối mắt).
 const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistantProfile, sessions, month, months, team, points, channels, brandColor, swaps }) => {
   const series = useMemo(() => {
-    const out: { key: string; cells: (IndexCell | null)[]; total: number }[] = [];
+    const out: ProfileSeries[] = [];
     for (const [k, byMonth] of points) {
       if (!k.startsWith(`${id}|`)) continue;
       const cells = seriesOf(byMonth, months);
@@ -506,25 +528,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
     () => series.map((s) => ({ key: s.key, p: poolIndex(months.slice(-3).flatMap((m) => points.get(`${id}|${s.key}`)?.get(m) ?? [])) })),
     [series, months, points, id]
   );
-  // Phễu: kênh nhiều ca nhất ở tháng gần nhất có ≥ MIN_SHIFTS_MONTH ca host.
-  const funnel = useMemo(() => {
-    for (const m of [...months].reverse()) {
-      const ranked = series.map((s) => ({ key: s.key, n: s.cells[months.indexOf(m)]?.shifts ?? 0 })).filter((x) => x.n >= MIN_SHIFTS_MONTH).sort((a, b) => b.n - a.n);
-      if (!ranked.length) continue;
-      const key = ranked[0].key;
-      const v = funnelVsChannel(sessions, id, key, m);
-      if (!v) continue;
-      const platform = channels.get(key)?.platform;
-      if (!platform) continue;
-      const keys = FUNNEL_KEYS[platform].filter((k) => v[k] != null);
-      const weak = keys.filter((k) => k !== "gph").sort((a, b) => v[a]! - v[b]!)[0];
-      // Khâu yếu nhất dưới 1 ở bao nhiêu tháng đủ ca.
-      let below = 0, counted = 0;
-      if (weak) for (const mm of months) { const f = funnelVsChannel(sessions, id, key, mm); if (f?.[weak] != null) { counted++; if (f[weak]! < 1) below++; } }
-      return { key, month: m, v, keys, weak, below, counted, platform };
-    }
-    return null;
-  }, [series, months, sessions, id, channels]);
+  const funnel = useMemo(() => topChannelFunnel(series, months, sessions, id, channels), [series, months, sessions, id, channels]);
   const shifts = useMemo(() => reviewShifts(points, id, months), [points, id, months]);
   const hoursRow = team.map((t) => t.people.get(id));
   const curP = hoursRow[hoursRow.length - 1];
