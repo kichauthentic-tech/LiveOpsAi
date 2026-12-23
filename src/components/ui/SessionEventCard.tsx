@@ -1,6 +1,6 @@
 import { platformText } from "../../lib/metricGlossary";
 import React from "react";
-import { Building2, CheckCircle2, Clock, LucideIcon, Mic, Users, XCircle } from "lucide-react";
+import { Building2, CheckCircle2, Clock, LucideIcon, Mic, Target, Users, XCircle } from "lucide-react";
 import { Brand, LiveSession, ShiftSlot, Talent } from "../../types";
 import { talentShortName } from "../../lib/talentName";
 import { durationDeviationInfo, minutesLabel, targetPct } from "../../lib/sessionStatus";
@@ -71,8 +71,8 @@ interface SessionEventCardProps {
   durationBadge?: { kind: "ot" | "early"; prefix: string; value: string; title: string };
   /** Room bật trễ (chỉ ca đầu chuỗi, user 01/12): `lost` = trễ không bù (mất giờ) — khi đó thay luôn huy hiệu Off. */
   lateBadge?: { value: string; lost: boolean; title: string };
-  /** % Target của ca đã xong: nửa trái viên Target (màu theo `level`). Chỉ có hiệu lực khi có `targetGmv`. */
-  pctBadge?: { label: string; level: "hit" | "mid" | "low"; title: string };
+  /** Ca đã xong: viên Target thành 3 phần "% | GMV thực đạt | ◎ target" (màu % theo `level`). Chỉ có hiệu lực khi có `targetGmv`. */
+  pctBadge?: { label: string; level: "hit" | "mid" | "low"; actualGmv: number; title: string };
   /** Đang bị kéo (drag) — làm mờ card gốc. */
   dragging?: boolean;
   draggable?: boolean;
@@ -220,11 +220,12 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
               pctBadge ? (
                 <span className="sc-pill sc-pill-split" title={`${pctBadge.title} · ${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
                   <b data-level={pctBadge.level}>{pctBadge.label}</b>
-                  <i>{fmtVndShort(targetGmv)}</i>
+                  <em>{fmtVndShort(pctBadge.actualGmv)}</em>
+                  <i><Target className="sc-tg" strokeWidth={2.6} aria-label="Target" />{fmtVndShort(targetGmv)}</i>
                 </span>
               ) : (
                 <span className="sc-pill" title={`${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
-                  {fmtVndShort(targetGmv)}
+                  <Target className="sc-tg" strokeWidth={2.6} aria-label="Target" />{fmtVndShort(targetGmv)}
                 </span>
               )
             )}
@@ -286,17 +287,17 @@ export const buildLateBadge = (s: LiveSession, lateStart: number | undefined, vi
   return { value: minutesLabel(lateStart), lost: false, title: `Room bật trễ ${lateStart} phút so với lịch` };
 };
 
-/** Nửa % Target của viên Target — chỉ agency, ca đã xong có số liệu và có target (xem targetPct). */
+/** Phần % Target + GMV thực đạt của viên Target — chỉ agency, ca đã xong có số liệu và có target (xem targetPct). */
 export const buildPctBadge = (s: LiveSession, viewerRole?: "agency" | "brand"): SessionEventCardProps["pctBadge"] => {
   if (viewerRole === "brand") return undefined;
   const t = targetPct(s);
   if (!t) return undefined;
-  return { label: `${t.pct}%`, level: t.level, title: `% Target${s.boostTarget ? " đề xuất (ca tăng cường — không thuộc target tháng)" : ""}: ${fmtVndFull(s.actualGmv ?? 0)} / ${fmtVndFull(s.targetGmv)}` };
+  return { label: `${t.pct}%`, level: t.level, actualGmv: s.actualGmv ?? 0, title: `% Target${s.boostTarget ? " đề xuất (ca tăng cường — không thuộc target tháng)" : ""}: ${fmtVndFull(s.actualGmv ?? 0)} / ${fmtVndFull(s.targetGmv)}` };
 };
 
 /** Chip Host + Trợ live. Target GMV KHÔNG nằm trong danh sách này — nó có viên thuốc riêng cuối thẻ (prop
  * `targetGmv` của SessionEventCard, đổ trực tiếp từ `s.targetGmv` ở call-site).
- * Actual GMV (kết quả) cũng không thuộc đây — đó là số của lịch báo cáo hiệu suất, không phải lịch vận hành. */
+ * GMV thực đạt cũng nằm trong viên đó (`pctBadge`, user 23/12), không phải chip ở đây. */
 export const buildSessionMeta = (
   s: LiveSession,
   lookup?: TalentLookup,

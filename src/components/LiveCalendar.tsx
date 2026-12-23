@@ -1400,7 +1400,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
           const segCount = meta.filter((m) => m.rows).length;
           const whoLines = chipLines + segCount;
           const whoH = whoLines === 0 ? 0 : chipLines * 21 + segH + (whoLines - 1) * 4;
-          const footH = it.session?.targetGmv ? 25 : 0;
+          // Thẻ < 180px: viên có GMV thực đạt gấp thành 2 dòng (index.css .sc-pill-split).
+          const footH = it.session?.targetGmv ? 25 + (w < 184 && buildPctBadge(it.session, "agency") ? 17 : 0) : 0;
           return 15 + headH + (whoH ? 5 + whoH : 0) + footH + 4;
         };
         const renderLaneItem = (it: LaneItem, laneH: number) => {
