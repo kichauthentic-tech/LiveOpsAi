@@ -94,7 +94,7 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
     return shiftSlots
       .filter((s) => mineBySlot.has(s.id) && s.date >= from)
       .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-  }, [allOpen, shiftSlots, mineBySlot, mode, today]);
+  }, [allOpen, shiftSlots, mineBySlot, mode, today, myShifts]);
   const sessionById = useMemo(() => new Map(myShifts.map((s) => [s.id, s])), [myShifts]);
   // Kết quả của ca đã khoá: chờ chốt (qua hạn) / đã xếp cho mình / chốt không có tên mình / huỷ.
   const outcomeOf = (slot: ShiftSlot): string => {

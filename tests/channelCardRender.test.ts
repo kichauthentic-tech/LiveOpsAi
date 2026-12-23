@@ -9,6 +9,7 @@ import { buildChannelCard } from "../src/lib/performance/channelCard";
 import { bulletinFromCard, bulletinText } from "../src/lib/brand/bulletin";
 import { CardPill } from "../src/components/dashboard/ChannelCardView";
 import { BrandPortal } from "../src/components/brand-workspace/BrandPortal";
+import { ToastProvider } from "../src/hooks/useToast";
 import { AllAccounts } from "../src/components/dashboard/period/AllAccounts";
 import type { Brand } from "../src/types";
 import { todayVn } from "../src/lib/performance/brandCommitment";
@@ -53,10 +54,11 @@ describe("Dashboard agency = trang Tất cả account (06/12)", () => {
   test("một dòng mỗi kênh: run-rate, dự báo, thiếu vì đâu, target so với sức bán; không chữ cũ", () => {
     const c = world();
     const P = { key: "month", start: "2026-10-01", end: "2026-10-20", prevStart: "2026-09-01", prevEnd: "2026-09-20", mode: "mom", cut: false, noBase: false, isCurrentMonth: true } as const;
-    const html = renderToStaticMarkup(React.createElement(AllAccounts, {
+    // Trang có ô ghi chú (DashboardNotes) dùng toast ⇒ cần ToastProvider như trong app.
+    const html = renderToStaticMarkup(React.createElement(ToastProvider, null, React.createElement(AllAccounts, {
       cards: [c], platforms: ["TikTok"], brands: [{ id: "fr", name: "Franklin", logo: "" } as Brand], sessions: worldSessions, loading: false,
       month: "2026-10", today: "2026-10-21", periodOf: () => P, onOpen: () => {}
-    }));
+    })));
     expect(html).toMatch(/Run-rate tới nay/);
     expect(html).toMatch(/Dự báo cuối tháng/);
     expect(html).toMatch(/Đang thiếu vì đâu/);

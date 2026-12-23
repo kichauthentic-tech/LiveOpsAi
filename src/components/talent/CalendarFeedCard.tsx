@@ -54,7 +54,8 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
   };
   const btn = "inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded-lg text-xs font-bold border";
   const addLink = state.kind === "ready" ? (isIos() ? state.links.webcal : state.links.google) : "#";
-  const CopyBtn = ({ iconOnly }: { iconOnly?: boolean }) =>
+  // Hàm trả JSX, không phải component: khai component trong lúc render thì React gắn lại nút mỗi lần vẽ (mất focus sau khi bấm).
+  const copyBtn = (iconOnly = false) =>
     state.kind === "ready" ? (
       <button type="button" onClick={() => copy(state.links.https)} aria-label="Chép link lịch" title="Chép link lịch" className={`${btn} border-[var(--border)] text-[var(--text)] ${iconOnly ? "px-2.5" : ""}`}>
         <Copy className="w-4 h-4" /> {!iconOnly && (copied ? "Đã chép" : "Chép link")}
@@ -69,7 +70,7 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
           <a href={addLink} target={isIos() ? undefined : "_blank"} rel="noopener noreferrer" title="Thêm một lần, đổi ca thì lịch điện thoại tự cập nhật" className={`${btn} bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]`}>
             <CalendarPlus className="w-4 h-4" /> {isIos() ? "Thêm vào iPhone" : "Thêm vào Google Calendar"}
           </a>
-          <CopyBtn iconOnly />
+          {copyBtn(true)}
         </div>
         {showLink && state.kind === "ready" && <p className="mt-1.5 text-2xs font-mono break-all select-all rounded-lg bg-[var(--surface-base)] border border-[var(--border)] p-2 text-[var(--text-muted)]">{state.links.https}</p>}
       </div>
@@ -82,7 +83,7 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
         <a href={addLink} target={isIos() ? undefined : "_blank"} rel="noopener noreferrer" className={`${btn} flex-1 bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]`}>
           <CalendarPlus className="w-4 h-4" /> {isIos() ? "Thêm vào Lịch iPhone" : "Thêm vào Google Calendar"}
         </a>
-        <CopyBtn />
+        {copyBtn()}
       </div>
       {showLink && <p className="text-2xs font-mono break-all select-all rounded-lg bg-[var(--surface-base)] border border-[var(--border)] p-2 text-[var(--text-muted)]">{state.links.https}</p>}
     </>
