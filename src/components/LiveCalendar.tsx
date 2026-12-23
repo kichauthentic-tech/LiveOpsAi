@@ -20,6 +20,7 @@ import {
   buildDurationBadge,
   buildLateBadge,
   buildPctBadge,
+  buildResultGmv,
   buildSlotMeta
 } from "./ui/SessionEventCard";
 import { PlatformLogo } from "./ui/PlatformLogo";
@@ -40,6 +41,10 @@ import { changeReasonChoices } from "../lib/scheduling/changeReasons";
 import { CalendarFeedCard } from "./talent/CalendarFeedCard";
 interface LiveCalendarProps {
   sessions: LiveSession[];
+  /** App talent: ca cũ của brand đang lọc, ngoài cửa sổ tải sẵn — chỉ ghép vào lịch khi đang lọc brand. */
+  pastSessions?: LiveSession[];
+  /** Xin tải ca cũ của brand trong tháng YYYY-MM (đã có thì trả ngay). */
+  onNeedPast?: (brandId: string, month: string) => Promise<void>;
   shiftSlots?: ShiftSlot[];
   shiftRegistrations?: ShiftRegistration[];
   studios: Studio[];
@@ -88,6 +93,8 @@ const getTodayDateString = () => {
 
 export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   sessions: propSessions,
+  pastSessions,
+  onNeedPast,
   shiftSlots = [],
   shiftRegistrations = [],
   studios,
@@ -126,6 +133,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   const talentView = currentRole === "talent";
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "talent_workload">(talentView ? "week" : "day");
   const [onlyMine, setOnlyMine] = useState(true);
+  const mineBeforeBrand = useRef(true);
   // Lịch ngày theo phòng cho talent (user 02/12, đảo quyết định 08/11 "talent không cần Phòng theo giờ"): luôn hiện CẢ agency trong
   // ngày — xem phòng nào đang live ai, target bao nhiêu — ca của mình có chip "Bạn"; mở ca người khác chỉ xem kết quả (SessionWindow).
   const mineOnly = talentView && onlyMine && viewMode !== "day";
@@ -560,6 +568,23 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   // Session/ShiftSlot lưu sẵn `brandName`; tra theo tên để lấy logo cho các chỗ chỉ có tên (chú giải).
   const brandByName = new Map<string, Brand>(brands.map((b) => [b.name, b]));
 
+  // Talent xem lại lịch + kết quả của một brand (user 23/12): hàng nút brand ngay trên lịch, chỉ brand có ca trong dữ liệu.
+  const brandIdsWithShifts = new Set([...sessions.map((s) => s.brandId), ...shiftSlots.map((sl) => sl.brandId)]);
+  const talentBrands = talentView ? brands.filter((b) => brandIdsWithShifts.has(b.id)).sort((a, b) => a.name.localeCompare(b.name, "vi")) : [];
+  // Chọn brand = xem CẢ brand (mặc định "Của tôi" sẽ giấu ca người khác); bỏ chọn thì về phạm vi trước đó. Vẫn gạt "Của tôi" được.
+  const pickTalentBrand = (id: string) => {
+    if (id !== "ALL" && selectedBrandFilter === "ALL") {
+      mineBeforeBrand.current = onlyMine;
+      setOnlyMine(false);
+    } else if (id === "ALL" && selectedBrandFilter !== "ALL") setOnlyMine(mineBeforeBrand.current);
+    setSelectedBrandFilter(id);
+  };
+
+  // App talent chỉ tải sẵn ca người khác của 7 ngày gần nhất ⇒ đang lọc một brand thì ghép thêm ca cũ đã tải của brand đó.
+  const pastOfBrand = selectedBrandFilter === "ALL" ? [] : (pastSessions ?? []).filter((s) => s.brandId === selectedBrandFilter && !s.excludedFromReports);
+  const loadedIds = new Set(pastOfBrand.length > 0 ? sessions.map((s) => s.id) : []);
+  const withPast = pastOfBrand.length > 0 ? [...sessions, ...pastOfBrand.filter((s) => !loadedIds.has(s.id))] : sessions;
+
   // Bộ lọc phòng/brand/ô tìm kiếm (không gồm talent) — "Tải Lịch Host" dùng để chọn người hiện ra.
   const matchesStudioBrandSearch = (s: LiveSession) => {
     if (selectedStudioFilter !== "ALL" && s.studioId !== selectedStudioFilter) return false;
@@ -570,7 +595,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   };
 
   // Filter sessions
-  const filteredSessions = sessions.filter((s) => {
+  const filteredSessions = withPast.filter((s) => {
     if (mineOnly && !isMine(s, myTalentId)) return false;
     if (selectedStudioFilter !== "ALL" && s.studioId !== selectedStudioFilter) return false;
     if (selectedHostFilter !== "ALL" && s.hostId !== selectedHostFilter) return false;
@@ -616,6 +641,22 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
     weekCols >= 7
       ? currentWeekDates
       : windowDays(weekWinStart ?? selectedDate, weekCols).map((d) => ({ dateStr: d, dayName: WEEK_DAY_NAMES[toLocalDate(d).getDay()], dayNum: Number(d.slice(8)) }));
+  // Tháng đang hiện trên lịch — chọn brand rồi lùi tới đâu thì tải ca cũ của brand tới đó.
+  const shownMonths = [
+    ...new Set((viewMode === "month" ? getMonthGridDays(currentYear, currentMonth).map((d) => d.dateStr) : viewMode === "week" ? [...weekStripDays, ...weekShownDates].map((d) => d.dateStr) : [selectedDate]).map((d) => d.slice(0, 7)))
+  ].sort().join(",");
+  const [pastState, setPastState] = useState<"idle" | "loading" | "error">("idle");
+  const [pastRetry, setPastRetry] = useState(0);
+  useEffect(() => {
+    if (!onNeedPast || selectedBrandFilter === "ALL") return;
+    let cancelled = false;
+    const slow = setTimeout(() => { if (!cancelled) setPastState("loading"); }, 150); // đã có sẵn thì không nháy chữ
+    Promise.all(shownMonths.split(",").map((m) => onNeedPast(selectedBrandFilter, m)))
+      .then(() => { if (!cancelled) setPastState("idle"); })
+      .catch(() => { if (!cancelled) setPastState("error"); })
+      .finally(() => clearTimeout(slow));
+    return () => { cancelled = true; clearTimeout(slow); };
+  }, [onNeedPast, selectedBrandFilter, shownMonths, pastRetry]);
   // Bấm một ngày trong khung hẹp: chỉ đánh dấu ngày, khung đứng yên (không nhảy theo ngày vừa bấm).
   const weekHasCamp = weekShownDates.some((d) => !!getCampaignDayInfo(d.dateStr));
   const pickWeekDay = (d: string) => {
@@ -676,7 +717,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               startTime={cardTime(ds).startTime}
               endTime={cardTime(ds).endTime}
               title={ds.title}
-              meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+              meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} resultGmv={talentView ? buildResultGmv(ds) : undefined} className={clashRing(ds.id)}
               targetGmv={ds.targetGmv}
               tone={cardTime(ds).tone}
               tooltip={clashTip(ds.id, `${ds.studioName} · Host ${ds.hostName}`)}
@@ -836,7 +877,32 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
       >
         {/* Chọn ngày nằm cùng hàng tiêu đề (`actions`), chế độ xem là `tabs` (đầu trang một hàng 06/11). */}
         {/* Filter Dropdowns & Search — đặt ngay trên lịch để lọc áp dụng tức thì cho view đang xem */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        {talentBrands.length > 1 && (
+          <div role="group" aria-label="Lọc theo brand" className="flex flex-wrap gap-1.5 pb-2.5 text-xs font-bold">
+            {[{ id: "ALL", name: "Tất cả" }, ...talentBrands].map((b) => {
+              const on = selectedBrandFilter === b.id;
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => pickTalentBrand(on ? "ALL" : b.id)}
+                  className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-xl border whitespace-nowrap transition-all ${
+                    on ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-text)] font-black" : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {b.id !== "ALL" && <BrandLogo brand={brandById.get(b.id)} size="sm" className="rounded-md bg-white" />}
+                  {b.name}
+                </button>
+              );
+            })}
+            {selectedBrandFilter !== "ALL" && pastState === "loading" && <span role="status" className="self-center text-[var(--text-muted)]">Đang tải ca cũ…</span>}
+            {selectedBrandFilter !== "ALL" && pastState === "error" && (
+              <button type="button" onClick={() => setPastRetry((n) => n + 1)} className="self-center min-h-9 text-rose-600 dark:text-rose-400 underline">Chưa tải được ca cũ — thử lại</button>
+            )}
+          </div>
+        )}
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${talentView ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-2.5 text-xs`}>
           <div className="flex gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
@@ -849,7 +915,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             />
           </div>
           {(() => {
-            const activeFilters = [selectedStudioFilter, selectedHostFilter, selectedBrandFilter].filter((v) => v !== "ALL").length;
+            const activeFilters = [selectedStudioFilter, selectedHostFilter, talentView ? "ALL" : selectedBrandFilter].filter((v) => v !== "ALL").length;
             return (
               <button
                 type="button"
@@ -887,7 +953,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             options={talents.map((t) => ({ value: t.id, label: `${t.name} (${talentRoleLabel(t.role)})` }))}
           />
 
-          <select
+          {!talentView && <select
             value={selectedBrandFilter}
             onChange={(e) => setSelectedBrandFilter(e.target.value)}
             className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
@@ -896,7 +962,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             {brands.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
-          </select>
+          </select>}
           </div>
         </div>
 
@@ -945,7 +1011,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               <p className="text-xs text-[var(--text-muted)]">{canEdit ? "Kéo thả để đổi lịch · " : ""}Màu thẻ = màu nhận diện của brand</p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap text-2xs font-semibold">
-              {monthBrandNames.map((name) => {
+              {/* Talent: hàng nút brand phía trên đã là chú giải màu. */}
+              {!talentView && monthBrandNames.map((name) => {
                 const theme = getBrandTheme(name);
                 return (
                   <span
@@ -1081,7 +1148,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                         brandName={ds.brandName} platform={ds.platform}
                         startTime={cardTime(ds).startTime}
                         endTime={cardTime(ds).endTime}
-                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} resultGmv={talentView ? buildResultGmv(ds) : undefined} className={clashRing(ds.id)}
                         targetGmv={ds.targetGmv}
                         tone={cardTime(ds).tone}
                         dragging={draggedSessionId === ds.id}
@@ -1308,7 +1375,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                         startTime={cardTime(ds).startTime}
                         endTime={cardTime(ds).endTime}
                         title={ds.title}
-                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} className={clashRing(ds.id)}
+                        meta={buildSessionMeta(ds, talentLookup, undefined, talentView ? myTalentId : undefined)} durationBadge={buildDurationBadge(ds, "agency")} lateBadge={buildLateBadge(ds, lateStarts.get(ds.id), "agency")} pctBadge={buildPctBadge(ds, "agency")} resultGmv={talentView ? buildResultGmv(ds) : undefined} className={clashRing(ds.id)}
                         targetGmv={ds.targetGmv}
                         tone={cardTime(ds).tone}
                         dragging={draggedSessionId === ds.id}
@@ -1401,7 +1468,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
           const whoLines = chipLines + segCount;
           const whoH = whoLines === 0 ? 0 : chipLines * 21 + segH + (whoLines - 1) * 4;
           // Thẻ < 180px: viên có GMV thực đạt gấp thành 2 dòng (index.css .sc-pill-split).
-          const footH = it.session?.targetGmv ? 25 + (w < 184 && buildPctBadge(it.session, "agency") ? 17 : 0) : 0;
+          const footH = it.session?.targetGmv ? 25 + (w < 184 && buildPctBadge(it.session, "agency") ? 17 : 0) : talentView && it.session && buildResultGmv(it.session) !== undefined ? 25 : 0;
           return 15 + headH + (whoH ? 5 + whoH : 0) + footH + 4;
         };
         const renderLaneItem = (it: LaneItem, laneH: number) => {
@@ -1437,6 +1504,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                   durationBadge={buildDurationBadge(it.session!, "agency")}
                   lateBadge={buildLateBadge(it.session!, lateStarts.get(it.session!.id), "agency")}
                   pctBadge={buildPctBadge(it.session!, "agency")}
+                  resultGmv={talentView ? buildResultGmv(it.session!) : undefined}
                   className={clashRing(it.session!.id) ?? (talentView && isMine(it.session!, myTalentId) ? "ring-2 ring-[var(--accent)]" : undefined)}
                   targetGmv={it.session!.targetGmv}
                   tone={cardTime(it.session!).tone}

@@ -3,7 +3,7 @@ import React from "react";
 import { Building2, CheckCircle2, Clock, LucideIcon, Mic, Target, Users, XCircle } from "lucide-react";
 import { Brand, LiveSession, ShiftSlot, Talent } from "../../types";
 import { talentShortName } from "../../lib/talentName";
-import { durationDeviationInfo, minutesLabel, targetPct } from "../../lib/sessionStatus";
+import { durationDeviationInfo, hasSessionData, minutesLabel, targetPct } from "../../lib/sessionStatus";
 import { clockAtOffset, hasStaffSegments, roleTimeline, segmentsOfRole } from "../../lib/staffSegments";
 import { BrandTheme } from "../../lib/brandTheme";
 import { getBrandLogoAsset } from "../../lib/brandLogos";
@@ -73,6 +73,8 @@ interface SessionEventCardProps {
   lateBadge?: { value: string; lost: boolean; title: string };
   /** Ca đã xong: viên Target thành 3 phần "% | GMV thực đạt | ◎ target" (màu % theo `level`). Chỉ có hiệu lực khi có `targetGmv`. */
   pctBadge?: { label: string; level: "hit" | "mid" | "low"; actualGmv: number; title: string };
+  /** GMV thực đạt khi ca KHÔNG có target (app talent xem lại tháng cũ — xem buildResultGmv): viên sáng một phần. Có target thì bỏ qua. */
+  resultGmv?: number;
   /** Đang bị kéo (drag) — làm mờ card gốc. */
   dragging?: boolean;
   draggable?: boolean;
@@ -131,7 +133,8 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
   fill,
   durationBadge,
   lateBadge,
-  pctBadge
+  pctBadge,
+  resultGmv
 }) => {
   const logo = getBrandLogoAsset(brand ?? { name: brandName });
   const style = {
@@ -213,9 +216,12 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </div>
         )}
 
-        {(!!targetGmv || title) && (
+        {(!!targetGmv || resultGmv !== undefined || title) && (
           <div className="sc-foot">
             {title && <span className="sc-title">{title}</span>}
+            {!targetGmv && resultGmv !== undefined && (
+              <span className="sc-pill sc-pill-result" title={`GMV thực đạt: ${fmtVndFull(resultGmv)}`}>{fmtVndShort(resultGmv)}</span>
+            )}
             {!!targetGmv && (
               pctBadge ? (
                 <span className="sc-pill sc-pill-split" title={`${pctBadge.title} · ${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
@@ -232,7 +238,7 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </div>
         )}
         {!!breakEvenGmv && (
-          <div className="sc-be" title={`GMV để doanh thu agency của ca = công host + trợ đã xếp + phí quản lý account (ước): ${fmtVndFull(breakEvenGmv)}. Mức tham chiếu, không phải target.`}>
+          <div className="sc-be" title={`GMV để doanh thu agency của ca = công host + trợ đã xếp + chi phí công ty (ước): ${fmtVndFull(breakEvenGmv)}. Mức tham chiếu, không phải target.`}>
             <span>Hoà vốn</span>
             <b>{fmtVndShort(breakEvenGmv)}</b>
           </div>
@@ -294,6 +300,10 @@ export const buildPctBadge = (s: LiveSession, viewerRole?: "agency" | "brand"): 
   if (!t) return undefined;
   return { label: `${t.pct}%`, level: t.level, actualGmv: s.actualGmv ?? 0, title: `% Target${s.boostTarget ? " đề xuất (ca tăng cường — không thuộc target tháng)" : ""}: ${fmtVndFull(s.actualGmv ?? 0)} / ${fmtVndFull(s.targetGmv)}` };
 };
+
+/** GMV thực đạt của ca đã xong nhưng không có target (app talent chỉ nạp target từ đầu tháng trước) — để xem lại tháng cũ vẫn thấy kết quả. */
+export const buildResultGmv = (s: LiveSession): number | undefined =>
+  s.status === "Completed" && s.monthPublished !== false && !s.excludedFromReports && !(s.targetGmv > 0) && hasSessionData(s) ? s.actualGmv ?? 0 : undefined;
 
 /** Chip Host + Trợ live. Target GMV KHÔNG nằm trong danh sách này — nó có viên thuốc riêng cuối thẻ (prop
  * `targetGmv` của SessionEventCard, đổ trực tiếp từ `s.targetGmv` ở call-site).

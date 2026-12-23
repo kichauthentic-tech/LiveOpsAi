@@ -890,6 +890,7 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 .sc-tg { display: inline-block; width: 11px; height: 11px; margin-right: 3px; vertical-align: -1.5px; }
 .sc-brief .sc-tg { display: none; }
 .sc-pill-split > em { background: var(--surface); color: var(--text); box-shadow: inset 0 1.5px 0 var(--pbg), inset 0 -1.5px 0 var(--pbg); }
+.sc-pill-result { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--pbg); }
 /* Thẻ quá hẹp cho 3 số một hàng: % + thực đạt ở trên, target nguyên hàng dưới. */
 @container (max-width: 179px) {
   .sc-pill-split { display: inline-grid; grid-template-columns: auto auto; border-radius: 8px; text-align: center; }

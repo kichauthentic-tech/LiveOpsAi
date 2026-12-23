@@ -47,6 +47,7 @@ vi.mock("../src/lib/supabaseClient", () => ({
         select: (_c?: string, o?: { head?: boolean }) => ((head = !!o?.head), q),
         order: () => q,
         gte: (c: string, v: string) => (preds.push((r) => String(r[c]) >= v), q),
+        eq: (c: string, v: string) => (preds.push((r) => r[c] === v), q),
         lt: (c: string, v: string) => (preds.push((r) => String(r[c]) < v), q),
         gt: (c: string, v: string) => ((delta = true), preds.push((r) => String(r[c]) > v), q),
         in: (c: string, vs: string[]) => (preds.push((r) => vs.includes(r[c] as string)), q),
@@ -111,6 +112,26 @@ describe("tải theo phạm vi talent", () => {
   test("mốc cửa sổ = hôm nay − 7 ngày", () => {
     expect(S.talentSessionWindowStart("2026-11-22")).toBe("2026-11-15");
     expect(S.talentSessionWindowStart("2026-03-03")).toBe("2026-02-24");
+  });
+});
+
+describe("ca cũ theo brand × tháng (talent lọc lịch theo brand, 23/12)", () => {
+  beforeEach(() => {
+    db.sessions = [
+      ses("a-oct", "2026-10-01", { brand_id: "A" }),
+      ses("b-oct", "2026-10-02", { brand_id: "B" }),
+      ses("a-nov-old", "2026-11-14", { brand_id: "A" }),
+      ses("a-nov-window", "2026-11-15", { brand_id: "A" }),
+      ses("a-dec", "2026-12-01", { brand_id: "A" })
+    ];
+  });
+
+  test("đúng brand, đúng tháng", async () => {
+    expect(ids(await S.fetchBrandMonthSessions("A", "2026-10", FROM))).toEqual(["a-oct"]);
+  });
+
+  test("tháng có cửa sổ tải sẵn: chỉ lấy phần trước cửa sổ, không tải trùng", async () => {
+    expect(ids(await S.fetchBrandMonthSessions("A", "2026-11", FROM))).toEqual(["a-nov-old"]);
   });
 });
 

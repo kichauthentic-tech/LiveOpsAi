@@ -28,7 +28,7 @@ import {
 import { fetchTalents } from "../lib/db/talents";
 import { fetchStudios } from "../lib/db/studios";
 import { fetchEquipments } from "../lib/db/equipments";
-import { completePastSessions, loadSessionsFull, markSessionsUnapplied, refreshSessions, setSessionScope, talentSessionWindowStart, __resetSessionStore } from "../lib/db/sessions";
+import { completePastSessions, fetchBrandMonthSessions, loadSessionsFull, markSessionsUnapplied, refreshSessions, setSessionScope, talentSessionWindowStart, __resetSessionStore } from "../lib/db/sessions";
 import { fetchBrands } from "../lib/db/brands";
 import { fetchUsers } from "../lib/db/users";
 import { fetchAuditLogs } from "../lib/db/auditLogs";
@@ -274,6 +274,33 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
   // thêm `session` vào dep (12 lỗi); guard bằng chính `authUserId` thì rule hết đòi mà hành vi y nguyên
   // — `authUserId` truthy đúng khi và chỉ khi có session kèm user.
   const authUserId = session?.user?.id;
+  // App talent: ca cũ của brand đang lọc (ngoài cửa sổ 7 ngày của setSessionScope), tải theo brand × tháng khi lịch cần. Để RIÊNG khỏi
+  // `sessions`: các màn khác của talent (thu nhập, ca của tôi) không dùng ca cũ của người khác.
+  const [talentPastRaw, setTalentPastRaw] = useState<ReadonlyMap<string, LiveSession[]>>(new Map());
+  const talentPastAsked = useRef(new Map<string, Promise<void>>());
+  const loadTalentPast = useCallback(
+    (brandId: string, month: string): Promise<void> => {
+      const windowStart = talentSessionWindowStart(getTodayDate());
+      if (currentRole !== "talent" || `${month}-01` >= windowStart) return Promise.resolve();
+      const key = `${authUserId}|${brandId}|${month}`;
+      const asked = talentPastAsked.current.get(key);
+      if (asked) return asked;
+      const p = fetchBrandMonthSessions(brandId, month, windowStart).then(
+        (list) => setTalentPastRaw((cur) => new Map(cur).set(key, list)),
+        (err) => {
+          talentPastAsked.current.delete(key); // lỗi mạng ⇒ lần sau được thử lại
+          throw err;
+        }
+      );
+      talentPastAsked.current.set(key, p);
+      return p;
+    },
+    [authUserId, currentRole]
+  );
+  const talentPastSessions = useMemo(
+    () => applyAllocatedTargets([...talentPastRaw].filter(([k]) => k.startsWith(`${authUserId}|`)).flatMap(([, l]) => l), planTargetsBySessionId, planMonthTotals, boostTargetsBySessionId),
+    [talentPastRaw, authUserId, planTargetsBySessionId, planMonthTotals, boostTargetsBySessionId]
+  );
   // Nạp target ca tăng cường theo `boostSlotSig` (khai báo ở trên, cạnh `boostTargetsBySessionId`).
   useEffect(() => {
     if (!authUserId || !boostSlotSig) return;
@@ -769,6 +796,8 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
   }, [authUserId, activeTab]);
 
   return {
+    talentPastSessions,
+    loadTalentPast,
     rolePermissions,
     setRolePermissions,
     phase6Loading,

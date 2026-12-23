@@ -424,6 +424,8 @@ export default function App() {
     setPromoSchemes,
     phaseC3Error,
     sessions,
+    talentPastSessions,
+    loadTalentPast,
     coreDataReady,
     shellDataReady,
     reloadRolePermissions,
@@ -2290,6 +2292,8 @@ export default function App() {
                       <LiveCalendar
                         title="Lịch ca"
                         sessions={visibleScheduleSessions}
+                        pastSessions={talentPastSessions}
+                        onNeedPast={loadTalentPast}
                         shiftSlots={shiftSlots}
                         shiftRegistrations={shiftRegistrations}
                         studios={activeStudios}

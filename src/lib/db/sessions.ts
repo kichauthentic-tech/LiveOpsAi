@@ -463,6 +463,7 @@ interface RowFilter {
   fromDate?: string; // date >= fromDate
   beforeDate?: string; // date < beforeDate
   or?: string; // biểu thức or() của PostgREST
+  brandId?: string;
   ids?: string[];
 }
 
@@ -479,6 +480,7 @@ async function fetchAllSessionRows(f?: RowFilter): Promise<DbLiveSession[]> {
           if (f?.fromDate) q = q.gte("date", f.fromDate);
           if (f?.beforeDate) q = q.lt("date", f.beforeDate);
           if (f?.or) q = q.or(f.or);
+          if (f?.brandId) q = q.eq("brand_id", f.brandId);
           if (f?.ids) q = q.in("id", f.ids);
           return q
             .order("date", { ascending: false })
@@ -610,6 +612,17 @@ async function fetchReportsFor(ids: string[]): Promise<DbSessionReport[]> {
     chunks.map((c) => fetchAllPages<DbSessionReport>((from, to) => supabase.from("live_session_reports").select("*").in("session_id", c).order("session_id", { ascending: true }).range(from, to)))
   );
   return parts.flat();
+}
+/**
+ * Ca cũ của MỘT brand trong MỘT tháng, trước cửa sổ của app talent (user 23/12: talent lọc lịch theo brand để xem lại kết quả). Chỉ tải khi
+ * talent chọn brand rồi lùi tới tháng đó — danh sách mở app vẫn nhẹ như setSessionScope. Đoạn đổi người của ca cũ người khác bị RLS 0257 chặn
+ * ⇒ thẻ hiện host/trợ chính của ca.
+ */
+export async function fetchBrandMonthSessions(brandId: string, month: string, before: string): Promise<LiveSession[]> {
+  const [y, m] = month.split("-").map(Number);
+  const nextMonth = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const rows = await fetchAllSessionRows({ brandId, fromDate: `${month}-01`, beforeDate: before < nextMonth ? before : nextMonth });
+  return assembleSessions(rows, await fetchReportsFor(rows.map((r) => r.id)));
 }
 /** Hook đã BỎ kết quả của lượt nạp vừa rồi (có ghi cục bộ chen giữa) ⇒ lượt làm mới sau phải trả danh sách dù dấu không đổi. */
 export function markSessionsUnapplied(): void {
