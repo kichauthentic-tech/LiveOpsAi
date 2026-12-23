@@ -237,7 +237,7 @@ type RailItem = { id: ReportSectionId; label: string };
 
 // Thanh trang: hàng tab ngang cuộn được, dính mép trên (user bỏ cột bên trái 28/10 vì chiếm diện tích). `forExport` (file gửi brand) không dùng
 // thành phần này — file xuất hiện đủ 10 trang nên dùng mục lục cuộn cũ (nút data-sec, script của exportStandaloneHtml.ts).
-export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; current: ReportSectionId; onSelect: (id: ReportSectionId) => void; onExcel: () => void }>(({ items, current, onSelect, onExcel }, ref) => (
+export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; current: ReportSectionId; onSelect: (id: ReportSectionId) => void; onExcel?: () => void }>(({ items, current, onSelect, onExcel }, ref) => (
   <nav
     ref={ref}
     aria-label={t("Các trang của report", "Report pages")}
@@ -258,6 +258,7 @@ export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; curre
         {it.label}
       </button>
     ))}
+    {onExcel && (
     <button
       onClick={onExcel}
       data-export-hide
@@ -267,6 +268,7 @@ export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; curre
     >
       <Download className="w-3.5 h-3.5" /> {t("Xuất Excel", "Export Excel")}
     </button>
+    )}
   </nav>
 ));
 PageRail.displayName = "PageRail";

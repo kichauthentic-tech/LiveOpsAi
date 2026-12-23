@@ -27,7 +27,7 @@ const snap = (adsSuite: typeof full | null, ads = adsSuite?.live ?? null) =>
   });
 const render = (s: ReturnType<typeof snap>, canManage = true) =>
   renderToStaticMarkup(
-    React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: s, report: null, canManage, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false } }))
+    React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: s, report: null, canManage, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false, shopOps: false } }))
   );
 
 describe("trang Quảng cáo Shopee — 3 loại Ads", () => {

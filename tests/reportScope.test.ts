@@ -9,13 +9,13 @@ const rate = (p: Partial<BrandPlatformRate>): BrandPlatformRate => ({ id: "r", b
 
 test("chưa có dòng giá hoặc DB chưa chạy 0190 ⇒ hành vi cũ", () => {
   expect(reportScopeOf([], "b", "TikTok")).toEqual(DEFAULT_REPORT_SCOPE);
-  expect(reportScopeOf([rate({})], "b", "TikTok")).toEqual({ ads: true, affiliate: true, inhouseLive: false });
+  expect(reportScopeOf([rate({})], "b", "TikTok")).toEqual({ ads: true, affiliate: true, inhouseLive: false, shopOps: false });
   expect(outOfScopeLabel(DEFAULT_REPORT_SCOPE)).toBeNull();
 });
 
 test("VERA: chỉ live + tự live, đúng sàn", () => {
   const rates = [rate({ scopeAds: false, scopeAffiliate: false, hasInhouseLive: true }), rate({ platform: "Shopee" })];
-  expect(reportScopeOf(rates, "b", "TikTok")).toEqual({ ads: false, affiliate: false, inhouseLive: true });
+  expect(reportScopeOf(rates, "b", "TikTok")).toEqual({ ads: false, affiliate: false, inhouseLive: true, shopOps: false });
   expect(reportScopeOf(rates, "b", "Shopee")).toEqual(DEFAULT_REPORT_SCOPE);
   expect(outOfScopeLabel(reportScopeOf(rates, "b", "TikTok"))).toBe("ngoài phạm vi YFB: Ads, Affiliate · brand có tự live — trang Toàn shop rút gọn");
 });

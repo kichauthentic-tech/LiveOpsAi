@@ -3,6 +3,7 @@ import { CHANNEL, METRIC } from "../../../lib/metricGlossary";
 import { DriverKey } from "../../../lib/report/monthlyReportInsights";
 import { CampDayBucket } from "../../../lib/campaignDays";
 import { byLang, t } from "../../../lib/displayLang";
+import type { CompactPageId } from "../../../lib/report/reportLayout";
 
 
 // Màu của Report Tháng. Trước 06/11 là skin đen-vàng CỐ ĐỊNH bất kể theme (tài liệu gửi brand). Nay (user: "đồng bộ toàn bộ")
@@ -117,7 +118,7 @@ export const chartTooltipStyle = { background: PAL.panel2, border: `1px solid ${
 // host & khung giờ → affiliate → tháng sau → bảng Key Metrics tra cứu. Trang không có dữ liệu thì ẩn với brand (ops vẫn thấy
 // kèm lời nhắc tải file), số trang đánh lại theo các trang đang hiện. Công cụ nhập liệu nằm ở Nhập Ads / Affiliate / Kế Hoạch Tháng.
 
-export type ReportSectionId = "summary" | "shop" | "why" | "products" | "ads" | "nmv" | "people" | "affiliate" | "next" | "keymetrics";
+export type ReportSectionId = "summary" | "shop" | "why" | "products" | "ads" | "nmv" | "people" | "affiliate" | "next" | "keymetrics" | CompactPageId;
 // Thứ tự trang (user chốt 28/10 theo demo Report Tháng): Tổng quan → Key Metrics (bảng tra cứu đứng ngay sau kết luận) → Hủy, hoàn & NMV
 // (tiền thật đặt sớm) → Toàn shop → Nguyên nhân → Sản phẩm → Host → Quảng cáo → Affiliate → Kế hoạch tháng sau.
 // MonthlyReportTabs dựng DOM theo thứ tự cũ và xếp lại bằng CSS `order` theo mảng này (secOrder) — đổi thứ tự chỉ cần sửa mảng.

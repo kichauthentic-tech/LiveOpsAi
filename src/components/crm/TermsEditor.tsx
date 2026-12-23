@@ -64,6 +64,7 @@ export const TermsEditor: React.FC<Props> = ({ terms, onChange, canEdit, returnR
         <div className="flex flex-wrap gap-1.5">
           <Pill on={terms.services.includes("ads")} disabled={!canEdit} onClick={() => toggle("ads")}>Ads</Pill>
           <Pill on={terms.services.includes("affiliate")} disabled={!canEdit} onClick={() => toggle("affiliate")}>Affiliate</Pill>
+          <Pill on={terms.services.includes("shop_ops")} disabled={!canEdit} onClick={() => toggle("shop_ops")} title="Report gọn thêm trang Kênh bán và Khách, khuyến mãi">Vận hành shop</Pill>
           <Pill on={terms.inhouseLive} disabled={!canEdit} onClick={() => set({ inhouseLive: !terms.inhouseLive })} title="Report rút gọn trang Toàn shop">Brand cũng tự live</Pill>
         </div>
       </Row>
