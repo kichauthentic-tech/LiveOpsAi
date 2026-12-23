@@ -275,7 +275,6 @@ export const Accounting: React.FC<AccountingProps> = ({
       "Công host": Math.round(c.hostPay),
       "Công trợ live": Math.round(c.coHostPay),
       Studio: Math.round(c.studioCost),
-      Ads: Math.round(c.adsCost),
       "Lãi gộp": Math.round(c.grossProfit)
     }));
     const personRow = (t: TalentPayRow) => ({
@@ -388,7 +387,7 @@ export const Accounting: React.FC<AccountingProps> = ({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <StatTile frame="card" label="Doanh thu" value={fmtVndFull(s.revenue)} hint={`tính được ${s.counted}/${s.total} ca`} />
             <StatTile frame="card" label="Công talent" value={fmtVndFull(s.talentPay)} hint="host + trợ live, ca tính được" />
-            <StatTile frame="card" label="Chi phí ca" value={fmtVndFull(s.sessionCosts)} hint="studio + Ads theo ca" />
+            <StatTile frame="card" label="Chi phí ca" value={fmtVndFull(s.sessionCosts)} hint="studio" />
             <StatTile
               frame="card"
               label="Lãi gộp"
@@ -426,7 +425,7 @@ export const Accounting: React.FC<AccountingProps> = ({
                       <th className={`${TH} text-right`}>Ca</th>
                       <th className={`${TH} text-right`}>Doanh thu</th>
                       <th className={`${TH} text-right`}>Công talent</th>
-                      <th className={`${TH} text-right`}>Studio + Ads</th>
+                      <th className={`${TH} text-right`}>Studio</th>
                       <th className={`${TH} text-right`}>Lãi gộp</th>
                     </tr>
                   </thead>
@@ -451,7 +450,7 @@ export const Accounting: React.FC<AccountingProps> = ({
                           )}
                         </td>
                         <td className={NUM}>{fmtVndFull(c.hostPay + c.coHostPay)}</td>
-                        <td className={NUM}>{fmtVndFull(c.studioCost + c.adsCost)}</td>
+                        <td className={NUM}>{fmtVndFull(c.studioCost)}</td>
                         <td className={`${NUM} font-bold ${c.grossProfit < 0 ? "text-red-400" : "text-emerald-400"}`}>{c.counted === 0 ? "—" : fmtVndFull(c.grossProfit)}</td>
                       </tr>
                     ))}

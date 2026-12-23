@@ -30,12 +30,12 @@ describe("% hoa hồng agency chỉ theo giá brand ở CRM", () => {
     const p = computeSessionPnl(ca(), { s1: fin }, {}, { vera: brand() }, [], [], []);
     expect(p.missingInputs).toContain("commission_default");
   });
-  test("Ads theo ca chỉ lấy từ report ca (bỏ ô thứ hai ở Finance)", () => {
+  test("Ads theo ca chỉ lấy từ report ca và KHÔNG trừ vào lãi agency (ngân sách Ads của brand, 23/12)", () => {
     const fin: SessionFinance = { sessionId: "s1", agencyCommissionRate: 15, studioCost: 0, adsCost: 999, approvalStatus: "pending", notes: "" };
     const s = ca({ report: { adsCost: 300 } as LiveSession["report"] });
     expect(sessionAdsCost(s)).toBe(300);
     const p = computeSessionPnl(s, { s1: fin }, {}, { vera: brand() }, [rate({ commissionRate: 10 })], [], []);
-    expect(p.grossAgencyRev - p.netProfit).toBe(300); // chi phí = Ads report ca, không phải 999 của dòng Finance
+    expect(p.grossAgencyRev - p.netProfit).toBe(0);
   });
 });
 

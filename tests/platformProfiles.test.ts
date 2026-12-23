@@ -50,6 +50,7 @@ const ALLOWED = (rel: string) =>
   rel.startsWith("lib/platforms/") ||
   rel === "lib/reportPlatform.ts" ||
   rel === "lib/metricGlossary.ts" ||
+  rel === "lib/shiftLog/sheetRows.ts" || // nằm trong bundle API (server/sheetFeed.ts), không kéo hồ sơ sàn vào được
   rel.startsWith("server/");
 
 function walk(dir: string, out: string[] = []): string[] {

@@ -9,7 +9,7 @@ import { AlertTriangle, CheckCircle2, EyeOff, Hand, Link2, Pencil, X } from "luc
 import { AuditLogEntry, Brand, LiveSession, ShiftSlot, Studio, Talent, UserRole } from "../types";
 import { findPersonClashes, personClash, studioClash, studioClashLabel } from "../lib/scheduling/conflicts";
 import { PlatformChip } from "./common/PlatformChip";
-import { fmtVndShort } from "../lib/format";
+import { fmtVndFull, fmtVndShort } from "../lib/format";
 import { profileOf, type PlatformProfile } from "../lib/platforms/profiles";
 import { platformOf } from "../lib/reportPlatform";
 import { sessionHours } from "../lib/performance/hostPerformance";
@@ -638,6 +638,10 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               )}
               {s.report?.statusNote && <p className="text-xs text-[var(--text)] whitespace-pre-wrap">{s.report.statusNote}</p>}
             </div>
+          )}
+
+          {!isBrandView && s.report?.adsCost != null && (
+            <p className="text-xs text-[var(--text-muted)]">Ads cost: <b className="text-[var(--text)] tabular-nums">{fmtVndFull(s.report.adsCost)}</b></p>
           )}
 
           {/* Số liệu ca (08/11): phễu 4 số (TikTok LIVE impressions → Views → Product clicks → Orders, Shopee Viewers → ATC → Orders) kèm

@@ -21,6 +21,7 @@ import { profileOf } from "../lib/platforms/profiles";
 import { platformOf } from "../lib/reportPlatform";
 import { dataSourceTier } from "../lib/dataSource";
 import { GmvEditor } from "./GmvEditor";
+import { AdsCostInput } from "./AdsCostInput";
 
 interface SessionLiveSnapshotUploadProps {
   session: LiveSession;
@@ -320,6 +321,14 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
             <Upload className="w-3.5 h-3.5" />
             {busy ? "Đang xử lý..." : "Chọn file"}
           </button>
+        </div>
+      )}
+
+      {/* Ads cost của ca (0262): file sàn không có số này nên trợ gõ, không bắt buộc để giao ca. */}
+      {(snapshot || dataSourceTier(session) === "reconciled") && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] px-3 py-2">
+          <span className="text-xs font-bold text-[var(--text-muted)]">Ads cost ca này</span>
+          <AdsCostInput session={session} onSaved={onApplied} className="w-36" />
         </div>
       )}
 

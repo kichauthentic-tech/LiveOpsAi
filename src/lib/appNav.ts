@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Tag, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, History, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Tag, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -108,6 +108,7 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
               { id: "my_shifts", label: "Ca của tôi", icon: CalendarCheck, perm: undefined },
               { id: "shift_scheduling", label: "Ca đang mở", icon: CalendarClock, perm: undefined },
               { id: "shift_registered", label: "Ca đã đăng ký", icon: CalendarCheck2, perm: undefined },
+              { id: "talent_history", label: "Lịch sử ca", icon: History, perm: undefined },
               { id: "my_talent_profile", label: "Tôi", icon: User, perm: undefined }
             ]
           }

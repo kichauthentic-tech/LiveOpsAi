@@ -34,6 +34,7 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   // talent
   my_shifts: "ca-cua-toi",
   shift_registered: "da-dang-ky",
+  talent_history: "lich-su-ca",
   my_talent_profile: "ho-so"
 };
 

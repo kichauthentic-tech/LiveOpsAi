@@ -30,6 +30,7 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
   account_settings: "Tài Khoản Của Tôi",
   my_shifts: "Ca của tôi", // 11–16/10 là "Hôm Nay" (app talent T1); bản 2 16/10 về lại "Ca Của Tôi"
   shift_registered: "Ca đã đăng ký",
+  talent_history: "Lịch sử ca",
   talent_calendar: "Lịch & Studio", // đã bỏ khỏi app talent 08/11 — giữ tên để "Lượt Mở Tab" đọc được lượt cũ,
   my_talent_profile: "Tôi",
   talent_settings: "Cài đặt" // đã gộp vào Tài khoản 09/11 — giữ tên để "Lượt Mở Tab" đọc được lượt cũ

@@ -8,7 +8,6 @@ import {
   TalentRateHistoryEntry,
   BrandPlatformRateHistoryEntry
 } from "../types";
-import { sessionAdsCost } from "./metrics/adsCost";
 import { hasLiveEvidence } from "./sessionStatus";
 import { hasStaffSegments, segmentsOfRole, sessionMinutes, type StaffRole } from "./staffSegments";
 import { feeInputOf, sessionFee } from "./commercial/fees";
@@ -299,7 +298,8 @@ export function computeSessionPnl(
     coHostPayout = payouts.filter((x) => x.role === "co_host").reduce((sum, x) => sum + x.payout, 0);
   }
 
-  const totalCost = hostPayout + coHostPayout + finance.studioCost + sessionAdsCost(session);
+  // Ads cost của ca (report.adsCost) KHÔNG trừ ở đây: ngân sách Ads do brand trả, không phải chi phí agency (23/12, lib/metrics/adsCost.ts).
+  const totalCost = hostPayout + coHostPayout + finance.studioCost;
   const netProfit = grossAgencyRev - totalCost;
 
   // Đ3: ghi nhận đúng những ô đang bị thay bằng 0/mặc định. Điều kiện bám sát ĐƯỜNG TÍNH thật ở

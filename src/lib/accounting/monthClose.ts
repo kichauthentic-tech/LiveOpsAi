@@ -17,7 +17,6 @@ import type {
   TalentRateHistoryEntry
 } from "../../types";
 import { computeSessionPnl, isPnlSession, sessionDurationHours, type PnlMissingInput, type SessionPnl } from "../pnl";
-import { sessionAdsCost } from "../metrics/adsCost";
 import { contractCovering, monthCommitmentOf } from "../performance/brandCommitment";
 import { isUnconfirmedPast } from "../sessionStatus";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
@@ -69,7 +68,6 @@ export interface ContractRevenueRow {
   hostPay: number;
   coHostPay: number;
   studioCost: number;
-  adsCost: number;
   grossProfit: number;
   /** Bảng tính phí theo điều khoản hợp tác (0191) — vắng khi hợp đồng còn tính theo cấu hình cũ. */
   settlement?: Settlement;
@@ -284,7 +282,6 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
         hostPay: 0,
         coHostPay: 0,
         studioCost: 0,
-        adsCost: 0,
         grossProfit: 0
       };
       byContract.set(key, e);
@@ -311,8 +308,7 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     e.hostPay += r.hostPayout;
     e.coHostPay += r.coHostPayout;
     e.studioCost += r.finance.studioCost;
-    e.adsCost += sessionAdsCost(s);
-    daily.push({ date: s.date, brandId: s.brandId, brandName: s.brandName, platform, revenue: r.grossAgencyRev, cost: r.hostPayout + r.coHostPayout + r.finance.studioCost + sessionAdsCost(s) });
+    daily.push({ date: s.date, brandId: s.brandId, brandName: s.brandName, platform, revenue: r.grossAgencyRev, cost: r.hostPayout + r.coHostPayout + r.finance.studioCost });
   }
 
   const rateOf = (brandId: string, platform: ReportPlatform) =>
@@ -378,7 +374,7 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
       if (settlement.missing.length > 0) estimateNotes.push(`${e.brandName} · ${profileOf(e.platform).label}: thiếu ${settlement.missing.join("; ")} để tính đủ phí tháng.`);
       if (settlement.owedHours > 0) estimateNotes.push(`${e.brandName} · ${profileOf(e.platform).label}: còn nợ ${fmtFixed(settlement.owedHours, 1)} giờ cam kết cần bù theo điều khoản.`);
       if (!pure) estimateNotes.push(`${e.brandName} · ${profileOf(e.platform).label}: tháng này có nhiều giai đoạn điều khoản hoặc ca tính theo cấu hình cũ — doanh thu từng ca theo giai đoạn của ca, các khoản cả tháng theo giai đoạn cuối tháng (${period.label || "điều khoản chính"}).`);
-      e.grossProfit = e.revenue - e.hostPay - e.coHostPay - e.studioCost - e.adsCost;
+      e.grossProfit = e.revenue - e.hostPay - e.coHostPay - e.studioCost;
       continue;
     }
     if (e.basis.kind === "hourly") {
@@ -410,7 +406,7 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
         pushRefundNotes(e, expected, hasRefundFile);
       }
     }
-    e.grossProfit = e.revenue - e.hostPay - e.coHostPay - e.studioCost - e.adsCost;
+    e.grossProfit = e.revenue - e.hostPay - e.coHostPay - e.studioCost;
   }
 
   const contracts = [...byContract.values()].sort(
@@ -495,7 +491,7 @@ export function buildMonthClose(input: MonthCloseInput): MonthClose {
     (acc, c) => ({
       revenue: acc.revenue + c.revenue,
       talentPay: acc.talentPay + c.hostPay + c.coHostPay,
-      sessionCosts: acc.sessionCosts + c.studioCost + c.adsCost,
+      sessionCosts: acc.sessionCosts + c.studioCost,
       grossProfit: acc.grossProfit + c.grossProfit,
       counted: acc.counted + c.counted,
       total: acc.total + c.total

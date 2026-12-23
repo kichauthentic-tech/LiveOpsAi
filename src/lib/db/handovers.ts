@@ -62,3 +62,13 @@ export async function setSegmentCheckpointGmv(sessionId: string, atMin: number, 
   }
   return fetchSessionById(sessionId);
 }
+
+/** Ads cost của ca (0262): host/trợ của ca hoặc OPS ghi, lúc giao ca hay sau đó. null = xoá số đã nhập. */
+export async function setSessionAdsCost(sessionId: string, adsCost: number | null): Promise<LiveSession> {
+  const { error } = await supabase.rpc("set_session_ads_cost", { p_session_id: sessionId, p_ads_cost: adsCost });
+  if (error) {
+    if (error.code === "PGRST202") throw featureOffError("nhập Ads cost từng ca", "migration 0262 — rpc set_session_ads_cost");
+    throw error;
+  }
+  return fetchSessionById(sessionId);
+}

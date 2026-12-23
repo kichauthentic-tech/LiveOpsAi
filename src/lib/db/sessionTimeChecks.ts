@@ -66,3 +66,17 @@ export async function fetchLateStarts(minMinutes: number): Promise<Map<string, n
   }
   return new Map((data as { session_id: string; file_late_minutes: number }[]).map((r) => [r.session_id, r.file_late_minutes]));
 }
+
+/** Giờ ca của đúng các ca truyền vào (màn Lịch sử ca). Talent chỉ đọc được ca của mình (RLS). */
+export async function fetchSessionTimeChecksFor(ids: string[]): Promise<SessionTimeCheck[]> {
+  const out: SessionTimeCheck[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase.from("session_time_checks").select("*").in("session_id", ids.slice(i, i + 150));
+    if (error) {
+      if (missingTable(error.code)) return [];
+      throw error;
+    }
+    out.push(...(data as Row[]).map(fromRow));
+  }
+  return out;
+}

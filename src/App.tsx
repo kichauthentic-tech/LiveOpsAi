@@ -119,6 +119,7 @@ const TeamReview = lazyNamed(() => import("./components/TeamReview"), "TeamRevie
 const WeeklyReport = lazyNamed(() => import("./components/WeeklyReport"), "WeeklyReport");
 const Leaderboard = lazyNamed(() => import("./components/Leaderboard"), "Leaderboard");
 const TalentShiftSignup = lazyNamed(() => import("./components/TalentShiftSignup"), "default");
+const TalentShiftHistory = lazyNamed(() => import("./components/talent/TalentShiftHistory"), "TalentShiftHistory");
 const TalentToday = lazyNamed(() => import("./components/talent/TalentToday"), "TalentToday");
 const MonthPlan = lazyNamed(() => import("./components/MonthPlan"), "default");
 const OpsSupport = lazyNamed(() => import("./components/OpsSupport"), "default");
@@ -145,6 +146,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   my_shifts: [TalentToday],
   shift_scheduling: [TalentShiftSignup],
   shift_registered: [TalentShiftSignup],
+  talent_history: [TalentShiftHistory],
   month_plan: [MonthPlan],
   agency_overview: [AgencyDashboard],
   host_performance: [TeamReview],
@@ -2552,6 +2554,18 @@ export default function App() {
                     onCreateTalentAccount={handleCreateTalentAccount}
                     onUpdateTalent={handleUpdateTalent}
                     onDeleteTalent={handleDeleteTalent}
+                  />
+                )}
+
+                {activeTab === "talent_history" && currentRole === "talent" && (
+                  <TalentShiftHistory
+                    sessions={sessions}
+                    pastSessions={talentPastSessions}
+                    onNeedPast={loadTalentPast}
+                    brands={visibleBrands}
+                    talents={activeTalents}
+                    myTalentId={activeUser.assignedTalentId}
+                    onSessionsUpdated={handleSessionsUpdated}
                   />
                 )}
 
