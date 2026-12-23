@@ -6,6 +6,7 @@ import {
   SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData,
   type ShopeeShopKind
 } from "../../lib/dataraw/shopeeShop";
+import { buildShopeeFunnel } from "../../lib/report/shopeeFunnel";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
 import { createOrReplaceDataRawImport, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
@@ -68,13 +69,18 @@ function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
     const nw = rows.find((r) => r.t === "buyerGroup" && r.basis === "placed" && r.name === "new");
     return nw ? `người mua mới ${num(nw.buyers)} · ${fmtFixed(num(nw.share), 1)}% doanh số` : "đã lưu";
   }
-  return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
+  if (kind === "shopee_shop_products") return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
+  const f = buildShopeeFunnel({ [kind]: rows });
+  if (kind === "shopee_traffic") return f?.traffic ? `${fmtFixed(f.traffic.visitors)} khách, ${pct(f.traffic.newVisitors, f.traffic.visitors)} là khách mới` : "đã lưu";
+  if (kind === "shopee_product_overview") return f?.steps ? `${fmtFixed(f.steps.visitors)} khách xem · thêm giỏ ${pct(f.steps.cartVisitors, f.steps.visitors)} · mua ${pct(f.steps.buyers, f.steps.visitors)}` : "đã lưu";
+  if (kind === "shopee_product_detail") return `${rows.filter((r) => r.t === "product").length} sản phẩm${f?.priceAlerts.length ? ` · ${f.priceAlerts.length} sản phẩm giá kém cạnh tranh` : ""}`;
+  return f?.flash ? `${fmtFixed(f.flash.orders)} đơn · doanh số ${fmtVndShort(f.flash.sales)}` : "đã lưu";
 }
 
 export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
   const confirm = useConfirm();
   const [month, setMonth] = useState(defaultMonth);
-  const [imports, setImports] = useState<Record<ShopeeShopKind, BrandDataRawImport[]>>({ shopee_shop_stats: [], shopee_voucher: [], shopee_discount: [], shopee_composition: [], shopee_shop_products: [] });
+  const [imports, setImports] = useState<Record<ShopeeShopKind, BrandDataRawImport[]>>(Object.fromEntries(SHOPEE_SHOP_KINDS.map((k) => [k, []])) as unknown as Record<ShopeeShopKind, BrandDataRawImport[]>);
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; rows: Loaded } | null>(null);
   const [error, setError] = useState<string | null>(null);

@@ -1,3 +1,4 @@
+import { buildShopeeFunnel, type ShopeeFunnel } from "./shopeeFunnel";
 import { SHOPEE_SHOP_KINDS, shopeeShopData, type ShopeeShopChannels, type ShopeeShopKind } from "../dataraw/shopeeShop";
 
 // Phần "cả shop" của bản chụp Report Tháng Shopee (bản 7, 31/10/2026) — dựng từ 5 file cả shop trong Dữ Liệu Gốc (0193).
@@ -61,6 +62,8 @@ export interface ShopeeShopSnapshot {
   /** Doanh số hàng quà tặng không bán đã trừ khỏi file (ops trừ tay vì Shopee ghi cả vào doanh số). Có giá trị ⇒ các mục KHÔNG tách được theo SKU
    *  (khuyến mãi, voucher, nhóm người mua mới/cũ, nguồn lưu lượng con của Thẻ sản phẩm) bị giữ lại, không hiện số còn lẫn quà tặng. */
   gift?: { sales: number } | null;
+  /** Khách xem → mua, từ bốn file 0263. Vắng = chưa tải file hoặc bản chụp cũ. */
+  funnel?: ShopeeFunnel | null;
   warnings: string[];
   files: Record<ShopeeShopKind, boolean>;
 }
@@ -139,6 +142,7 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
         }
       : null,
     products,
+    funnel: buildShopeeFunnel(input),
     productCount: prod ? prod.filter((r) => r.basis === "placed").length : 0,
     warnings,
     files: Object.fromEntries(SHOPEE_SHOP_KINDS.map((k) => [k, !!input[k]])) as Record<ShopeeShopKind, boolean>

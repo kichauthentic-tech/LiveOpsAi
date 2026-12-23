@@ -10,7 +10,7 @@ function sheetsOf(file: string): ShopeeSheets {
   const wb = XLSX.read(readFileSync(new URL(file, dir)), { type: "buffer" });
   return translateShopeeSheets(Object.fromEntries(wb.SheetNames.map((n) => [n, XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[n], { header: 1, raw: true, defval: null })])));
 }
-const FILES: Record<ShopeeShopKind, string> = {
+const FILES: Partial<Record<ShopeeShopKind, string>> = {
   shopee_shop_stats: "en-shop-stats.xlsx",
   shopee_voucher: "en-voucher.xlsx",
   shopee_discount: "en-discount.xlsx",

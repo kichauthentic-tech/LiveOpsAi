@@ -1,3 +1,4 @@
+import { buildProductFunnel, funnelSlice, type FunnelSlice } from "./productFunnel";
 import { pickMostOverlap } from "./batchPick";
 import { supabase } from "../supabaseClient";
 import { detectShopFileTemplate, vnDateOfTimestamp, type ShopFileTemplate } from "../refundStatus";
@@ -102,6 +103,18 @@ export async function fetchProductListAggWithPeriod(
   };
 
   return { agg: await readProductAggOfBatch(best.id, best.imported_at), ...period };
+}
+
+/** Phễu sản phẩm của tháng — đọc dòng gốc (bản tổng hợp chỉ có 8 cột). Report lưu kết quả vào bản chụp nên mỗi file chỉ đọc một lần. */
+export async function fetchProductFunnelSlice(brandId: string, monthStart: string, monthEnd: string): Promise<FunnelSlice | null> {
+  const best = await pickOverlappingBatch(brandId, "product_list", monthStart, monthEnd);
+  if (!best) return null;
+  const { rows, columns } = await readBatch(best.id);
+  return funnelSlice(buildProductFunnel(columns, rows), {
+    periodStart: best.period_start! < monthStart ? monthStart : best.period_start!,
+    periodEnd: best.period_end! > monthEnd ? monthEnd : best.period_end!,
+    spansBeyondMonth: best.period_start! < monthStart || best.period_end! > monthEnd
+  });
 }
 
 // Bản tổng hợp của MỘT batch product_list (đọc `summary.productAgg`, thiếu/lệch version thì tính lại từ dòng gốc rồi ghi ngược).

@@ -17,7 +17,7 @@ const { ShopeeMonthlyReportTabs } = await import("../src/components/brand-worksp
 const { ToastProvider } = await import("../src/hooks/useToast");
 
 const dir = new URL("./fixtures/shopee-shop/", import.meta.url);
-const FILES: Record<ShopeeShopKind, string> = {
+const FILES: Partial<Record<ShopeeShopKind, string>> = {
   shopee_shop_stats: "franklin-t10-shop-stats.xlsx",
   shopee_voucher: "franklin-t10-voucher.xlsx",
   shopee_discount: "franklin-t10-discount.xlsx",
@@ -29,7 +29,7 @@ const sheetsOf = (f: string): ShopeeSheets => {
   return Object.fromEntries(wb.SheetNames.map((n) => [n, XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[n], { header: 1, raw: true, defval: null })]));
 };
 const rowsOf = (partial?: ShopeeShopKind[]) =>
-  Object.fromEntries((Object.keys(FILES) as ShopeeShopKind[]).filter((k) => !partial || partial.includes(k)).map((k) => [k, S.parseShopeeShopSheets(sheetsOf(FILES[k]), k, FILES[k]).rows]));
+  Object.fromEntries((Object.keys(FILES) as ShopeeShopKind[]).filter((k) => !partial || partial.includes(k)).map((k) => [k, S.parseShopeeShopSheets(sheetsOf(FILES[k]!), k, FILES[k]).rows]));
 const PERIOD = { start: "2026-10-01", end: "2026-10-30" };
 const full = R.buildShopeeShopSnapshot(rowsOf(), PERIOD)!;
 

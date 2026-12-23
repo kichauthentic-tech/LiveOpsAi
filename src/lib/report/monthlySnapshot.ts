@@ -9,6 +9,7 @@ import {
   fetchShopDaysMonthSlice,
   ShopDaysMonthSlice,
   fetchProductListAggWithPeriod,
+  fetchProductFunnelSlice,
   fetchTopPromotionsMonthSlice,
   PromotionMonthSlice,
   SkuRankSlice,
@@ -17,6 +18,7 @@ import {
   TopSkuMonthSlice
 } from "../dataraw/monthlyProductSlice";
 import type { ProductListAgg } from "../dataraw/productListAgg";
+import type { FunnelSlice } from "../dataraw/productFunnel";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
 import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
@@ -129,7 +131,8 @@ export function reportWindow(month: string): string[] {
 // biểu đồ duy nhất dùng nó đã bỏ. Bản chụp cũ còn piece này trong JSON — không ai đọc, không tính vào độ mới.
 // ads (2026-10-05, migration 0137): file Ads "Campaign overview data" của tháng report + tháng trước (so tháng trước).
 // Piece mới ⇒ bản chụp cũ thiếu; chỉ báo "file Ads có thay đổi" khi brand thật sự có file (stampOf rỗng thì im).
-type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads";
+// funnel (2026-12-24): phễu hiển thị → bấm → giỏ → mua, sản phẩm cần sửa / nên đẩy, hoàn tiền từng sản phẩm; tháng report + tháng trước.
+type PieceKind = "funnel" | "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads";
 
 const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   creatorLive: ["creator_live_performance"],
@@ -139,6 +142,7 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   cardGmv: ["product_list"],
   skuRank: ["product_list"],
   gifts: ["product_list"],
+  funnel: ["product_list"],
   ads: ["ads_campaign_overview"]
 };
 
@@ -190,6 +194,8 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
     { kind: "topPromo", month: shiftMonth(month, -1) },
     { kind: "skuRank", month },
     { kind: "skuRank", month: shiftMonth(month, -1) },
+    { kind: "funnel", month },
+    { kind: "funnel", month: shiftMonth(month, -1) },
     { kind: "ads", month },
     { kind: "ads", month: shiftMonth(month, -1) }
   ];
@@ -306,6 +312,8 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       return fetchShopDaysMonthSlice(brandId, start, end);
     case "cardGmv":
       return fetchCardGmvMonthSlice(brandId, start, end);
+    case "funnel":
+      return fetchProductFunnelSlice(brandId, start, end);
     case "ads":
       return fetchAdsMonthSlice(brandId, start, end);
   }
@@ -376,6 +384,8 @@ export interface SnapshotView {
   skuRank: Record<string, SkuRankSlice | null>;
   /** Theo tháng trong cửa sổ. null = bản chụp cũ chưa có (trước Report Tháng chuyên sâu). */
   gifts: Record<string, GiftSlice | null>;
+  /** Tháng report + tháng trước. null = bản chụp dựng trước 2026-12-24, hoặc file không đủ cột. */
+  funnel: Record<string, FunnelSlice | null>;
   /** Tháng report + tháng trước. null = bản chụp dựng trước 2026-10-05 (chưa có phần Ads). */
   ads: Record<string, AdsMonthSlice | null>;
 }
@@ -402,12 +412,15 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
   }
   const skuRank: SnapshotView["skuRank"] = {};
   const ads: SnapshotView["ads"] = {};
+  const funnel: SnapshotView["funnel"] = {};
   for (const m of [shiftMonth(s.month, -1), s.month]) {
     skuRank[m] = get<SkuRankSlice>("skuRank", m);
     ads[m] = get<AdsMonthSlice>("ads", m);
+    funnel[m] = get<FunnelSlice>("funnel", m);
   }
   return {
     ads,
+    funnel,
     shopDays,
     cardGmv,
     skuRank,

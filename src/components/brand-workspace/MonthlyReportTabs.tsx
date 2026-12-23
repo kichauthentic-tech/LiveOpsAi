@@ -58,6 +58,9 @@ import { attributionByType, attributionMonth } from "../../lib/report/liveAttrib
 import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { AffiliateTrackPanel } from "./report/AffiliateTrackPanel";
+import { FunnelPage } from "./report/FunnelPage";
+import { useProductFunnel } from "./report/useProductFunnel";
+import { comparablePrev, funnelAnswer, funnelIssue } from "../../lib/report/funnelInsight";
 import { AnswersPage, ComparePage, HighlightsPage, PromoNumbersPanel, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGE_META, brandPages, type ReportLayout } from "../../lib/report/reportLayout";
 import { biggestMove, channelHeadline, compareHeadline, compareTable, liveHeadline, type CompareRow } from "../../lib/report/monthCompare";
@@ -262,6 +265,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const bucketPrev = useMemo(() => (d: string) => resolveCampBucketType(d, prevCampOverrides), [prevCampOverrides]);
   // Ads toàn cửa hàng (file TikTok Ads, migration 0137) — tháng report + tháng trước cắt cùng số ngày, chia theo cùng
   // khung camp hiệu lực như mọi bảng khác của report. null = tháng không có file (hoặc bản chụp trước 05/10).
+  // Phễu sản phẩm (24/12). Bản chụp dựng trước ngày này chưa có ⇒ ops đọc thẳng file để xem ngay; bản gửi brand chỉ dùng số trong bản chụp.
+  const funnels = useProductFunnel({ brandId, month, prevMonth, cur: view.funnel[month] ?? null, prev: view.funnel[prevMonth] ?? null, live: canManage && !forBrand });
+  const funnelCur = funnels.cur;
+  const funnelPrev = hidden(prevMonth) ? null : comparablePrev(funnelCur, funnels.prev);
   const adsCurSlice = view.ads[month] ?? null;
   const adsPrevSlice = hidden(prevMonth) ? null : (view.ads[prevMonth] ?? null);
   const adsCur = useMemo(() => (adsCurSlice?.days.length ? adsMonthStats(adsCurSlice.days, bucketCur) : null), [adsCurSlice, bucketCur]);
@@ -1237,6 +1244,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     shop: canManage || !!shopCur,
     why: true,
     products: canManage || !!topSku?.hasAnyBatch || !!topPromo?.hasAnyBatch,
+    funnel: !!funnelCur,
     ads: scope.ads && (canManage || !!adsCur || !!adsPlan),
     // User 27/11: "bỏ phần NMV trong Report tháng" — trang Hoàn & NMV không hiện (cả ops lẫn brand, cả file xuất). Code trang giữ
     // nguyên để bật lại = đổi về `canManage || refundRateShop != null || nmvRate != null`.
@@ -1303,7 +1311,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       return a != null && b != null ? [{ label: CHANNELS.find((c) => c.key === k)!.label, prev: a, cur: b, owned: scope.shopOps || (k === "affiliate" && scope.affiliate) }] : [];
     }),
     ads: scope.ads && adsCur?.roi != null && adsPrev?.roi != null ? { roi: adsCur.roi, prevRoi: adsPrev.roi, cost: adsCur.cost } : null,
-    affiliate: scope.affiliate && creatorSum.target > 0 ? { gmv: creatorSum.gmvWithTarget, target: creatorSum.target } : null
+    affiliate: scope.affiliate && creatorSum.target > 0 ? { gmv: creatorSum.gmvWithTarget, target: creatorSum.target } : null,
+    product: funnelIssue(funnelCur)
   });
 
   // Mẫu gọn: trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận) và ops được báo một dòng ở đầu trang.
@@ -1313,6 +1322,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     live: liveCells.length > 0,
     channels: channelCells.length > 0,
     customers: customerCells.length > 0,
+    funnel: !!funnelCur,
     ads: !!adsCur || !!adsPlan,
     affiliate: creatorRows.length > 0,
     highlights: true,
@@ -1324,7 +1334,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       : layout === "analysis"
         ? ANALYSIS_PAGES.map((id) => ({ id, ...ANALYSIS_PAGE_META[id] }))
         : SECTIONS;
-  const visibleSections = sectionMeta.filter((s) => (layout === "brand" ? brandHas[s.id] : layout === "analysis" ? true : fullShown[s.id]));
+  const visibleSections = sectionMeta.filter((s) => (layout === "brand" ? brandHas[s.id] : layout === "analysis" ? s.id !== "funnel" || !!funnelCur : fullShown[s.id]));
   const hiddenBrandPages = layout === "brand" ? sectionMeta.filter((s) => !brandHas[s.id]).map((s) => s.label) : [];
   const shown = (id: ReportSectionId) => visibleSections.some((s) => s.id === id);
   const secNo = (id: ReportSectionId) => String(visibleSections.findIndex((s) => s.id === id) + 1);
@@ -1339,7 +1349,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const m = /^#mr-(\w+)/.exec(window.location.hash);
     return m && (sectionIds as string[]).includes(m[1]) ? (m[1] as ReportSectionId) : null;
   };
-  const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? sectionIds[0] : hashPage() ?? sectionIds[0]));
+  // Lấy trang trong link kể cả khi trang đó chưa có số (Phễu mua hàng nạp sau vài giây); chưa có thì curPage là trang đầu.
+  const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? sectionIds[0] : ((/^#mr-(\w+)/.exec(window.location.hash)?.[1] as ReportSectionId | undefined) ?? sectionIds[0])));
   const curPage: ReportSectionId = sectionIds.includes(pageState) ? pageState : sectionIds[0];
   const curIdx = sectionIds.indexOf(curPage);
   const pageShown = (id: ReportSectionId) => showAll || id === curPage;
@@ -1372,6 +1383,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           hasPage: shown(id)
         }))
       : [];
+  if (layout === "analysis" && funnelCur) answerRows.push({ key: "funnel", question: ANALYSIS_PAGE_META.funnel.title, ...funnelAnswer(funnelCur), hasPage: true });
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
   useEffect(() => {
@@ -1758,6 +1770,14 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             >
               <PromoNumbersPanel items={topPromo?.items ?? []} />
             </ComparePage>
+          </section>
+        )}
+        {shown("funnel") && funnelCur && (
+          <section id="mr-funnel" className="scroll-mt-16" style={secStyle("funnel")}>
+            {funnels.fromFile && canManage && (
+              <p data-export-hide className="text-xs mb-2" style={{ color: PAL.muted }}>Đọc thẳng từ file Sản Phẩm. Bấm &quot;Cập nhật số liệu&quot; để đưa trang này vào bản gửi brand.</p>
+            )}
+            <FunnelPage no={secNo("funnel")} title={secTitle("funnel")} cur={funnelCur} prev={funnelPrev} prevLabel={prevShortLabel} internal={layout !== "brand" && canManage && !forBrand} />
           </section>
         )}
         {shown("highlights") && (

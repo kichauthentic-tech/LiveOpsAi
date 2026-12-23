@@ -1,3 +1,4 @@
+import { detectShopeeTrafficKind, parseShopeeTraffic } from "./shopeeTraffic";
 import type { ParsedDataRawImport } from "./parseDataRawExcel";
 import { fmtVndFull } from "../format";
 import { SHOPEE_SHOP } from "../metricGlossary";
@@ -20,21 +21,31 @@ import { shopeeDate, shopeeNum } from "./shopeeFiles";
 // nhau và cộng đúng bằng Total; Ads là lát cắt CHỒNG lên các kênh — không cộng. Kỳ phải trong MỘT tháng (có thể thiếu những ngày cuối,
 // vd file tải ngày 31/10 chỉ tới 30/10). Mã đối chiếu sai lệch KHÔNG chặn lưu mà ghi vào summary.warnings để ops tự kiểm.
 
-export type ShopeeShopKind = "shopee_shop_stats" | "shopee_voucher" | "shopee_discount" | "shopee_composition" | "shopee_shop_products";
-export const SHOPEE_SHOP_KINDS: ShopeeShopKind[] = ["shopee_shop_stats", "shopee_voucher", "shopee_discount", "shopee_composition", "shopee_shop_products"];
+export type ShopeeShopKind = "shopee_shop_stats" | "shopee_voucher" | "shopee_discount" | "shopee_composition" | "shopee_shop_products"
+  // 0263 (24/12): bốn file khách và sản phẩm, đọc ở shopeeTraffic.ts.
+  | "shopee_traffic" | "shopee_product_overview" | "shopee_product_detail" | "shopee_flash_sale";
+export const SHOPEE_SHOP_KINDS: ShopeeShopKind[] = ["shopee_shop_stats", "shopee_voucher", "shopee_discount", "shopee_composition", "shopee_shop_products", "shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"];
 export const SHOPEE_SHOP_KIND_LABEL: Record<ShopeeShopKind, string> = {
   shopee_shop_stats: "Shop Stats",
   shopee_voucher: "Voucher",
   shopee_discount: "Discount",
   shopee_composition: "Sales Composition",
-  shopee_shop_products: "Sản phẩm cả shop"
+  shopee_shop_products: "Sản phẩm cả shop",
+  shopee_traffic: "Khách vào shop",
+  shopee_product_overview: "Xem, thêm giỏ, đặt",
+  shopee_product_detail: "Chi tiết sản phẩm",
+  shopee_flash_sale: "Flash Sale của shop"
 };
 export const SHOPEE_SHOP_KIND_HINT: Record<ShopeeShopKind, string> = {
   shopee_shop_stats: 'File "…shopee-shop-stats…xlsx" — Phân tích kinh doanh → Tổng quan: doanh số theo ngày, theo kênh, đơn hủy, người mua mới.',
   shopee_voucher: 'File "voucher_…xlsx" — Marketing → Voucher → Hiệu suất.',
   shopee_discount: 'File "discount_…xlsx" — Marketing → Khuyến mãi → Hiệu suất (Combo, Deal Sốc, Chương trình khuyến mãi).',
   shopee_composition: 'File "sales_composition_…xlsx" — Phân tích → Doanh số → Thành phần doanh số.',
-  shopee_shop_products: 'File "producttraffic_Product_Card…xlsx" — Phân tích sản phẩm → Lưu lượng thẻ sản phẩm.'
+  shopee_shop_products: 'File "producttraffic_Product_Card…xlsx" — Phân tích sản phẩm → Lưu lượng thẻ sản phẩm.',
+  shopee_traffic: 'File "traffic_overview_…xlsx" — Phân tích kinh doanh → Lưu lượng: khách mới, khách cũ, tỷ lệ thoát.',
+  shopee_product_overview: 'File "productoverview…xlsx" — Phân tích sản phẩm → Tổng quan: khách xem, thêm giỏ, đặt hàng.',
+  shopee_product_detail: 'File "parentskudetail…xlsx" — Phân tích sản phẩm → Hiệu suất sản phẩm: thêm giỏ, mua lại, giá kém cạnh tranh.',
+  shopee_flash_sale: 'File "In_Shop_Flash_Sale_Metrics_…xlsx" — Marketing → Flash Sale của shop.'
 };
 
 /** Các sheet của một file xlsx: tên sheet → các dòng (mảng ô). */
@@ -337,8 +348,10 @@ function parseProducts(sheets: ShopeeSheets): { rows: Row[] } {
 
 // ───────── Nhận loại file + parse ─────────
 
-/** Nhận loại file theo tên sheet và tên cột (không dựa vào tên file). null = không phải 1 trong 5 file cả shop. */
+/** Nhận loại file theo tên sheet và tên cột (không dựa vào tên file). null = không phải file cả shop. */
 export function detectShopeeShopKind(sheets: ShopeeSheets): ShopeeShopKind | null {
+  const traffic = detectShopeeTrafficKind(sheets);
+  if (traffic) return traffic;
   if (sheetNamed(sheets, "Đơn hàng đã đặt") && sheetNamed(sheets, "Đơn đã xác nhận")) return "shopee_shop_stats";
   if (sheetNamed(sheets, "Xu hướng số liệu") && cell(sheetNamed(sheets, "Danh sách hiệu suất")?.[0]?.[0]) === "Tên mã giảm giá") return "shopee_voucher";
   if (sheetNamed(sheets, "Biểu đồ") && sheetNamed(sheets, "Tổng quan")?.[0]?.map(cell).includes("Loại khuyến mãi")) return "shopee_discount";
@@ -365,7 +378,7 @@ function monthOnly(period: { start: string; end: string } | null, what: string) 
 /** `fileName` chỉ dùng cho file không ghi kỳ trong nội dung (sản phẩm cả shop: kỳ nằm ở tên file). */
 export function parseShopeeShopSheets(sheets: ShopeeSheets, kind: ShopeeShopKind, fileName = ""): ParsedDataRawImport {
   let rows: Row[];
-  let period: { start: string; end: string } | null = null;
+  let period: { start: string; end: string } | null;
   let warnings: string[] = [];
   switch (kind) {
     case "shopee_shop_stats": ({ rows, period, warnings } = parseStats(sheets)); break;
@@ -373,6 +386,7 @@ export function parseShopeeShopSheets(sheets: ShopeeSheets, kind: ShopeeShopKind
     case "shopee_discount": ({ rows, period } = parseDiscount(sheets)); break;
     case "shopee_composition": ({ rows, period } = parseComposition(sheets)); break;
     case "shopee_shop_products": ({ rows } = parseProducts(sheets)); period = shopeePeriod(fileName); break;
+    default: ({ rows, period } = parseShopeeTraffic(sheets, kind));
   }
   const label = SHOPEE_SHOP_KIND_LABEL[kind];
   const p = monthOnly(period ?? shopeePeriod(fileName), label);

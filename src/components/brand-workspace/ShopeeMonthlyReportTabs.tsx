@@ -73,6 +73,8 @@ import {
   type ShopeeTab
 } from "../../lib/report/shopeePages";
 import "./report/demo.css";
+import { ShopeeFunnelPage } from "./report/ShopeeFunnelPage";
+import { shopeeFunnelAnswer, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
 import { AnswersPage, CompareLegend, ComparePage, CompareTable, HighlightsPage, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGE_META, brandPages, type ReportLayout } from "../../lib/report/reportLayout";
 import { compareHeadline, compareTable, liveHeadline, type CompareRow } from "../../lib/report/monthCompare";
@@ -89,10 +91,10 @@ import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
 // 3 trang CẢ SHOP (bản 7, 0193): growth / channels / promo — không có hàm Insight tự động (chỉ khối Insight sửa tay của trang có sẵn).
 type ShopeeShopPageId = "growth" | "channels" | "promo";
 /** Trang riêng của mẫu gọn / màn Phân tích (23/12). */
-type ShopeeCompactPageId = "live" | "customers" | "highlights" | "answers";
+type ShopeeCompactPageId = "live" | "customers" | "funnel" | "highlights" | "answers";
 type ShopeePageId = ShopeeInsightPage | ShopeeShopPageId | ShopeeCompactPageId;
 // Thứ tự trang: Tổng quan, Tăng trưởng & khách, Kênh bán, Key Metrics LIVE, Nguyên nhân, Khuyến mãi & voucher, Sản phẩm, Quảng cáo, Đơn huỷ, Host, Kế hoạch tháng sau.
-const SHOPEE_PAGE_IDS: (ShopeeInsightPage | ShopeeShopPageId)[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "products", "ads", "nmv", "people", "next"];
+const SHOPEE_PAGE_IDS: (ShopeeInsightPage | ShopeeShopPageId | "funnel")[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "products", "funnel", "ads", "nmv", "people", "next"];
 const SHOP_PAGE_META: Record<ShopeeShopPageId, { label: string; title: string }> = byLang(() => ({
   growth: { label: tr("Tăng trưởng & khách", "Growth & customers"), title: tr("Tăng trưởng & khách hàng", "Growth & customers") },
   channels: { label: tr("Kênh bán", "Sales channels"), title: tr("Kênh bán", "Sales channels") },
@@ -111,7 +113,7 @@ const PAGES: { id: ShopeePageId; label: string; title: string }[] = byLang(
   []
 );
 // Chỉ các trang có Insight tự động (3 trang cả shop không có) — shopeeHeadlines duyệt theo khoá của bảng này.
-const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => p.id !== "growth" && p.id !== "channels" && p.id !== "promo").map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
+const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => p.id !== "growth" && p.id !== "channels" && p.id !== "promo" && p.id !== "funnel").map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
 const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 
 const TAB_CLS: Record<string, string> = { daily: "g-daily", dday: "g-dday", midmonth: "g-mm", payday: "g-pd" };
@@ -425,6 +427,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const missingAds = [!s.adsSuite?.live && !s.ads && "Livestream Ads", !s.adsSuite?.shop && "Shop+ Ads", !s.adsSuite?.product && "Product Ads"].filter(Boolean) as string[];
   const shop = s.shop ?? null;
   const shopPrev = s.shopPrev ?? null;
+  const funnelData = shop?.funnel ?? null;
   const shopHeads = shopeeShopHeadlines(shop, shopPrev);
   const trend = shopeeShopTrend(shop, month, s.shopHistory);
   const shopProps = { shop, prev: shopPrev, trend, prevLabel: monthLong(prevMonth), monthDays: lastDayOf(month), canManage };
@@ -438,6 +441,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     nmv: canManage || !!shop || cancel.some((c) => c.cancelRate != null),
     why: true,
     products: canManage || s.products.count > 0 || !!s.promo || !!shop?.products,
+    funnel: !!funnelData,
     people: true,
     ads: scope.ads && (canManage || !!s.ads || hasShopeeAds(s.adsSuite)),
     next: true
@@ -479,7 +483,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     factors: ([["viewersPerHour", "traffic"], ["atcRate", "click"], ["ordersPerAtc", "close"], ["abs", "basket"]] as const).map(([k, fix]) => ({ label: kmRow(k)?.def.label ?? "", change: kmChg(k), fix: FACTOR_FIX[fix] })),
     channels: outsideLive,
     ads: null,
-    affiliate: null
+    affiliate: null,
+    product: shopeeFunnelIssue(funnelData)
   });
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
   const brandHas: Partial<Record<ShopeePageId, boolean>> = {
@@ -488,6 +493,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     live: liveCells.length > 0,
     channels: !!shop?.channels,
     customers: !!shop,
+    funnel: !!funnelData,
     ads: !!s.ads || hasShopeeAds(s.adsSuite),
     highlights: true,
     next: true
@@ -500,7 +506,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       : layout === "analysis"
         ? ANALYSIS_PAGES.flatMap((id) => (id === "shop" ? [] : [{ id, ...ANALYSIS_PAGE_META[id] }]))
         : PAGES;
-  const visible = pageMeta.filter((p) => (layout === "brand" ? brandHas[p.id] : layout === "analysis" ? true : fullShown[p.id]));
+  const visible = pageMeta.filter((p) => (layout === "brand" ? brandHas[p.id] : layout === "analysis" ? p.id !== "funnel" || !!funnelData : fullShown[p.id]));
   const hiddenBrandPages = layout === "brand" ? pageMeta.filter((p) => !brandHas[p.id]).map((p) => p.label) : [];
   const shown = (id: ShopeePageId) => visible.some((p) => p.id === id);
   const ids = visible.map((p) => p.id);
@@ -550,6 +556,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
           hasPage: shown(id)
         }))
       : [];
+
+  if (layout === "analysis" && funnelData) answerRows.push({ key: "funnel", question: ANALYSIS_PAGE_META.funnel.title, ...shopeeFunnelAnswer(funnelData), hasPage: true });
 
   // ======================= 2 · Key Metrics (cùng khung KeyMetricsDemoPage) =======================
   const kmTable = pm.km[kmTab];
@@ -820,6 +828,11 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <ShopeeGrowthPage no="" title="" headline="" {...shopProps} embedded />
             {(shop?.discount || shop?.voucher) && <ShopeePromoPage no="" title="" headline="" {...shopProps} embedded />}
             <ShopeeShopCancelPanel shop={shop} liveGmv={h.gmv} liveConfirmed={h.confirmed} canManage={canManage} trend={trend} />
+          </section>
+        )}
+        {shown("funnel") && funnelData && (
+          <section id="mr-funnel" className="scroll-mt-16" style={secStyle("funnel")}>
+            <ShopeeFunnelPage no={secNo("funnel")} title={secTitle("funnel")} cur={funnelData} prev={shopPrev?.funnel ?? null} prevLabel={monthShortLabel(prevMonth)} internal={layout !== "brand" && canManage} />
           </section>
         )}
         {shown("highlights") && (

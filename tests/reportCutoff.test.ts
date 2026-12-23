@@ -17,6 +17,7 @@ const day = (date: string) => ({ date, gmv: 100, refunds: 0, orders: 1, visitors
 vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
   fetchProductListAggWithPeriod: async (_b: string, s: string, e: string) => ({ agg: { v: 2, skus: [], cardGmv: 0, hasSkuCols: true, hasCardCol: true, rowCount: 0 }, periodStart: s, periodEnd: e }),
   fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [day(s), day(s.slice(0, 8) + "20"), day(s.slice(0, 8) + "25"), day(s.slice(0, 8) + "27")], hasAnyBatch: true }),
+  fetchProductFunnelSlice: async (_b: string, s: string) => (calls.push(`funnel ${s}`), null),
   fetchCardGmvMonthSlice: async () => ({ cardGmv: 0, hasAnyBatch: true }),
   fetchAdsMonthSlice: async (_b: string, s: string) => ({ days: [{ date: s, cost: 10, orders: 1, revenue: 200 }, { date: s.slice(0, 8) + "28", cost: 10, orders: 1, revenue: 200 }], hasAnyBatch: true }),
   fetchTopPromotionsMonthSlice: async () => ({ items: [], hasAnyBatch: true, excludedMultiMonth: 0 }),

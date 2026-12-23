@@ -30,6 +30,8 @@ export interface HighlightsInput {
   channels: ChannelMove[];
   ads: { roi: number; prevRoi: number; cost: number } | null;
   affiliate: { gmv: number; target: number } | null;
+  /** Sản phẩm nhiều người bấm ít người mua nhất (lib/report/funnelInsight.ts). */
+  product?: (IssueItem & { impact: number }) | null;
 }
 
 /** Việc YFB làm khi một yếu tố của GMV/giờ giảm — chung hai sàn. Không nhắc giá, voucher (quyền của brand). */
@@ -117,6 +119,8 @@ export function autoHighlights(i: HighlightsInput): Highlights {
     if (pct >= 100) good.push({ impact: i.affiliate.gmv - i.affiliate.target, text: line });
     else if (pct < 90) bad.push({ impact: i.affiliate.target - i.affiliate.gmv, text: line, fix: t("Ưu tiên creator đã đạt target, thay nhóm dưới target.", "Prioritise creators who hit target and replace those below."), owner: yfb });
   }
+
+  if (i.product) bad.push(i.product);
 
   const top = <T extends { impact: number }>(xs: T[]) => xs.sort((a, b) => b.impact - a.impact).slice(0, MAX_HIGHLIGHTS);
   return { good: top(good).map(({ text }) => ({ text })), bad: top(bad).map(({ text, fix, owner }) => ({ text, fix, owner })) };

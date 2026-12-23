@@ -22,6 +22,7 @@ import { SHIFT_STATE_LABEL } from "../../../lib/performance/runRateUpdate";
 import type { AccountVM } from "../../runrate/types";
 import { CampTable, CumChart } from "./periodCharts";
 import { SlotTable } from "./SlotTable";
+import { ShopVisitors } from "./ShopVisitors";
 import { useBrandFiles } from "./useBrandFiles";
 import { ForecastHistory, SlotSuggestions, TreeSection } from "./brandExtras";
 import type { ForecastSnapshot } from "../../../lib/db/forecastSnapshots";
@@ -157,6 +158,7 @@ export const BrandTab: React.FC<{
         {live && lens === "month" && card && <TreeSection card={card} sessions={sessions} platform={platform} files={files} />}
       </KeyMetrics>
       <InsightNote noteKey={`${nk}:metrics`} label="Key Metrics" />
+      {lens === "month" && <ShopVisitors files={files} platform={platform} month={P.end.slice(0, 7)} />}
 
       {(lens === "month" || lens === "wave") && (
         <>

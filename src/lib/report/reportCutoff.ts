@@ -48,7 +48,11 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
     { type: "shopee_voucher", label: "Voucher" },
     { type: "shopee_discount", label: "Discount" },
     { type: "shopee_composition", label: "Sales Composition" },
-    { type: "shopee_shop_products", label: "Sản phẩm cả shop" }
+    { type: "shopee_shop_products", label: "Sản phẩm cả shop" },
+    { type: "shopee_traffic", label: "Khách vào shop" },
+    { type: "shopee_product_overview", label: "Xem, thêm giỏ, đặt" },
+    { type: "shopee_product_detail", label: "Chi tiết sản phẩm" },
+    { type: "shopee_flash_sale", label: "Flash Sale của shop" }
   ]
 };
 /** File theo ngày/phiên ⇒ report tự cắt; chỉ cần phủ TỚI mốc. */

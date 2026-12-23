@@ -1,4 +1,4 @@
-# Bản đồ dữ liệu (đọc từ file thật và Seller Center, 2026-12-23)
+# Bản đồ dữ liệu (đọc từ file thật và Seller Center, 2026-12-24)
 
 Trạng thái: ĐANG = app đã nhận · THÊM CỘT = đã nhận nhưng còn cột hữu ích chưa đọc · MỚI = app chưa nhận · CẮT = đề xuất bỏ.
 Đường menu ghi theo lần xem 23/12, có thể đổi.
@@ -8,7 +8,7 @@ Trạng thái: ĐANG = app đã nhận · THÊM CỘT = đã nhận nhưng còn 
 |---|---|---|---|
 | Creator Live Performance | ĐANG | Từng phiên live | Nguồn chính của trang live |
 | Shop Analytics | ĐANG, THÊM CỘT | Cả shop theo ngày: GMV từng kênh, đơn, khách, hoàn, khách truy cập | Nguồn đúng cho **mọi** số theo kênh, kể cả thẻ sản phẩm |
-| product_list (175 cột) | ĐANG, THÊM CỘT | SKU: phễu, kênh bán, hoàn | `productAgg` chỉ đọc 8 trường. Tổng "GMV thẻ sản phẩm" của file này **thấp hơn** Shop Analytics ở nhiều shop ⇒ không dùng làm số kênh |
+| product_list (175 cột) | ĐANG | SKU: phễu, kênh bán, hoàn | Phễu đọc ở `productFunnel.ts` (24/12). Lượt hiển thị / bấm của LIVE shop nằm ở khối nhà sáng tạo ⇒ không tách live với video. Tổng "GMV thẻ sản phẩm" của file này **thấp hơn** Shop Analytics ở nhiều shop ⇒ không dùng làm số kênh |
 | shop_promotion | ĐANG | Từng chương trình khuyến mãi | GMV các chương trình chồng nhau, không cộng |
 | Ads: LIVE và Product GMV Max theo ngày | ĐANG | Chi, ROI | GMV của GMV Max gần bằng Total GMV, ROI không phải phần Ads mang thêm |
 | affiliate_live_analysis | ĐANG | Phiên live của creator | |
@@ -30,9 +30,11 @@ Chỉ xem được trên màn hình, hữu ích khi phân tích: LIVE → Tối 
 | Voucher, Discount, Composition, Product Card | ĐANG | Khuyến mãi, cơ cấu, SKU | |
 | 3 file Ads | ĐANG | Live Ads, Shop, Product | |
 | Affiliate (AMS) | MỚI | Affiliate, nội dung, khách mới, hoa hồng | Chưa có file mẫu; cần user tải |
-| In_Shop_Flash_Sale_Metrics | MỚI | Khung flash sale nào ra đơn | |
+| In_Shop_Flash_Sale_Metrics | ĐANG (24/12, cần 0263) | Flash Sale của shop: đơn, người mua, hiển thị | |
+| traffic_overview | ĐANG (24/12, cần 0263) | Khách vào shop: mới / cũ, thoát ngay, thời gian xem | Tên cột tiếng Anh |
+| productoverview | ĐANG (24/12, cần 0263) | Khách xem → giỏ → đặt → xác nhận | Khách tính theo từng ngày, cộng ngày thì trùng người |
 | Order.all (62 cột) | MỚI | Lý do huỷ, giờ đặt, tỉnh, mua lại | Có thông tin cá nhân: chỉ lưu số tổng |
-| parentskudetail (40 cột) | Để sau | Giỏ hàng, thoát trang, mua lại theo SKU | |
+| parentskudetail (40 cột) | ĐANG (24/12, cần 0263) | Giỏ hàng, chuyển đổi, mua lại, giá kém cạnh tranh theo SKU | |
 | Sức khoẻ shop (điểm phạt, đơn không thành công, giao trễ, phản hồi) | MỚI, chỉ xem màn hình | Shop có bị phạt không | |
 
 ## Bẫy
