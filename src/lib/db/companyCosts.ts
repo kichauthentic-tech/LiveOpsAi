@@ -1,7 +1,7 @@
 import { supabase } from "../supabaseClient";
 import type { CostEstimate, CostItem } from "../pnlOverhead";
 
-// Chi phí công ty ước tính (migration 0250, chỉ ceo/admin). DB chưa chạy 0250 ⇒ trả null, màn P&L giữ nguyên lãi gộp.
+// Phí quản lý account (bảng 0250, đổi nghĩa 19/12 — lib/pnlOverhead; chỉ ceo/admin đọc/ghi bảng). DB chưa chạy 0250 ⇒ trả null, màn P&L giữ nguyên lãi gộp.
 
 const missingTable = (code?: string) => code === "42P01" || code === "PGRST205";
 
@@ -11,7 +11,7 @@ export async function fetchCostEstimates(): Promise<CostEstimate[] | null> {
     if (missingTable(error.code)) return null;
     throw error;
   }
-  return (data as { effective_month: string; items: CostItem[] }[]).map((r) => ({ effectiveMonth: r.effective_month, items: r.items }));
+  return (data as { effective_month: string; items: CostItem[] }[]).map((r) => ({ effectiveMonth: r.effective_month, items: r.items.map((i) => ({ ...i, amount: Number(i.amount) || 0 })) }));
 }
 
 export async function saveCostEstimate(e: CostEstimate): Promise<void> {
@@ -32,4 +32,20 @@ export async function fetchCompanyCostTotals(): Promise<CostEstimate[]> {
     throw error;
   }
   return (data as { effective_month: string; total: number }[]).map((r) => ({ effectiveMonth: r.effective_month, items: [{ label: "", amount: Number(r.total) }] }));
+}
+
+/**
+ * Phí theo account cho mọi role thấy mức Hoà vốn (0259: chỉ dòng có khoá, bản cũ chỉ ra tổng). DB chưa chạy 0259 ⇒ rơi về tổng (0251): app
+ * chia đều tổng cho các account — đúng với bản cũ, còn bản theo account thì chưa đúng tới khi chạy 0259.
+ */
+export async function fetchAccountFees(): Promise<CostEstimate[]> {
+  const { data, error } = await supabase.rpc("company_account_fees");
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return fetchCompanyCostTotals();
+    throw error;
+  }
+  return (data as { effective_month: string; items: CostItem[] }[]).map((r) => ({
+    effectiveMonth: r.effective_month,
+    items: (r.items ?? []).map((i) => ({ ...i, amount: Number(i.amount) || 0 }))
+  }));
 }

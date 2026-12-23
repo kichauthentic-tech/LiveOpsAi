@@ -4,6 +4,7 @@ import {
   accountRows, cumulativeProfit, daysInMonth, filterRows, monthCumulativeSeries, prevMonthOf, profitBridge, weeklySeries,
   type LineMetric, type PnlData, type PnlFilter
 } from "../../lib/pnlDashboard";
+import { overheadOn } from "../../lib/pnlOverhead";
 import { AccLabel, Delta, HATCH, Legend, Seg, Swatch, accColor, accFull, accShort, needOfRow, niceTicks, pctText, r1, signed, tone, useSize } from "./ui";
 import { fmtNum } from "../../lib/format";
 
@@ -279,9 +280,9 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
   const prev = useMemo(() => (hasPrev ? accountRows(data, { ...f, key: null }, pm) : []), [data, f, pm, hasPrev]);
   const stats = data.byMonth.get(f.month)?.stats ?? [];
   const ov = data.overheads?.get(f.month);
-  // Phần chi phí công ty mà các ca đã live của dòng này gánh (theo giờ).
-  const netOf = (a: { profit: number; hours: number }) => a.profit - a.hours * (ov?.perHour ?? 0);
   const done = filterRows(data.rows, { ...f, key: null }).filter((r) => r.state === "done");
+  // Phần phí quản lý account mà các ca đã live của dòng này gánh (giờ lịch × phí/giờ của account).
+  const netOf = (a: { key: string; profit: number }) => a.profit - overheadOn(done.filter((r) => r.key === a.key), data.overheads);
   // Mỗi cặp host + trợ cần một mức khác nhau ⇒ hiện KHOẢNG thấp nhất–cao nhất của các ca đã live, không lấy trung bình.
   const gate = (a: { key: string; gmv: number; hours: number; profit: number }) => {
     const needs = done.filter((r) => r.key === a.key).map((r) => needOfRow(data, r)).filter((x): x is number => x != null);
@@ -313,7 +314,7 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
               <th className={th}>Doanh thu</th>
               <th className={th}>Công</th>
               <th className={th}>Lãi</th>
-              {ov && <th className={th}>Sau chi phí công ty</th>}
+              {ov && <th className={th}>Sau phí quản lý</th>}
               {ov && <th className={th}>GMV/giờ · hoà vốn (tuỳ cặp)</th>}
               <th className={th}>Biên</th>
               <th className={th}>Lãi/giờ</th>
@@ -356,7 +357,7 @@ const AccountTable: React.FC<{ data: PnlData; f: PnlFilter; onPick: (key: string
               <td className={td}>{money(sum("revenue"))}</td>
               <td className={td}>{money(sum("cost"))}</td>
               <td className={`${td} ${tone(sum("profit"))}`}>{money(sum("profit"))}</td>
-              {ov && <td className={`${td} ${tone(netOf({ profit: sum("profit"), hours: sum("hours") }))}`}>{money(netOf({ profit: sum("profit"), hours: sum("hours") }))}</td>}
+              {ov && <td className={`${td} ${tone(sum("profit") - overheadOn(done, data.overheads))}`}>{money(sum("profit") - overheadOn(done, data.overheads))}</td>}
               {ov && <td />}
               <td className={td}>{pctText(sum("revenue") ? sum("profit") / sum("revenue") : null)}</td>
               <td className={td}>{sum("hours") ? money(sum("profit") / sum("hours")) : "—"}</td>

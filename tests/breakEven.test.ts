@@ -66,7 +66,7 @@ describe("accountBreakEvens", () => {
       ["e", { cost: 900_000, missing: false }],
       ["f", { cost: 300_000, missing: true }]
     ]);
-    const m = accountBreakEvens(sessions, "2026-12", (id) => cost.get(id), periods, rr, 0);
+    const m = accountBreakEvens(sessions, "2026-12", (id) => cost.get(id), periods, rr, () => 0);
     expect([...m.keys()]).toEqual(["n|TikTok"]);
     const n = m.get("n|TikTok")!;
     expect(n.n).toBe(2);

@@ -5,7 +5,7 @@ import { otHourOf, type AccountProfit } from "../../lib/opsProfit";
 import type { ReportPlatform } from "../../lib/reportPlatform";
 import type { PnlData, PnlRow } from "../../lib/pnlDashboard";
 import { fmtNum } from "../../lib/format";
-import { rowNeed } from "../../lib/pnlOverhead";
+import { accountPerHour, overheadOn, rowNeed } from "../../lib/pnlOverhead";
 
 // Phần trình bày dùng chung của màn P&L (06/12). Không có luật số — số nằm ở lib/pnlDashboard.ts.
 
@@ -119,19 +119,19 @@ export const HBars: React.FC<{ rows: HBar[]; max?: number; empty?: React.ReactNo
 /** Account (điều khoản của đúng tháng) của một ca. */
 export const accountOfRow = (data: PnlData, r: PnlRow) => data.byMonth.get(r.date.slice(0, 7))?.stats.find((x) => x.account.key === r.key)?.account ?? data.accounts.get(r.key);
 
-/** GMV/giờ ca này cần theo công của cặp đã đứng ca; `company` = cộng phần chi phí công ty. */
-export const needOfRow = (data: PnlData, r: PnlRow, company = true) => rowNeed(r, accountOfRow(data, r), company ? data.overheads?.get(r.date.slice(0, 7))?.perHour : 0);
+/** GMV/giờ ca này cần theo công của cặp đã đứng ca; `company` = cộng phần phí quản lý account. */
+export const needOfRow = (data: PnlData, r: PnlRow, company = true) => rowNeed(r, accountOfRow(data, r), company ? accountPerHour(data.overheads, r.date.slice(0, 7), r.key) : 0);
 
-/** Màu theo TIỀN: chưa đủ công + phần chi phí công ty (dưới hoà vốn) ⇒ đỏ. */
+/** Màu theo TIỀN: chưa đủ công + phần phí quản lý account (dưới hoà vốn) ⇒ đỏ. */
 export const moneyColor = (profit: number, share: number) => (profit < share ? "var(--danger)" : "var(--success)");
 
 /** Phiếu P&L của một ca. */
 export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) => {
   const st = accountOfRow(data, row);
   const gph = row.hours ? row.gmv / row.hours : 0;
-  const perHour = data.overheads?.get(row.date.slice(0, 7))?.perHour;
+  const perHour = accountPerHour(data.overheads, row.date.slice(0, 7), row.key);
   const target = needOfRow(data, row);
-  const share = (perHour ?? 0) * row.hours;
+  const share = overheadOn([row], data.overheads);
   const barColor = moneyColor(row.profit, share);
   const kind = row.state === "done" ? "Đã live" : row.state === "upcoming" ? "Chưa live · dự báo" : "Đã huỷ · lãi mất (ước)";
   const mx = Math.max(gph, target ?? 0) * 1.2 || 1;
@@ -173,8 +173,8 @@ export const Slip: React.FC<{ row: PnlRow; data: PnlData }> = ({ row, data }) =>
       )}
       {perHour && row.state !== "cancelled" ? (
         <>
-          {line("Chi phí công ty (ước)", `−${money(share)}`)}
-          {line("Sau chi phí công ty", <span className={tone(row.profit - share)}>{money(row.profit - share)}</span>)}
+          {line("Phí quản lý account (ước)", `−${money(share)}`)}
+          {line("Sau phí quản lý", <span className={tone(row.profit - share)}>{money(row.profit - share)}</span>)}
         </>
       ) : null}
       {st && st.costPerHour > 0 && (

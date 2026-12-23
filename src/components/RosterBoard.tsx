@@ -86,7 +86,7 @@ import { changeReasonChoices, effectiveChangeReason } from "../lib/scheduling/ch
 
 interface Props {
   sessions: LiveSession[];
-  /** Toàn bộ ca công ty (không lọc) — chia chi phí công ty theo giờ cho mức Hoà vốn. */
+  /** Toàn bộ ca công ty (không lọc) — biết account nào đang chạy + giờ lịch của nó để chia phí quản lý account cho mức Hoà vốn. */
   allSessions: LiveSession[];
   shiftSlots: ShiftSlot[];
   shiftRegistrations: ShiftRegistration[];
@@ -1696,7 +1696,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           history={p.talentRateHistory}
           showCost={showCost}
           revPerGmv={accountRevPerGmv(p.termPeriods ?? [], p.brandPlatformRates ?? [], selected.brandId, selected.platform, selected.date)}
-          companyPerHour={companyPerHourOf(selected.date.slice(0, 7))}
+          companyPerHour={companyPerHourOf(selected.date.slice(0, 7), `${selected.brandId}|${platformOf(selected)}`)}
           readOnly={readOnly}
           busy={busy}
           onClose={() => { setSelectedKey(null); setSegFor(null); }}

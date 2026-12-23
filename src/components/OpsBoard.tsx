@@ -43,7 +43,7 @@ import type { ShiftWindow } from "./OpsSupport";
 
 export interface OpsBoardProps {
   sessions: LiveSession[];
-  /** Toàn bộ ca công ty (không lọc) — chia chi phí công ty theo giờ cho mức Hoà vốn. */
+  /** Toàn bộ ca công ty (không lọc) — biết account nào đang chạy + giờ lịch của nó để chia phí quản lý account cho mức Hoà vốn. */
   allSessions: LiveSession[];
   shiftSlots: ShiftSlot[];
   shiftRegistrations: ShiftRegistration[];
@@ -361,8 +361,8 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   // Ẩn mốc hoà vốn khi cần chụp màn hình gửi target cho team (nhớ lựa chọn trên máy này).
   const [beHidden, setBeHidden] = useState(() => { try { return localStorage.getItem("liveops.hideBreakEven") === "1"; } catch { return false; } });
   const toggleBeHidden = () => setBeHidden((v) => { const n = !v; try { localStorage.setItem("liveops.hideBreakEven", n ? "1" : "0"); } catch { /* ignore */ } return n; });
-  const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(s.date.slice(0, 7))) : undefined; };
-  const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(beMonth)), [sessions, beMonth, beCost, termPeriods, returnRateOf, companyPerHourOf]);
+  const breakEvenOf = (id: string) => { const s = sessionById.get(id); return s ? sessionBreakEven(s, beCost.get(id), termPeriods ?? [], returnRateOf, companyPerHourOf(s.date.slice(0, 7), `${s.brandId}|${platformOf(s)}`)) : undefined; };
+  const accountBe = useMemo(() => accountBreakEvens(sessions, beMonth, (id) => beCost.get(id), termPeriods ?? [], returnRateOf, (key) => companyPerHourOf(beMonth, key)), [sessions, beMonth, beCost, termPeriods, returnRateOf, companyPerHourOf]);
   const accountBreakEvenOf = (brandId: string, platform: ReportPlatform) => accountBe.get(`${brandId}|${platform}`);
   const pickBench = (id: string) => {
     setBenchPick(id);

@@ -11,8 +11,9 @@ import { PageHeader } from "../common/PageHeader";
 import { MonthPicker } from "../common/MonthPicker";
 import { StatTile } from "../common/StatTile";
 import { money } from "../dashboard/shared";
-import { Delta, Dot, Seg, accColor, pctText, seg, tone } from "./ui";
+import { Delta, Dot, Seg, accColor, accFull, pctText, seg, tone } from "./ui";
 import { FORECAST_ERR, PnlOverview } from "./PnlOverview";
+import { PnlCastRatio } from "./PnlCastRatio";
 import { PnlCalendar } from "./PnlCalendar";
 import { PnlSessions } from "./PnlSessions";
 import { PnlSlots } from "./PnlSlots";
@@ -25,10 +26,10 @@ import { FeatureOffNote } from "../common/FeatureOffNote";
 
 // MENU P&L (06/12, CEO + admin): một chỗ theo dõi LÃI GỘP (doanh thu agency − công host + trợ). Thay khối "Lãi ca live" ở
 // Finance và tab P&L ở Kế Toán; 07/12 gỡ hẳn menu Finance (bảng theo kênh/từng ca trùng P&L, nút Duyệt 0/458 ca T11–T12,
-// chi phí studio chưa ai nhập) — hai cảnh báo của Finance (thiếu rate theo loại, ca chưa có bằng chứng) nằm ở dòng "ca vào tiền". Tổng quan + 4 tab đào sâu dùng chung bộ lọc tháng · account · campaign.
+// chi phí studio chưa ai nhập) — hai cảnh báo của Finance (thiếu rate theo loại, ca chưa có bằng chứng) nằm ở dòng "ca vào tiền". Tổng quan + 5 tab đào sâu dùng chung bộ lọc tháng · account · campaign.
 
-type Tab = "ov" | "cal" | "ca" | "slot" | "an";
-const TABS: [Tab, string][] = [["ov", "Tổng quan"], ["cal", "Lịch"], ["ca", "Từng ca"], ["slot", "Khung giờ & campaign"], ["an", "Phân tích"]];
+type Tab = "ov" | "cast" | "cal" | "ca" | "slot" | "an";
+const TABS: [Tab, string][] = [["ov", "Tổng quan"], ["cast", "Công / doanh thu"], ["cal", "Lịch"], ["ca", "Từng ca"], ["slot", "Khung giờ & campaign"], ["an", "Phân tích"]];
 const CAMP_SHORT: Record<CampFilter, string> = { all: "Mọi ngày", dday: "D-Day", midmonth: "Mid-Month", payday: "Pay Day", daily: "Daily" };
 
 interface PnlDashboardProps {
@@ -55,7 +56,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
     return () => { off = true; };
   }, [months]);
 
-  // Chi phí công ty ước tính (0250). undefined = đang đọc, null = DB chưa chạy 0250 hoặc đọc lỗi.
+  // Phí quản lý account (bảng 0250, lib/pnlOverhead). undefined = đang đọc, null = DB chưa chạy 0250 hoặc đọc lỗi.
   const [costs, setCosts] = useState<CostEstimate[] | null>();
   const [costsOpen, setCostsOpen] = useState(false);
   const loadCosts = useCallback(() => fetchCostEstimates().then(setCosts).catch(() => setCosts(null)), []);
@@ -118,6 +119,10 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
   const mine = overhead ? filterRows(data.rows, f) : [];
   const net = k.cur.profit - overheadOn(mine.filter((r) => r.state === "done"), data.overheads);
   const netForecast = k.forecast != null ? k.forecast - overheadOn(mine, data.overheads) : null;
+  // Account trong ô nhập phí: có ca trong tháng (P&L) hoặc đang gánh phí (lịch tháng), mỗi account một dòng.
+  const feeAccounts = [...new Set([...monthKeys, ...(overhead?.accounts.keys() ?? [])])]
+    .map((k) => ({ key: k, name: data.accounts.get(k) ? accFull(data.accounts.get(k)) : k }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   const hint = (d: React.ReactNode) => (d ? <>{d} {note && <span className="text-[var(--text-faint)]">{note}</span>}</> : "—");
 
   if (!months.length || !ops) {
@@ -136,8 +141,8 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         title="P&L"
         description={
           <>
-            Lãi gộp = doanh thu agency − công host + trợ, tính theo từng ca (giá CRM, rate người làm). "Sau chi phí công ty" trừ thêm phần chi phí
-            công ty ước tính, chia theo giờ live. Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa vào tiền.
+            Lãi gộp = doanh thu agency − công host + trợ, tính theo từng ca (giá CRM, rate người làm). "Sau phí quản lý" trừ thêm phí quản lý account
+            (mỗi account một khoản cố định mỗi tháng, đã gồm chi phí công ty), chia theo giờ lịch của account. Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa vào tiền.
           </>
         }
         tabs={
@@ -188,15 +193,15 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
       {costs !== undefined && (
         <div className="flex flex-wrap items-center gap-2">
           {costs === null ? (
-            <FeatureOffNote what="nhập chi phí công ty" />
+            <FeatureOffNote what="nhập phí quản lý account" />
           ) : (
             <button type="button" aria-expanded={costsOpen} onClick={() => setCostsOpen((o) => !o)} className="text-2xs font-bold px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]">
-              {overhead ? `Chi phí công ty (ước) ${money(overhead.total)}/tháng · ${money(overhead.perHour)}/giờ` : "Nhập chi phí công ty"} {costsOpen ? "▴" : "▾"}
+              {overhead ? `Phí quản lý account: mặc định ${money(overhead.defaultFee)} · ${overhead.accounts.size} account ${money(overhead.total)}/tháng` : "Nhập phí quản lý account"} {costsOpen ? "▴" : "▾"}
             </button>
           )}
         </div>
       )}
-      {costs && costsOpen && <PnlCostPanel key={month} month={month} current={estimateOf(costs, month)} overhead={overhead} onSaved={() => { setCostsOpen(false); void loadCosts(); }} />}
+      {costs && costsOpen && <PnlCostPanel key={month} month={month} current={estimateOf(costs, month)} overhead={overhead} accounts={feeAccounts} onSaved={() => { setCostsOpen(false); void loadCosts(); }} />}
 
       {hasGaps && gapsOpen && (
         <div className="text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-muted)]" data-testid="pnl-gaps">
@@ -227,7 +232,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         {overhead && (
           <StatTile
             frame="card"
-            label="Sau chi phí công ty"
+            label="Sau phí quản lý"
             value={money(net)}
             tone={tone(net)}
             hint={netForecast != null ? <>cả tháng ~<b className={tone(netForecast)}>{money(netForecast)}</b></> : "ước tính"}
@@ -254,6 +259,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
       </div>
 
       {tab === "ov" && <PnlOverview data={data} f={f} onPick={pickKey} />}
+      {tab === "cast" && <PnlCastRatio data={data} f={f} />}
       {tab === "cal" && <PnlCalendar data={data} f={f} day={day} onDay={setDay} selected={selected} onSelect={setSelected} />}
       {tab === "ca" && <PnlSessions data={data} f={f} selected={selected} onSelect={setSelected} />}
       {tab === "slot" && <PnlSlots data={data} f={f} />}

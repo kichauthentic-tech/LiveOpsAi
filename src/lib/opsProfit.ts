@@ -4,6 +4,7 @@ import { sessionDurationHours } from "./pnl";
 import { feeOf, resolveTerms, type TermsPeriod } from "./commercial/terms";
 import { platformOf, isScheduleOnly, type ReportPlatform } from "./reportPlatform";
 import { revPerGmvOf } from "./breakEven";
+import { saleDayOf, type GmvForecaster, type SaleDay } from "./gmvForecast";
 
 // LÃI PHIÊN LIVE (05/12, user): số NỘI BỘ, ước chừng — không dùng để thanh toán với brand. Mỗi phiên: doanh thu agency (theo giờ:
 // giá × giờ lịch; % NMV: GMV × % × (1 − % hoàn của account)) trừ công host + trợ ⇒ lãi. Cộng lên account / cả agency, dự kiến cả
@@ -47,6 +48,8 @@ export interface AccountProfit {
   forecastProfit: number;
   /** GMV/giờ dùng cho phiên chưa live (model nmv): 30 ngày gần nhất của account, không có thì GMV/giờ đã live trong tháng. */
   forecastGmvPerHour: number;
+  /** Hệ số GMV/giờ theo loại ngày (lib/gmvForecast) — có thì `forecastGmvPerHour` là mức NGÀY THƯỜNG. */
+  saleDayFactor?: Record<SaleDay, number>;
 }
 
 export interface OpsProfit {
@@ -87,6 +90,8 @@ export interface OpsProfitInput {
   termPeriods: TermsPeriod[];
   /** % hoàn CRM của account (brand × sàn). */
   returnRateOf: (brandId: string, platform: ReportPlatform) => number;
+  /** Mô hình GMV theo loại ngày. Không có thì lấy trung bình thẳng 30 ngày. */
+  forecaster?: GmvForecaster;
 }
 
 export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
@@ -141,12 +146,17 @@ export function buildOpsProfit(input: OpsProfitInput): OpsProfit {
     a.gmvPerHour = a.hours > 0 ? a.gmv / a.hours : 0;
   }
 
-  for (const a of map.values()) a.forecastGmvPerHour = recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
+  const setForecast = (a: AccountProfit) => {
+    const m = input.forecaster?.model(a.key, input.today);
+    a.forecastGmvPerHour = m?.level ?? recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
+    a.saleDayFactor = m?.factor;
+  };
+  for (const a of map.values()) setForecast(a);
 
   for (const r of input.upcoming) {
     if (isScheduleOnly(r.session)) continue;
     const a = get(r.session);
-    if (!a.forecastGmvPerHour) a.forecastGmvPerHour = recentGmvPerHour(input.recent, a.brandId, a.platform, input.today) ?? a.gmvPerHour;
+    if (!a.forecastGmvPerHour) setForecast(a);
     const { hours, revenue, cost } = estimateSession(r, a);
     a.upcoming.sessions += 1;
     a.upcoming.hours += hours;
@@ -186,7 +196,7 @@ export function estimateSession(r: SessionPnl, a: AccountProfit): { hours: numbe
   const coHost = byStaff ? r.coHostPayout : 0;
   const cost = host + coHost;
   if (a.model === "hourly") return { hours, gmv: 0, revenue: r.grossAgencyRev, cost, host, coHost };
-  const gmv = a.forecastGmvPerHour * hours;
+  const gmv = a.forecastGmvPerHour * (a.saleDayFactor?.[saleDayOf(r.session.date)] ?? 1) * hours;
   return { hours, gmv, revenue: gmv * a.revPerGmv, cost, host, coHost };
 }
 

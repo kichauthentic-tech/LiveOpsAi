@@ -4,7 +4,7 @@ import { sessionDurationHours } from "./pnl";
 import { isScheduleOnly, platformOf, REPORT_PLATFORMS, type ReportPlatform } from "./reportPlatform";
 
 // MỐC HOÀ VỐN (06/12; đổi nghĩa 08/12 theo user): mỗi ca của account thu % NMV có một mức GMV để doanh thu agency = công host + trợ
-// CỘNG phần chi phí công ty của số giờ ca đó (lib/pnlOverhead). Tên trên màn vẫn là "Hoà vốn". App CHỈ đưa ra mức — không chấm ca
+// CỘNG phần phí quản lý account của số giờ ca đó (lib/pnlOverhead, 19/12: phí cố định mỗi account, chia theo giờ lịch của account). Tên trên màn vẫn là "Hoà vốn". App CHỈ đưa ra mức — không chấm ca
 // trên/dưới. Account thu theo giờ không có mốc: doanh thu = giá × giờ lịch, GMV không đổi lãi ca.
 //  • Theo ca (Bảng Vận Hành › phễu ca; Điều Phối › ngăn ca): công DỰ KIẾN của người đã xếp (luật `plannedCost`, cùng luật với RPC
 //    0244 cho role không đọc được rate).
@@ -49,7 +49,7 @@ export function sessionBreakEven(
   cost: PlannedCostRow | undefined,
   termPeriods: TermsPeriod[],
   returnRateOf: (brandId: string, platform: ReportPlatform) => number,
-  /** Chi phí công ty mỗi giờ live của tháng ca (useCompanyPerHour); 0 = chưa nhập ước tính. */
+  /** Phí quản lý account mỗi giờ của tháng ca (useCompanyPerHour); 0 = chưa nhập. */
   companyPerHour: number
 ): SessionBreakEven | undefined {
   if (!cost || cost.missing || cost.cost <= 0) return undefined;
@@ -78,15 +78,16 @@ export function accountBreakEvens(
   costOf: (sessionId: string) => PlannedCostRow | undefined,
   termPeriods: TermsPeriod[],
   returnRateOf: (brandId: string, platform: ReportPlatform) => number,
-  companyPerHour: number
+  /** Phí quản lý mỗi giờ của account (khoá `brandId|sàn`) trong tháng. */
+  companyPerHourOf: (accountKey: string) => number
 ): Map<string, AccountBreakEven> {
   const acc = new Map<string, { brandId: string; platform: ReportPlatform; gmv: number; hours: number; n: number }>();
   for (const s of sessions) {
     if (s.status === "Cancelled" || isScheduleOnly(s) || s.date.slice(0, 7) !== month) continue;
-    const be = sessionBreakEven(s, costOf(s.id), termPeriods, returnRateOf, companyPerHour);
-    if (!be) continue;
     const platform = platformOf(s);
     const key = `${s.brandId}|${platform}`;
+    const be = sessionBreakEven(s, costOf(s.id), termPeriods, returnRateOf, companyPerHourOf(key));
+    if (!be) continue;
     const a = acc.get(key) ?? { brandId: s.brandId, platform, gmv: 0, hours: 0, n: 0 };
     a.gmv += be.gmv;
     a.hours += be.hours;

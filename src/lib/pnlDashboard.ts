@@ -1,9 +1,10 @@
 import type { BrandMonthPlan, LiveSession } from "../types";
 import { netProfit, type MonthOverhead } from "./pnlOverhead";
 import type { PnlMissingInput, SessionPnl } from "./pnl";
-import { isPnlSession } from "./pnl";
+import { isPnlSession, sessionDurationHours } from "./pnl";
 import { isUnconfirmedPast } from "./sessionStatus";
 import { buildOpsProfit, estimateSession, type AccountProfit, type OpsProfit } from "./opsProfit";
+import { GmvForecaster } from "./gmvForecast";
 import type { TermsPeriod } from "./commercial/terms";
 import { brandPlatformKey, isScheduleOnly, platformOf, type ReportPlatform } from "./reportPlatform";
 import { effectiveCamp, resolveCampBucketType, type CampDayBucket } from "./campaignDays";
@@ -52,6 +53,8 @@ export interface PnlMonth {
   stats: PnlAccountMonth[];
   /** Vì sao tiền tháng chưa đủ (chuyển từ Finance 07/12): ca đã live nhưng thiếu rate/giá, và ca đã qua giờ chưa có bằng chứng diễn ra. */
   gaps: { missing: { key: string; kinds: PnlMissingInput[] }[]; unconfirmed: PnlUnconfirmed[] };
+  /** Ca sàn chỉ lịch (Website): có công host/trợ, CRM không có giá thu ⇒ đứng ngoài mọi tổng, chỉ để nhắc. */
+  scheduleOnly: { sessions: number; cost: number };
 }
 
 /** Ca Completed đã qua giờ nhưng không có số/report/giờ live ⇒ chưa vào lương lẫn doanh thu (isUnconfirmedPast). */
@@ -75,8 +78,10 @@ export interface PnlData {
   byMonth: Map<string, PnlMonth>;
   /** Thông tin account (bản mới nhất) theo khoá. */
   accounts: Map<string, AccountProfit>;
-  /** Chi phí công ty ước tính theo tháng (0250) — màn gắn thêm sau khi đọc; không có = chỉ lãi gộp. */
+  /** Phí quản lý account theo tháng (lib/pnlOverhead) — màn gắn thêm sau khi đọc; không có = chỉ lãi gộp. */
   overheads?: Map<string, MonthOverhead>;
+  /** Thử lại dự báo GMV ở cùng ngày các tháng trước: account → tháng → thực tế ÷ dự báo (lib/gmvForecast). */
+  forecastErrors: Map<string, Map<string, number>>;
 }
 
 export interface PnlDataInput {
@@ -117,6 +122,12 @@ export function buildPnlData(input: PnlDataInput): PnlData {
   const byMonth = new Map<string, PnlMonth>();
   const accounts = new Map<string, AccountProfit>();
   const months = [...input.months].sort();
+  // Ca nạp bù vẫn có GMV thật nên dùng được để học hệ số ngày sale (không dùng cho tiền).
+  const forecaster = new GmvForecaster(
+    input.sessions
+      .filter((s) => !isScheduleOnly(s) && !s.excludedFromReports && isPnlSession(s, { includeBackfill: true }))
+      .map((s) => ({ key: accountKeyOf(s), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), gmv: s.actualGmv || 0 }))
+  );
 
   for (const month of months) {
     // Tháng đã qua: "hôm nay" của tháng = ngày đầu tháng sau (GMV/giờ 30 ngày cuối tháng đó cho ca huỷ).
@@ -126,7 +137,7 @@ export function buildPnlData(input: PnlDataInput): PnlData {
     const fromIso = isoAddDays(today, -30);
     const recent = input.sessions.filter((s) => s.date >= fromIso && s.date < today && isPnlSession(s, { includeBackfill: false })).map(calc);
     const upcoming = inMonth.filter((s) => s.status === "Upcoming" && s.date >= input.today).map(calc);
-    const ops = buildOpsProfit({ month, today, done, recent, upcoming, termPeriods: input.termPeriods, returnRateOf: input.returnRateOf });
+    const ops = buildOpsProfit({ month, today, done, recent, upcoming, termPeriods: input.termPeriods, returnRateOf: input.returnRateOf, forecaster });
     const acc = new Map(ops.accounts.map((a) => [a.key, a]));
     for (const a of ops.accounts) accounts.set(a.key, a);
     const plans = input.plans?.get(month);
@@ -175,13 +186,15 @@ export function buildPnlData(input: PnlDataInput): PnlData {
         .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime))
         .map((s) => ({ id: s.id, key: accountKeyOf(s), date: s.date, start: s.startTime.slice(0, 5), brandName: s.brandName, hostName: s.hostName ?? "" }))
     };
-    byMonth.set(month, { month, ops, stats, gaps });
+    const web = input.sessions.filter((s) => s.date.startsWith(month) && isScheduleOnly(s) && s.status !== "Cancelled").map(calc);
+    byMonth.set(month, { month, ops, stats, gaps, scheduleOnly: { sessions: web.length, cost: web.reduce((t, r) => t + r.hostPayout + r.coHostPayout, 0) } });
   }
 
   const liveDone = rows.filter((r) => r.state === "done" && r.date.startsWith(liveMonth));
   const cutDay = liveDone.length ? Math.max(...liveDone.map((r) => +r.date.slice(8))) : Math.max(0, +input.today.slice(8) - 1);
   rows.sort((x, y) => x.date.localeCompare(y.date) || x.start.localeCompare(y.start));
-  return { months, today: input.today, liveMonth, cutDay, rows, byMonth, accounts };
+  const forecastErrors = new Map([...accounts].filter(([, a]) => a.model === "nmv").map(([k]) => [k, forecaster.backtest(k, input.today)] as const));
+  return { months, today: input.today, liveMonth, cutDay, rows, byMonth, accounts, forecastErrors };
 }
 
 /**

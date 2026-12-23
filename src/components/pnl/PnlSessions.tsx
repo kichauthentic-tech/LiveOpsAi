@@ -3,7 +3,7 @@ import { Card, money } from "../dashboard/shared";
 import { daysInMonth, filterRows, type PnlData, type PnlFilter, type PnlRow } from "../../lib/pnlDashboard";
 import { AccLabel, Legend, Seg, Slip, accColor, accFull, accShort, moneyColor, needOfRow, niceTicks, tone, useSize } from "./ui";
 import { fmtNum } from "../../lib/format";
-import { netProfit } from "../../lib/pnlOverhead";
+import { accountPerHour, netProfit, overheadOn } from "../../lib/pnlOverhead";
 
 const shortName = (n: string) => n.split(" ").slice(-2).join(" ");
 
@@ -78,8 +78,10 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
   const keys = [...new Set(pts.map((r) => r.key))];
   const xs = pts.map((r) => r.gmv / r.hours);
   const ys = pts.map((r) => r.profit / r.hours);
-  // Có chi phí công ty: mốc GMV khác nhau theo cặp nên KHÔNG vẽ vạch đứng; đường ngang (chi phí/giờ lãi/giờ phải vượt) đúng cho mọi ca.
-  const perHour = data.overheads?.get(month)?.perHour;
+  // Có phí quản lý: mốc GMV khác nhau theo cặp nên KHÔNG vẽ vạch đứng. Đường ngang (phí/giờ mà lãi/giờ phải vượt) chỉ khi đang xem MỘT
+  // account — mỗi account một mức phí/giờ (lib/pnlOverhead); nhiều account thì ca lỗ có viền đỏ.
+  const hasFees = !!data.overheads?.get(month);
+  const perHour = keys.length === 1 ? accountPerHour(data.overheads, month, keys[0]) : 0;
   const xm = Math.max(1, ...xs) * 1.05;
   const ylo = Math.min(0, ...ys), yhi = Math.max(1, perHour ?? 0, ...ys);
   const L = W < 520 ? 40 : 52, R = 10, T = 10, B = 24;
@@ -93,7 +95,7 @@ const Scatter: React.FC<{ data: PnlData; rows: PnlRow[]; month: string; onSelect
         W > 0 && (
           <svg width={W} height={H} role="img" aria-label="GMV/giờ và lãi/giờ của từng ca" className="absolute inset-0">
             <line x1={L} x2={W - R} y1={Y(0)} y2={Y(0)} stroke="var(--text-muted)" />
-            {!perHour && keys.map((k, i) => {
+            {!hasFees && keys.map((k, i) => {
               const acc = stats.find((s) => s.account.key === k)?.account;
               const be = acc?.breakEvenGmvPerHour;
               if (!be || be >= xm) return null;
@@ -139,13 +141,13 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
     const need = needOfRow(data, r);
     const gph = r.hours ? r.gmv / r.hours : 0;
     if (!need) return <span className="text-[var(--text-faint)]">{money(gph)}</span>;
-    const share = (data.overheads?.get(r.date.slice(0, 7))?.perHour ?? 0) * r.hours;
+    const share = overheadOn([r], data.overheads);
     return <><b style={{ color: moneyColor(r.profit, share) }}>{money(gph)}</b> / {money(need)}</>;
   };
   return (
     <div className="space-y-3">
       <Card>
-        <h3 className="text-base font-black mb-2">Lãi từng ca theo ngày{data.overheads?.has(f.month) ? " · sau chi phí công ty" : ""}</h3>
+        <h3 className="text-base font-black mb-2">Lãi từng ca theo ngày{data.overheads?.has(f.month) ? " · sau phí quản lý" : ""}</h3>
         <Strip data={data} rows={rows} month={f.month} onSelect={onSelect} selected={selected} />
       </Card>
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">

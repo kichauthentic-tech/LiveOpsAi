@@ -281,7 +281,8 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
         ],
         where: "nightOt.ts → pnl.ts, plannedCost, RPC 0245"
       },
-      { kind: "info", text: "Menu P&L chỉ GOM lãi gộp từng ca (computeSessionPnl + buildOpsProfit), không công thức tiền mới", where: "pnlDashboard.ts" }
+      { kind: "info", text: "Menu P&L chỉ GOM lãi gộp từng ca (computeSessionPnl + buildOpsProfit), không công thức tiền mới", where: "pnlDashboard.ts" },
+      { kind: "info", text: "GMV ca chưa live = GMV/giờ gần đây × hệ số loại ngày sale của kênh; công host + trợ tối đa 40% doanh thu", where: "gmvForecast.ts, pnlCastRatio.ts" }
     ]
   },
   {

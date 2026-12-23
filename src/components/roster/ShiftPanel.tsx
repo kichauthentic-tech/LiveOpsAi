@@ -36,7 +36,7 @@ interface Props {
   showCost: boolean;
   /** Doanh thu agency trên 1 đồng GMV của account (lib/breakEven.ts); 0 = account thu theo giờ ⇒ không có mốc hoà vốn. */
   revPerGmv?: number;
-  /** Chi phí công ty mỗi giờ live của tháng ca — nằm trong mức hoà vốn (08/12). */
+  /** Phí quản lý mỗi giờ của account ca này trong tháng (lib/pnlOverhead, 19/12) — nằm trong mức hoà vốn. */
   companyPerHour?: number;
   readOnly: boolean;
   busy: boolean;

@@ -3,11 +3,9 @@ import { Card, money } from "../dashboard/shared";
 import { aggregate, driverSplit, filterRows, lossStats, prevMonthOf, returnSensitivity, type PnlData, type PnlFilter } from "../../lib/pnlDashboard";
 import { AccLabel, HBars, Legend, Swatch, HATCH, accColor, pctText, signed, tone } from "./ui";
 
-// Tab Phân tích: kế hoạch so với thực tế, lãi đổi vì đâu, lãi mất vì ca huỷ, ca lỗ, độ nhạy % hoàn, cơ cấu công.
+// Tab Phân tích: kế hoạch so với thực tế, lãi đổi vì đâu, lãi mất vì ca huỷ, ca lỗ, độ nhạy % hoàn. Cơ cấu công host/trợ ở tab Công / doanh thu.
 
 const tLabel = (m: string) => `T${+m.slice(5)}`;
-const HOST_COLOR = "#fb7185";
-const TRO_COLOR = "#fdba74";
 
 const Block: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <Card>
@@ -128,31 +126,6 @@ export const PnlAnalysis: React.FC<{ data: PnlData; f: PnlFilter }> = ({ data, f
               return { id: k, label: label(k), value: v, color: "var(--accent)", text: <>±{money(v)} <span className="text-2xs font-medium text-[var(--text-faint)]">{a.profit > 0 ? `${pctText(v / a.profit)} lãi` : ""}</span></> };
             })}
         />
-      </Block>
-
-      <Block title="Cơ cấu công">
-        <HBars
-          max={100}
-          rows={keys.map((k) => {
-            const a = rows.filter((r) => r.key === k && r.state === "done");
-            const rev = a.reduce((t, r) => t + r.revenue, 0);
-            const host = a.reduce((t, r) => t + r.host, 0);
-            const tro = a.reduce((t, r) => t + r.coHost, 0);
-            return {
-              id: k,
-              label: label(k),
-              value: rev ? (host / rev) * 100 : 0,
-              value2: rev ? (tro / rev) * 100 : 0,
-              color: HOST_COLOR,
-              color2: TRO_COLOR,
-              text: rev ? `${pctText((host + tro) / rev)} doanh thu` : "—"
-            };
-          })}
-        />
-        <Legend>
-          <Swatch style={{ background: HOST_COLOR }} label="Host" />
-          <Swatch style={{ background: TRO_COLOR }} label="Trợ" />
-        </Legend>
       </Block>
     </div>
   );

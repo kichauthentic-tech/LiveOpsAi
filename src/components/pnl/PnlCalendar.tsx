@@ -78,7 +78,7 @@ export const PnlCalendar: React.FC<{
         </div>
         <Legend>
           <Swatch style={{ background: "var(--success)" }} label="ca lãi" />
-          <Swatch style={{ background: "var(--danger)" }} label={data.overheads?.has(f.month) ? "ca lỗ · số trên ca đã trừ chi phí công ty" : "ca lỗ"} />
+          <Swatch style={{ background: "var(--danger)" }} label={data.overheads?.has(f.month) ? "ca lỗ · số trên ca đã trừ phí quản lý account" : "ca lỗ"} />
           <Swatch style={HATCH} label="ca chưa live (dự báo)" />
           <Swatch style={CANCEL} label="ca huỷ" />
         </Legend>
