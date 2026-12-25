@@ -101,6 +101,16 @@ describe("Nổi bật và vấn đề", () => {
     const flat = autoHighlights({ ...only, gmvPerHour: { cur: 2.8e6, prev: 2.8e6, hours: 130 } });
     expect(flat.bad[0].text).toBe("Tính riêng số giờ đã live vẫn dưới target: Daily 78%, Pay Day 12%.");
   });
+  test("mọi chỉ số đều tăng mà vẫn hụt target: nói khung giờ cần dời và mức cần bán mỗi giờ", () => {
+    const days = [{ label: "Daily", actual: 250e6, target: 500e6, hoursPct: 100, hours: 100 }];
+    const slots = [{ label: "sáng", n: 12, index: 0.6 }, { label: "tối", n: 20, index: 1.2 }, { label: "chiều", n: 2, index: 0.1 }];
+    const base = { ...input(), days, factors: [], channels: [], ads: null, affiliate: null, gmvPerHour: { cur: 2.5e6, prev: 2e6, hours: 100 } };
+    expect(autoHighlights({ ...base, slots }).bad).toEqual([
+      expect.objectContaining({ fix: "Dời bớt phiên sáng sang tối: so với cùng loại ngày, đạt 60% và 120% mức trung bình.", goal: "Daily: GMV/h từ 2,5M lên 5M" })
+    ]);
+    // Khung giờ không lệch hẳn ⇒ không khuyên dời.
+    expect(autoHighlights({ ...base, slots: slots.map((s) => ({ ...s, index: 1 })) }).bad[0].fix).toContain("Daily: hụt nhiều nhất");
+  });
   test("doanh thu live tăng từ 10% là một điểm tốt; giảm thì không nhắc lại (đã nằm ở target và GMV/giờ)", () => {
     const up = autoHighlights({ ...input(), liveGmv: { label: "LIVE GMV", cur: 200e6, prev: 100e6 } });
     expect(up.good[0].text).toBe("LIVE GMV 200M, +100% so với T10.");

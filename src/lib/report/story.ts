@@ -74,6 +74,13 @@ export function channelSentence(rows: ChannelDelta[], prevLabel: string): string
   return t(`${say(lead)}, đổi nhiều nhất so với ${prevLabel}${other ? `; ${say(other)}` : ""}.`, `${say(lead)}, the largest move vs ${prevLabel}${other ? `; ${say(other)}` : ""}.`);
 }
 
+/** Chưa có tháng trước để so: kênh nào mang về nhiều nhất. */
+export function mixSentence(mix: { name: string; gmv: number }[]): string | null {
+  const total = mix.reduce((a, m) => a + m.gmv, 0);
+  const top = [...mix].sort((a, b) => b.gmv - a.gmv)[0];
+  return top && total > 0 ? t(`${top.name} mang về nhiều nhất: ${fmtVndShort(top.gmv)}, ${Math.round((top.gmv / total) * 100)}% doanh số.`, `${top.name} brings the most: ${fmtVndShort(top.gmv)}, ${Math.round((top.gmv / total) * 100)}% of sales.`) : null;
+}
+
 // ---------- sản phẩm ----------
 export interface SkuDelta { name: string; prev: number; cur: number; delta: number; change: number | null }
 

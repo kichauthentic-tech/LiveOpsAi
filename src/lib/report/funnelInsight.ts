@@ -9,6 +9,12 @@ import { METRIC } from "../metricGlossary";
 // Câu kết luận của trang Phễu mua hàng (24/12). Chỉ so tháng khi cả hai file đều phủ đúng một tháng.
 
 const fmtInt = (n: number) => fmtFixed(Math.round(n));
+/** Cắt ở ranh giới chữ, không cắt giữa chữ. */
+export const clip = (s: string, max: number) => {
+  if (s.length <= max) return s;
+  const head = s.slice(0, max - 1), at = head.lastIndexOf(" ");
+  return `${(at > max * 0.6 ? head.slice(0, at) : head).replace(/[\s,|(/–-]+$/, "")}…`;
+};
 export const skuLabel = (name: string) => shortSku(name).replace(/ - /g, " ");
 /** Tên trong câu văn: bỏ phần quảng cáo sau " – " ("… – Carbon Fiber T700 Thi Đấu Chuyên Nghiệp"). */
 const VOLUME = /^(.*?\d+(?:[.,]\d+)?\s?(?:ml|l|g|kg))\b.*$/i;
@@ -17,7 +23,9 @@ export const said = (name: string, max = 56) => {
   // "Áo … | Athletic Fit | Đen/Xám": phần cuối (màu) là chỗ duy nhất phân biệt các mã ⇒ giữ đầu và cuối.
   const parts = (name.split(" – ")[0].trim() || name).split(" | ");
   const s = skuLabel(parts.length > 2 ? `${parts[0]} | ${parts[parts.length - 1]}` : parts.join(" | ")).replace(VOLUME, "$1");
-  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+  // Tên dài thì cắt phần đầu, giữ nguyên màu: cắt đuôi là hai màu gần giống nhau đọc thành một.
+  const at = s.lastIndexOf(" | "), tail = at > 0 ? s.slice(at) : "";
+  return s.length > max && tail && tail.length <= max * 0.6 ? `${clip(s.slice(0, at), max - tail.length)}${tail}` : clip(s, max);
 };
 export const p2 = (v: number | null) => (v == null ? "—" : `${fmtFixed(v, 2)}%`);
 
@@ -73,6 +81,8 @@ export const LEAK_ACTION = {
 /** Dòng đưa vào trang Nổi bật và vấn đề. */
 const issueOf = (v: SkuVerdict | undefined, cartRate: number | null, w?: FunnelWords): (IssueItem & { impact: number }) | null =>
   v ? { impact: v.gapGmv, text: `${leakLine(v, w)}.`, fix: LEAK_ACTION[leakStep(v, cartRate)](), owner: "YFB + Brand", goal: t(`${w ? w.conv : METRIC.ctor} lên ${p2(v.peerConv)}, bằng nhóm cùng giá`, `${w ? w.conv : METRIC.ctor} up to ${p2(v.peerConv)}, level with the same price range`) } : null;
+export const LEAK_TAG = { page: () => t("xem rồi thoát", "leaves the page"), checkout: () => t("thêm giỏ, không đặt", "adds to cart, no order") };
+
 export type PrevConvOf = (name: string) => number | null;
 /**
  * Tháng trước chốt ngang nhóm cùng giá, tháng này còn chưa tới một phần ba ⇒ không phải do ảnh hay mô tả (vẫn trang đó mà),

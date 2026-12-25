@@ -15,7 +15,9 @@ export interface Highlights { good: HighlightItem[]; bad: IssueItem[] }
 export const MAX_HIGHLIGHTS = 3;
 export const highlightsKey = () => t("pg_highlights", "pg_highlights_en");
 
-export interface DayTarget { label: string; actual: number; target: number | null; hoursPct: number | null }
+export interface DayTarget { label: string; actual: number; target: number | null; hoursPct: number | null; /** Giờ đã live, để đổi target ra mức cần bán mỗi giờ. */ hours?: number }
+/** Khung giờ bắt đầu phiên; `index` = so với mức trung bình của cùng loại ngày (1 = bằng). */
+export interface SlotIndex { label: string; n: number; index: number | null }
 export interface FactorMove { label: string; change: number | null; fix: string; /** Mức tháng trước, đã định dạng. */ prevText?: string }
 /** Kênh ngoài livestream YFB (livestream đã nói ở target và GMV/giờ). `owned` = kênh YFB có làm theo hợp đồng. */
 export interface ChannelMove { label: string; cur: number; prev: number; owned: boolean; /** Khách tự tìm thấy (Product card): việc là sửa trang sản phẩm, không phải lên lịch nội dung. */ card?: boolean }
@@ -28,6 +30,7 @@ export interface HighlightsInput {
   gmvPerHour: { cur: number | null; prev: number | null; hours: number };
   /** Yếu tố của GMV/giờ, kèm việc YFB làm khi yếu tố đó giảm. */
   factors: FactorMove[];
+  slots?: SlotIndex[];
   channels: ChannelMove[];
   ads: { roi: number; prevRoi: number; cost: number } | null;
   affiliate: { gmv: number; target: number } | null;
@@ -47,6 +50,18 @@ export const FACTOR_FIX: Record<"traffic" | "click" | "close" | "basket", string
 
 const chg = (a: number | null, b: number | null) => (a != null && b != null && a > 0 ? (b / a - 1) * 100 : null);
 
+/** Khung giờ bán kém hẳn khung tốt nhất trong cùng loại ngày ⇒ dời phiên. Ít phiên thì không kết luận. */
+function slotFix(slots: SlotIndex[] | undefined): string | null {
+  const xs = (slots ?? []).filter((s) => s.index != null && s.n >= 5).sort((a, b) => b.index! - a.index!);
+  const [best, low] = [xs[0], xs[xs.length - 1]];
+  if (!best || best === low || low.index! > best.index! * 0.8) return null;
+  const pc = (v: number) => `${Math.round(v * 100)}%`;
+  return t(
+    `Dời bớt phiên ${low.label} sang ${best.label}: so với cùng loại ngày, đạt ${pc(low.index!)} và ${pc(best.index!)} mức trung bình.`,
+    `Move some sessions from ${low.label} to ${best.label}: ${pc(low.index!)} and ${pc(best.index!)} of the same-day-type average.`
+  );
+}
+
 export function autoHighlights(i: HighlightsInput): Highlights {
   const good: { impact: number; text: string }[] = [];
   const bad: (IssueItem & { impact: number })[] = [];
@@ -59,7 +74,7 @@ export function autoHighlights(i: HighlightsInput): Highlights {
   for (const d of withTarget) if (pctOf(d) >= 100) good.push({ impact: d.actual - d.target!, text: dayLine(d) });
   const backTo = (label: string, value: string) => t(`${label} về lại ${value} như ${i.prevLabel}`, `${label} back to ${value} as in ${i.prevLabel}`);
   const worstGoal = worst?.prevText ? backTo(worst.label, worst.prevText) : undefined;
-  const missed = withTarget.filter((d) => pctOf(d) < 90).sort((a, b) => b.target! - b.actual - (a.target! - a.actual));
+  const missed = withTarget.filter((d) => Math.round(pctOf(d)) < 90).sort((a, b) => b.target! - b.actual - (a.target! - a.actual));
   // Hụt target tách làm hai phần tiền: thiếu giờ live (sửa lịch) và mỗi giờ bán được ít (sửa phiên). Gộp cả vào "thiếu giờ" thì
   // lý do lớn nhất ở trang Vì sao không có việc nào đi kèm. Mỗi phần một dòng cho mọi loại ngày, không lặp lời.
   const lived = (d: DayTarget) => (d.hoursPct == null || d.hoursPct >= 90 ? 1 : d.hoursPct / 100);
@@ -77,7 +92,9 @@ export function autoHighlights(i: HighlightsInput): Highlights {
     });
   }
   const paceOf = (d: DayTarget) => pctOf(d) / lived(d);
-  const slow = missed.filter((d) => paceOf(d) < 90);
+  const slow = missed.filter((d) => Math.round(paceOf(d)) < 90);
+  /** Không chỉ số nào giảm mà vẫn hụt ⇒ nói thẳng mỗi giờ phải bán bao nhiêu. */
+  const paceGoal = (d: DayTarget) => d.hours ? t(`${d.label}: ${i.gphLabel} từ ${fmtVndShort(d.actual / d.hours)} lên ${fmtVndShort((d.target! * lived(d)) / d.hours)}`, `${d.label}: ${i.gphLabel} from ${fmtVndShort(d.actual / d.hours)} to ${fmtVndShort((d.target! * lived(d)) / d.hours)}`) : undefined;
   const slowGap = slow.reduce((a, d) => a + d.target! * lived(d) - d.actual, 0);
   const gph = chg(i.gmvPerHour.prev, i.gmvPerHour.cur);
   const gphMove = gph != null && isBigChange(gph) ? Math.abs(i.gmvPerHour.cur! - i.gmvPerHour.prev!) * i.gmvPerHour.hours : 0;
@@ -94,9 +111,9 @@ export function autoHighlights(i: HighlightsInput): Highlights {
       text: byHour
         ? t(`Tính riêng số giờ đã live vẫn dưới target: ${list}.`, `Below target even for the hours that went live: ${list}.`)
         : slow.length === 1 ? dayLine(slow[0]) : t(`${slow.length} loại ngày dưới target: ${list}.`, `${slow.length} day types below target: ${list}.`),
-      fix: worst ? `${worst.label} ${signed(worst.change!, 0)}. ${worst.fix}` : t("Rà lại khung giờ và thứ tự sản phẩm trước tháng sau.", "Review time slots and product order before next month."),
+      fix: worst ? `${worst.label} ${signed(worst.change!, 0)}. ${worst.fix}` : slotFix(i.slots) ?? t(`Đổi kịch bản, sản phẩm chính của ${slow[0].label}: hụt nhiều nhất.`, `Rework the script and hero products for ${slow[0].label}, the day type with the largest gap.`),
       owner: yfb,
-      goal: worstGoal
+      goal: worstGoal ?? paceGoal(slow[0])
     });
   }
 

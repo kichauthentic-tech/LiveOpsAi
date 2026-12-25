@@ -101,6 +101,9 @@ const price = (s: FunnelSku) => (s.items > 0 ? s.gmv / s.items : 0);
 export function skuVerdicts(f: Pick<ProductFunnel, "all" | "skus">, minClicks = MIN_SKU_CLICKS): { leaks: SkuVerdict[]; hidden: SkuVerdict[] } {
   const real = f.skus.filter((s) => s.clicks > 0 && (s.items === 0 || price(s) >= GIFT_PRICE));
   const leaks: SkuVerdict[] = [], hidden: SkuVerdict[] = [];
+  // Sản phẩm đang đứng đầu về lượt bấm thì không thể gọi là "ít người thấy", dù chốt tốt tới đâu.
+  const busy = real.filter((s) => s.clicks >= minClicks).sort((a, b) => b.clicks - a.clicks);
+  const wellSeen = new Set(busy.slice(0, Math.ceil(busy.length * 0.2)));
   for (const s of real) {
     // Chưa bán món nào thì không biết giá bán thật ⇒ không so được với ai.
     if (s.clicks < minClicks || s.orders <= 0 || price(s) <= 0) continue;
@@ -114,7 +117,7 @@ export function skuVerdicts(f: Pick<ProductFunnel, "all" | "skus">, minClicks = 
     const gap = Math.abs(expected - s.orders);
     const v: SkuVerdict = { sku: s, conv: conv * 100, peerConv: base * 100, gapOrders: gap, gapGmv: gap * (s.gmv / s.orders) };
     if (conv < base * LOW) leaks.push(v);
-    else if (conv > base * HIGH && s.impressions / f.all.impressions < s.gmv / f.all.gmv) hidden.push(v);
+    else if (conv > base * HIGH && !wellSeen.has(s) && s.impressions / f.all.impressions < s.gmv / f.all.gmv) hidden.push(v);
   }
   const top = (xs: SkuVerdict[], n: number) => xs.sort((a, b) => b.gapGmv - a.gapGmv).slice(0, n);
   return { leaks: top(leaks, 8), hidden: top(hidden, 8) };

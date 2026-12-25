@@ -75,7 +75,7 @@ import {
 import "./report/demo.css";
 import { ItemPage, PlanNeedPanel, ReasonPage, ResultPage, SourcePage, itemHeadline } from "./report/StoryPages";
 import type { DemoKpi } from "./report/DemoBlocks";
-import { channelDeltas, channelSentence, skuDeltas, whyChain, whyHeadline, type WhyChain } from "../../lib/report/story";
+import { channelDeltas, channelSentence, mixSentence, skuDeltas, whyChain, whyHeadline, type WhyChain } from "../../lib/report/story";
 import { pct as pctOf } from "../../lib/dataraw/productFunnel";
 import { shopeeSourceEn } from "../../lib/dataraw/shopeeEnglish";
 import { SHOPEE_WORDS, shopeeDroppedIssue, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
@@ -480,6 +480,13 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const splitNow = shop && shopDay != null ? shopeeShopSplitThrough(shop, shopDay) : null;
   const splitBefore = shopPrev && shopDay != null ? shopeeShopSplitThrough(shopPrev, shopDay) : null;
   const channelStory = channelDeltas(([["liveLinked", SHOPEE_SHOP.sellerLive], ["affiliate", SHOPEE_SHOP.affiliateLive], ["video", tr("Video (người bán + Affiliate Video)", "Video (seller + Affiliate Video)")], ["card", SHOPEE_SHOP.productCard]] as const).map(([k, label]) => ({ key: k, label, prev: splitBefore?.[k], cur: splitNow?.[k] })));
+  // Không có file tháng trước vẫn cho xem kênh nào mang về bao nhiêu.
+  const mixNow = shop ? shopeeShopSplitThrough(shop, shopDay ?? shop.throughDay) : null;
+  const channelMix = mixNow
+    ? ([["card", SHOPEE_SHOP.productCard], ["liveLinked", SHOPEE_SHOP.sellerLive], ["video", tr("Video (người bán + Affiliate Video)", "Video (seller + Affiliate Video)")], ["affiliate", SHOPEE_SHOP.affiliateLive]] as const)
+        .map(([k, name]) => ({ name, gmv: mixNow[k] })).filter((m) => m.gmv > 0).sort((a, b) => b.gmv - a.gmv)
+    : [];
+  const channelLine = channelSentence(channelStory, prevShort) ?? mixSentence(channelMix);
   const skuPair = shopeeSkuSlices(s, cut);
   const itemMoves = skuDeltas(skuPair.cur, skuPair.prev);
   const steps = funnelData?.steps ?? null;
@@ -522,8 +529,10 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       label: SHOPEE_TAB_LABEL[r.key],
       actual: r.actual,
       target: r.targetToDate ?? r.target,
-      hoursPct: r.planHoursToDate ? (r.hours / r.planHoursToDate) * 100 : null
+      hoursPct: r.planHoursToDate ? (r.hours / r.planHoursToDate) * 100 : null,
+      hours: r.hours
     })),
+    slots: slots.map((r) => ({ label: r.label.toLowerCase(), n: r.cur.n, index: r.cur.index ?? null })),
     liveGmv: { label: kmRow("gmv")?.def.label ?? "", cur: kmVal("gmv"), prev: lastIdx > 0 ? (kmRow("gmv")?.values[lastIdx - 1] ?? null) : null },
     gmvPerHour: { cur: kmVal("gmvPerHour"), prev: lastIdx > 0 ? (kmRow("gmvPerHour")?.values[lastIdx - 1] ?? null) : null, hours: kmVal("hours") ?? 0 },
     factors: ([["viewersPerHour", "traffic"], ["atcRate", "click"], ["ordersPerAtc", "close"], ["abs", "basket"]] as const).map(([k, fix]) => ({ label: kmRow(k)?.def.label ?? "", change: kmChg(k), prevText: kmText(k, kmPrev(k)) || undefined, fix: FACTOR_FIX[fix] })),
@@ -533,7 +542,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     product: shopeeFunnelIssue(funnelData, prevConvOf),
     extra: [shopeeDroppedIssue(funnelData, prevConvOf, prevShort), shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate), cancelIssue(shop?.cancel ?? null)]
   });
-  const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0 || !!kol;
+  const hasSources = channelStory.length > 0 || channelMix.length > 0 || !!steps || cardOrigins.length > 0 || !!kol;
   const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
   const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory || !!audience || !!shop?.cancel, sources: hasSources, items: hasItems, plan: true };
@@ -595,7 +604,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         }))
       : [];
 
-  if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: secTitle("sources"), answer: channelSentence(channelStory, prevShort) ?? (funnelData ? `${shopeeFunnelHeadline(funnelData)}.` : ""), action: "", hasPage: true });
+  if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: secTitle("sources"), answer: channelLine ?? (funnelData ? `${shopeeFunnelHeadline(funnelData)}.` : ""), action: "", hasPage: true });
   if (layout === "analysis" && funnelData && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...shopeeFunnelAnswer(funnelData, prevConvOf), hasPage: true });
 
   // ======================= 2 · Key Metrics (cùng khung KeyMetricsDemoPage) =======================
@@ -874,9 +883,10 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <SourcePage
               no={secNo("sources")}
               title={secTitle("sources")}
-              headline={channelSentence(channelStory, prevShort) ?? (funnelData ? shopeeFunnelHeadline(funnelData) : kol ? kolSentence(kol, kolMove, prevShort) : secTitle("sources"))}
+              headline={channelLine ?? (funnelData ? shopeeFunnelHeadline(funnelData) : kol ? kolSentence(kol, kolMove, prevShort) : secTitle("sources"))}
               prevLabel={prevShort}
               deltas={channelStory}
+              mix={channelMix}
               walk={steps && {
                 title: tr("Từ xem sản phẩm đến đơn xác nhận", "From product view to confirmed order"),
                 sentence: `${shopeeFunnelHeadline(funnelData!)}.`,

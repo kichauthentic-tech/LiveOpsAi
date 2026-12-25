@@ -111,6 +111,10 @@ describe("vì sao GMV đổi", () => {
 describe("tên sản phẩm trong câu và việc đẩy sản phẩm dễ bán", () => {
   test("bỏ phần quảng cáo sau dung tích, giữ phần màu ở cuối", () => {
     expect(said("Thùng 24 Chai Nước Ion 450mL Cân Bằng Tự Nhiên")).toBe("Thùng 24 Chai Nước Ion 450mL");
+    // Tên dài: cắt phần đầu ở ranh giới chữ, giữ nguyên màu.
+    const long = (c: string) => said(`Áo Thể Thao Franklin Chính Hãng Nam Nữ Cao Cấp | Athletic Fit | ${c}`);
+    expect(long("Xanh Navy/Hồng (Vice City)")).toBe("Áo Thể Thao Franklin… | Xanh Navy/Hồng (Vice City)");
+    expect(said("Combo 10 Quần Lót Nữ Thun Lạnh VERA thoáng mát, thoải mái cả ngày")).toBe("Combo 10 Quần Lót Nữ Thun Lạnh VERA thoáng mát, thoải…");
     expect(said("Áo Thể Thao Nam Nữ | Fit | Đen/Xám")).not.toBe(said("Áo Thể Thao Nam Nữ | Fit | Trắng/Đen"));
   });
   test("không có sản phẩm dễ mua thì không sinh việc", () => {

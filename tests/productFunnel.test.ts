@@ -65,6 +65,13 @@ describe("phễu sản phẩm TikTok", () => {
     const { columns, rows } = file([p("Vợt A", 300, 3, 500_000), p("Vợt B", 300, 6, 500_000), p("Vợt C", 300, 6, 500_000), p("Vợt D", 300, 6, 500_000)]);
     expect(skuVerdicts(buildProductFunnel(columns, rows)!)).toEqual({ leaks: [], hidden: [] });
   });
+  test("sản phẩm được bấm nhiều nhất không bị gọi là ít người thấy", () => {
+    const { columns, rows } = file([p("Bán chạy", 9000, 400, 500_000), p("Vợt B", 5000, 80, 500_000), p("Vợt C", 5000, 80, 500_000), p("Vợt D", 5000, 80, 500_000), p("Ít thấy", 1000, 60, 500_000)]);
+    const f = buildProductFunnel(columns, rows)!;
+    // Lượt hiển thị của "Bán chạy" thấp hơn phần doanh số của nó, nhưng nó đứng đầu lượt bấm.
+    expect(9000 / 25_000).toBeLessThan(400 / 700);
+    expect(skuVerdicts(f).hidden.map((x) => x.sku.name)).toEqual(["Ít thấy"]);
+  });
   test("hoàn tiền: chỉ sản phẩm hoàn cao hơn mức chung", () => {
     const { columns, rows } = file([p("Túi", 1000, 10, 1_000_000, { refunds: 8_000_000 }), p("Vợt", 1000, 20, 1_000_000, { refunds: 1_000_000 })]);
     expect(refundSkus(buildProductFunnel(columns, rows)!).map((x) => [x.sku.name, x.rate])).toEqual([["Túi", 80]]);

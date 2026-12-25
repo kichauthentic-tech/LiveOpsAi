@@ -5,7 +5,7 @@ import { t } from "../../../lib/displayLang";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { signed } from "../../../lib/report/monthlyReportInsights";
 import { cardSentence, creatorSentence, signedVnd, videoSentence, whySentence, type ChannelDelta, type SkuDelta, type WhyChain } from "../../../lib/report/story";
-import { DROPPED_ACTION, droppedGap, LEAK_ACTION, leakStep, p2, splitLeaks, said, type FunnelWords, type PrevConvOf } from "../../../lib/report/funnelInsight";
+import { DROPPED_ACTION, LEAK_ACTION, LEAK_TAG, clip, droppedGap, leakStep, p2, splitLeaks, said, type FunnelWords, type PrevConvOf } from "../../../lib/report/funnelInsight";
 import { pct, type SkuVerdict } from "../../../lib/dataraw/productFunnel";
 import type { CardSteps, CreatorSlice, VideoItem, VideoSlice } from "../../../lib/dataraw/tiktokContent";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, Html, type DemoKpi } from "./DemoBlocks";
@@ -16,7 +16,7 @@ import { columns, diverge, fmtM, hbars, path, type PathStep } from "./demoCharts
 
 interface PageProps { no: string; title: string; headline: string }
 const Say: React.FC<{ children: React.ReactNode }> = ({ children }) => <p className="say">{children}</p>;
-const cut = (s: string, n = 70) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const cut = (s: string, n = 70) => clip(s, n);
 
 // ---------- 1 · Kết quả ----------
 export interface ResultMonth { label: string; total: number | null; live: number | null }
@@ -121,10 +121,10 @@ const videoRow = (v: VideoItem, max: "gmv" | "clicks") => ({
 });
 
 /** File không phủ trọn tháng ⇒ ghi rõ khoảng ngày. */
-const periodSub = (s: { periodStart: string; periodEnd: string }) => {
+const periodSub = (s: { periodStart: string; periodEnd: string }, always = false) => {
   const end = new Date(Number(s.periodEnd.slice(0, 4)), Number(s.periodEnd.slice(5, 7)), 0).getDate();
   const [a, b] = [Number(s.periodStart.slice(8)), Number(s.periodEnd.slice(8))];
-  return a === 1 && b === end ? undefined : t(`Ngày ${a} đến ${b}/${Number(s.periodEnd.slice(5, 7))}.`, `Days ${a} to ${b} of the month.`);
+  return !always && a === 1 && b === end ? undefined : t(`Ngày ${a} đến ${b}/${Number(s.periodEnd.slice(5, 7))}.`, `Days ${a} to ${b} of the month.`);
 };
 
 export interface ConvRow { label: string; per100: number; clicks: number }
@@ -132,6 +132,8 @@ export interface AdsStory { cost: number; roi: number | null; prevRoi: number | 
 export interface SourceProps {
   prevLabel: string;
   deltas: ChannelDelta[];
+  /** Chưa có số tháng trước để so ⇒ cho xem kênh nào mang về bao nhiêu trong tháng. */
+  mix?: { name: string; gmv: number }[];
   conv?: ConvRow[];
   walk?: { title: string; steps: WalkStep[]; sentence: string } | null;
   video?: VideoSlice | null;
@@ -144,7 +146,7 @@ export interface SourceProps {
   originsTitle?: string;
   children?: React.ReactNode;
 }
-export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headline, prevLabel, deltas, conv = [], walk, video, videoTotal, creators, ads, origins = [], originsTitle, children }) => {
+export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headline, prevLabel, deltas, mix = [], conv = [], walk, video, videoTotal, creators, ads, origins = [], originsTitle, children }) => {
   const [best, worst] = [[...conv].sort((a, b) => b.per100 - a.per100)[0], [...conv].sort((a, b) => a.per100 - b.per100)[0]];
   return (
     <DemoPage>
@@ -152,6 +154,11 @@ export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headl
       {deltas.length > 0 && (
         <DemoPanel title={t(`Mỗi kênh tăng, giảm bao nhiêu so với ${prevLabel}`, `Change by channel vs ${prevLabel}`)}>
           <Html className="dv" html={diverge(deltas.map((d) => ({ name: d.label, sub: `${fmtVndShort(d.prev)} → ${fmtVndShort(d.cur)}${d.change != null ? `, ${signed(d.change, 0)}` : ""}`, value: d.delta, text: signedVnd(d.delta) })))} />
+        </DemoPanel>
+      )}
+      {deltas.length === 0 && mix.length > 0 && (
+        <DemoPanel title={t("Mỗi kênh mang về bao nhiêu", "Sales by channel")}>
+          <Html className="hb wide" html={hbars(mix.map((m) => ({ name: m.name, value: m.gmv, text: `${fmtVndShort(m.gmv)}<small>${fmtFixed((m.gmv / mix.reduce((a, x) => a + x.gmv, 0)) * 100, 0)}%</small>` })))} />
         </DemoPanel>
       )}
       {conv.length >= 2 && best && worst && worst.per100 > 0 && (
@@ -215,6 +222,8 @@ export interface ItemProps {
   moves: { up: SkuDelta[]; down: SkuDelta[] } | null;
   /** Số tăng giảm lấy từ file sản phẩm của livestream (Shopee), không phải cả shop. */
   liveOnly?: boolean;
+  /** File Sản Phẩm phủ quá mốc chốt số ⇒ ghi khoảng ngày, vì các trang khác tính tới mốc. */
+  movesPeriod?: { periodStart: string; periodEnd: string } | null;
   leaks: SkuVerdict[];
   hidden: SkuVerdict[];
   words: FunnelWords;
@@ -227,26 +236,26 @@ export interface ItemProps {
   /** Chỉ trình số, không khuyến nghị (quyền của brand). */
   promos?: { name: string; gmv: number; orders: number }[];
 }
-export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline, prevLabel, moves, liveOnly = false, leaks, hidden, words, cartRate, prevOf, internal = false, refunds = [], priceAlerts = [], promos = [] }) => {
+export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline, prevLabel, moves, liveOnly = false, movesPeriod, leaks, hidden, words, cartRate, prevOf, internal = false, refunds = [], priceAlerts = [], promos = [] }) => {
+  const { dropped, weak } = splitLeaks(leaks, prevOf);
+  const steps = [...new Set(weak.slice(0, 5).map((v) => leakStep(v, cartRate)))];
   const verdictRows = (xs: SkuVerdict[], bad: boolean) => xs.slice(0, 5).map((v) => {
     const old = prevOf?.(v.sku.name) ?? null;
     return {
       name: said(v.sku.name),
-      sub: [`${fmtInt(v.sku.clicks)} ${words.clicks}`, old != null ? `${prevLabel} ${p2(old)}` : "", internal && bad ? t(`hụt khoảng ${fmtVndShort(v.gapGmv)}`, `about ${fmtVndShort(v.gapGmv)} short`) : ""].filter(Boolean).join(" · "),
+      sub: [`${fmtInt(v.sku.clicks)} ${words.clicks}`, old != null ? `${prevLabel} ${p2(old)}` : "", bad && steps.length > 1 ? LEAK_TAG[leakStep(v, cartRate)]() : "", internal && bad ? t(`hụt khoảng ${fmtVndShort(v.gapGmv)}`, `about ${fmtVndShort(v.gapGmv)} short`) : ""].filter(Boolean).join(" · "),
       value: v.conv,
       mark: v.peerConv,
       cls: bad ? "red" : undefined,
       text: `${p2(v.conv)}<small>${t("nhóm cùng giá", "same price range")} ${p2(v.peerConv)}</small>`
     };
   });
-  const { dropped, weak } = splitLeaks(leaks, prevOf);
-  const steps = [...new Set(weak.slice(0, 5).map((v) => leakStep(v, cartRate)))];
   const markNote = t("Vạch là mức của các sản phẩm cùng tầm giá.", "The line marks items in the same price range.");
   return (
     <DemoPage>
       <DemoHead no={no} title={title} headline={headline} />
       {moves && (
-        <DemoPanel title={liveOnly ? t(`Sản phẩm livestream tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest livestream product moves vs ${prevLabel}`) : t(`Sản phẩm tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest product moves vs ${prevLabel}`)}>
+        <DemoPanel title={liveOnly ? t(`Sản phẩm livestream tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest livestream product moves vs ${prevLabel}`) : t(`Sản phẩm tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest product moves vs ${prevLabel}`)} sub={movesPeriod ? periodSub(movesPeriod, true) : undefined}>
           <Html className="dv" html={diverge([...deltaRows(moves.up), ...deltaRows(moves.down)].filter((r, _i, all) => Math.abs(r.value) >= Math.max(...all.map((x) => Math.abs(x.value))) * 0.03))} />
         </DemoPanel>
       )}

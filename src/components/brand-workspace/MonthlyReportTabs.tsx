@@ -1312,6 +1312,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     ? { cost: adsCur.cost, roi: adsCur.roi, prevRoi: adsPrev?.roi ?? null, days: CAMP_DAY_BUCKET_ORDER.flatMap((b) => { const x = adsCur.byBucket?.[b]; return x && x.days > 0 && x.roi != null ? [{ label: DAY_TYPE_SHORT[b], roi: x.roi, cost: x.cost }] : []; }) }
     : null;
   const itemMoves = skuDeltas(view.skuRank?.[month], hidden(prevMonth) ? null : view.skuRank?.[prevMonth]);
+  const itemPeriod = view.skuRank?.[month]?.periodStart && view.skuRank[month].periodEnd ? { periodStart: view.skuRank[month].periodStart!, periodEnd: view.skuRank[month].periodEnd! } : null;
   const promoRows = scope.shopOps ? [...(topPromo?.items ?? [])].filter((p) => p.gmv > 0).sort((a, b) => b.gmv - a.gmv) : [];
 
   const highlightsAuto = autoHighlights({
@@ -1320,8 +1321,9 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     days: scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => {
       const ph = planHours.find((x) => x.key === r.key);
       const act = campDetailRows.find((x) => x.key === r.key)?.hours;
-      return { label: DAY_TYPE_SHORT[r.key as CampDayBucket], actual: r.actual, target: r.targetToDate ?? r.target, /* planHours là giờ CẢ THÁNG: tháng dở thì chưa nói được thiếu giờ */ hoursPct: !cmp.partial && ph && ph.planHours > 0 && act != null ? (act / ph.planHours) * 100 : null };
+      return { label: DAY_TYPE_SHORT[r.key as CampDayBucket], actual: r.actual, target: r.targetToDate ?? r.target, /* planHours là giờ CẢ THÁNG: tháng dở thì chưa nói được thiếu giờ */ hoursPct: !cmp.partial && ph && ph.planHours > 0 && act != null ? (act / ph.planHours) * 100 : null, hours: act };
     }),
+    slots: slotRows.map((s) => ({ label: s.label.toLowerCase(), n: s.cur.n, index: s.cur.index ?? null })),
     liveGmv: { label: "LIVE GMV (YFB)", cur: liveCurStats.gmv, prev: livePrevStats.gmv },
     gmvPerHour: { cur: liveCurStats.gmvPerHour, prev: livePrevStats.gmvPerHour, hours: liveCurStats.hours },
     factors: ([["viewsPerHour", "traffic"], ["liveCtr", "click"], ["ctor", "close"], ["aov", "basket"]] as const).map(([k, fix]) => ({ label: DRIVER_LABEL[k], change: liveCell(k)?.vsPrev ?? null, prevText: liveCell(k)?.row.values.slice(-2)[0] != null ? liveCell(k)!.row.fmt(liveCell(k)!.row.values.slice(-2)[0]!) : undefined, fix: FACTOR_FIX[fix] })),
@@ -1783,6 +1785,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               headline={itemHeadline(itemMoves, funnelCur?.leaks ?? [], prevShortLabel, secTitle("items"), false, prevConvOf)}
               prevLabel={prevShortLabel}
               moves={itemMoves}
+              movesPeriod={itemPeriod && itemPeriod.periodEnd > cmp.curEnd ? itemPeriod : null}
               leaks={funnelCur?.leaks ?? []}
               hidden={funnelCur?.hidden ?? []}
               words={TIKTOK_WORDS()}
