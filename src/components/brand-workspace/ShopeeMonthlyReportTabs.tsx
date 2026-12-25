@@ -81,6 +81,8 @@ import { shopeeSourceEn } from "../../lib/dataraw/shopeeEnglish";
 import { SHOPEE_WORDS, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
 import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type CompactPageId, type ReportLayout } from "../../lib/report/reportLayout";
+import { AudiencePanel } from "./report/AudiencePanel";
+import { AUDIENCE_KEY, audienceIssue, audienceSentence, decodeAudience } from "../../lib/report/audience";
 import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
 import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
 
@@ -505,6 +507,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       .map(([k, label]) => ({ label, cur: now[k], prev: before[k], owned: scope.shopOps || (k === "affiliate" && scope.affiliate), card: k === "card" }))
       .filter((c) => c.cur > 0 && c.prev > 0);
   }, [shop, shopPrev, scope.shopOps, scope.affiliate]);
+  const audience = decodeAudience(report?.sectionNotes?.[AUDIENCE_KEY]?.text);
   const highlightsAuto = autoHighlights({
     gphLabel: SM.gmvPerHour,
     prevLabel: monthShortLabel(prevMonth),
@@ -521,12 +524,12 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ads: null,
     affiliate: null,
     product: shopeeFunnelIssue(funnelData),
-    extra: [shopeePushIssue(funnelData)]
+    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0)]
   });
   const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0;
   const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
-  const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory, sources: hasSources, items: hasItems, plan: true };
+  const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory || !!audience, sources: hasSources, items: hasItems, plan: true };
   // Shopee không có trang đối chứng "livestream hay cả shop" ⇒ bỏ khỏi màn Phân tích.
   const pageMeta: { id: ShopeePageId; label: string; title: string }[] =
     layout === "brand"
@@ -843,12 +846,19 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <ReasonPage
               no={secNo("reasons")}
               title={secTitle("reasons")}
-              headline={shopStory ? whyHeadline(SHOPEE_SHOP.totalSales, shopStory) : whyHeadline(liveName, liveStory!)}
+              headline={shopStory ? whyHeadline(SHOPEE_SHOP.totalSales, shopStory) : liveStory ? whyHeadline(liveName, liveStory) : audience ? audienceSentence(audience) : secTitle("reasons")}
               prevLabel={prevShort}
               shop={shopStory && { name: SHOPEE_SHOP.totalSales, chain: shopStory }}
               live={liveStory && { name: liveName, chain: liveStory }}
               buyers={shop && { newNow: shop.newBuyers, oldNow: shop.oldBuyers, newPrev: wholePair ? shopPrev!.newBuyers : null, oldPrev: wholePair ? shopPrev!.oldBuyers : null }}
-            />
+            >
+              <AudiencePanel
+                key={month}
+                saved={audience}
+                canEdit={canManage}
+                onSave={async (text) => onReportChange(await saveMonthlyReportSectionNote(brandId, `${month}-01`, AUDIENCE_KEY, text, "Shopee"))}
+              />
+            </ReasonPage>
           </section>
         )}
         {shown("sources") && (

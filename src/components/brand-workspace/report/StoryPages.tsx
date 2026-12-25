@@ -39,7 +39,7 @@ export const ResultPage: React.FC<PageProps & { kpis: DemoKpi[]; months: ResultM
       )}
       {withTarget.length > 0 && (
         <DemoPanel title={t("Livestream so với target theo loại ngày", "Livestream against target by day type")} sub={t("Vạch là target.", "The line marks the target.")}>
-          <Html className="hb" html={hbars(withTarget.map((d) => ({ name: d.label, value: d.actual, mark: d.target, cls: d.actual < d.target! * 0.9 ? "red" : undefined, text: `${Math.round((d.actual / d.target!) * 100)}%<small>${fmtVndShort(d.actual)} / ${fmtVndShort(d.target!)}</small>` })))} />
+          <Html className="hb wide" html={hbars(withTarget.map((d) => ({ name: d.label, value: d.actual, mark: d.target, cls: d.actual < d.target! * 0.9 ? "red" : undefined, text: `${Math.round((d.actual / d.target!) * 100)}%<small>${fmtVndShort(d.actual)} / ${fmtVndShort(d.target!)}</small>` })))} />
         </DemoPanel>
       )}
     </DemoPage>
@@ -72,7 +72,7 @@ export const ReasonPage: React.FC<PageProps & { prevLabel: string; shop: { name:
       {buyers && buyers.newNow + buyers.oldNow > 0 && (
         <DemoPanel title={t("Người mua mới và người mua lại", "New and returning buyers")}>
           <Say>{t(`${Math.round((buyers.newNow / (buyers.newNow + buyers.oldNow)) * 100)}% người mua là khách mới.`, `${Math.round((buyers.newNow / (buyers.newNow + buyers.oldNow)) * 100)}% of buyers are new.`)}</Say>
-          <Html className="hb" html={hbars([
+          <Html className="hb wide" html={hbars([
             { name: t("Khách mới", "New buyers"), value: buyers.newNow, mark: buyers.newPrev, text: withPrev(buyers.newNow, buyers.newPrev) },
             { name: t("Khách mua lại", "Returning buyers"), value: buyers.oldNow, mark: buyers.oldPrev, text: withPrev(buyers.oldNow, buyers.oldPrev) }
           ])} />
@@ -157,7 +157,7 @@ export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headl
       {conv.length >= 2 && best && worst && worst.per100 > 0 && (
         <DemoPanel title={t("100 lượt bấm vào sản phẩm ra mấy đơn", "Orders per 100 product clicks")}>
           {best.per100 >= worst.per100 * 1.3 && <Say>{t(`Khách bấm từ ${best.label} mua gấp ${fmtFixed(best.per100 / worst.per100, 1)} lần khách bấm từ ${worst.label}.`, `Clicks from ${best.label} convert ${fmtFixed(best.per100 / worst.per100, 1)} times better than from ${worst.label}.`)}</Say>}
-          <Html className="hb" html={hbars(conv.map((c) => ({ name: c.label, value: c.per100, cls: c === worst && best.per100 >= worst.per100 * 1.3 ? "red" : undefined, text: `${fmtFixed(c.per100, 1)} ${t("đơn", "orders")}<small>${fmtInt(c.clicks)} ${t("lượt bấm", "clicks")}</small>` })))} />
+          <Html className="hb wide" html={hbars(conv.map((c) => ({ name: c.label, value: c.per100, cls: c === worst && best.per100 >= worst.per100 * 1.3 ? "red" : undefined, text: `${fmtFixed(c.per100, 1)} ${t("đơn", "orders")}<small>${fmtInt(c.clicks)} ${t("lượt bấm", "clicks")}</small>` })))} />
         </DemoPanel>
       )}
       {walk && walk.steps[0]?.cur > 0 && (
@@ -168,7 +168,7 @@ export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headl
       )}
       {origins.length > 0 && (
         <DemoPanel title={originsTitle ?? t("Doanh số đến từ đâu", "Where sales come from")}>
-          <Html className="hb" html={hbars(origins.map((o) => ({ name: o.name, value: o.gmv, text: `${fmtVndShort(o.gmv)}<small>${fmtFixed(o.share, 1)}%</small>` })))} />
+          <Html className="hb wide" html={hbars(origins.map((o) => ({ name: o.name, value: o.gmv, text: `${fmtVndShort(o.gmv)}<small>${fmtFixed(o.share, 1)}%</small>` })))} />
         </DemoPanel>
       )}
       {video && (
@@ -197,7 +197,7 @@ export const SourcePage: React.FC<PageProps & SourceProps> = ({ no, title, headl
       {ads && ads.cost > 0 && (
         <DemoPanel title="Ads">
           <Say>{t(`Chi ${fmtVndShort(ads.cost)}${ads.roi != null ? `, ROI ${fmtFixed(ads.roi, 1)}` : ""}${ads.prevRoi != null ? ` (${prevLabel}: ${fmtFixed(ads.prevRoi, 1)})` : ""}.`, `${fmtVndShort(ads.cost)} spent${ads.roi != null ? `, ROI ${fmtFixed(ads.roi, 1)}` : ""}${ads.prevRoi != null ? ` (${prevLabel}: ${fmtFixed(ads.prevRoi, 1)})` : ""}.`)}</Say>
-          {ads.days.length > 1 && <Html className="hb" html={hbars(ads.days.map((d) => ({ name: d.label, value: d.roi, text: `ROI ${fmtFixed(d.roi, 1)}<small>${t("chi", "spend")} ${fmtVndShort(d.cost)}</small>` })))} />}
+          {ads.days.length > 1 && <Html className="hb wide" html={hbars(ads.days.map((d) => ({ name: d.label, value: d.roi, text: `ROI ${fmtFixed(d.roi, 1)}<small>${t("chi", "spend")} ${fmtVndShort(d.cost)}</small>` })))} />}
         </DemoPanel>
       )}
       {children}
@@ -296,7 +296,7 @@ export const PlanNeedPanel: React.FC<{ rows: PlanRow[]; gphName: string; monthLa
   return (
     <DemoPanel title={t(`Kế hoạch livestream ${monthLabel}`, `Livestream plan for ${monthLabel}`)}>
       <Say>{t(`Target ${fmtVndShort(target)} trong ${fmtFixed(hours, 0)} giờ live, tức ${fmtVndShort(target / hours)} mỗi giờ.`, `Target ${fmtVndShort(target)} in ${fmtFixed(hours, 0)} live hours, or ${fmtVndShort(target / hours)} per hour.`)}</Say>
-      <Html className="hb" html={hbars(xs.map((r) => {
+      <Html className="hb wide" html={hbars(xs.map((r) => {
         const need = r.plan!.target / r.plan!.hours;
         return { name: r.name, sub: t(`${r.plan!.slots} phiên, ${fmtFixed(r.plan!.hours, 0)} giờ`, `${r.plan!.slots} sessions, ${fmtFixed(r.plan!.hours, 0)} hours`), value: r.achieved ?? 0, mark: need, cls: r.achieved != null && r.achieved < need * 0.9 ? "red" : undefined, text: `${t("cần", "need")} ${fmtVndShort(need)}<small>${r.achieved != null ? `${t("tháng này", "this month")} ${fmtVndShort(r.achieved)}` : t("tháng này chưa có", "none this month")}</small>` };
       }))} />
