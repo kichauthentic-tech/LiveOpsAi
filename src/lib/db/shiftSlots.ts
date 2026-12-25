@@ -262,6 +262,13 @@ export async function createOpenSlots(list: ShiftSlot[], notify = true): Promise
 export async function deleteShiftSlot(id: string): Promise<void> {
   const { data, error } = await supabase.from("shift_slots").delete().eq("id", id).select("id");
   if (error) throw error;
+  if (!data?.length) {
+    // Người khác đã xoá ca này trong lúc màn đang mở: việc cần làm đã xong ⇒ cho nơi gọi bỏ ca khỏi màn, không báo lỗi
+    // (trước 25/12 thẻ ca đứng lại mãi, bấm xoá lần nào cũng lỗi). Ca còn trên DB ⇒ thiếu quyền thật, báo lỗi bên dưới.
+    const left = await supabase.from("shift_slots").select("id").eq("id", id);
+    if (left.error) throw left.error;
+    if (left.data.length === 0) return;
+  }
   assertAffected(data, "xoá ca chờ đăng ký");
 }
 
