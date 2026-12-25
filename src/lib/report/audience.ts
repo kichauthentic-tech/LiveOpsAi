@@ -14,8 +14,9 @@ export type Audience = Record<AudienceStage, [number, number]>;
 /** Nhãn đúng như màn Shopee, để ops dò số khi nhập. */
 export const AUDIENCE_SHOPEE_LABEL: Record<AudienceStage, string> = { potential: "Tiềm năng", reach: "Tiếp cận", view: "Xem shop", buy: "Thao Tác", repeat: "Mua lại" };
 export const audienceLabel = (s: AudienceStage): string =>
-  ({ potential: t("Tiềm năng", "Potential"), reach: t("Tiếp cận", "Reached"), view: t("Xem shop", "Viewed the shop"), buy: t("Đã mua lần đầu", "First purchase"), repeat: t("Mua lại", "Bought again") })[s];
+  ({ potential: t("Tiềm năng", "Potential"), reach: t("Tiếp cận", "Reached"), view: t("Xem shop", "Viewed the shop"), buy: t("Đã mua 1 đơn", "Bought once"), repeat: t("Mua lại", "Bought again") })[s];
 
+/** "Thao Tác" = có đúng 1 đơn, "Mua lại" = trên 1 đơn, cả hai trong 1 năm gần nhất (chú thích trên màn Shopee, đọc 25/12). */
 export const encodeAudience = (a: Audience): string => JSON.stringify(a);
 export function decodeAudience(text: string | null | undefined): Audience | null {
   if (!text) return null;

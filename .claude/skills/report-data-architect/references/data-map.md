@@ -31,6 +31,7 @@ Chỉ xem được trên màn hình, hữu ích khi phân tích: LIVE → Tối 
 | 3 file Ads | ĐANG | Live Ads, Shop, Product | |
 | Affiliate (AMS) | MỚI | Affiliate, nội dung, khách mới, hoa hồng | Chưa có file mẫu; cần user tải |
 | In_Shop_Flash_Sale_Metrics | ĐANG (24/12, cần 0263) | Flash Sale của shop: đơn, người mua, hiển thị | |
+| AMSAffiliatePerformance (.csv, 11 cột) | ĐANG (25/12, cần 0263) | KOL nào ra đơn, ai ngừng, ai mới | File không ghi tháng; chỉ giữ 3 tháng; không lưu hoa hồng, ROI |
 | traffic_overview | ĐANG (24/12, cần 0263) | Khách vào shop: mới / cũ, thoát ngay, thời gian xem | Tên cột tiếng Anh |
 | productoverview | ĐANG (24/12, cần 0263) | Khách xem → giỏ → đặt → xác nhận | Khách tính theo từng ngày, cộng ngày thì trùng người |
 | Order.all (62 cột) | MỚI | Lý do huỷ, giờ đặt, tỉnh, mua lại | Có thông tin cá nhân: chỉ lưu số tổng |

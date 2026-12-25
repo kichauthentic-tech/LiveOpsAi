@@ -23,8 +23,8 @@ import { shopeeDate, shopeeNum } from "./shopeeFiles";
 
 export type ShopeeShopKind = "shopee_shop_stats" | "shopee_voucher" | "shopee_discount" | "shopee_composition" | "shopee_shop_products"
   // 0263 (24/12): bốn file khách và sản phẩm, đọc ở shopeeTraffic.ts.
-  | "shopee_traffic" | "shopee_product_overview" | "shopee_product_detail" | "shopee_flash_sale";
-export const SHOPEE_SHOP_KINDS: ShopeeShopKind[] = ["shopee_shop_stats", "shopee_voucher", "shopee_discount", "shopee_composition", "shopee_shop_products", "shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"];
+  | "shopee_traffic" | "shopee_product_overview" | "shopee_product_detail" | "shopee_flash_sale" | "shopee_kol";
+export const SHOPEE_SHOP_KINDS: ShopeeShopKind[] = ["shopee_shop_stats", "shopee_voucher", "shopee_discount", "shopee_composition", "shopee_shop_products", "shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale", "shopee_kol"];
 export const SHOPEE_SHOP_KIND_LABEL: Record<ShopeeShopKind, string> = {
   shopee_shop_stats: "Shop Stats",
   shopee_voucher: "Voucher",
@@ -34,7 +34,8 @@ export const SHOPEE_SHOP_KIND_LABEL: Record<ShopeeShopKind, string> = {
   shopee_traffic: "Khách vào shop",
   shopee_product_overview: "Xem, thêm giỏ, đặt",
   shopee_product_detail: "Chi tiết sản phẩm",
-  shopee_flash_sale: "Flash Sale của shop"
+  shopee_flash_sale: "Flash Sale của shop",
+  shopee_kol: "KOL"
 };
 export const SHOPEE_SHOP_KIND_HINT: Record<ShopeeShopKind, string> = {
   shopee_shop_stats: 'File "…shopee-shop-stats…xlsx" — Phân tích kinh doanh → Tổng quan: doanh số theo ngày, theo kênh, đơn hủy, người mua mới.',
@@ -45,7 +46,8 @@ export const SHOPEE_SHOP_KIND_HINT: Record<ShopeeShopKind, string> = {
   shopee_traffic: 'File "traffic_overview_…xlsx" — Phân tích kinh doanh → Lưu lượng: khách mới, khách cũ, tỷ lệ thoát.',
   shopee_product_overview: 'File "productoverview…xlsx" — Phân tích sản phẩm → Tổng quan: khách xem, thêm giỏ, đặt hàng.',
   shopee_product_detail: 'File "parentskudetail…xlsx" — Phân tích sản phẩm → Hiệu suất sản phẩm: thêm giỏ, mua lại, giá kém cạnh tranh.',
-  shopee_flash_sale: 'File "In_Shop_Flash_Sale_Metrics_…xlsx" — Marketing → Flash Sale của shop.'
+  shopee_flash_sale: 'File "In_Shop_Flash_Sale_Metrics_…xlsx" — Marketing → Flash Sale của shop.',
+  shopee_kol: 'File "AMSAffiliatePerformance_…csv" — Tăng Đơn Cùng KOL → Phân tích Tăng đơn cùng KOL, chọn Theo Tháng rồi Xuất dữ liệu. Shopee chỉ giữ 3 tháng gần nhất.'
 };
 
 /** Các sheet của một file xlsx: tên sheet → các dòng (mảng ô). */
@@ -386,6 +388,7 @@ export function parseShopeeShopSheets(sheets: ShopeeSheets, kind: ShopeeShopKind
     case "shopee_discount": ({ rows, period } = parseDiscount(sheets)); break;
     case "shopee_composition": ({ rows, period } = parseComposition(sheets)); break;
     case "shopee_shop_products": ({ rows } = parseProducts(sheets)); period = shopeePeriod(fileName); break;
+    case "shopee_kol": throw new Error("File KOL là .csv, đọc ở shopeeKol.ts.");
     default: ({ rows, period } = parseShopeeTraffic(sheets, kind));
   }
   const label = SHOPEE_SHOP_KIND_LABEL[kind];

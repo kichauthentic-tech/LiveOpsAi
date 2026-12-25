@@ -77,7 +77,7 @@ export const AudiencePanel: React.FC<{ saved: Audience | null; canEdit: boolean;
             cls: weak?.to === s ? "red" : undefined,
             text: `${peerText(vsPeer(saved, s))}<small>${fmtFixed(saved[s][0])} / ${fmtFixed(saved[s][1])}</small>`
           })))} />
-          <DemoLegend><span>{t("Vạch là mức đối thủ. Số nhỏ: người của shop / của đối thủ.", "The line is the competitor level. Small figures: shop / competitors.")}</span></DemoLegend>
+          <DemoLegend><span>{t("Vạch là mức đối thủ. Số nhỏ: người của shop / của đối thủ. Người mua tính trong 1 năm gần nhất.", "The line is the competitor level. Small figures: shop / competitors. Buyers are counted over the past year.")}</span></DemoLegend>
         </>
       )}
       {!saved && !draft && <p style={{ margin: 0, fontSize: 13, color: "var(--muted)" }}>Chưa có số tháng này, brand không thấy khối này.</p>}

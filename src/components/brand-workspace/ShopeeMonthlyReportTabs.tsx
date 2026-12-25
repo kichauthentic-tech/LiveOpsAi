@@ -82,6 +82,8 @@ import { SHOPEE_WORDS, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline
 import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type CompactPageId, type ReportLayout } from "../../lib/report/reportLayout";
 import { AudiencePanel } from "./report/AudiencePanel";
+import { kolIssue, kolMoves, kolSentence } from "../../lib/report/shopeeKol";
+import { KolPanel } from "./report/KolPanel";
 import { AUDIENCE_KEY, audienceIssue, audienceSentence, decodeAudience } from "../../lib/report/audience";
 import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
 import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
@@ -507,6 +509,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       .map(([k, label]) => ({ label, cur: now[k], prev: before[k], owned: scope.shopOps || (k === "affiliate" && scope.affiliate), card: k === "card" }))
       .filter((c) => c.cur > 0 && c.prev > 0);
   }, [shop, shopPrev, scope.shopOps, scope.affiliate]);
+  const kol = shop?.kol ?? null;
+  const kolMove = kolMoves(kol, shopPrev?.kol);
   const audience = decodeAudience(report?.sectionNotes?.[AUDIENCE_KEY]?.text);
   const highlightsAuto = autoHighlights({
     gphLabel: SM.gmvPerHour,
@@ -524,9 +528,9 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ads: null,
     affiliate: null,
     product: shopeeFunnelIssue(funnelData),
-    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0)]
+    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate)]
   });
-  const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0;
+  const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0 || !!kol;
   const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
   const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory || !!audience, sources: hasSources, items: hasItems, plan: true };
@@ -866,7 +870,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <SourcePage
               no={secNo("sources")}
               title={secTitle("sources")}
-              headline={channelSentence(channelStory, prevShort) ?? (funnelData ? shopeeFunnelHeadline(funnelData) : secTitle("sources"))}
+              headline={channelSentence(channelStory, prevShort) ?? (funnelData ? shopeeFunnelHeadline(funnelData) : kol ? kolSentence(kol, kolMove, prevShort) : secTitle("sources"))}
               prevLabel={prevShort}
               deltas={channelStory}
               walk={steps && {
@@ -881,7 +885,9 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
               }}
               origins={cardOrigins}
               originsTitle={`${SHOPEE_SHOP.productCard}: ${tr("khách tìm thấy sản phẩm từ đâu", "where shoppers find products")}`}
-            />
+            >
+              {kol && <KolPanel kol={kol} moves={kolMove} prevLabel={prevShort} />}
+            </SourcePage>
             {scope.ads && s.adsSuite && hasShopeeAds(s.adsSuite) && <ShopeeShopAdsPanel shop={shop} />}
           </section>
         )}

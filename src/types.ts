@@ -451,6 +451,8 @@ export type DataRawReportType =
   | "shopee_product_overview"
   | "shopee_product_detail"
   | "shopee_flash_sale"
+  // migration 0263 (25/12) — KOL có doanh thu trong tháng (lib/dataraw/shopeeKol.ts). Không lưu hoa hồng.
+  | "shopee_kol"
   // migration 0183 (2026-10-27) — "Live Analysis" xuất ở view creator AFFILIATE (cùng 28 cột với live_analysis, nhưng toàn
   // dòng phiên của creator affiliate). Nguồn của trang Affiliate; live_analysis chỉ còn dòng shop cho Report Tuần.
   | "affiliate_live_analysis"

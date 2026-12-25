@@ -3,6 +3,7 @@ import { buildProductListAgg } from "./productListAgg";
 import { detectTikTokCampaignDayFile, mergeTikTokCampaignDayFiles, parseAdsCampaignOverview } from "./adsCampaignOverview";
 import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFiles";
 import { detectShopeeTrafficKind } from "./shopeeTraffic";
+import { isShopeeKolFile, parseShopeeKolRows } from "./shopeeKol";
 import { SHOPEE_SHOP_KIND_LABEL, detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
 import { translateShopeeSheets } from "./shopeeEnglish";
 import { CONTENT_WIDTH, type TikTokContentType } from "./tiktokContent";
@@ -316,6 +317,7 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "shopee_product_overview":
     case "shopee_product_detail":
     case "shopee_flash_sale": return parseShopeeShopSheets(await readAllSheets(buf), reportType, file.name);
+    case "shopee_kol": throw new Error("File KOL Shopee không ghi tháng, tải ở ô file cả shop Shopee.");
     case "shop_promotion": return parseShopPromotion(rows);
     case "product_list": return parseProductList(rows);
     case "live_analysis":
@@ -357,9 +359,13 @@ export async function parseShopeeAdsAuto(file: File): Promise<{ kind: ShopeeAdsK
   return { kind, parsed };
 }
 
-/** File cả shop Shopee: tự nhận loại theo tên sheet / cột rồi đọc — thả tất cả file vào một ô. */
-export async function parseShopeeShopAuto(file: File): Promise<{ kind: ShopeeShopKind; parsed: ParsedDataRawImport }> {
-  if (/\.csv$/i.test(file.name)) throw new Error(`"${file.name}" là file .csv — các file cả shop đều là .xlsx.`);
+/** File cả shop Shopee: tự nhận loại theo tên sheet / cột rồi đọc — thả tất cả file vào một ô. `month` = tháng đang chọn, chỉ dùng cho file KOL. */
+export async function parseShopeeShopAuto(file: File, month?: string): Promise<{ kind: ShopeeShopKind; parsed: ParsedDataRawImport }> {
+  if (/\.csv$/i.test(file.name)) {
+    const rows = parseCsvRows(new TextDecoder("utf-8").decode(await file.arrayBuffer()));
+    if (!month || !isShopeeKolFile(rows)) throw new Error(`"${file.name}" là file .csv nhưng không phải file KOL ("AMSAffiliatePerformance_…csv"). Các file cả shop khác đều là .xlsx.`);
+    return { kind: "shopee_kol", parsed: parseShopeeKolRows(rows, file.name, month) };
+  }
   const raw = await readAllSheets(await file.arrayBuffer());
   // File khách / sản phẩm (0263) đọc theo tên cột tiếng Anh gốc, không qua bước dịch.
   const sheets = detectShopeeTrafficKind(raw) ? raw : translateShopeeSheets(raw);

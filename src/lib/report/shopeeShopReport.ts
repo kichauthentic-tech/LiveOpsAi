@@ -1,4 +1,5 @@
 import { buildShopeeFunnel, type ShopeeFunnel } from "./shopeeFunnel";
+import { buildShopeeKol, type ShopeeKol } from "./shopeeKol";
 import { SHOPEE_SHOP_KINDS, shopeeShopData, type ShopeeShopChannels, type ShopeeShopKind } from "../dataraw/shopeeShop";
 
 // Phần "cả shop" của bản chụp Report Tháng Shopee (bản 7, 31/10/2026) — dựng từ 5 file cả shop trong Dữ Liệu Gốc (0193).
@@ -64,6 +65,8 @@ export interface ShopeeShopSnapshot {
   gift?: { sales: number } | null;
   /** Khách xem → mua, từ bốn file 0263. Vắng = chưa tải file hoặc bản chụp cũ. */
   funnel?: ShopeeFunnel | null;
+  /** KOL có doanh thu trong tháng. Vắng = chưa tải file hoặc bản chụp cũ. */
+  kol?: ShopeeKol | null;
   warnings: string[];
   files: Record<ShopeeShopKind, boolean>;
 }
@@ -75,7 +78,7 @@ function promoRow(r: Record<string, unknown>): ShopeeShopPromoRow {
 }
 
 /** Dựng phần cả shop từ dòng đã lưu của 5 loại file. Chưa có Shop Stats ⇒ null (report không có phần cả shop). */
-export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Rows>>, period: { start: string; end: string } | null, extraWarnings: string[] = []): ShopeeShopSnapshot | null {
+export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Rows>>, period: { start: string; end: string } | null, extraWarnings: string[] = [], kolPeriod: { start: string; end: string } | null = null): ShopeeShopSnapshot | null {
   let warnings = extraWarnings;
   const statsRows = input.shopee_shop_stats;
   const data = statsRows ? shopeeShopData(statsRows) : null;
@@ -143,6 +146,7 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
       : null,
     products,
     funnel: buildShopeeFunnel(input),
+    kol: buildShopeeKol(input.shopee_kol, kolPeriod),
     productCount: prod ? prod.filter((r) => r.basis === "placed").length : 0,
     warnings,
     files: Object.fromEntries(SHOPEE_SHOP_KINDS.map((k) => [k, !!input[k]])) as Record<ShopeeShopKind, boolean>

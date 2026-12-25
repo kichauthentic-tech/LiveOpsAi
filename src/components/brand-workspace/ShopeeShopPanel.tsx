@@ -70,6 +70,7 @@ function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
     return nw ? `người mua mới ${num(nw.buyers)} · ${fmtFixed(num(nw.share), 1)}% doanh số` : "đã lưu";
   }
   if (kind === "shopee_shop_products") return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
+  if (kind === "shopee_kol") return `${rows.length} KOL ra đơn · ${fmtFixed(rows.reduce((a, r) => a + num(r.orders), 0))} đơn · ${fmtVndShort(rows.reduce((a, r) => a + num(r.sales), 0))}`;
   const f = buildShopeeFunnel({ [kind]: rows });
   if (kind === "shopee_traffic") return f?.traffic ? `${fmtFixed(f.traffic.visitors)} khách, ${pct(f.traffic.newVisitors, f.traffic.visitors)} là khách mới` : "đã lưu";
   if (kind === "shopee_product_overview") return f?.steps ? `${fmtFixed(f.steps.visitors)} khách xem · thêm giỏ ${pct(f.steps.cartVisitors, f.steps.visitors)} · mua ${pct(f.steps.buyers, f.steps.visitors)}` : "đã lưu";
@@ -129,7 +130,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
     const errs: string[] = [];
     for (const file of files) {
       try {
-        const { kind, parsed } = await parseShopeeShopAuto(file);
+        const { kind, parsed } = await parseShopeeShopAuto(file, month);
         if (out.some((p) => p.kind === kind)) throw new Error(`Có 2 file ${SHOPEE_SHOP_KIND_LABEL[kind]} — mỗi loại chỉ một file cho một tháng.`);
         out.push({ kind, parsed, fileName: file.name, replace: findExistingImportForMonth(imports[kind], parsed.periodStart) });
       } catch (e) {
@@ -182,7 +183,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
             Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Các file còn lại trong danh sách dưới có thì report thêm phần tương ứng. Thả mọi file vào một ô, app tự nhận loại; riêng file KOL không ghi tháng nên chọn đúng tháng trước khi thả. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />
@@ -193,10 +194,10 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       {canManage && pending.length === 0 && (
         <label className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--surface-hover)]">
           <Upload className="w-4 h-4 text-[var(--text-muted)]" />
-          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (.xlsx, được chọn nhiều file)</span>
+          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (.xlsx, file KOL .csv, được chọn nhiều file)</span>
           <input
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.csv"
             multiple
             className="hidden"
             onChange={(e) => {
