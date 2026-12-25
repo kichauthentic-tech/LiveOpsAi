@@ -47,6 +47,9 @@ const TEXT: Record<string, string> = {
   "Sports & Outdoors": "Thể Thao & Dã Ngoại", "Sports & Outdoor Recreation Equipments": "Dụng Cụ Thể Thao & Dã Ngoại",
   "Sports & Outdoor Accessories": "Phụ Kiện Thể Thao & Dã Ngoại", "Sports & Outdoor Apparels": "Thời Trang Thể Thao & Dã Ngoại"
 };
+const EN_OF = new Map(["Recommendation", "Search", "Shop", "Shopping Cart", "Promotion", "My Purchase", "Others", "Shopee Ads"].map((k) => [TEXT[k], k]));
+/** Tên nguồn lưu lượng đã lưu bằng tiếng Việt ⇒ tên tiếng Anh của chính Shopee, cho report English. */
+export const shopeeSourceEn = (vi: string) => EN_OF.get(vi) ?? vi;
 const TEXT_LC = new Map(Object.entries(TEXT).map(([k, v]) => [lc(k), v]));
 
 // Cột số liệu voucher / discount: "Sales (Placed Order) (VND)" → "Bán hàng (đặt hàng) (VND)" …

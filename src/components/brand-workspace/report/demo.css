@@ -28,13 +28,14 @@
 .rt .kpis{display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px;}
 @media (min-width: 1150px){.rt .kpis{grid-template-columns: repeat(4, minmax(0, 1fr));}
 }
-@media (max-width: 420px){.rt .kpis{grid-template-columns: minmax(0, 1fr);}
-}
 .rt .kpi{background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-width: 0; display: flex; flex-direction: column;}
 .rt .kpi .lab{font-size: 12px; font-weight: 500; color: var(--muted); min-height: 2.9em; line-height: 1.45;}
 .rt .kpi .val{font-size: 26px; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums;}
 .rt .kpi .note{font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.45; min-height: 4.2em;}
 .rt .kpi .note .pc{display: block; width: fit-content; margin: 0 0 5px;}
+@media (max-width: 420px){.rt .kpi .lab, .rt .kpi .note{min-height: 0;}
+.rt .kpi .val{font-size: 22px;}
+}
 .rt .g2{display: grid; grid-template-columns: repeat(auto-fit, minmax(430px, 1fr)); gap: 12px; margin-bottom: 12px;}
 .rt .g32{display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 12px; margin-bottom: 12px;}
 @media (max-width: 1100px){.rt .g32{grid-template-columns: minmax(0, 1fr);}
@@ -169,7 +170,34 @@
 .rt .hb .fill.stk{top: 2px; bottom: 2px; border-radius: 0;}
 .rt .hb .mk{position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--cream);}
 .rt .hb .v{text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap;}
+/* Nhãn số dài: điện thoại xếp tên / thanh / số thành ba dòng, thanh không bị ép mất. */
+@media (max-width: 560px){.rt .hb.stack{grid-template-columns: minmax(0, 1fr); gap: 4px;}
+.rt .hb.stack .v{text-align: left; margin-bottom: 8px;}}
 .rt .hb .v small{display: block; color: var(--muted); font-size: 11px; font-weight: 500;}
+/* Thanh hai chiều quanh vạch 0 — trang Vì sao / Kênh / Sản phẩm (25/12). */
+.rt .dv{display: grid; grid-template-columns: minmax(110px, 230px) 1fr minmax(72px, max-content); gap: 12px 12px; align-items: center; font-size: 13px;}
+.rt .pnh + .dv, .rt .pnh + .hb{margin-top: 12px;}
+.rt .dv .nm{min-width: 0; overflow-wrap: anywhere; font-weight: 600;}
+.rt .dv .nm small{font-weight: 500; font-size: 12px; margin-top: 2px;}
+.rt .dv .ax{position: relative; height: 20px;}
+.rt .dv .ax::before{content: ""; position: absolute; left: 50%; top: -6px; bottom: -6px; width: 1px; background: var(--muted); opacity: .6;}
+.rt .dv .b{position: absolute; top: 3px; bottom: 3px; min-width: 2px;}
+.rt .dv .b.pos{left: calc(50% + 1px); background: var(--green); border-radius: 0 4px 4px 0;}
+.rt .dv .b.neg{right: 50%; background: var(--red); border-radius: 4px 0 0 4px;}
+.rt .dv .v{text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;}
+.rt .hb.wide{grid-template-columns: minmax(130px, 260px) 1fr minmax(108px, max-content);}
+.rt .say{font-size: 14px; line-height: 1.6; margin: 2px 0 14px; max-width: 78ch;}
+.rt .todo{display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 4px 12px; padding: 14px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.6;}
+.rt .todo:first-of-type{border-top: 0; padding-top: 4px;}
+.rt .todo .no{font-size: 20px; font-weight: 900; color: var(--gold); line-height: 1.2;}
+.rt .todo .meta{display: flex; flex-wrap: wrap; gap: 2px 20px; font-size: 13px; color: var(--muted); margin-top: 4px;}
+.rt .todo .meta b{color: var(--cream);}
+@media (max-width: 560px){.rt .dv{grid-template-columns: minmax(0, 1fr) max-content; gap: 4px 10px;}
+.rt .dv .ax{grid-column: 1 / -1; grid-row: auto; order: 0; margin-bottom: 10px; height: 14px;}
+.rt .dv .nm{grid-column: 1 / -1;}
+.rt .dv .v{grid-column: 1 / -1; text-align: left; margin: -8px 0 10px;}
+.rt .hb.wide{grid-template-columns: minmax(0, 1fr); gap: 4px;}
+.rt .hb.wide .v{text-align: left; margin-bottom: 8px;}}
 .rt details{margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px;}
 .rt details summary{cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted);}
 .rt details p, .rt details li{font-size: 12px; color: var(--muted); margin: 6px 0 0; max-width: 84ch;}

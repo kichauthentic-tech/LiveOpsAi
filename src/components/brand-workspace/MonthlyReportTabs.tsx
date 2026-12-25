@@ -17,7 +17,7 @@ import { mergeSameCreatorSameDay } from "../../lib/affiliate/trackExport";
 import { fillCreatorAdsFromDaily } from "../../lib/affiliate/creatorAds";
 import { refundImmature, chooseNmvRate, compareRefundRates, refundMonthStatus, type RefundMonthStatus } from "../../lib/refundStatus";
 import { hydrateSnapshotSessions, MonthlyReportSnapshot, reportWindow, snapshotView } from "../../lib/report/monthlySnapshot";
-import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
+import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, signed, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
 import { controlGroup, liveGmvByDate, controlLabel, controlLine, controlVerdict, dailyGap, dailyGapLine, dayGroupStats, GIFT_MAX_PRICE, giftCoverageGap, giftLine, giftStats, GiftStats, hostReliability, isBorderline, mixRateSplit, reliabilityText, VERDICT_TEXT } from "../../lib/report/deepAnalysis";
 import { CreatorLivePerfRow, vnDateOf } from "../../lib/dataraw/creatorLivePerfSlice";
 import { fetchMonthPlan } from "../../lib/db/monthPlans";
@@ -58,6 +58,17 @@ import { attributionByType, attributionMonth } from "../../lib/report/liveAttrib
 import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { AffiliateTrackPanel } from "./report/AffiliateTrackPanel";
+import type { DemoKpi } from "./report/DemoBlocks";
+import { ItemPage, PlanNeedPanel, ReasonPage, ResultPage, SourcePage, cardWalkOf, cartRateOf, itemHeadline } from "./report/StoryPages";
+import { channelDeltas, channelSentence, skuDeltas, videoIssue, whyChain, whyHeadline } from "../../lib/report/story";
+import { cardSteps } from "../../lib/dataraw/tiktokContent";
+import { pct as pctOf } from "../../lib/dataraw/productFunnel";
+import { useProductFunnel } from "./report/useProductFunnel";
+import { TIKTOK_WORDS, pushIssue, comparablePrev, droppedIssue, funnelAnswer, funnelIssue, prevConv } from "../../lib/report/funnelInsight";
+import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
+import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type ReportLayout } from "../../lib/report/reportLayout";
+import { compareTable, type CompareRow } from "../../lib/report/monthCompare";
+import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
 import { KeyMetricsDemoPage, NmvDemoPage, SummaryDemoPage, type NmvMonth } from "./report/DemoSummaryPages";
 import { REFUND_FINAL_DATE_KEY, decodeRefundFinalDate, encodeRefundFinalDate } from "../../lib/report/refundFinalDate";
 import { affiliateTrackColumns, affiliateTrackTotals } from "../../lib/report/affiliateTrack";
@@ -92,25 +103,29 @@ interface MonthlyReportTabsProps {
   showAll?: boolean;
   /** Phạm vi dịch vụ brand × sàn (0190, CRM → Hợp đồng & giá). Vắng = đủ Ads + Affiliate, không tự live. */
   scope?: ReportScope;
+  /** Mẫu report (lib/report/reportLayout.ts). Vắng = mẫu đầy đủ như trước 23/12. */
+  layout?: ReportLayout;
 }
 
 // Tên SKU trong Insight = đúng tên ở bảng Top 10 (ProductsPage `disp`): bỏ mã cuối, " - " thành khoảng trắng (audit 29/11:
 // Insight "Baya Platform - Barely Pink" cạnh bảng/chart "Baya Platform Barely Pink").
 const skuDisp = (n: string) => shortSku(n).replace(/ - /g, " ");
 
-export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, brandName, month, snapshot, liveSessions, shiftSlots = [], canManage, forBrand = false, showAll = false, scope = DEFAULT_REPORT_SCOPE }) => {
+export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, brandName, month, snapshot, liveSessions, shiftSlots = [], canManage, forBrand = false, showAll = false, scope = DEFAULT_REPORT_SCOPE, layout: layoutProp = "full" }) => {
   const P = usePal();
+  // Phân tích chỉ cho vai nội bộ — truyền nhầm từ đâu thì brand vẫn chỉ thấy bản gửi brand.
+  const layout: ReportLayout = layoutProp === "analysis" && !canManage ? "brand" : layoutProp;
 
   // Brand KHÔNG được thấy số của tháng chưa phát hành (quyết định 2026-09-22, 0107) — kể cả qua cột
   // "tháng trước"/biểu đồ xu hướng của report tháng này. Bản chụp do ops dựng nên có đủ số 4 tháng;
   // với brand, bỏ hẳn ca + slice của các tháng trong cửa sổ chưa phát hành (đọc cờ monthPublished của
   // ca sống — nguồn sự thật hiện tại, không phải lúc chốt). Tháng report thì đã phát hành (brand đọc
   // được bản chụp là nhờ vậy).
-  const hiddenMonths = useMemo(() => {
-    if (canManage) return new Set<string>();
+  const brandHiddenMonths = useMemo(() => {
     const published = new Set(liveSessions.filter((s) => s.brandId === brandId && s.monthPublished).map((s) => s.date.slice(0, 7)));
-    return new Set(reportWindow(month).filter((m) => m !== month && !published.has(m)));
-  }, [canManage, liveSessions, brandId, month]);
+    return reportWindow(month).filter((m) => m !== month && !published.has(m));
+  }, [liveSessions, brandId, month]);
+  const hiddenMonths = useMemo(() => new Set<string>(canManage ? [] : brandHiddenMonths), [canManage, brandHiddenMonths]);
   const sessions = useMemo(
     // Bản chụp chụp trước 06/10 còn lẫn ca Shopee — Report này là TikTok.
     () => hydrateSnapshotSessions(snapshot).filter((s) => platformOf(s) === REPORT_PLATFORM && !hiddenMonths.has(s.date.slice(0, 7))),
@@ -254,6 +269,11 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const bucketPrev = useMemo(() => (d: string) => resolveCampBucketType(d, prevCampOverrides), [prevCampOverrides]);
   // Ads toàn cửa hàng (file TikTok Ads, migration 0137) — tháng report + tháng trước cắt cùng số ngày, chia theo cùng
   // khung camp hiệu lực như mọi bảng khác của report. null = tháng không có file (hoặc bản chụp trước 05/10).
+  // Phễu sản phẩm (24/12). Bản chụp dựng trước ngày này chưa có ⇒ ops đọc thẳng file để xem ngay; bản gửi brand chỉ dùng số trong bản chụp.
+  const funnels = useProductFunnel({ brandId, month, prevMonth, cur: view.funnel[month] ?? null, prev: view.funnel[prevMonth] ?? null, live: canManage && !forBrand });
+  const funnelCur = funnels.cur;
+  const funnelPrev = hidden(prevMonth) ? null : comparablePrev(funnelCur, funnels.prev);
+  const prevConvOf = (name: string) => prevConv(funnelPrev, name);
   const adsCurSlice = view.ads[month] ?? null;
   const adsPrevSlice = hidden(prevMonth) ? null : (view.ads[prevMonth] ?? null);
   const adsCur = useMemo(() => (adsCurSlice?.days.length ? adsMonthStats(adsCurSlice.days, bucketCur) : null), [adsCurSlice, bucketCur]);
@@ -1224,7 +1244,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // khi bấm; Kết luận luôn mở. Desktop không đổi.
   // Trang không có dữ liệu thì ẩn với brand; ops luôn thấy đủ 10 trang (kèm lời nhắc tải file). Số trang đánh theo trang đang hiện.
   // Toàn shop / Sản phẩm trước 27/10 luôn hiện với brand — tháng chưa tải file thì brand thấy hai trang trống kèm chữ "Dữ Liệu Gốc".
-  const sectionShown: Record<ReportSectionId, boolean> = {
+  const fullShown: Partial<Record<ReportSectionId, boolean>> = {
     summary: true,
     shop: canManage || !!shopCur,
     why: true,
@@ -1238,11 +1258,117 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     next: true,
     keymetrics: true
   };
-  const visibleSections = SECTIONS.filter((s) => sectionShown[s.id]);
+
+  // ===== Mẫu câu chuyện gửi brand + màn Phân tích (lib/report/reportLayout.ts) — đọc lại đúng các số đã tính ở trên =====
+  const nz = (v: number | null | undefined) => (v != null && v > 0 ? v : null);
+  const shopMonths = last4Months.map((m) => shopTotals(shopDaysOf(m), monthRangeLocal(m).start, cutEndOf(m)));
+  const yfbGmvMonths = trendStats.map((x) => (x.stats.sessions > 0 ? x.stats.gmv : null));
+  const liveMonths = last4Months.map((m) => liveStatsFromRows(rowsOf(m), monthRangeLocal(m).start, keyCutEnd(m)));
+  const liveCells = compareTable(
+    (["hours", "gmvPerHour", "viewsPerHour", "liveCtr", "ctor", "aov"] as const).map((k): CompareRow => {
+      const d = KEY_METRICS.find((x) => x.key === k)!;
+      return { key: k, label: d.label, values: liveMonths.map((st) => keyMetricValue(st, k)), fmt: (v) => fmtKeyMetric(d, v) };
+    })
+  );
+  const liveCell = (k: string) => liveCells.find((c) => c.row.key === k);
+  const prevShortLabel = monthShort(prevMonth);
+  const mixPrevCur = [channelMixes[channelMixes.length - 2], channelMixes[channelMixes.length - 1]] as const;
+
+  // Trang Vì sao: cả shop = lượt khách × đơn trên 100 lượt × giá trị đơn; livestream = giờ × views/giờ × LIVE CTR × CTOR × AOV.
+  const shopStory = shopCur && shopPrevSame
+    ? whyChain(shopPrevSame.gmv, shopCur.gmv, [
+        { key: "visits", label: t("Lượt khách vào shop", "Shop visits"), prev: shopPrevSame.visitors, cur: shopCur.visitors, fmt: (v) => fmtInt(v) },
+        { key: "orderRate", label: t("Đơn trên 100 lượt khách", "Orders per 100 visits"), prev: pctOf(shopPrevSame.orders, shopPrevSame.visitors), cur: pctOf(shopCur.orders, shopCur.visitors), fmt: (v) => fmtFixed(v, 2) },
+        { key: "orderValue", label: t("Giá trị mỗi đơn", "Order value"), prev: shopPrevSame.orders ? shopPrevSame.gmv / shopPrevSame.orders : null, cur: shopCur.orders ? shopCur.gmv / shopCur.orders : null, fmt: fmtVndShort }
+      ])
+    : null;
+  const liveStory = whyChain(livePrevStats.gmv, liveCurStats.gmv, (["hours", "viewsPerHour", "liveCtr", "ctor", "aov"] as const).map((k) => {
+    const d = KEY_METRICS.find((x) => x.key === k)!;
+    return { key: k, label: DRIVER_LABEL[k], prev: livePrevStats[k], cur: liveCurStats[k], fmt: (v: number) => fmtKeyMetric(d, v) };
+  }));
+
+  // Trang Kênh: livestream YFB tách khỏi phần live khác của tài khoản shop.
+  const [yfbBefore, yfbNow] = [yfbGmvMonths[yfbGmvMonths.length - 2], yfbGmvMonths[yfbGmvMonths.length - 1]];
+  const [mixBefore, mixNow] = mixPrevCur;
+  const channelStory = channelDeltas([
+    { key: "yfb", label: t("Livestream YFB", "YFB livestream"), prev: yfbBefore, cur: yfbNow },
+    ...(mixBefore && mixNow && yfbBefore != null && yfbNow != null
+      ? [{ key: "otherLive", label: scope.inhouseLive ? t("Brand tự live", "Brand in-house live") : t("Seller LIVE khác", "Other Seller LIVE"), prev: Math.max(0, mixBefore.liveLinked - yfbBefore), cur: Math.max(0, mixNow.liveLinked - yfbNow) }]
+      : []),
+    ...(["affiliate", "video", "card"] as const).map((k) => ({ key: k, label: CHANNELS.find((c) => c.key === k)!.label, prev: mixBefore?.[k], cur: mixNow?.[k] }))
+  ]);
+  const inMonth = <T extends { spansBeyondMonth: boolean }>(x: T | null | undefined) => (x && !x.spansBeyondMonth ? x : null);
+  const videoCur = inMonth(view.video[month]);
+  // File Video xuất theo tài khoản: phủ trọn tháng thì so được với GMV của cả kênh Video.
+  const videoWhole = !!videoCur && videoCur.periodStart === `${month}-01` && videoCur.periodEnd === monthRangeLocal(month).end;
+  const creatorsCur = inMonth(view.creators[month]);
+  const cardCur = cardSteps(view.cardTraffic[month]);
+  // Hai tháng khác số ngày vẫn so được: chỉ so TỶ LỆ giữa các bước.
+  const cardPrev = hidden(prevMonth) ? null : cardSteps(view.cardTraffic[prevMonth]);
+  const convRows = funnelCur
+    ? ([[t("Livestream, video, creator", "Livestream, video, creator"), funnelCur.content], ["Product card", funnelCur.card]] as const).flatMap(([label, c]) => (c.clicks > 0 ? [{ label, per100: (c.orders / c.clicks) * 100, clicks: c.clicks }] : []))
+    : [];
+  const adsStory = scope.ads && adsCur
+    ? { cost: adsCur.cost, roi: adsCur.roi, prevRoi: adsPrev?.roi ?? null, days: CAMP_DAY_BUCKET_ORDER.flatMap((b) => { const x = adsCur.byBucket?.[b]; return x && x.days > 0 && x.roi != null ? [{ label: DAY_TYPE_SHORT[b], roi: x.roi, cost: x.cost }] : []; }) }
+    : null;
+  const itemMoves = skuDeltas(view.skuRank?.[month], hidden(prevMonth) ? null : view.skuRank?.[prevMonth]);
+  const itemPeriod = view.skuRank?.[month]?.periodStart && view.skuRank[month].periodEnd ? { periodStart: view.skuRank[month].periodStart!, periodEnd: view.skuRank[month].periodEnd! } : null;
+  const promoRows = scope.shopOps ? [...(topPromo?.items ?? [])].filter((p) => p.gmv > 0).sort((a, b) => b.gmv - a.gmv) : [];
+
+  const highlightsAuto = autoHighlights({
+    gphLabel: METRIC.gmvPerHour,
+    prevLabel: prevShortLabel,
+    days: scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => {
+      const ph = planHours.find((x) => x.key === r.key);
+      const act = campDetailRows.find((x) => x.key === r.key)?.hours;
+      return { label: DAY_TYPE_SHORT[r.key as CampDayBucket], actual: r.actual, target: r.targetToDate ?? r.target, /* planHours là giờ CẢ THÁNG: tháng dở thì chưa nói được thiếu giờ */ hoursPct: !cmp.partial && ph && ph.planHours > 0 && act != null ? (act / ph.planHours) * 100 : null, hours: act };
+    }),
+    slots: slotRows.map((s) => ({ label: s.label.toLowerCase(), n: s.cur.n, index: s.cur.index ?? null })),
+    liveGmv: { label: "LIVE GMV (YFB)", cur: liveCurStats.gmv, prev: livePrevStats.gmv },
+    gmvPerHour: { cur: liveCurStats.gmvPerHour, prev: livePrevStats.gmvPerHour, hours: liveCurStats.hours },
+    factors: ([["viewsPerHour", "traffic"], ["liveCtr", "click"], ["ctor", "close"], ["aov", "basket"]] as const).map(([k, fix]) => ({ label: DRIVER_LABEL[k], change: liveCell(k)?.vsPrev ?? null, prevText: liveCell(k)?.row.values.slice(-2)[0] != null ? liveCell(k)!.row.fmt(liveCell(k)!.row.values.slice(-2)[0]!) : undefined, fix: FACTOR_FIX[fix] })),
+    channels: (["affiliate", "video", "card"] as const).flatMap((k) => {
+      const [a, b] = [nz(mixPrevCur[0]?.[k]), nz(mixPrevCur[1]?.[k])];
+      return a != null && b != null ? [{ label: CHANNELS.find((c) => c.key === k)!.label, prev: a, cur: b, owned: scope.shopOps || (k === "affiliate" && scope.affiliate), card: k === "card" }] : [];
+    }),
+    ads: scope.ads && adsCur?.roi != null && adsPrev?.roi != null ? { roi: adsCur.roi, prevRoi: adsPrev.roi, cost: adsCur.cost } : null,
+    affiliate: scope.affiliate && creatorSum.target > 0 ? { gmv: creatorSum.gmvWithTarget, target: creatorSum.target } : null,
+    product: funnelIssue(funnelCur, prevConvOf),
+    extra: [droppedIssue(funnelCur, prevConvOf, prevShortLabel), videoIssue(videoCur), pushIssue(funnelCur)]
+  });
+
+  // Mẫu gọn: trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận) và ops được báo một dòng ở đầu trang.
+  const vsPrev = (a: number | null | undefined, b: number | null | undefined) => { const c = pctChange(a, b); return c == null ? null : t(`${signed(c, 0)} so với ${prevShortLabel}`, `${signed(c, 0)} vs ${prevShortLabel}`); };
+  const scoreAll = scoreboard.find((r) => r.key === "all");
+  const liveTarget = scoreAll?.targetToDate ?? scoreAll?.target ?? null;
+  const liveShareNow = mixNow && mixNow.shopGmv > 0 && yfbNow != null ? (yfbNow / mixNow.shopGmv) * 100 : null;
+  const kpiRows: (DemoKpi | null)[] = [
+    ...(shopCur ? [{ lab: "Total GMV", val: fmtVndShort(shopCur.gmv), note: [vsPrev(shopPrevSame?.gmv, shopCur.gmv), shopKpi ? `${fmtFixed(shopKpi.pct, 0)}% KPI` : null].filter(Boolean).join(" · ") }] : []),
+    { lab: "LIVE GMV (YFB)", val: fmtVndShort(liveCurStats.gmv), tone: liveTarget && liveCurStats.gmv < liveTarget * 0.9 ? "red" : undefined, note: [liveTarget ? t(`${Math.round((liveCurStats.gmv / liveTarget) * 100)}% target`, `${Math.round((liveCurStats.gmv / liveTarget) * 100)}% of target`) : null, vsPrev(livePrevStats.gmv, liveCurStats.gmv)].filter(Boolean).join(" · ") },
+    { lab: METRIC.gmvPerHour, val: liveCurStats.gmvPerHour != null ? fmtVndShort(liveCurStats.gmvPerHour) : "—", note: [vsPrev(livePrevStats.gmvPerHour, liveCurStats.gmvPerHour), t(`${fmtHours(liveCurStats.hours)} live`, `${fmtHours(liveCurStats.hours)} live`)].filter(Boolean).join(" · ") },
+    scope.shopOps && refundRateShop != null
+      ? { lab: "Refund rate", val: fmtPct(refundRateShop), note: refundRateShopPrev != null ? `${prevShortLabel}: ${fmtPct(refundRateShopPrev)}` : undefined }
+      : liveShareNow != null
+        ? { lab: t("Livestream YFB trong Total GMV", "YFB livestream share of Total GMV"), val: `${fmtFixed(liveShareNow, 0)}%` }
+        : null
+  ];
+  const resultKpis = kpiRows.filter((x): x is DemoKpi => x !== null);
+  const hasSources = channelStory.length > 0 || convRows.length > 0 || !!videoCur || !!creatorsCur || !!cardCur || !!adsStory;
+  const hasItems = !!itemMoves || !!funnelCur?.leaks.length || !!funnelCur?.hidden.length || promoRows.length > 0;
+  const storyHas: Partial<Record<ReportSectionId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory, sources: hasSources, items: hasItems, plan: true };
+  const sectionMeta: { id: ReportSectionId; label: string; title: string }[] =
+    layout === "brand"
+      ? BRAND_PAGES.map((id) => ({ id, ...BRAND_PAGE_META[id] }))
+      : layout === "analysis"
+        ? ANALYSIS_PAGES.map((id) => ({ id, ...ANALYSIS_PAGE_META[id] }))
+        : SECTIONS;
+  const visibleSections = sectionMeta.filter((s) => (layout === "brand" ? storyHas[s.id] : layout === "analysis" ? storyHas[s.id] ?? true : fullShown[s.id]));
+  const hiddenBrandPages = layout === "brand" ? sectionMeta.filter((s) => !storyHas[s.id]).map((s) => s.label) : [];
+  const shown = (id: ReportSectionId) => visibleSections.some((s) => s.id === id);
   const secNo = (id: ReportSectionId) => String(visibleSections.findIndex((s) => s.id === id) + 1);
-  const secTitle = (id: ReportSectionId) => SECTIONS.find((s) => s.id === id)!.title;
-  /** Vị trí của trang trong SECTIONS — gán cho CSS `order` của <section> để đổi thứ tự hiển thị mà không phải dời khối JSX. */
-  const secOrder = (id: ReportSectionId) => SECTIONS.findIndex((x) => x.id === id) + 1;
+  const secTitle = (id: ReportSectionId) => sectionMeta.find((s) => s.id === id)!.title;
+  /** Vị trí của trang trong mẫu đang xem — gán cho CSS `order` của <section> để đổi thứ tự hiển thị mà không phải dời khối JSX. */
+  const secOrder = (id: ReportSectionId) => sectionMeta.findIndex((x) => x.id === id) + 1;
 
   // Mỗi trang một màn (28/10): chỉ trang đang chọn hiện, nhớ qua hash `#mr-<id>` (replaceState — giữ nguyên state của router).
   // showAll (xuất file gửi brand): hiện đủ trang, mục lục là nút cuộn (script của exportStandaloneHtml.ts).
@@ -1251,7 +1377,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const m = /^#mr-(\w+)/.exec(window.location.hash);
     return m && (sectionIds as string[]).includes(m[1]) ? (m[1] as ReportSectionId) : null;
   };
-  const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? SECTIONS[0].id : hashPage() ?? SECTIONS[0].id));
+  // Lấy trang trong link kể cả khi trang đó chưa có số (trang Sản phẩm nạp sau vài giây); chưa có thì curPage là trang đầu.
+  const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? sectionIds[0] : ((/^#mr-(\w+)/.exec(window.location.hash)?.[1] as ReportSectionId | undefined) ?? sectionIds[0])));
   const curPage: ReportSectionId = sectionIds.includes(pageState) ? pageState : sectionIds[0];
   const curIdx = sectionIds.indexOf(curPage);
   const pageShown = (id: ReportSectionId) => showAll || id === curPage;
@@ -1273,6 +1400,19 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     return () => window.removeEventListener("hashchange", onHash);
   });
   const railItems = visibleSections.map((x) => ({ id: x.id, label: x.label }));
+  // Màn Phân tích: câu kết luận = tiêu đề trang, việc = khối Đề xuất (bản ops sửa thắng bản tự sinh).
+  const answerRows: AnswerRow[] =
+    layout === "analysis"
+      ? ([["why", ANALYSIS_PAGE_META.why.title], ...(shopCur ? [["shop", ANALYSIS_PAGE_META.shop.title]] : []), ["people", ANALYSIS_PAGE_META.people.title], ["products", ANALYSIS_PAGE_META.products.title], ...(scope.ads && (adsCur || adsPlan) ? [["ads", "Ads chi đúng ngày chưa?"]] : []), ...(scope.affiliate && creatorRows.length > 0 ? [["affiliate", "Creator nào nên book tiếp?"]] : [])] as [InsightPage, string][]).map(([id, question]) => ({
+          key: id,
+          question,
+          answer: head(id).headline,
+          action: shownBlocks(pageAuto[id], decodeEdits(monthlyReportRow?.sectionNotes?.[pageNoteKey(id)]?.text)).advise,
+          hasPage: shown(id)
+        }))
+      : [];
+  if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: ANALYSIS_PAGE_META.sources.title, answer: channelSentence(channelStory, prevShortLabel) ?? "", action: videoIssue(videoCur)?.fix ?? "", hasPage: true });
+  if (layout === "analysis" && funnelCur && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...funnelAnswer(funnelCur, prevConvOf), hasPage: true });
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
   useEffect(() => {
@@ -1522,7 +1662,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     // hộp lồng hộp (đo trước: 44/47 hộp nằm trong hộp, sâu 4 tầng).
     <div className="rt rounded-2xl" style={{ background: PAL.bg }} ref={reportTopRef}>
       <div>
-        <PageRail ref={railRef} items={railItems} current={curPage} onSelect={goPage} onExcel={handleExportAll} />
+        <PageRail ref={railRef} items={railItems} current={curPage} onSelect={goPage} onExcel={layout !== "brand" || canManage ? handleExportAll : undefined} />
         <div className="min-w-0">
       <div className="p-5 flex flex-col gap-8">
         {shopPiecesMissing && canManage && warnBox(<>Số liệu này chốt trước khi report có phần Shop Analytics — bấm "Cập nhật số liệu" ở trên để có đủ 7 phần.</>)}
@@ -1531,9 +1671,21 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             Phạm vi dịch vụ (CRM → Hợp đồng & giá): {outOfScopeLabel(scope)}.
           </p>
         )}
-        {giftsMissing && !shopPiecesMissing && warnBox(<>Số liệu này chốt trước khi report tách quà tặng khỏi UPT — bấm "Cập nhật số liệu" ở trên để có dòng quà tặng.</>)}
+        {canManage && hiddenBrandPages.length > 0 && (
+          <p data-export-hide className="text-2xs" style={{ color: PAL.gold }}>
+            Trang ẩn vì tháng này chưa có số liệu: {hiddenBrandPages.join(", ")}.
+          </p>
+        )}
+        {/* Ops thấy đủ các tháng, brand thì không (luật 0107) — mẫu gọn sống nhờ cột so tháng nên phải báo trước khi gửi. */}
+        {canManage && layout === "brand" && brandHiddenMonths.length > 0 && (
+          <p data-export-hide className="text-2xs" style={{ color: PAL.gold }}>
+            Bản gửi brand không có số so sánh của {brandHiddenMonths.map((m) => monthShort(m)).join(", ")} vì các tháng này chưa phát hành.
+          </p>
+        )}
+        {layout !== "brand" && giftsMissing && !shopPiecesMissing && warnBox(<>Số liệu này chốt trước khi report tách quà tặng khỏi UPT — bấm "Cập nhật số liệu" ở trên để có dòng quà tặng.</>)}
 
         {/* ===== 1. Kết luận ===== */}
+        {shown("summary") && (
         <section id="mr-summary" className="space-y-4 scroll-mt-16" style={secStyle("summary")}>
           <SummaryDemoPage
             no={secNo("summary")}
@@ -1567,12 +1719,102 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             cancelledTarget={planRR ? cancelledPlanTarget(planRR.rr.slots) : undefined}
             actualHours={Object.fromEntries(campDetailRows.map((r) => [r.key, r.hours]))}
             channels={channelMixes[channelMixes.length - 1] ? { throughDay: shopCur?.through ? Number(shopCur.through.slice(8, 10)) : Number(cmp.curEnd.slice(8)), cur: channelMixes[channelMixes.length - 1]!, prev: channelMixes[channelMixes.length - 2] ?? null, prev2: { label: monthShort(last4Months[last4Months.length - 3]), mix: channelMixes[channelMixes.length - 3] ?? null } } : undefined}
-            insight={demoInsight("summary")}
+            insight={layout === "brand" ? null : demoInsight("summary")}
           />
         </section>
+        )}
+
+        {/* ===== Trang riêng của mẫu gọn / màn Phân tích ===== */}
+        {shown("answers") && (
+          <section id="mr-answers" className="scroll-mt-16" style={secStyle("answers")}>
+            <AnswersPage no={secNo("answers")} title="Kết luận và việc" headline={secTitle("answers")} rows={answerRows} onOpen={(k) => goPage(k as ReportSectionId)} />
+          </section>
+        )}
+        {shown("result") && (
+          <section id="mr-result" className="scroll-mt-16" style={secStyle("result")}>
+            <ResultPage
+              no={secNo("result")}
+              title={secTitle("result")}
+              headline={head("summary").headline}
+              kpis={resultKpis}
+              months={last4Months.map((m, i) => ({ label: trendDay ? trendColLabel(m) : monthShort(m), total: nz(shopMonths[i]?.gmv), live: yfbGmvMonths[i] }))}
+              totalName="Total GMV"
+              liveName="LIVE GMV (YFB)"
+              monthNote={trendDay ? t(`Mỗi tháng tính ngày 1 đến ${trendDay}.`, `Days 1 to ${trendDay} of each month.`) : null}
+              days={scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => ({ label: DAY_TYPE_SHORT[r.key as CampDayBucket], actual: r.actual, target: r.targetToDate ?? r.target }))}
+            />
+          </section>
+        )}
+        {shown("reasons") && (
+          <section id="mr-reasons" className="scroll-mt-16" style={secStyle("reasons")}>
+            <ReasonPage
+              no={secNo("reasons")}
+              title={secTitle("reasons")}
+              headline={shopStory ? whyHeadline("Total GMV", shopStory) : whyHeadline("LIVE GMV (YFB)", liveStory!)}
+              prevLabel={prevShortLabel}
+              shop={shopStory && { name: "Total GMV", chain: shopStory }}
+              live={liveStory && { name: "LIVE GMV (YFB)", chain: liveStory }}
+            />
+          </section>
+        )}
+        {shown("sources") && (
+          <section id="mr-sources" className="scroll-mt-16" style={secStyle("sources")}>
+            <SourcePage
+              no={secNo("sources")}
+              title={secTitle("sources")}
+              headline={channelSentence(channelStory, prevShortLabel) ?? secTitle("sources")}
+              prevLabel={prevShortLabel}
+              deltas={channelStory}
+              conv={convRows}
+              walk={cardWalkOf(cardCur, cardPrev, prevShortLabel)}
+              video={videoCur}
+              videoTotal={videoCur && videoWhole ? mixNow?.video ?? null : null}
+              creators={creatorsCur}
+              ads={adsStory}
+            />
+          </section>
+        )}
+        {shown("items") && (
+          <section id="mr-items" className="scroll-mt-16" style={secStyle("items")}>
+            {funnels.fromFile && canManage && (
+              <p data-export-hide className="text-xs mb-2" style={{ color: PAL.muted }}>Phần cần sửa, cần đẩy đang đọc thẳng từ file Sản Phẩm. Bấm &quot;Cập nhật số liệu&quot; để đưa vào bản gửi brand.</p>
+            )}
+            <ItemPage
+              no={secNo("items")}
+              title={secTitle("items")}
+              headline={itemHeadline(itemMoves, funnelCur?.leaks ?? [], prevShortLabel, secTitle("items"), false, prevConvOf)}
+              prevLabel={prevShortLabel}
+              moves={itemMoves}
+              movesPeriod={itemPeriod && itemPeriod.periodEnd > cmp.curEnd ? itemPeriod : null}
+              leaks={funnelCur?.leaks ?? []}
+              hidden={funnelCur?.hidden ?? []}
+              words={TIKTOK_WORDS()}
+              cartRate={cartRateOf(funnelCur?.all)}
+              prevOf={prevConvOf}
+              internal={layout === "analysis" && canManage && !forBrand}
+              refunds={funnelCur?.refundTop.map((r) => ({ name: r.sku.name, rate: r.rate, amount: r.sku.refunds }))}
+              promos={promoRows}
+            />
+          </section>
+        )}
+        {shown("plan") && (
+          <section id="mr-plan" className="scroll-mt-16" style={secStyle("plan")}>
+            <HighlightsPage
+              no={secNo("plan")}
+              title={secTitle("plan")}
+              auto={highlightsAuto}
+              note={monthlyReportRow?.sectionNotes?.[highlightsKey()]}
+              computedAt={snapshot.computedAt}
+              canManage={canManage}
+              onSave={async (text) => setMonthlyReportRow(await saveMonthlyReportSectionNote(brandId, `${month}-01`, highlightsKey(), text))}
+            >
+              <PlanNeedPanel rows={nextRows} gphName={METRIC.gmvPerHour} monthLabel={monthLong(nextMonth)} />
+            </HighlightsPage>
+          </section>
+        )}
 
         {/* ===== 2. Thị trường hay vận hành ===== */}
-        {sectionShown.shop && (
+        {shown("shop") && (
         <section id="mr-shop" className="pg on scroll-mt-16" style={secStyle("shop")}>
           <DemoShopPage
             no={secNo("shop")}
@@ -1594,6 +1836,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         )}
 
         {/* ===== 3. Vì sao ===== */}
+        {shown("why") && (
         <section id="mr-why" className="pg on scroll-mt-16" style={secStyle("why")}>
           <DemoWhyPage
             no={secNo("why")}
@@ -1614,9 +1857,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             insight={demoInsight("why")}
           />
         </section>
+        )}
 
         {/* ===== 4. Sản phẩm ===== */}
-        {sectionShown.products && (
+        {shown("products") && (
         <section id="mr-products" className="space-y-4 scroll-mt-16" style={secStyle("products")}>
           <PageHead {...head("products")} metrics={productsKpis(productsData)} no={secNo("products")} title={secTitle("products")} />
           <ProductsPageBody
@@ -1637,7 +1881,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         )}
 
         {/* ===== Quảng cáo ===== */}
-        {sectionShown.ads && (
+        {shown("ads") && (
         <section id="mr-ads" className="space-y-4 scroll-mt-16" style={secStyle("ads")}>
           <PageHead {...head("ads")} no={secNo("ads")} title={secTitle("ads")} sub={t("Ads cost toàn cửa hàng (LIVE GMV Max + Product GMV Max) · ROI theo loại ngày · ngày có chi phí nhưng 0 đơn", "Shop-wide Ads cost (LIVE GMV Max + Product GMV Max) · ROI by day type · days with spend but 0 orders")} />
             {adsPlan && adsPlanRows && <AdsPlanPanel rows={adsPlanRows.rows} s={adsPlan} month={month} bucketOf={bucketCur} hasCampaignFile={!!adsCur} liveGmvByDate={agencyLiveByDate.cur} />}
@@ -1741,7 +1985,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         )}
 
         {/* ===== Hủy, hoàn & NMV ===== */}
-        {sectionShown.nmv && (
+        {shown("nmv") && (
         <section id="mr-nmv" className="space-y-4 scroll-mt-16" style={secStyle("nmv")}>
           <NmvDemoPage
             no={secNo("nmv")}
@@ -1772,6 +2016,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         )}
 
         {/* ===== 5. Host ===== */}
+        {shown("people") && (
         <section id="mr-people" className="space-y-4 scroll-mt-16" style={secStyle("people")}>
           <PageHead {...head("people")} metrics={hostKpis(hostData)} no={secNo("people")} title={secTitle("people")} />
           <HostPageBody data={hostData}>
@@ -1802,9 +2047,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           </HostPageBody>
           {pageInsight("people")}
         </section>
+        )}
 
         {/* ===== Affiliate ===== */}
-        {sectionShown.affiliate && (
+        {shown("affiliate") && (
         <section id="mr-affiliate" className="space-y-4 scroll-mt-16" style={secStyle("affiliate")}>
           <PageHead {...head("affiliate")} no={secNo("affiliate")} title={secTitle("affiliate")} sub={t("Phiên livestream của creator trong tháng · số liệu thực tế từ tab Affiliate", "Creator livestream sessions this month · actuals from the Affiliate tab")} />
           {creatorRows.length > 0 ? (
@@ -1817,6 +2063,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         )}
 
         {/* ===== 7. Tháng sau ===== */}
+        {shown("next") && (
         <section id="mr-next" className="space-y-4 scroll-mt-16" style={secStyle("next")}>
           <PageHead {...head("next")} no={secNo("next")} title={secTitle("next")} sub={t(`Hành động tháng ${Number(nextMonth.slice(5))} + kế hoạch từ Kế Hoạch Tháng${scope.affiliate ? " và tab Affiliate" : ""}`, `${monthLong(nextMonth)} actions + plan from the month plan${scope.affiliate ? " and Affiliate tab" : ""}`)} />
           <NextLivePlanPanel
@@ -1842,8 +2089,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           />}
           {pageInsight("next")}
         </section>
+        )}
 
         {/* ===== Key Metrics ===== */}
+        {shown("keymetrics") && (
         <section id="mr-keymetrics" className="space-y-4 scroll-mt-16" style={secStyle("keymetrics")}>
           <KeyMetricsDemoPage
             no={secNo("keymetrics")}
@@ -1857,6 +2106,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             insight={demoInsight("keymetrics")}
           />
         </section>
+        )}
 
         {/* Chỉ là chỉ đường cho ops — report gửi brand là 7 phần ở trên (Phân tích sâu đã gộp vào, 2026-09-27). */}
         {canManage && (

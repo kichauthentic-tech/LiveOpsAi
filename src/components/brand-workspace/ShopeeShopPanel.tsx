@@ -3,9 +3,11 @@ import { FileSpreadsheet, Loader2, ShoppingBag, Trash2, Upload } from "lucide-re
 import type { BrandDataRawImport } from "../../types";
 import { parseShopeeShopAuto, preloadSpreadsheetReader, type ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
 import {
-  SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData,
+  SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, SHOPEE_SHOP_OPTIONAL, reconcileShopLive, shopeeShopData,
   type ShopeeShopKind
 } from "../../lib/dataraw/shopeeShop";
+import { buildShopeeCancel } from "../../lib/report/shopeeCancel";
+import { buildShopeeFunnel } from "../../lib/report/shopeeFunnel";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
 import { createOrReplaceDataRawImport, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
@@ -68,13 +70,23 @@ function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
     const nw = rows.find((r) => r.t === "buyerGroup" && r.basis === "placed" && r.name === "new");
     return nw ? `người mua mới ${num(nw.buyers)} · ${fmtFixed(num(nw.share), 1)}% doanh số` : "đã lưu";
   }
-  return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
+  if (kind === "shopee_shop_products") return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
+  if (kind === "shopee_kol") return `${rows.length} KOL ra đơn · ${fmtFixed(rows.reduce((a, r) => a + num(r.orders), 0))} đơn · ${fmtVndShort(rows.reduce((a, r) => a + num(r.sales), 0))}`;
+  if (kind === "shopee_orders") {
+    const c = buildShopeeCancel(rows);
+    return c ? `${fmtFixed(c.orders)} đơn · hủy ${fmtFixed(c.cancelled)} (${pct(c.cancelled, c.orders)}) · đã bỏ hết thông tin khách` : "đã lưu";
+  }
+  const f = buildShopeeFunnel({ [kind]: rows });
+  if (kind === "shopee_traffic") return f?.traffic ? `${fmtFixed(f.traffic.visitors)} khách, ${pct(f.traffic.newVisitors, f.traffic.visitors)} là khách mới` : "đã lưu";
+  if (kind === "shopee_product_overview") return f?.steps ? `${fmtFixed(f.steps.visitors)} khách xem · thêm giỏ ${pct(f.steps.cartVisitors, f.steps.visitors)} · mua ${pct(f.steps.buyers, f.steps.visitors)}` : "đã lưu";
+  if (kind === "shopee_product_detail") return `${rows.filter((r) => r.t === "product").length} sản phẩm${f?.priceAlerts.length ? ` · ${f.priceAlerts.length} sản phẩm giá kém cạnh tranh` : ""}`;
+  return f?.flash ? `${fmtFixed(f.flash.orders)} đơn · doanh số ${fmtVndShort(f.flash.sales)}` : "đã lưu";
 }
 
 export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
   const confirm = useConfirm();
   const [month, setMonth] = useState(defaultMonth);
-  const [imports, setImports] = useState<Record<ShopeeShopKind, BrandDataRawImport[]>>({ shopee_shop_stats: [], shopee_voucher: [], shopee_discount: [], shopee_composition: [], shopee_shop_products: [] });
+  const [imports, setImports] = useState<Record<ShopeeShopKind, BrandDataRawImport[]>>(Object.fromEntries(SHOPEE_SHOP_KINDS.map((k) => [k, []])) as unknown as Record<ShopeeShopKind, BrandDataRawImport[]>);
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; rows: Loaded } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +135,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
     const errs: string[] = [];
     for (const file of files) {
       try {
-        const { kind, parsed } = await parseShopeeShopAuto(file);
+        const { kind, parsed } = await parseShopeeShopAuto(file, month);
         if (out.some((p) => p.kind === kind)) throw new Error(`Có 2 file ${SHOPEE_SHOP_KIND_LABEL[kind]} — mỗi loại chỉ một file cho một tháng.`);
         out.push({ kind, parsed, fileName: file.name, replace: findExistingImportForMonth(imports[kind], parsed.periodStart) });
       } catch (e) {
@@ -164,8 +176,32 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
     }
   };
 
-  const missing = rows ? SHOPEE_SHOP_KINDS.filter((k) => !rows[k]) : [];
+  const main = SHOPEE_SHOP_KINDS.filter((k) => !SHOPEE_SHOP_OPTIONAL.includes(k));
+  const missing = rows ? main.filter((k) => !rows[k]) : [];
   const pendingWarnings = pending.flatMap((p) => ((p.parsed.summary as { warnings?: string[] } | undefined)?.warnings ?? []).map((w) => `${SHOPEE_SHOP_KIND_LABEL[p.kind]}: ${w}`));
+
+  const fileRow = (k: ShopeeShopKind) => {
+    const imp = importOf(k);
+    const sm = rows?.[k] ? summaryOf(k, rows[k]!) : null;
+    return (
+      <div key={k} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs">
+        <span className="font-bold text-[var(--text)] w-36">{SHOPEE_SHOP_KIND_LABEL[k]}</span>
+        {imp && sm ? (
+          <span className="text-[var(--text-muted)] flex-1 min-w-0">
+            {sm}
+            <span className="text-[var(--text-faint)]"> · {imp.fileName ?? "—"}, tải {new Date(imp.importedAt).toLocaleString("vi-VN")}</span>
+          </span>
+        ) : (
+          <span className="text-[var(--text-faint)] flex-1">Chưa có file tháng {fmtMonth(month)}. {SHOPEE_SHOP_KIND_HINT[k]}</span>
+        )}
+        {imp && canManage && (
+          <button onClick={() => void onDelete(k)} className="text-2xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1 px-2 py-1 rounded-lg">
+            <Trash2 className="w-3.5 h-3.5" /> Xoá
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
@@ -175,8 +211,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
             <ShoppingBag className="w-4 h-4 text-[var(--accent-text)]" /> Dữ liệu cả shop Shopee · tháng {fmtMonth(month)}
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
-            Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Tải sau khi hết tháng, trọn tháng. Thả mọi file vào một ô, app tự nhận loại; riêng file KOL không ghi tháng nên chọn đúng tháng trước khi thả.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />
@@ -187,10 +222,10 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       {canManage && pending.length === 0 && (
         <label className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--surface-hover)]">
           <Upload className="w-4 h-4 text-[var(--text-muted)]" />
-          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (.xlsx, được chọn nhiều file)</span>
+          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (.xlsx, file KOL .csv, được chọn nhiều file)</span>
           <input
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.csv"
             multiple
             className="hidden"
             onChange={(e) => {
@@ -242,30 +277,13 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           )}
           {liveWarning && <div className="p-3 bg-amber-950/40 border border-amber-800/50 rounded-xl text-amber-300 text-xs font-semibold">{liveWarning}</div>}
           <div className="divide-y divide-[var(--border-muted)] border border-[var(--border)] rounded-xl">
-            {SHOPEE_SHOP_KINDS.map((k) => {
-              const imp = importOf(k);
-              const sm = rows?.[k] ? summaryOf(k, rows[k]!) : null;
-              return (
-                <div key={k} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs">
-                  <span className="font-bold text-[var(--text)] w-36">{SHOPEE_SHOP_KIND_LABEL[k]}</span>
-                  {imp && sm ? (
-                    <span className="text-[var(--text-muted)] flex-1 min-w-0">
-                      {sm}
-                      <span className="text-[var(--text-faint)]"> · {imp.fileName ?? "—"}, tải {new Date(imp.importedAt).toLocaleString("vi-VN")}</span>
-                    </span>
-                  ) : (
-                    <span className="text-[var(--text-faint)] flex-1">Chưa có file tháng {fmtMonth(month)}. {SHOPEE_SHOP_KIND_HINT[k]}</span>
-                  )}
-                  {imp && canManage && (
-                    <button onClick={() => void onDelete(k)} className="text-2xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1 px-2 py-1 rounded-lg">
-                      <Trash2 className="w-3.5 h-3.5" /> Xoá
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {main.map(fileRow)}
           </div>
-          {missing.length > 0 && missing.length < SHOPEE_SHOP_KINDS.length && (
+          <details className="border border-[var(--border)] rounded-xl">
+            <summary className="px-3 py-2 text-xs font-bold text-[var(--text-muted)] cursor-pointer">File tùy chọn ({SHOPEE_SHOP_OPTIONAL.filter((k) => rows?.[k]).length}/{SHOPEE_SHOP_OPTIONAL.length} đã tải)</summary>
+            <div className="divide-y divide-[var(--border-muted)] border-t border-[var(--border)]">{SHOPEE_SHOP_OPTIONAL.map(fileRow)}</div>
+          </details>
+          {missing.length > 0 && missing.length < main.length && (
             <p className="text-2xs text-amber-300">Còn thiếu {missing.map((k) => SHOPEE_SHOP_KIND_LABEL[k]).join(", ")}: các trang dùng file đó trong report sẽ ẩn cho tới khi tải đủ.</p>
           )}
           <p className="text-2xs text-[var(--text-faint)]">

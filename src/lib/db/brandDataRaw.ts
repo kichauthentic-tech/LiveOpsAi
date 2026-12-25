@@ -183,7 +183,7 @@ export async function createOrReplaceDataRawImport(
     }
     // check_violation trên report_type: loại file mới (vd ads_campaign_overview, 0137) mà DB chưa chạy migration mở loại đó.
     if (batchError.code === "23514" && /report_type/.test(batchError.message ?? "")) {
-      throw featureOffError("nhận loại file này", "DB chưa mở report_type — migration 0137 Ads TikTok, 0139 Shopee, 0142 Ads Shopee, 0192 Shop+/Product Ads, 0193 file cả shop Shopee");
+      throw featureOffError("nhận loại file này", "DB chưa mở report_type — migration 0137 Ads TikTok, 0139 Shopee, 0142 Ads Shopee, 0192 Shop+/Product Ads, 0193 file cả shop Shopee, 0263 file khách và sản phẩm Shopee, Video, Creator, Product card");
     }
     throw batchError;
   }

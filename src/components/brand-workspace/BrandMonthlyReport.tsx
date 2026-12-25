@@ -20,7 +20,7 @@ import {
 import { getTodayMonth } from "../../lib/dateUtils";
 import { todayVn } from "../../lib/performance/brandCommitment";
 import { publishBlocker } from "../../lib/report/monthClose";
-import { monthlyReportRead, upsertMonthlyReport, publishMonthlyReport, unpublishMonthlyReport } from "../../lib/db/monthlyReports";
+import { monthlyReportRead, saveMonthlyReportSectionNote, upsertMonthlyReport, publishMonthlyReport, unpublishMonthlyReport } from "../../lib/db/monthlyReports";
 import { BrandWeeklyReport } from "./BrandWeeklyReport";
 import type { EngineParams } from "../../lib/scheduling/engineParams";
 import { errorMessage } from "../../lib/errorMessage";
@@ -61,6 +61,8 @@ interface ReportViewProps {
   shiftSlots?: ShiftSlot[];
   /** Phạm vi dịch vụ (0190) đọc SỐNG từ CRM — không lưu vào bản chụp, đổi phạm vi không cần Cập nhật số liệu. */
   scope: ReportScope;
+  /** Mẫu report đang xem (lib/report/reportLayout.ts). */
+  layout: ReportLayout;
 }
 // Khung hiển thị report của từng sàn (cùng khoá với REPORT_ENGINES) — thêm sàn mà quên khung là lỗi compile.
 // pdf: khung có các trang `section#mr-*` để file PDF tách từng trang (Shopee có từ 29/10, cùng khung trang với TikTok).
@@ -68,12 +70,12 @@ const REPORT_VIEWS: Record<ReportPlatform, { preload: () => void; pdf: boolean; 
   TikTok: {
     preload: () => void MonthlyReportTabs.preload(),
     pdf: true,
-    Render: (p) => <MonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as MonthlyReportSnapshot} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} canManage={p.canManage} forBrand={p.forBrand} showAll={p.forBrand} scope={p.scope} />
+    Render: (p) => <MonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as MonthlyReportSnapshot} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} canManage={p.canManage} forBrand={p.forBrand} showAll={p.forBrand} scope={p.scope} layout={p.layout} />
   },
   Shopee: {
     preload: () => void ShopeeMonthlyReportTabs.preload(),
     pdf: true,
-    Render: (p) => <ShopeeMonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as ShopeeReportSnapshot} report={p.report} canManage={p.canManage} onReportChange={p.onReportChange} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} scope={p.scope} showAll={p.forBrand} />
+    Render: (p) => <ShopeeMonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as ShopeeReportSnapshot} report={p.report} canManage={p.canManage} onReportChange={p.onReportChange} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} scope={p.scope} layout={p.layout} showAll={p.forBrand} />
   }
 };
 import { MonthPicker } from "../common/MonthPicker";
@@ -82,6 +84,7 @@ import { dataSourceTier } from "../../lib/dataSource";
 import type { TermsPeriod } from "../../lib/commercial/terms";
 import { monthEndIso } from "../../lib/refundStatus";
 import { reportScopeOf, type ReportScope } from "../../lib/report/reportScope";
+import { REPORT_LAYOUT_KEY, savedReportLayout, type ReportLayout } from "../../lib/report/reportLayout";
 import { publishClosesMonthNotice } from "../../lib/closedMonth";
 import { cutoffFileGaps, cutoffGapText, cutoffLabel, cutoffToday } from "../../lib/report/reportCutoff";
 
@@ -155,6 +158,22 @@ const fmtStamp = (iso: string) => {
 // đã tách sang tab riêng "Nhập Ads" (BrandAdsReport.tsx, 2026-09-21) — Report Tháng chỉ
 // còn tài liệu 6 tab + phát hành/thu hồi (tab 05 "Phân Tích Sâu" gộp vào 2026-09-23, ops-only).
 
+/** Cụm hai nút chọn bản xem. */
+const Seg: React.FC<{ label: string; value: boolean; onChange: (v: boolean) => void; options: [boolean, string][] }> = ({ label, value, onChange, options }) => (
+  <div className="inline-flex items-center gap-1 bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-1" role="group" aria-label={label}>
+    {options.map(([v, text]) => (
+      <button
+        key={text}
+        onClick={() => onChange(v)}
+        aria-pressed={value === v}
+        className={`min-h-6 px-3 py-1 rounded-lg text-xs font-bold ${value === v ? "seg-on" : "text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"}`}
+      >
+        {text}
+      </button>
+    ))}
+  </div>
+);
+
 export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId, brandName, platform, sessions, currentRole, brandPlatformRates, termPeriods = [], shiftSlots, engineParams, onOpenAdsReport, planMonthTotals }) => {
   const confirm = useConfirm();
   const { showToast } = useToast();
@@ -162,6 +181,10 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   const canViewWeekly = CAN_VIEW_WEEKLY_ROLES.includes(currentRole);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [lang, setLang] = useState<DisplayLang>(readLang);
+  // Hai nút (26/12): "Gửi brand" = đúng bản brand nhận; "Nội bộ" = màn Phân tích, kèm bản đủ trang để tra số. Chỉ vai nội bộ thấy.
+  const [internalTab, setInternalTab] = useState(false);
+  const [lookupTab, setLookupTab] = useState(false);
+  const [savingLayout, setSavingLayout] = useState(false);
   const chooseLang = (l: DisplayLang) => {
     setLang(l);
     try {
@@ -170,9 +193,18 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       /* chế độ riêng tư: chỉ không nhớ lựa chọn */
     }
   };
+  const [report, setReport] = useState<BrandMonthlyReportType | null>(null);
+  // Mở THÁNG ĐÃ HẾT gần nhất có ca của brand — report chỉ phát hành được sau khi hết tháng (0133); mở tháng đang
+  // chạy là gặp ngay "chưa tạo report" (audit người mới 2026-10-04). Xem tháng này: chọn ở bộ chọn tháng.
+  const [month, setMonth] = useState(() => defaultReportMonth(`${getTodayMonth()}-01`, sessions.filter((s) => s.brandId === brandId)));
+  const isPublished = report?.status === "published";
+  const brandLayout = savedReportLayout(report?.sectionNotes, month, isPublished);
+  const internalOpen = canManage && internalTab;
+  const shownLayout: ReportLayout = internalOpen ? (lookupTab ? "full" : "analysis") : brandLayout;
   // Tiếng Anh chỉ cho report gửi brand; Report Tuần (nội bộ ops) luôn tiếng Việt. Đặt ngay lúc render để cả cây report bên dưới
   // dựng câu theo ngôn ngữ này (lib/displayLang.ts); App đặt lại "vi" ở đầu mỗi lần render nên màn khác không bị dính.
-  const shownLang: DisplayLang = viewMode === "month" ? lang : "vi";
+  // Màn Nội bộ ⇒ tiếng Việt.
+  const shownLang: DisplayLang = viewMode === "month" && !internalOpen ? lang : "vi";
   setDisplayLang(shownLang);
   useEffect(() => () => setDisplayLang("vi"), []);
   // Sàn của report (0139): TikTok và Shopee là hai report độc lập — phát hành, thu hồi, đóng sổ riêng, mỗi sàn một engine
@@ -182,11 +214,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   // Xuất file HTML gửi brand: dựng ẨN một bản report như brand thấy (canManage=false, forBrand) rồi đóng gói DOM thành 1 file.
   const [exportHost, setExportHost] = useState<HTMLDivElement | null>(null);
   const [exportKind, setExportKind] = useState<"html" | "pdf">("html");
-  // Mở THÁNG ĐÃ HẾT gần nhất có ca của brand — report chỉ phát hành được sau khi hết tháng (0133); mở tháng đang
-  // chạy là gặp ngay "chưa tạo report" (audit người mới 2026-10-04). Xem tháng này: chọn ở bộ chọn tháng.
-  const [month, setMonth] = useState(() => defaultReportMonth(`${getTodayMonth()}-01`, sessions.filter((s) => s.brandId === brandId)));
   const monthNowVn = getTodayMonth();
-  const [report, setReport] = useState<BrandMonthlyReportType | null>(null);
   const reportScope = useMemo(() => reportScopeOf(brandPlatformRates, brandId, platform, termPeriods, monthEndIso(month)), [brandPlatformRates, brandId, platform, termPeriods, month]);
   const [loading, setLoading] = useState(true);
   const [publishing, setPublishing] = useState(false);
@@ -202,6 +230,11 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       return next;
     });
   }, []);
+  // Đổi tháng / sàn / brand thì bỏ lựa chọn xem thử — mỗi report có mẫu đã lưu riêng.
+  useEffect(() => {
+    setInternalTab(false);
+    setLookupTab(false);
+  }, [brandId, month, platform]);
   const staleBlocker = staleInsightBlocker(Object.values(staleInsights));
 
   // Bản chụp số liệu (0119) — Report Tháng chỉ đọc bản này. Chưa có thì ops bấm "Tạo report" (quyết
@@ -383,6 +416,9 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
       // ngay đây rồi phát hành, ops không phải đi vòng qua tab Nhập Ads chỉ để "Lưu" cho có dòng.
       const row = report ?? (await upsertMonthlyReport(brandId, `${month}-01`, platform));
       // Đã xác nhận trong hộp thoại ở trên (kể cả phần ca chưa đối soát) ⇒ force khi còn ca chưa đối soát.
+      // Tháng cũ phát hành muộn: ghi lại là brand nhận bản 5 trang, để không rơi về luật "report cũ giữ bản đủ trang".
+      if (brandLayout === "brand" && savedReportLayout(row.sectionNotes, month, true) !== "brand")
+        await saveMonthlyReportSectionNote(brandId, `${month}-01`, REPORT_LAYOUT_KEY, "brand", platform);
       const published = await publishMonthlyReport(row.id, unreconciledSessions.length > 0);
       setReport(published);
     } catch (e) {
@@ -429,6 +465,20 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
   };
 
+  const handleUseStory = async () => {
+    if (isPublished && !(await confirm(`Report ${platform} tháng ${fmtMonth(month)} ĐÃ PHÁT HÀNH, ${brandName} sẽ thấy ngay bản 5 trang.`, { confirmLabel: "Đổi sang 5 trang" }))) return;
+    setSavingLayout(true);
+    setErrorMsg(null);
+    try {
+      setReport(await saveMonthlyReportSectionNote(brandId, `${month}-01`, REPORT_LAYOUT_KEY, "brand", platform));
+      showToast(`Report ${platform} tháng ${fmtMonth(month)} đã đổi sang 5 trang.`, "success");
+    } catch (e) {
+      setErrorMsg(errorMessage(e, "Không đổi được bản gửi brand"));
+    } finally {
+      setSavingLayout(false);
+    }
+  };
+
   const handleUnpublish = async () => {
     if (!report) return;
     if (!(await confirm(`Thu hồi report ${platform} đã phát hành về bản nháp?`))) return;
@@ -437,6 +487,8 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     try {
       const draft = await unpublishMonthlyReport(report.id);
       setReport(draft);
+      // Report cũ thu hồi về nháp để sửa số ⇒ vẫn giữ bản đủ trang brand đã đọc.
+      if (brandLayout === "full") setReport(await saveMonthlyReportSectionNote(brandId, `${month}-01`, REPORT_LAYOUT_KEY, "full", platform));
     } catch (e) {
       setErrorMsg(errorMessage(e, "Thu hồi thất bại"));
     } finally {
@@ -444,7 +496,6 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
   };
 
-  const isPublished = report?.status === "published";
   const [monthStartIso, monthEndIso2] = [`${month}-01`, end];
 
   // canManage && onOpenAdsReport: tab "Nhập Ads" bị ẩn khỏi sidebar với role brand
@@ -479,7 +530,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
 
   // VI / EN — mọi role (brand cũng tự chọn); file HTML/PDF xuất theo ngôn ngữ đang chọn.
   const langSwitch =
-    viewMode === "month" ? (
+    viewMode === "month" && !internalOpen ? (
       <div className="inline-flex items-center gap-1 bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-1" role="group" aria-label="Ngôn ngữ report / Report language">
         {(["vi", "en"] as const).map((l) => (
           <button
@@ -534,7 +585,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                 {isPublished ? `${t("Đã Phát Hành", "Published")} ${report.publishedAt ? fmtDateVn(new Date(report.publishedAt).toLocaleDateString("sv-SE")) : ""}` : t("Bản Nháp", "Draft")}
               </span>
             )}
-            {canManage && stored && (
+            {canManage && stored && !internalOpen && (
               <>
                 <button
                   onClick={() => handleExport("html")}
@@ -556,7 +607,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                 )}
               </>
             )}
-            {canManage &&
+            {canManage && !internalOpen &&
               (isPublished ? (
                 <button
                   onClick={handleUnpublish}
@@ -579,6 +630,25 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
           </>
         }
       >
+        {/* Chỉ vai nội bộ thấy hàng này; brand chỉ có một bản. */}
+        {canManage && stored && !loading && !snapLoading && (
+          <div className="border-t border-[var(--border)] pt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" data-testid="report-layout">
+            <Seg label="Bản đang xem" value={internalOpen} onChange={setInternalTab} options={[[false, "Gửi brand"], [true, "Nội bộ"]]} />
+            {internalOpen && <Seg label="Phần nội bộ" value={lookupTab} onChange={setLookupTab} options={[[false, "Phân tích"], [true, "Tra số"]]} />}
+            {!internalOpen && brandLayout === "full" && (
+              <>
+                <span className="text-[var(--text-muted)]">Report cũ, brand đang thấy bản đủ trang.</span>
+                <button
+                  onClick={() => void handleUseStory()}
+                  disabled={savingLayout}
+                  className="min-h-6 px-3 py-1 rounded-lg font-bold border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-elevated)] disabled:opacity-60"
+                >
+                  {savingLayout ? "Đang lưu..." : "Đổi sang 5 trang"}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {/* Số liệu chốt tới đâu + (ops) còn mới không — nói rõ report đang là ảnh chụp lúc nào. */}
         {stored && (canManage || isPublished) && !loading && !snapLoading && (
           <div className="border-t border-[var(--border)] pt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
@@ -721,7 +791,8 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
           >
             <StaleInsightContext.Provider value={registerStale}>
             <View.Render
-              key={shownLang}
+              key={`${shownLang}|${shownLayout}`}
+              layout={shownLayout}
               brandId={brandId}
               brandName={brandName}
               month={month}
@@ -755,7 +826,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
         createPortal(
           <RtSkinContext.Provider value={exportKind === "pdf" ? "theme" : "yfb"}>
           <Suspense fallback={null}>
-            <View.Render key={shownLang} brandId={brandId} brandName={brandName} month={month} snapshot={stored.snapshot as AnySnapshot} report={report} canManage={false} forBrand onReportChange={setReport} liveSessions={sessions} shiftSlots={shiftSlots} scope={reportScope} />
+            <View.Render key={shownLang} layout={brandLayout} brandId={brandId} brandName={brandName} month={month} snapshot={stored.snapshot as AnySnapshot} report={report} canManage={false} forBrand onReportChange={setReport} liveSessions={sessions} shiftSlots={shiftSlots} scope={reportScope} />
           </Suspense>
           </RtSkinContext.Provider>,
           exportHost

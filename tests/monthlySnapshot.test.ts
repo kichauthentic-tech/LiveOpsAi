@@ -21,6 +21,10 @@ vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
     calls.push(`productAgg ${s}`), { agg: { v: 2, skus: [["Clog", 100, 60, 2, 2, 3, 1000, 50]], cardGmv: 40, hasSkuCols: true, hasCardCol: true, rowCount: 1 }, periodStart: s, periodEnd: e }
   ),
   fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [{ date: s, gmv: 300, refunds: 30, orders: 3, visitors: 10, liveLinked: 150, affiliate: 50, video: 7 }], hasAnyBatch: true }),
+  fetchProductFunnelSlice: async (_b: string, s: string) => (calls.push(`funnel ${s}`), null),
+  fetchVideoSlice: async (_b: string, s: string) => (calls.push(`video ${s}`), null),
+  fetchCreatorSlice: async (_b: string, s: string) => (calls.push(`creators ${s}`), null),
+  fetchCardSlice: async (_b: string, s: string) => (calls.push(`cardTraffic ${s}`), null),
   fetchCardGmvMonthSlice: async (_b: string, s: string) => (calls.push(`card ${s}`), { cardGmv: 40, hasAnyBatch: true }),
   fetchAdsMonthSlice: async (_b: string, s: string) => (calls.push(`ads ${s}`), { days: [{ date: s, cost: 10, orders: 1, revenue: 200 }], hasAnyBatch: true }),
   fetchTopPromotionsMonthSlice: async (_b: string, s: string) => (calls.push(`promo ${s}`), { items: [], hasAnyBatch: true, excludedMultiMonth: 0 }),
@@ -81,7 +85,7 @@ test("dựng lần đầu: bản tổng hợp SKU chỉ đọc 1 lần mỗi th�
   expect(calls.some((c) => c.startsWith("creatorLive"))).toBe(false);
   expect(reused).toEqual([]);
   expect(fetched.sort()).toEqual(
-    ["ads|2026-08", "ads|2026-09", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "cardGmv|2026-09", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "gifts|2026-09", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "shopDays|2026-09", "skuRank|2026-08", "skuRank|2026-09", "topPromo|2026-08", "topPromo|2026-09", "topSku|2026-09"]
+    ["ads|2026-08", "ads|2026-09", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "cardGmv|2026-09", "cardTraffic|2026-08", "cardTraffic|2026-09", "creators|2026-08", "creators|2026-09", "funnel|2026-08", "funnel|2026-09", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "gifts|2026-09", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "shopDays|2026-09", "skuRank|2026-08", "skuRank|2026-09", "topPromo|2026-08", "topPromo|2026-09", "topSku|2026-09", "video|2026-08", "video|2026-09"]
   );
   // Chỉ ca của brand, trong cửa sổ 4 tháng, trừ ca huỷ; không mang theo aiAnalysis.
   expect(snapshot.sessions.map((s) => s.id).sort()).toEqual(["aug", "jul", "jun", "sep1", "sep2"]);
@@ -110,7 +114,7 @@ test("up đè file Sản Phẩm T9: chỉ tải lại phần dính product_list 
   expect(f.changedSessions).toBe(0);
   calls.length = 0;
   const again = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [], previous: first.snapshot });
-  expect(again.fetched.sort()).toEqual(["cardGmv|2026-09", "gifts|2026-09", "skuRank|2026-09", "topSku|2026-09"]);
+  expect(again.fetched.sort()).toEqual(["cardGmv|2026-09", "funnel|2026-09", "gifts|2026-09", "skuRank|2026-09", "topSku|2026-09"]);
   expect(calls).toEqual(expect.arrayContaining(["productAgg 2026-09-01"]));
   expect(calls).not.toContain("promo 2026-09-01");
 });
@@ -150,7 +154,7 @@ test("tháng trước lấy từ bản chụp tháng trước (cùng stamp) thay
   const sep = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [] });
   // Cửa sổ T9 = T6..T9; bản chụp T8 (T5..T8) đã có shop + thẻ SP của T6, T7, T8.
   // skuRank|2026-08 = piece tháng report của bản chụp T8 ⇒ hạng tháng trước không phải đọc lại file T8.
-  expect(sep.reused.sort()).toEqual(["ads|2026-08", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "skuRank|2026-08", "topPromo|2026-08"]);
+  expect(sep.reused.sort()).toEqual(["ads|2026-08", "cardGmv|2026-06", "cardGmv|2026-07", "cardGmv|2026-08", "cardTraffic|2026-08", "creators|2026-08", "funnel|2026-08", "gifts|2026-06", "gifts|2026-07", "gifts|2026-08", "shopDays|2026-06", "shopDays|2026-07", "shopDays|2026-08", "skuRank|2026-08", "topPromo|2026-08", "video|2026-08"]);
   expect(calls).not.toContain("productAgg 2026-08-01");
   expect(calls).not.toContain("shopDays 2026-08-01");
   expect(calls).not.toContain("ads 2026-08-01");

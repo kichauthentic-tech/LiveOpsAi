@@ -3,7 +3,7 @@ import { fetchOverlappingBatchRows } from "../dataraw/monthlyProductSlice";
 import { readShopeeDays, readShopeeOverview, readShopeeProducts, readShopeeStreams } from "../dataraw/shopeeFiles";
 import { shopeeAdsStats, shopeeProductAdsGroup, shopeeSearchAdsGroup } from "../dataraw/shopeeAds";
 import { SHOPEE_SHOP_KINDS, reconcileShopLive, type ShopeeShopKind } from "../dataraw/shopeeShop";
-import { buildShopeeShopSnapshot, shopeeShopMonthOf } from "./shopeeShopReport";
+import { buildShopeeShopSnapshot, shopeeShopMonthOf, type ShopeeShopSnapshot } from "./shopeeShopReport";
 import { fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchMonthlyReportSnapshot } from "../db/monthlyReportSnapshots";
 import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
@@ -23,20 +23,35 @@ function prevMonthOf(month: string): string {
 
 const HISTORY_MONTHS = 3;
 
+type Stamp = { reportType: string; periodStart?: string; periodEnd?: string };
+const periodOf = (imports: Stamp[], type: string, start: string, end: string) => {
+  const i = imports.find((x) => x.reportType === type && !!x.periodStart && !!x.periodEnd && x.periodStart <= end && x.periodEnd >= start);
+  return i ? { start: i.periodStart!, end: i.periodEnd! } : null;
+};
+
 /** Phần cả shop của một tháng dựng THẲNG từ 5 file cả shop trong Dữ Liệu Gốc. Dùng khi tháng đó chưa có report Shopee
  *  (30/11: Franklin Shopee chỉ có report từ T10 ⇒ up file cả shop T8/T9 cũng không bao giờ hiện ở trang Kênh bán). */
-async function shopFromFiles(brandId: string, month: string, imports: { reportType: string; periodStart?: string; periodEnd?: string }[]) {
+async function shopFromFiles(brandId: string, month: string, imports: Stamp[]) {
   const start = `${month}-01`;
   const end = `${month}-31`;
-  const has = (k: string) => imports.some((i) => i.reportType === k && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
+  const has = (k: string) => !!periodOf(imports, k, start, end);
   if (!has("shopee_shop_stats")) return null;
   const files = await Promise.all(SHOPEE_SHOP_KINDS.map((k) => (has(k) ? fetchOverlappingBatchRows(brandId, k, start, end).catch(() => null) : null)));
   const rows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
   SHOPEE_SHOP_KINDS.forEach((k, i) => {
     if (files[i]?.hasAnyBatch) rows[k] = files[i]!.rows;
   });
-  const stats = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
-  return buildShopeeShopSnapshot(rows, stats ? { start: stats.periodStart!, end: stats.periodEnd! } : null, []);
+  return buildShopeeShopSnapshot(rows, periodOf(imports, "shopee_shop_stats", start, end), [], periodOf(imports, "shopee_kol", start, end));
+}
+
+/** Bản chụp tháng trước chụp TRƯỚC khi app đọc file khách / KOL / đơn hàng (0263) thì thiếu các phần này ⇒ bù từ file, giữ nguyên mọi số khác. */
+async function prevShop(brandId: string, month: string, imports: Stamp[], stored: ShopeeShopSnapshot | null | undefined) {
+  if (!stored) return shopFromFiles(brandId, month, imports);
+  const has = (ks: string[]) => ks.some((k) => periodOf(imports, k, `${month}-01`, `${month}-31`));
+  const [noFunnel, noKol, noCancel] = [!stored.funnel && has(["shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"]), !stored.kol && has(["shopee_kol"]), !stored.cancel && has(["shopee_orders"])];
+  if (!noFunnel && !noKol && !noCancel) return stored;
+  const fresh = await shopFromFiles(brandId, month, imports);
+  return { ...stored, funnel: stored.funnel ?? fresh?.funnel ?? null, kol: stored.kol ?? fresh?.kol ?? null, cancel: stored.cancel ?? fresh?.cancel ?? null };
 }
 
 async function historyMonth(brandId: string, month: string) {
@@ -83,16 +98,15 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
   const ps = prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined;
   const prev2Month = prevMonthOf(prevMonth);
   const [shopPrev, shopPrev2] = await Promise.all([
-    ps?.shop ? Promise.resolve(ps.shop) : shopFromFiles(brandId, prevMonth, imports),
+    prevShop(brandId, prevMonth, imports, ps?.shop),
     (ps?.shopHistory ?? []).some((h) => h.month === prev2Month) ? Promise.resolve(null) : shopFromFiles(brandId, prev2Month, imports)
   ]);
   const shopRows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
   SHOPEE_SHOP_KINDS.forEach((k, i) => {
     if (shopFiles[i]?.hasAnyBatch) shopRows[k] = shopFiles[i]!.rows;
   });
-  const statsImport = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
   const dailyDays = readShopeeDays(daily.rows).filter((d) => d.date.startsWith(month) && inCut(d.date));
-  const shop = buildShopeeShopSnapshot(shopRows, statsImport ? { start: statsImport.periodStart!, end: statsImport.periodEnd! } : null, []);
+  const shop = buildShopeeShopSnapshot(shopRows, periodOf(imports, "shopee_shop_stats", start, end), [], periodOf(imports, "shopee_kol", start, end));
   if (shop?.channels && dailyDays.length > 0) {
     const w = reconcileShopLive(shop.channels.live, dailyDays.reduce((a, d) => a + d.salesPlaced, 0));
     if (w) shop.warnings.push(w);

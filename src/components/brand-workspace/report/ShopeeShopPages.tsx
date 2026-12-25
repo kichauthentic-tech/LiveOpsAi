@@ -92,6 +92,8 @@ interface PageProps {
   monthDays: number;
   canManage: boolean;
   insight?: React.ReactNode;
+  /** Nằm trong trang "Khách, khuyến mãi" của mẫu gọn: bỏ đầu trang, khối thiếu file thì ẩn thay vì hiện khung trống. */
+  embedded?: boolean;
 }
 
 const Empty: React.FC<PageProps> = (p) => (
@@ -147,7 +149,7 @@ export const ShopeeShopTrendPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ t
 };
 
 /** Trang Tăng trưởng: cột doanh số 3 tháng + khách hàng. */
-const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => {
+const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[]; customersOnly?: boolean }> = ({ trend, customersOnly = false }) => {
   if (trend.length < 2) return null;
   const c = cut(trend);
   const th = trend.map((m) => shopeeShopMonthThrough(m, c));
@@ -178,9 +180,11 @@ const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => 
   ]);
   return (
     <DemoStack>
+      {!customersOnly && (
       <DemoPanel title={`${SS.totalSales} · ${tr("3 tháng", "3 months")}`} sub={<>{tr(`Cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}.`, `Gold = ${SS.sellerLive} and ${SS.affiliateLive}.`)} {periodSub(trend)}</>}>
         <Html html={svg(W, H, chart)} />
       </DemoPanel>
+      )}
       <DemoPanel title={tr("Khách hàng 3 tháng", "Customers over 3 months")} sub={tr("Số cả tháng do Shopee tính (người mua và lượt truy cập là số duy nhất trong kỳ, không cộng được theo ngày).", "Full-month figures from Shopee (buyers and visits are unique within the period and cannot be summed by day).")}>
         <DemoTable html={html} />
       </DemoPanel>
@@ -253,8 +257,8 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
     : "";
   return (
     <DemoPage>
-      <DemoHead no={p.no} title={p.title} headline={p.headline} />
-      <DemoKpis items={tiles} />
+      {!p.embedded && <DemoHead no={p.no} title={p.title} headline={p.headline} />}
+      <DemoKpis items={p.embedded ? tiles.filter((x) => x.val !== "—") : tiles} />
       <DemoPanel title={`${SS.totalSales} ${tr("mỗi ngày", "by day")}`} sub={<>{tr(`Cột xanh dương = ${SS.totalSales.toLowerCase()} (Đơn đã đặt), cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}. Dữ liệu tới ngày ${through}.`, `Blue = ${SS.totalSales.toLowerCase()} (placed orders), gold = ${SS.sellerLive} and ${SS.affiliateLive}. Data through day ${through}.`)}<ContextTag /></>}>
         <Html html={dayChart(shop.days, p.monthDays)} />
         {shop.gift && (
@@ -274,14 +278,18 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
           </p>
         )}
       </DemoPanel>
-      <TrendGrowthPanel trend={p.trend} />
+      <TrendGrowthPanel trend={p.trend} customersOnly={p.embedded} />
       <DemoStack>
+        {(!p.embedded || !!buyerBars) && (
         <DemoPanel title={`${SS.newBuyers} ${tr("và", "and")} ${SS.existingBuyers.toLowerCase()}`} sub={<>{tr("Doanh số đặt theo nhóm người mua.", "Placed sales by buyer group.")}<ContextTag /></>}>
           {buyerBars ? <Html className="hb" html={buyerBars} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift} />}
         </DemoPanel>
+        )}
+        {(!p.embedded || !!priceHtml) && (
         <DemoPanel title={SS.priceBand} sub={<>{tr(`Người mua và doanh số theo khung giá, từ file ${SS.salesComposition}.`, `Buyers and sales by price band, from the ${SS.salesComposition} file.`)}<ContextTag /></>}>
           {priceHtml ? <DemoTable html={priceHtml} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} />}
         </DemoPanel>
+        )}
       </DemoStack>
       {p.insight}
     </DemoPage>
@@ -393,20 +401,26 @@ export const ShopeePromoPage: React.FC<PageProps> = (p) => {
   const vouHtml = v?.list.length ? tbl([tr("Tên mã giảm giá", "Voucher"), tr("Loại Voucher", "Voucher type"), tr("Trạng thái", "Status"), tr("Doanh số", "Sales"), SS.cost, `${SS.cost} / ${tr("doanh số", "sales")}`], v.list.map((x) => [esc(x.name), esc(x.type), esc(x.status), fmtM(x.sales), x.cost > 0 ? fmtM(x.cost) : "—", x.sales > 0 ? pc(ratio(x.cost, x.sales), 1) : "—"]), [0]) : "";
   return (
     <DemoPage>
-      <DemoHead no={p.no} title={p.title} headline={p.headline} />
+      {!p.embedded && <DemoHead no={p.no} title={p.title} headline={p.headline} />}
       <DemoKpis items={tiles} />
       <TrendPromoPanel trend={p.trend} />
       <DemoStack>
+        {(!p.embedded || !!typeHtml) && (
         <DemoPanel title={tr("Loại khuyến mãi", "Promotion types")} sub={<>{tr(`Một đơn có thể nằm ở nhiều loại (${SS.promotion}, ${SS.combo}, ${SS.dealShock}) nên các dòng cộng lại có thể lớn hơn "Tất cả".`, `An order can fall into several types (${SS.promotion}, ${SS.combo}, ${SS.dealShock}), so the rows may add up to more than "Tất cả" (All).`)}<ContextTag /></>}>
           {typeHtml ? <DemoTable html={typeHtml} /> : <MissingFile what="Discount (discount_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
         </DemoPanel>
+        )}
       </DemoStack>
+      {(!p.embedded || !!progHtml) && (
       <DemoPanel title={tr(`${SS.promoProgram} lớn nhất`, `Largest ${SS.promoProgram}s`)} sub={<>{tr("Xếp theo doanh số (Đơn đã đặt).", "Ranked by sales (placed orders).")}<ContextTag /></>}>
         {progHtml ? <DemoTable html={progHtml} /> : <MissingFile what="Discount (discount_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
       </DemoPanel>
+      )}
+      {(!p.embedded || !!vouHtml) && (
       <DemoPanel title={SS.voucher} sub={<>{tr("Doanh số và chi phí từng mã giảm giá.", "Sales and cost of each voucher.")}<ContextTag /></>}>
         {vouHtml ? <DemoTable html={vouHtml} /> : <MissingFile what="Voucher (voucher_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
       </DemoPanel>
+      )}
       {p.insight}
     </DemoPage>
   );

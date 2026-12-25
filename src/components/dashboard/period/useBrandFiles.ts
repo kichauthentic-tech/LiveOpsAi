@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchAdsMonthSlice, fetchOverlappingBatchRows, fetchProductListAggWithPeriod, fetchShopDaysMonthSlice, fetchTopPromotionsMonthSlice, skuRankFromAgg, type AdsMonthSlice, type PromotionMonthSlice, type ShopDayLite, type SkuRankSlice } from "../../../lib/dataraw/monthlyProductSlice";
 import { readShopeeDays, type ShopeeDay } from "../../../lib/dataraw/shopeeFiles";
+import { shopeeShopData } from "../../../lib/dataraw/shopeeShop";
+import { shopeeVisitDays, tiktokVisitDays, type ShopVisitDay } from "../../../lib/dashboard/shopVisitors";
 import { fetchAffiliateActuals } from "../../../lib/db/affiliateActuals";
 import type { AffiliateActualEntry } from "../../../types";
 import { monthEndOf, prevMonthOf } from "../../../lib/performance/ceoBrief";
@@ -32,9 +34,11 @@ export interface BrandFiles {
   /** Shopee: file theo ngày (Placed / Confirmed Order) tháng đang xem + tháng trước. */
   shopee: ShopeeDay[];
   shopeePrev: ShopeeDay[];
+  /** Khách và đơn cả shop theo ngày, tháng đang xem + 2 tháng trước (TikTok: Shop Analytics; Shopee: Shop Stats). */
+  visits: ShopVisitDay[];
 }
 
-const EMPTY: BrandFiles = { loading: false, error: null, shop: [], sku: null, skuPrev: null, ads: null, promo: null, affiliate: [], shopee: [], shopeePrev: [] };
+const EMPTY: BrandFiles = { loading: false, error: null, shop: [], sku: null, skuPrev: null, ads: null, promo: null, affiliate: [], shopee: [], shopeePrev: [], visits: [] };
 const SHOP_MONTHS = 5;
 
 async function shopeeDaysOf(brandId: string, month: string): Promise<ShopeeDay[]> {
@@ -54,10 +58,14 @@ export function useBrandFiles(brandId: string, platform: ReportPlatform, month: 
     const run = async (): Promise<BrandFiles> => {
       // Sàn không có Shop Analytics (Shopee) đọc file theo ngày của sàn đó.
       if (!profileOf(platform).hasShopAnalytics) {
-        const [cur, prev, prev2] = await Promise.all([shopeeDaysOf(brandId, month), shopeeDaysOf(brandId, pm), shopeeDaysOf(brandId, prevMonthOf(pm))]);
+        const stats = async (m: string) => {
+          const { rows, hasAnyBatch } = await fetchOverlappingBatchRows(brandId, "shopee_shop_stats", ...range(m));
+          return hasAnyBatch ? shopeeVisitDays(shopeeShopData(rows)).filter((d) => d.date.startsWith(m)) : [];
+        };
+        const [cur, prev, prev2, ...visits] = await Promise.all([shopeeDaysOf(brandId, month), shopeeDaysOf(brandId, pm), shopeeDaysOf(brandId, prevMonthOf(pm)), stats(prevMonthOf(pm)), stats(pm), stats(month)]);
         // Tháng đang xem chưa có file theo ngày ⇒ dùng tháng gần nhất có file (tiêu đề in đúng khoảng ngày của file).
         const [shopee, shopeePrev] = cur.length ? [cur, prev] : [prev, prev2];
-        return { ...EMPTY, shopee, shopeePrev };
+        return { ...EMPTY, shopee, shopeePrev, visits: visits.flat() };
       }
       const months: string[] = [month];
       while (months.length < SHOP_MONTHS) months.unshift(prevMonthOf(months[0]));
@@ -76,6 +84,7 @@ export function useBrandFiles(brandId: string, platform: ReportPlatform, month: 
       return {
         ...EMPTY,
         shop: shopList.filter((x) => x.s.hasAnyBatch && x.s.days.length > 0).map((x) => ({ month: x.month, days: x.s.days })),
+        visits: shopList.filter((x) => x.month >= ppm).flatMap((x) => tiktokVisitDays(x.s.days)),
         sku: aggCur ? skuRankFromAgg(aggCur, 15) : null,
         skuPrev: aggPrev ? skuRankFromAgg(aggPrev, 200) : null,
         ads: ads.hasAnyBatch ? ads : null,

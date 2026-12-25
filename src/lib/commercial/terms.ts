@@ -9,7 +9,7 @@ import { fmtVndShort } from "../format";
 export type Platform = "TikTok" | "Shopee";
 
 /** Việc YFB làm cho brand. "live" = YFB vận hành trọn ca; "host_supply" = chỉ cấp host cho brand tự vận hành. */
-export type ServiceKey = "live" | "host_supply" | "studio_rental" | "training" | "ads" | "affiliate";
+export type ServiceKey = "live" | "host_supply" | "studio_rental" | "training" | "ads" | "affiliate" | "shop_ops";
 
 export const SERVICE_LABEL: Record<ServiceKey, string> = {
   live: "Vận hành livestream trọn ca",
@@ -17,7 +17,8 @@ export const SERVICE_LABEL: Record<ServiceKey, string> = {
   studio_rental: "Cho thuê phòng live / studio",
   training: "Đào tạo, tư vấn",
   ads: "Chạy Ads toàn shop",
-  affiliate: "Book creator affiliate"
+  affiliate: "Book creator affiliate",
+  shop_ops: "Vận hành shop (sản phẩm, khuyến mãi, đơn hàng)"
 };
 
 /** Giá theo giờ đổi theo điều kiện (khung giờ, cuối tuần, ngày sale). Luật khớp đầu tiên trong danh sách thắng. */
@@ -416,7 +417,7 @@ export interface BrandTalentRule {
   note?: string;
 }
 
-const SERVICE_ORDER: ServiceKey[] = ["live", "host_supply", "studio_rental", "training", "ads", "affiliate"];
+const SERVICE_ORDER: ServiceKey[] = ["live", "host_supply", "studio_rental", "training", "ads", "affiliate", "shop_ops"];
 
 /** Điều khoản bằng lời, từng dòng — để người ký/duyệt đọc lại đúng cái mình đã chọn. */
 export function describeTerms(t: CommercialTerms): string[] {

@@ -301,8 +301,8 @@ describe("nhãn giá, việc cần làm và phạm vi đọc điều khoản tr�
     expect(brandPriceSet(brandOf("hourly"), [], "TikTok", [], "2026-10-20")).toBe(false);
   });
   test("phạm vi report lấy từ dịch vụ trong điều khoản tại ngày cuối tháng; chưa có thì cột cũ", () => {
-    expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-10-31")).toEqual({ ads: true, affiliate: false, inhouseLive: true });
-    expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-09-30")).toEqual({ ads: true, affiliate: true, inhouseLive: false }); // trước ngày bắt đầu ⇒ mặc định cũ
+    expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-10-31")).toEqual({ ads: true, affiliate: false, inhouseLive: true, shopOps: false });
+    expect(reportScopeOf([], "b", "TikTok", [stdPeriod(t)], "2026-09-30")).toEqual({ ads: true, affiliate: true, inhouseLive: false, shopOps: false }); // trước ngày bắt đầu ⇒ mặc định cũ
   });
 });
 

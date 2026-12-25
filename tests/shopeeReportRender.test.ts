@@ -22,7 +22,7 @@ const render = (snapshot: ReturnType<typeof buildShopeeSnapshot>, canManage = tr
     React.createElement(
       ToastProvider,
       null,
-      React.createElement(ShopeeMonthlyReportTabs, { brandId: "vera", brandName: "VERA", month: snapshot.month, snapshot, report: null, canManage, onReportChange: () => {}, liveSessions, scope: { ads, affiliate: false, inhouseLive: false } })
+      React.createElement(ShopeeMonthlyReportTabs, { brandId: "vera", brandName: "VERA", month: snapshot.month, snapshot, report: null, canManage, onReportChange: () => {}, liveSessions, scope: { ads, affiliate: false, inhouseLive: false, shopOps: false } })
     )
   );
 

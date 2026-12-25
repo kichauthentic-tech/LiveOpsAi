@@ -36,7 +36,9 @@ export const cutoffLabel = (cutoff: string) => dm(cutoff);
 const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "product_list", label: "Sản Phẩm (Product List)" },
-    { type: "shop_promotion", label: "Khuyến Mãi" }
+    { type: "shop_promotion", label: "Khuyến Mãi" },
+    { type: "tiktok_video_performance", label: "Video" },
+    { type: "transaction_analysis_creator_list", label: "Creator" }
   ],
   Shopee: [
     { type: "shopee_product_list", label: "Sản phẩm (Shopee)" },
@@ -48,13 +50,20 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
     { type: "shopee_voucher", label: "Voucher" },
     { type: "shopee_discount", label: "Discount" },
     { type: "shopee_composition", label: "Sales Composition" },
-    { type: "shopee_shop_products", label: "Sản phẩm cả shop" }
+    { type: "shopee_shop_products", label: "Sản phẩm cả shop" },
+    { type: "shopee_traffic", label: "Khách vào shop" },
+    { type: "shopee_product_overview", label: "Xem, thêm giỏ, đặt" },
+    { type: "shopee_product_detail", label: "Chi tiết sản phẩm" },
+    { type: "shopee_flash_sale", label: "Flash Sale của shop" },
+    { type: "shopee_kol", label: "KOL" },
+    { type: "shopee_orders", label: "Đơn hàng" }
   ]
 };
 /** File theo ngày/phiên ⇒ report tự cắt; chỉ cần phủ TỚI mốc. */
 const DAILY_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "shop_analytics", label: "Shop Analytics" },
+    { type: "product_card_traffic_stats", label: "Product card" },
     { type: "ads_campaign_overview", label: "Ads (TikTok Ads)" }
   ],
   Shopee: [

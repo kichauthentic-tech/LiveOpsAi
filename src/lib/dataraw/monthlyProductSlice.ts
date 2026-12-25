@@ -1,3 +1,5 @@
+import { buildProductFunnel, funnelSlice, type FunnelSlice } from "./productFunnel";
+import { buildCardSlice, buildCreatorSlice, buildVideoSlice, type ContentPeriod, type TikTokContentType } from "./tiktokContent";
 import { pickMostOverlap } from "./batchPick";
 import { supabase } from "../supabaseClient";
 import { detectShopFileTemplate, vnDateOfTimestamp, type ShopFileTemplate } from "../refundStatus";
@@ -103,6 +105,33 @@ export async function fetchProductListAggWithPeriod(
 
   return { agg: await readProductAggOfBatch(best.id, best.imported_at), ...period };
 }
+
+/** Phễu sản phẩm của tháng — đọc dòng gốc (bản tổng hợp chỉ có 8 cột). Report lưu kết quả vào bản chụp nên mỗi file chỉ đọc một lần. */
+export async function fetchProductFunnelSlice(brandId: string, monthStart: string, monthEnd: string): Promise<FunnelSlice | null> {
+  const best = await pickOverlappingBatch(brandId, "product_list", monthStart, monthEnd);
+  if (!best) return null;
+  const { rows, columns } = await readBatch(best.id);
+  return funnelSlice(buildProductFunnel(columns, rows), {
+    periodStart: best.period_start! < monthStart ? monthStart : best.period_start!,
+    periodEnd: best.period_end! > monthEnd ? monthEnd : best.period_end!,
+    spansBeyondMonth: best.period_start! < monthStart || best.period_end! > monthEnd
+  });
+}
+
+/** Video, creator, Product card của tháng (25/12) — đọc dòng gốc một lần lúc chốt số, report giữ bản gọn. */
+async function fetchContent<T>(brandId: string, type: TikTokContentType, start: string, end: string, build: (columns: DataRawColumn[], rows: Record<string, unknown>[], p: ContentPeriod) => T | null): Promise<T | null> {
+  const best = await pickOverlappingBatch(brandId, type, start, end);
+  if (!best) return null;
+  const { rows, columns } = await readBatch(best.id);
+  return build(columns, rows, {
+    periodStart: best.period_start! < start ? start : best.period_start!,
+    periodEnd: best.period_end! > end ? end : best.period_end!,
+    spansBeyondMonth: best.period_start! < start || best.period_end! > end
+  });
+}
+export const fetchVideoSlice = (brandId: string, start: string, end: string) => fetchContent(brandId, "tiktok_video_performance", start, end, buildVideoSlice);
+export const fetchCreatorSlice = (brandId: string, start: string, end: string) => fetchContent(brandId, "transaction_analysis_creator_list", start, end, buildCreatorSlice);
+export const fetchCardSlice = (brandId: string, start: string, end: string) => fetchContent(brandId, "product_card_traffic_stats", start, end, buildCardSlice);
 
 // Bản tổng hợp của MỘT batch product_list (đọc `summary.productAgg`, thiếu/lệch version thì tính lại từ dòng gốc rồi ghi ngược).
 // Bản tổng hợp của một đợt chỉ đổi khi đợt bị ghi đè (imported_at đổi) ⇒ nhớ theo `id|imported_at` trong bộ nhớ tab. Đo 11/11

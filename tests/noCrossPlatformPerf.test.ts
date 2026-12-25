@@ -84,6 +84,7 @@ const SUM_RE = new RegExp(`reduce\\s*[<(]|\\+=|\\+\\s*\\(?\\s*[\\w!?.]+\\.(${PER
  * Thêm file vào đây phải kèm lý do đó. Không chắc thì dùng sumByPlatform/sumGmvByPlatform của lib/platforms/perf.ts.
  */
 const SINGLE_PLATFORM_FILES: Record<string, string> = {
+  "lib/dataraw/productFunnel.ts": "Phễu mua hàng: cộng các dòng của MỘT file product_list TikTok; Shopee có bộ riêng (shopeeFunnel.ts)",
   "lib/performance/modelScoreboard.ts": "modelScoreboard có assertOnePlatform; channelMonthActual nhận ca của MỘT kênh brand × sàn (Kế Hoạch Tháng truyền platformSessions của brand)",
   "lib/performance/weeklyAnalysis.ts": "Báo Cáo Tuần (phân tích): aggOf có assertOnePlatform; analyzeWeek nhận ca của MỘT kênh brand × sàn",
   "lib/performance/weeklyReport.ts": "Báo Cáo Tuần: buildWeeklyChannel nhận thẻ + ca của MỘT kênh brand × sàn (ca đã lọc brand + platformOf); rollupChannels chỉ cộng các kênh CÙNG sàn (mỗi sàn một khối)",
