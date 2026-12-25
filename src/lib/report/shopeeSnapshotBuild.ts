@@ -44,14 +44,14 @@ async function shopFromFiles(brandId: string, month: string, imports: Stamp[]) {
   return buildShopeeShopSnapshot(rows, periodOf(imports, "shopee_shop_stats", start, end), [], periodOf(imports, "shopee_kol", start, end));
 }
 
-/** Bản chụp tháng trước chụp TRƯỚC khi app đọc file khách / KOL (0263) thì thiếu hai phần này ⇒ bù từ file, giữ nguyên mọi số khác. */
+/** Bản chụp tháng trước chụp TRƯỚC khi app đọc file khách / KOL / đơn hàng (0263) thì thiếu các phần này ⇒ bù từ file, giữ nguyên mọi số khác. */
 async function prevShop(brandId: string, month: string, imports: Stamp[], stored: ShopeeShopSnapshot | null | undefined) {
   if (!stored) return shopFromFiles(brandId, month, imports);
   const has = (ks: string[]) => ks.some((k) => periodOf(imports, k, `${month}-01`, `${month}-31`));
-  const [noFunnel, noKol] = [!stored.funnel && has(["shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"]), !stored.kol && has(["shopee_kol"])];
-  if (!noFunnel && !noKol) return stored;
+  const [noFunnel, noKol, noCancel] = [!stored.funnel && has(["shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"]), !stored.kol && has(["shopee_kol"]), !stored.cancel && has(["shopee_orders"])];
+  if (!noFunnel && !noKol && !noCancel) return stored;
   const fresh = await shopFromFiles(brandId, month, imports);
-  return { ...stored, funnel: stored.funnel ?? fresh?.funnel ?? null, kol: stored.kol ?? fresh?.kol ?? null };
+  return { ...stored, funnel: stored.funnel ?? fresh?.funnel ?? null, kol: stored.kol ?? fresh?.kol ?? null, cancel: stored.cancel ?? fresh?.cancel ?? null };
 }
 
 async function historyMonth(brandId: string, month: string) {

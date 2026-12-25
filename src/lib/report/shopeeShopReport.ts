@@ -1,4 +1,5 @@
 import { buildShopeeFunnel, type ShopeeFunnel } from "./shopeeFunnel";
+import { buildShopeeCancel, type ShopeeCancel } from "./shopeeCancel";
 import { buildShopeeKol, type ShopeeKol } from "./shopeeKol";
 import { SHOPEE_SHOP_KINDS, shopeeShopData, type ShopeeShopChannels, type ShopeeShopKind } from "../dataraw/shopeeShop";
 
@@ -67,6 +68,8 @@ export interface ShopeeShopSnapshot {
   funnel?: ShopeeFunnel | null;
   /** KOL có doanh thu trong tháng. Vắng = chưa tải file hoặc bản chụp cũ. */
   kol?: ShopeeKol | null;
+  /** Lý do huỷ đơn, số tổng. Vắng = chưa tải file đơn hàng hoặc bản chụp cũ. */
+  cancel?: ShopeeCancel | null;
   warnings: string[];
   files: Record<ShopeeShopKind, boolean>;
 }
@@ -147,6 +150,7 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
     products,
     funnel: buildShopeeFunnel(input),
     kol: buildShopeeKol(input.shopee_kol, kolPeriod),
+    cancel: buildShopeeCancel(input.shopee_orders),
     productCount: prod ? prod.filter((r) => r.basis === "placed").length : 0,
     warnings,
     files: Object.fromEntries(SHOPEE_SHOP_KINDS.map((k) => [k, !!input[k]])) as Record<ShopeeShopKind, boolean>

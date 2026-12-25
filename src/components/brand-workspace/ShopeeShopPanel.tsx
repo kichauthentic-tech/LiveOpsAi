@@ -6,6 +6,7 @@ import {
   SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData,
   type ShopeeShopKind
 } from "../../lib/dataraw/shopeeShop";
+import { buildShopeeCancel } from "../../lib/report/shopeeCancel";
 import { buildShopeeFunnel } from "../../lib/report/shopeeFunnel";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
@@ -71,6 +72,10 @@ function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
   }
   if (kind === "shopee_shop_products") return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
   if (kind === "shopee_kol") return `${rows.length} KOL ra đơn · ${fmtFixed(rows.reduce((a, r) => a + num(r.orders), 0))} đơn · ${fmtVndShort(rows.reduce((a, r) => a + num(r.sales), 0))}`;
+  if (kind === "shopee_orders") {
+    const c = buildShopeeCancel(rows);
+    return c ? `${fmtFixed(c.orders)} đơn · hủy ${fmtFixed(c.cancelled)} (${pct(c.cancelled, c.orders)}) · đã bỏ hết thông tin khách` : "đã lưu";
+  }
   const f = buildShopeeFunnel({ [kind]: rows });
   if (kind === "shopee_traffic") return f?.traffic ? `${fmtFixed(f.traffic.visitors)} khách, ${pct(f.traffic.newVisitors, f.traffic.visitors)} là khách mới` : "đã lưu";
   if (kind === "shopee_product_overview") return f?.steps ? `${fmtFixed(f.steps.visitors)} khách xem · thêm giỏ ${pct(f.steps.cartVisitors, f.steps.visitors)} · mua ${pct(f.steps.buyers, f.steps.visitors)}` : "đã lưu";

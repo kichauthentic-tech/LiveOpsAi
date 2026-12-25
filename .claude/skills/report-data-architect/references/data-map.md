@@ -29,12 +29,11 @@ Chỉ xem được trên màn hình, hữu ích khi phân tích: LIVE → Tối 
 | shop-stats (12 sheet) | ĐANG | Đặt / xác nhận / thanh toán, huỷ, hoàn, người mua mới / hiện tại, nguồn | Doanh số "đặt" gồm cả đơn sau đó bị huỷ; luôn nhìn cùng số huỷ. Bản tiếng Việt và tiếng Anh khác tên cột |
 | Voucher, Discount, Composition, Product Card | ĐANG | Khuyến mãi, cơ cấu, SKU | |
 | 3 file Ads | ĐANG | Live Ads, Shop, Product | |
-| Affiliate (AMS) | MỚI | Affiliate, nội dung, khách mới, hoa hồng | Chưa có file mẫu; cần user tải |
 | In_Shop_Flash_Sale_Metrics | ĐANG (24/12, cần 0263) | Flash Sale của shop: đơn, người mua, hiển thị | |
 | AMSAffiliatePerformance (.csv, 11 cột) | ĐANG (25/12, cần 0263) | KOL nào ra đơn, ai ngừng, ai mới | File không ghi tháng; chỉ giữ 3 tháng; không lưu hoa hồng, ROI |
 | traffic_overview | ĐANG (24/12, cần 0263) | Khách vào shop: mới / cũ, thoát ngay, thời gian xem | Tên cột tiếng Anh |
 | productoverview | ĐANG (24/12, cần 0263) | Khách xem → giỏ → đặt → xác nhận | Khách tính theo từng ngày, cộng ngày thì trùng người |
-| Order.all (62 cột) | MỚI | Lý do huỷ, giờ đặt, tỉnh, mua lại | Có thông tin cá nhân: chỉ lưu số tổng |
+| Order.all (62 cột) | ĐANG (25/12, cần 0263) | Lý do hủy, khách bỏ hẳn hay đặt lại, sản phẩm hay bị hủy | Có thông tin cá nhân: đếm trong trình duyệt, chỉ lưu số tổng. Giờ đặt, tỉnh chưa dùng |
 | parentskudetail (40 cột) | ĐANG (24/12, cần 0263) | Giỏ hàng, chuyển đổi, mua lại, giá kém cạnh tranh theo SKU | |
 | Sức khoẻ shop (điểm phạt, đơn không thành công, giao trễ, phản hồi) | MỚI, chỉ xem màn hình | Shop có bị phạt không | |
 

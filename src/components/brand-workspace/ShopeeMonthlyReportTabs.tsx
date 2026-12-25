@@ -83,6 +83,8 @@ import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPag
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type CompactPageId, type ReportLayout } from "../../lib/report/reportLayout";
 import { AudiencePanel } from "./report/AudiencePanel";
 import { kolIssue, kolMoves, kolSentence } from "../../lib/report/shopeeKol";
+import { cancelIssue, withoutHighCancel } from "../../lib/report/shopeeCancel";
+import { CancelPanel } from "./report/CancelPanel";
 import { KolPanel } from "./report/KolPanel";
 import { AUDIENCE_KEY, audienceIssue, audienceSentence, decodeAudience } from "../../lib/report/audience";
 import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
@@ -433,7 +435,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const missingAds = [!s.adsSuite?.live && !s.ads && "Livestream Ads", !s.adsSuite?.shop && "Shop+ Ads", !s.adsSuite?.product && "Product Ads"].filter(Boolean) as string[];
   const shop = s.shop ?? null;
   const shopPrev = s.shopPrev ?? null;
-  const funnelData = shop?.funnel ?? null;
+  const funnelData = shop?.funnel ? { ...shop.funnel, hidden: withoutHighCancel(shop.funnel.hidden, shop.cancel) } : null;
   const shopHeads = shopeeShopHeadlines(shop, shopPrev);
   const trend = shopeeShopTrend(shop, month, s.shopHistory);
   const shopProps = { shop, prev: shopPrev, trend, prevLabel: monthLong(prevMonth), monthDays: lastDayOf(month), canManage };
@@ -528,12 +530,12 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ads: null,
     affiliate: null,
     product: shopeeFunnelIssue(funnelData),
-    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate)]
+    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate), cancelIssue(shop?.cancel ?? null)]
   });
   const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0 || !!kol;
   const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
-  const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory || !!audience, sources: hasSources, items: hasItems, plan: true };
+  const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory || !!audience || !!shop?.cancel, sources: hasSources, items: hasItems, plan: true };
   // Shopee không có trang đối chứng "livestream hay cả shop" ⇒ bỏ khỏi màn Phân tích.
   const pageMeta: { id: ShopeePageId; label: string; title: string }[] =
     layout === "brand"
@@ -856,6 +858,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
               live={liveStory && { name: liveName, chain: liveStory }}
               buyers={shop && { newNow: shop.newBuyers, oldNow: shop.oldBuyers, newPrev: wholePair ? shopPrev!.newBuyers : null, oldPrev: wholePair ? shopPrev!.oldBuyers : null }}
             >
+              {shop?.cancel && <CancelPanel cancel={shop.cancel} prev={shopPrev?.cancel} prevLabel={prevShort} />}
               <AudiencePanel
                 key={month}
                 saved={audience}
