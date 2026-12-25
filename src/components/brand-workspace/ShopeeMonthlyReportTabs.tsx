@@ -73,11 +73,14 @@ import {
   type ShopeeTab
 } from "../../lib/report/shopeePages";
 import "./report/demo.css";
-import { ShopeeFunnelPage } from "./report/ShopeeFunnelPage";
-import { shopeeFunnelAnswer, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
-import { AnswersPage, CompareLegend, ComparePage, CompareTable, HighlightsPage, type AnswerRow } from "./report/CompactPages";
-import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGE_META, brandPages, type ReportLayout } from "../../lib/report/reportLayout";
-import { compareHeadline, compareTable, liveHeadline, type CompareRow } from "../../lib/report/monthCompare";
+import { ItemPage, PlanNeedPanel, ReasonPage, ResultPage, SourcePage, itemHeadline } from "./report/StoryPages";
+import type { DemoKpi } from "./report/DemoBlocks";
+import { channelDeltas, channelSentence, skuDeltas, whyChain, whyHeadline, type WhyChain } from "../../lib/report/story";
+import { pct as pctOf } from "../../lib/dataraw/productFunnel";
+import { shopeeSourceEn } from "../../lib/dataraw/shopeeEnglish";
+import { SHOPEE_WORDS, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
+import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
+import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type CompactPageId, type ReportLayout } from "../../lib/report/reportLayout";
 import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
 import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
 
@@ -91,10 +94,9 @@ import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
 // 3 trang CẢ SHOP (bản 7, 0193): growth / channels / promo — không có hàm Insight tự động (chỉ khối Insight sửa tay của trang có sẵn).
 type ShopeeShopPageId = "growth" | "channels" | "promo";
 /** Trang riêng của mẫu gọn / màn Phân tích (23/12). */
-type ShopeeCompactPageId = "live" | "customers" | "funnel" | "highlights" | "answers";
-type ShopeePageId = ShopeeInsightPage | ShopeeShopPageId | ShopeeCompactPageId;
+type ShopeePageId = ShopeeInsightPage | ShopeeShopPageId | CompactPageId;
 // Thứ tự trang: Tổng quan, Tăng trưởng & khách, Kênh bán, Key Metrics LIVE, Nguyên nhân, Khuyến mãi & voucher, Sản phẩm, Quảng cáo, Đơn huỷ, Host, Kế hoạch tháng sau.
-const SHOPEE_PAGE_IDS: (ShopeeInsightPage | ShopeeShopPageId | "funnel")[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "products", "funnel", "ads", "nmv", "people", "next"];
+const SHOPEE_PAGE_IDS: (ShopeeInsightPage | ShopeeShopPageId)[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "products", "ads", "nmv", "people", "next"];
 const SHOP_PAGE_META: Record<ShopeeShopPageId, { label: string; title: string }> = byLang(() => ({
   growth: { label: tr("Tăng trưởng & khách", "Growth & customers"), title: tr("Tăng trưởng & khách hàng", "Growth & customers") },
   channels: { label: tr("Kênh bán", "Sales channels"), title: tr("Kênh bán", "Sales channels") },
@@ -113,7 +115,7 @@ const PAGES: { id: ShopeePageId; label: string; title: string }[] = byLang(
   []
 );
 // Chỉ các trang có Insight tự động (3 trang cả shop không có) — shopeeHeadlines duyệt theo khoá của bảng này.
-const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => p.id !== "growth" && p.id !== "channels" && p.id !== "promo" && p.id !== "funnel").map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
+const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => p.id !== "growth" && p.id !== "channels" && p.id !== "promo").map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
 const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 
 const TAB_CLS: Record<string, string> = { daily: "g-daily", dday: "g-dday", midmonth: "g-mm", payday: "g-pd" };
@@ -441,32 +443,66 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     nmv: canManage || !!shop || cancel.some((c) => c.cancelRate != null),
     why: true,
     products: canManage || s.products.count > 0 || !!s.promo || !!shop?.products,
-    funnel: !!funnelData,
     people: true,
     ads: scope.ads && (canManage || !!s.ads || hasShopeeAds(s.adsSuite)),
     next: true
   };
 
-  // ===== Mẫu gọn gửi brand + màn Phân tích (23/12, lib/report/reportLayout.ts) — đọc lại đúng các số đã tính ở trên =====
-  const kmCompare = (keys: ShopeeKmKey[]): CompareRow[] =>
-    keys.flatMap((k) => {
-      const r = kmRow(k);
-      return r ? [{ key: k, label: r.def.label, values: r.values, fmt: (v: number) => fmtShopeeKm(r.def.kind, v), goodWhenUp: r.def.goodWhenUp }] : [];
-    });
-  const growthCells = compareTable(kmCompare(["gmv", "orders", "viewers"]));
-  // Tổng doanh số cả shop các tháng, cắt cùng số ngày với tháng này — câu kết luận trang Tăng trưởng (không có file cả shop thì nói về livestream).
-  const shopTotalCell = compareTable([
-    { key: "shop", label: SHOPEE_SHOP.totalSales, values: trend.map((m) => shopeeShopMonthThrough(m, trend[trend.length - 1].throughDay).placed || null), fmt: fmtVndShort, goodWhenUp: true }
-  ])[0];
-  const liveCells = compareTable(kmCompare(["hours", "gmvPerHour", "viewersPerHour", "atcRate", "ordersPerAtc", "abs"]));
-  const compactMonthLabels = months.map((m) => (cut != null ? `1–${Math.min(cut, lastDayOf(m.month))}/${m.month.slice(5)}` : monthShortLabel(m.month)));
+  // ===== Mẫu câu chuyện gửi brand + màn Phân tích (lib/report/reportLayout.ts) — đọc lại đúng các số đã tính ở trên =====
+  const prevShort = monthShortLabel(prevMonth);
+  const kmPrev = (key: ShopeeKmKey) => (lastIdx > 0 ? (kmRow(key)?.values[lastIdx - 1] ?? null) : null);
+  const kmText = (key: ShopeeKmKey, v: number | null) => { const r = kmRow(key); return r && v != null ? fmtShopeeKm(r.def.kind, v) : ""; };
+  // Hai tháng cắt cùng số ngày (file Shop Stats có thể thiếu những ngày cuối).
+  const shopDay = shop && shopPrev ? Math.min(shop.throughDay, shopPrev.throughDay) : null;
+  const dayTotals = (x: NonNullable<typeof shop>, day: number) => x.days.filter((d) => d.d <= day).reduce((a, d) => ({ gmv: a.gmv + d.placed, orders: a.orders + d.orders, visits: a.visits + d.visits }), { gmv: 0, orders: 0, visits: 0 });
+  const [totNow, totBefore] = shop && shopPrev && shopDay != null ? [dayTotals(shop, shopDay), dayTotals(shopPrev, shopDay)] : [null, null];
+  const shopStory = totNow && totBefore
+    ? whyChain(totBefore.gmv, totNow.gmv, [
+        { key: "visits", label: tr("Lượt khách vào shop", "Shop visits"), prev: totBefore.visits, cur: totNow.visits, fmt: nf },
+        { key: "orderRate", label: tr("Đơn trên 100 lượt khách", "Orders per 100 visits"), prev: pctOf(totBefore.orders, totBefore.visits), cur: pctOf(totNow.orders, totNow.visits), fmt: (v) => fmtFixed(v, 2) },
+        { key: "orderValue", label: tr("Giá trị mỗi đơn", "Order value"), prev: totBefore.orders ? totBefore.gmv / totBefore.orders : null, cur: totNow.orders ? totNow.gmv / totNow.orders : null, fmt: fmtVndShort }
+      ])
+    : null;
+  const liveStory: WhyChain | null = pm.drivers && {
+    from: pm.drivers.from, to: pm.drivers.to, delta: pm.drivers.delta,
+    factors: pm.drivers.parts.map((p) => {
+      const k = p.key === "gmvPerAtc" || p.key === "gmvPerViewer" ? null : p.key;
+      return { key: p.key, label: SHOPEE_FACTOR_LABEL[p.key], prev: k ? kmText(k, kmPrev(k)) : "", cur: k ? kmText(k, kmVal(k)) : "", change: p.change, money: p.value };
+    })
+  };
+  const splitNow = shop && shopDay != null ? shopeeShopSplitThrough(shop, shopDay) : null;
+  const splitBefore = shopPrev && shopDay != null ? shopeeShopSplitThrough(shopPrev, shopDay) : null;
+  const channelStory = channelDeltas(([["liveLinked", SHOPEE_SHOP.sellerLive], ["affiliate", SHOPEE_SHOP.affiliateLive], ["video", tr("Video (người bán + Affiliate Video)", "Video (seller + Affiliate Video)")], ["card", SHOPEE_SHOP.productCard]] as const).map(([k, label]) => ({ key: k, label, prev: splitBefore?.[k], cur: splitNow?.[k] })));
+  const skuPair = shopeeSkuSlices(s, cut);
+  const itemMoves = skuDeltas(skuPair.cur, skuPair.prev);
+  const steps = funnelData?.steps ?? null;
+  const prevSteps = shopPrev?.funnel?.steps ?? null;
+  const cardOrigins = (shop?.sources ?? []).filter((x) => x.block === "card" && x.share < 100 && x.sales > 0).sort((a, b) => b.sales - a.sales).slice(0, 6).map((x) => ({ name: tr(x.source, shopeeSourceEn(x.source)), gmv: x.sales, share: x.share }));
+  const promoRows = scope.shopOps ? (shop?.discount?.programs ?? []).filter((p) => p.sales > 0).map((p) => ({ name: p.name || p.type, gmv: p.sales, orders: p.orders })) : [];
+  const wholePair = !!shop && !!shopPrev && shop.throughDay >= lastDayOf(month) && shopPrev.throughDay >= lastDayOf(prevMonth);
+  const vsPrev = (a: number | null | undefined, b: number | null | undefined) => { const c = pctChange(a, b); return c == null ? null : tr(`${fmtP(c, 0)} so với ${prevShort}`, `${fmtP(c, 0)} vs ${prevShort}`); };
+  const liveTarget = scoreAll?.targetToDate ?? scoreAll?.target ?? null;
+  const liveActual = scoreAll?.actual ?? h.gmv;
+  const liveName = `${gmvLabel} livestream`;
+  const shopLine = vsPrev(totBefore?.gmv, totNow?.gmv);
+  const resultKpis: DemoKpi[] = [
+    ...(shop ? [{ lab: SHOPEE_SHOP.totalSales, val: fmtVndShort(shop.placed), note: vsPrev(totBefore?.gmv, totNow?.gmv) ?? undefined }] : []),
+    { lab: liveName, val: fmtVndShort(liveActual), tone: liveTarget && liveActual < liveTarget * 0.9 ? "red" as const : undefined, note: [liveTarget ? tr(`${Math.round((liveActual / liveTarget) * 100)}% target`, `${Math.round((liveActual / liveTarget) * 100)}% of target`) : null, vsPrev(kmPrev("gmv"), kmVal("gmv"))].filter(Boolean).join(" · ") },
+    { lab: SM.gmvPerHour, val: kmVal("gmvPerHour") != null ? fmtVndShort(kmVal("gmvPerHour")!) : "—", note: vsPrev(kmPrev("gmvPerHour"), kmVal("gmvPerHour")) ?? undefined },
+    ...(shop && shop.orders > 0 ? [{ lab: SHOPEE_SHOP.cancelledOrders, val: pct((shop.cancelOrders / shop.orders) * 100), note: tr(`${nf(shop.cancelOrders)} trên ${nf(shop.orders)} đơn`, `${nf(shop.cancelOrders)} of ${nf(shop.orders)} orders`) }] : [])
+  ];
+  const resultMonths = (() => {
+    const day = trend.length ? trend[trend.length - 1].throughDay : 31;
+    const total = new Map(trend.map((m) => [m.month, shopeeShopMonthThrough(m, day).placed]));
+    return months.map((m, i) => ({ label: cut != null ? `1–${Math.min(cut, lastDayOf(m.month))}/${m.month.slice(5)}` : monthShortLabel(m.month), total: total.get(m.month) || null, live: kmRow("gmv")?.values[i] ?? null }));
+  })();
   const outsideLive = useMemo(() => {
     if (!shop?.channels || !shopPrev?.channels) return [];
     // File Shop Stats có thể thiếu những ngày cuối ⇒ cắt hai tháng cùng số ngày.
     const day = Math.min(shop.throughDay, shopPrev.throughDay);
     const [now, before] = [shopeeShopSplitThrough(shop, day), shopeeShopSplitThrough(shopPrev, day)];
     return ([["affiliate", SHOPEE_SHOP.affiliate], ["video", SHOPEE_SHOP.sellerVideo], ["card", SHOPEE_SHOP.productCard]] as const)
-      .map(([k, label]) => ({ label, cur: now[k], prev: before[k], owned: scope.shopOps || (k === "affiliate" && scope.affiliate) }))
+      .map(([k, label]) => ({ label, cur: now[k], prev: before[k], owned: scope.shopOps || (k === "affiliate" && scope.affiliate), card: k === "card" }))
       .filter((c) => c.cur > 0 && c.prev > 0);
   }, [shop, shopPrev, scope.shopOps, scope.affiliate]);
   const highlightsAuto = autoHighlights({
@@ -480,34 +516,26 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     })),
     liveGmv: { label: kmRow("gmv")?.def.label ?? "", cur: kmVal("gmv"), prev: lastIdx > 0 ? (kmRow("gmv")?.values[lastIdx - 1] ?? null) : null },
     gmvPerHour: { cur: kmVal("gmvPerHour"), prev: lastIdx > 0 ? (kmRow("gmvPerHour")?.values[lastIdx - 1] ?? null) : null, hours: kmVal("hours") ?? 0 },
-    factors: ([["viewersPerHour", "traffic"], ["atcRate", "click"], ["ordersPerAtc", "close"], ["abs", "basket"]] as const).map(([k, fix]) => ({ label: kmRow(k)?.def.label ?? "", change: kmChg(k), fix: FACTOR_FIX[fix] })),
+    factors: ([["viewersPerHour", "traffic"], ["atcRate", "click"], ["ordersPerAtc", "close"], ["abs", "basket"]] as const).map(([k, fix]) => ({ label: kmRow(k)?.def.label ?? "", change: kmChg(k), prevText: kmText(k, kmPrev(k)) || undefined, fix: FACTOR_FIX[fix] })),
     channels: outsideLive,
     ads: null,
     affiliate: null,
-    product: shopeeFunnelIssue(funnelData)
+    product: shopeeFunnelIssue(funnelData),
+    extra: [shopeePushIssue(funnelData)]
   });
+  const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0;
+  const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
   // Trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận); ops được báo một dòng ở đầu trang.
-  const brandHas: Partial<Record<ShopeePageId, boolean>> = {
-    summary: true,
-    growth: growthCells.length > 0 || trend.length >= 2,
-    live: liveCells.length > 0,
-    channels: !!shop?.channels,
-    customers: !!shop,
-    funnel: !!funnelData,
-    ads: !!s.ads || hasShopeeAds(s.adsSuite),
-    highlights: true,
-    next: true
-  };
-  // Shopee chưa có trang Affiliate (app chưa đọc file affiliate Shopee) và không có trang đối chứng "livestream hay cả shop"
-  // ⇒ bỏ khỏi mẫu, không báo là thiếu số.
+  const storyHas: Partial<Record<ShopeePageId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory, sources: hasSources, items: hasItems, plan: true };
+  // Shopee không có trang đối chứng "livestream hay cả shop" ⇒ bỏ khỏi màn Phân tích.
   const pageMeta: { id: ShopeePageId; label: string; title: string }[] =
     layout === "brand"
-      ? brandPages(scope).flatMap((id) => (id === "affiliate" ? [] : [{ id, ...BRAND_PAGE_META[id] }]))
+      ? BRAND_PAGES.map((id) => ({ id, ...BRAND_PAGE_META[id], ...(id === "reasons" ? { title: tr("Vì sao doanh số đổi", "Why sales changed") } : {}) }))
       : layout === "analysis"
-        ? ANALYSIS_PAGES.flatMap((id) => (id === "shop" ? [] : [{ id, ...ANALYSIS_PAGE_META[id] }]))
+        ? ANALYSIS_PAGES.flatMap((id) => (id === "shop" ? [] : [{ id, ...ANALYSIS_PAGE_META[id], ...(id === "sources" ? { title: "Kênh nào kéo, khách rơi ở bước nào?" } : {}) }]))
         : PAGES;
-  const visible = pageMeta.filter((p) => (layout === "brand" ? brandHas[p.id] : layout === "analysis" ? p.id !== "funnel" || !!funnelData : fullShown[p.id]));
-  const hiddenBrandPages = layout === "brand" ? pageMeta.filter((p) => !brandHas[p.id]).map((p) => p.label) : [];
+  const visible = pageMeta.filter((p) => (layout === "brand" ? storyHas[p.id] : layout === "analysis" ? storyHas[p.id] ?? true : fullShown[p.id]));
+  const hiddenBrandPages = layout === "brand" ? pageMeta.filter((p) => !storyHas[p.id]).map((p) => p.label) : [];
   const shown = (id: ShopeePageId) => visible.some((p) => p.id === id);
   const ids = visible.map((p) => p.id);
   const hashPage = () => {
@@ -557,7 +585,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         }))
       : [];
 
-  if (layout === "analysis" && funnelData) answerRows.push({ key: "funnel", question: ANALYSIS_PAGE_META.funnel.title, ...shopeeFunnelAnswer(funnelData), hasPage: true });
+  if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: secTitle("sources"), answer: channelSentence(channelStory, prevShort) ?? (funnelData ? `${shopeeFunnelHeadline(funnelData)}.` : ""), action: "", hasPage: true });
+  if (layout === "analysis" && funnelData && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...shopeeFunnelAnswer(funnelData), hasPage: true });
 
   // ======================= 2 · Key Metrics (cùng khung KeyMetricsDemoPage) =======================
   const kmTable = pm.km[kmTab];
@@ -794,58 +823,90 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <AnswersPage no={secNo("answers")} title="Kết luận và việc" headline={secTitle("answers")} rows={answerRows} onOpen={(k) => goPage(k as ReportSectionId)} />
           </section>
         )}
-        {shown("growth") && layout === "brand" && (
-          <section id="mr-growth" className="scroll-mt-16" style={secStyle("growth")}>
-            <DemoHead no={secNo("growth")} title={secTitle("growth")} headline={compareHeadline(shopTotalCell ?? growthCells[0], monthShortLabel(prevMonth)) ?? secTitle("growth")} />
-            <ShopeeShopTrendPanel trend={trend} />
-            {growthCells.length > 0 && (
-              <DemoPanel
-                title={tr("Livestream so với các tháng trước", "Livestream against previous months")}
-                sub={winNote ? tr(`Mỗi tháng tính ngày ${winNote}.`, `Days ${winNote} of each month.`) : tr("Mỗi tháng tính cả tháng.", "Full months.")}
-              >
-                <CompareTable cells={growthCells} monthLabels={compactMonthLabels} />
-                <CompareLegend cells={growthCells} />
-              </DemoPanel>
-            )}
-          </section>
-        )}
-        {shown("live") && (
-          <section id="mr-live" className="scroll-mt-16" style={secStyle("live")}>
-            <ComparePage
-              no={secNo("live")}
-              title={secTitle("live")}
-              headline={liveHeadline(liveCells.find((c) => c.row.key === "gmvPerHour"), liveCells.filter((c) => c.row.key !== "gmvPerHour" && c.row.key !== "hours"), monthShortLabel(prevMonth))}
-              tableTitle={tr("Chỉ số chính của livestream", "Key livestream metrics")}
-              sub={tr("Tính trên các phiên trong Live List của Shopee.", "Based on sessions in the Shopee Live List.")}
-              cells={liveCells}
-              monthLabels={compactMonthLabels}
+        {shown("result") && (
+          <section id="mr-result" className="scroll-mt-16" style={secStyle("result")}>
+            <ResultPage
+              no={secNo("result")}
+              title={secTitle("result")}
+              headline={liveTarget || !shop ? heads.summary : [`${SHOPEE_SHOP.totalSales} ${fmtVndShort(shop.placed)}`, shopLine].filter(Boolean).join(", ")}
+              kpis={resultKpis}
+              months={resultMonths}
+              totalName={SHOPEE_SHOP.totalSales}
+              liveName={liveName}
+              monthNote={winNote ? tr(`Mỗi tháng tính ngày ${winNote}.`, `Days ${winNote} of each month.`) : null}
+              days={pm.score.filter((r) => r.key !== "all").map((r) => ({ label: SHOPEE_TAB_LABEL[r.key], actual: r.actual, target: r.targetToDate ?? r.target }))}
             />
           </section>
         )}
-        {shown("customers") && (
-          <section id="mr-customers" className="scroll-mt-16" style={secStyle("customers")}>
-            <DemoHead no={secNo("customers")} title={secTitle("customers")} headline={shopHeads.growth || secTitle("customers")} />
-            <ShopeeGrowthPage no="" title="" headline="" {...shopProps} embedded />
-            {(shop?.discount || shop?.voucher) && <ShopeePromoPage no="" title="" headline="" {...shopProps} embedded />}
-            <ShopeeShopCancelPanel shop={shop} liveGmv={h.gmv} liveConfirmed={h.confirmed} canManage={canManage} trend={trend} />
+        {shown("reasons") && (
+          <section id="mr-reasons" className="scroll-mt-16" style={secStyle("reasons")}>
+            <ReasonPage
+              no={secNo("reasons")}
+              title={secTitle("reasons")}
+              headline={shopStory ? whyHeadline(SHOPEE_SHOP.totalSales, shopStory) : whyHeadline(liveName, liveStory!)}
+              prevLabel={prevShort}
+              shop={shopStory && { name: SHOPEE_SHOP.totalSales, chain: shopStory }}
+              live={liveStory && { name: liveName, chain: liveStory }}
+              buyers={shop && { newNow: shop.newBuyers, oldNow: shop.oldBuyers, newPrev: wholePair ? shopPrev!.newBuyers : null, oldPrev: wholePair ? shopPrev!.oldBuyers : null }}
+            />
           </section>
         )}
-        {shown("funnel") && funnelData && (
-          <section id="mr-funnel" className="scroll-mt-16" style={secStyle("funnel")}>
-            <ShopeeFunnelPage no={secNo("funnel")} title={secTitle("funnel")} cur={funnelData} prev={shopPrev?.funnel ?? null} prevLabel={monthShortLabel(prevMonth)} internal={layout !== "brand" && canManage} />
+        {shown("sources") && (
+          <section id="mr-sources" className="scroll-mt-16" style={secStyle("sources")}>
+            <SourcePage
+              no={secNo("sources")}
+              title={secTitle("sources")}
+              headline={channelSentence(channelStory, prevShort) ?? (funnelData ? shopeeFunnelHeadline(funnelData) : secTitle("sources"))}
+              prevLabel={prevShort}
+              deltas={channelStory}
+              walk={steps && {
+                title: tr("Từ xem sản phẩm đến đơn xác nhận", "From product view to confirmed order"),
+                sentence: `${shopeeFunnelHeadline(funnelData!)}.`,
+                steps: [
+                  { name: tr("Xem sản phẩm", "View a product"), cur: steps.visitors, prev: prevSteps?.visitors ?? null },
+                  { name: "ATC", cur: steps.cartVisitors, prev: prevSteps?.cartVisitors ?? null },
+                  { name: tr("Đặt mua", "Place an order"), cur: steps.buyers, prev: prevSteps?.buyers ?? null },
+                  { name: tr("Đơn xác nhận", "Order confirmed"), cur: steps.buyersConfirmed, prev: prevSteps?.buyersConfirmed ?? null }
+                ]
+              }}
+              origins={cardOrigins}
+              originsTitle={`${SHOPEE_SHOP.productCard}: ${tr("khách tìm thấy sản phẩm từ đâu", "where shoppers find products")}`}
+            />
+            {scope.ads && s.adsSuite && hasShopeeAds(s.adsSuite) && <ShopeeShopAdsPanel shop={shop} />}
           </section>
         )}
-        {shown("highlights") && (
-          <section id="mr-highlights" className="scroll-mt-16" style={secStyle("highlights")}>
+        {shown("items") && (
+          <section id="mr-items" className="scroll-mt-16" style={secStyle("items")}>
+            <ItemPage
+              no={secNo("items")}
+              title={secTitle("items")}
+              headline={itemHeadline(itemMoves, funnelData?.leaks ?? [], prevShort, secTitle("items"))}
+              prevLabel={prevShort}
+              moves={itemMoves}
+              leaks={funnelData?.leaks ?? []}
+              hidden={funnelData?.hidden ?? []}
+              words={SHOPEE_WORDS()}
+              cartRate={funnelData?.cartRate ?? null}
+              prevOf={(name) => { const x = shopPrev?.funnel?.clicked[name]; return x && x[0] >= 50 ? pctOf(x[1], x[0]) : null; }}
+              internal={layout === "analysis" && canManage}
+              priceAlerts={funnelData?.priceAlerts}
+              promos={promoRows}
+            />
+          </section>
+        )}
+        {shown("plan") && (
+          <section id="mr-plan" className="scroll-mt-16" style={secStyle("plan")}>
             <HighlightsPage
-              no={secNo("highlights")}
-              title={secTitle("highlights")}
+              no={secNo("plan")}
+              title={secTitle("plan")}
               auto={highlightsAuto}
               note={report?.sectionNotes?.[highlightsKey()]}
               computedAt={s.computedAt}
               canManage={canManage}
               onSave={async (text) => onReportChange(await saveMonthlyReportSectionNote(brandId, `${month}-01`, highlightsKey(), text, "Shopee"))}
-            />
+            >
+              <PlanNeedPanel rows={nextRows} gphName={SM.gmvPerHour} monthLabel={monthLong(nextMonth)} />
+            </HighlightsPage>
           </section>
         )}
 

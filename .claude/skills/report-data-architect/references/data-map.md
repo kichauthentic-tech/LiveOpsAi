@@ -14,9 +14,9 @@ Trạng thái: ĐANG = app đã nhận · THÊM CỘT = đã nhận nhưng còn 
 | affiliate_live_analysis | ĐANG | Phiên live của creator | |
 | live_performance_core_stats | CẮT | | Report Tháng không dùng |
 | live_analysis | CẮT cùng `BrandWeeklyReport` | | Chỉ `weeklySlice.ts` đọc |
-| Video Performance List (32 cột) | MỚI | Video nào ra đơn, bấm vào live, tỷ lệ xem hết | Phân tích → Video → Chi tiết → Xuất. Một dòng mỗi video, tổng cả kỳ |
-| Product Card Traffic Stats (16 cột) | MỚI | Phễu thẻ sản phẩm: xem → bấm → giỏ → mua | Có dòng theo ngày |
-| Transaction_Analysis_Creator_List (22 cột) | MỚI | GMV từng creator theo live / video / thẻ, hoàn, mẫu | Dòng đầu dưới tiêu đề là **giải thích cột**, phải bỏ |
+| Video Performance List (32 cột) | ĐANG (25/12, cần 0263) | Video nào ra đơn, bấm vào live, tỷ lệ xem hết | Phân tích → Video → Chi tiết → Xuất. Một dòng mỗi video, tổng cả kỳ |
+| Product Card Traffic Stats (16 cột) | ĐANG (25/12, cần 0263) | Phễu thẻ sản phẩm: xem → bấm → giỏ → mua | Có dòng theo ngày |
+| Transaction_Analysis_Creator_List (22 cột) | ĐANG (25/12, cần 0263) | GMV từng creator theo live / video / thẻ, hoàn, mẫu | Dòng đầu dưới tiêu đề là **giải thích cột**, phải bỏ. Kỳ chỉ nằm ở tên file. Không đọc hoa hồng |
 | Khách mới/cũ, giao hàng, đánh giá, chat | MỚI, chưa thấy nút xuất | Kịch bản cho nhóm khách nào, rủi ro shop | Chỉ xem trên màn hình |
 | Sample_Analysis, `<shop>_<roomId>_product` , La bàn dữ liệu, Product_Traffic_Shop | Chưa cần | | Nhiều file, ít đổi quyết định |
 

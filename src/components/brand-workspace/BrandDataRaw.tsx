@@ -44,6 +44,9 @@ const REPORT_TABS: { id: DataRawReportType; label: string; hint: string }[] = [
   { id: "live_analysis", label: "Live Analysis", hint: 'Export "Live Analysis" từ TikTok Shop Seller Center ở chế độ mặc định (chỉ tài khoản shop) — cột đối chiếu của Report Tuần. Phiên của creator affiliate tải lên ở tab "Live Analysis — Affiliate".' },
   { id: "affiliate_live_analysis", label: "Live Analysis — Affiliate", hint: 'Export "Live Analysis" từ TikTok Shop Seller Center ở chế độ xem creator affiliate (cùng định dạng, mỗi dòng là một phiên live của một creator affiliate) — nguồn cho trang Affiliate và mục Affiliate của Chốt tháng.' },
   { id: "shop_analytics", label: "Shop Analytics", hint: 'Export "Shop Analytics — Key metrics" từ TikTok Shop Seller Center.' },
+  { id: "tiktok_video_performance", label: "Video", hint: 'Export "Video Performance List" từ TikTok Shop Seller Center (Số liệu → Phân tích LIVE & video → Video), chọn từ ngày 1 đến cuối tháng. Report Tháng dùng để chỉ ra video nào ra đơn.' },
+  { id: "transaction_analysis_creator_list", label: "Creator", hint: 'Export "Transaction Analysis — Creator List" từ TikTok Shop Seller Center (Affiliate → Phân tích giao dịch → Nhà sáng tạo). Giữ nguyên tên file vì khoảng ngày nằm ở tên. Report không dùng cột hoa hồng.' },
+  { id: "product_card_traffic_stats", label: "Product card", hint: 'Export "Product Card Traffic Stats" từ TikTok Shop Seller Center (Số liệu → tab ngay sau Phân tích LIVE & video). Report Tháng dùng để xem khách rời đi ở bước nào.' },
   { id: "live_performance_core_stats", label: "Live Performance", hint: 'Export "Live Performance Core Stats" từ TikTok Shop Seller Center — GMV LIVE theo ngày. Report Tháng KHÔNG dùng (từ 2026-09-29): file này cộng cả live của creator affiliate nên không phải số agency; chỉ lưu để tra cứu.' }
 ];
 

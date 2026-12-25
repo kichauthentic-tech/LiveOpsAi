@@ -11,7 +11,14 @@ import { METRIC } from "../metricGlossary";
 const fmtInt = (n: number) => fmtFixed(Math.round(n));
 export const skuLabel = (name: string) => shortSku(name).replace(/ - /g, " ");
 /** Tên trong câu văn: bỏ phần quảng cáo sau " – " ("… – Carbon Fiber T700 Thi Đấu Chuyên Nghiệp"). */
-const said = (name: string) => skuLabel(name.split(" – ")[0].trim() || name);
+const VOLUME = /^(.*?\d+(?:[.,]\d+)?\s?(?:ml|l|g|kg))\b.*$/i;
+/** … và phần sau dung tích ("Thùng 24 Chai Nước Ion Kiềm 450mL Cân Bằng…"), rồi cắt cho gọn. */
+export const said = (name: string, max = 56) => {
+  // "Áo … | Athletic Fit | Đen/Xám": phần cuối (màu) là chỗ duy nhất phân biệt các mã ⇒ giữ đầu và cuối.
+  const parts = (name.split(" – ")[0].trim() || name).split(" | ");
+  const s = skuLabel(parts.length > 2 ? `${parts[0]} | ${parts[parts.length - 1]}` : parts.join(" | ")).replace(VOLUME, "$1");
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+};
 export const p2 = (v: number | null) => (v == null ? "—" : `${fmtFixed(v, 2)}%`);
 
 /** Tháng trước chỉ dùng để so khi file của cả hai tháng nằm gọn trong tháng. */
@@ -41,10 +48,10 @@ export function funnelHeadline(f: FunnelSlice): string {
 
 /** Tên bước theo sàn: TikTok đếm lượt bấm và CTOR; Shopee đếm khách xem và tỷ lệ khách mua. */
 export interface FunnelWords { clicks: string; conv: string }
-const TIKTOK_WORDS = (): FunnelWords => ({ clicks: t("lượt bấm", "clicks"), conv: METRIC.ctor });
+export const TIKTOK_WORDS = (): FunnelWords => ({ clicks: t("lượt bấm", "clicks"), conv: METRIC.ctor });
 export const SHOPEE_WORDS = (): FunnelWords => ({ clicks: t("khách xem", "viewers"), conv: t("tỷ lệ chuyển đổi", "conversion rate") });
 
-export const leakLine = (v: SkuVerdict, w: FunnelWords = TIKTOK_WORDS()) =>
+const leakLine = (v: SkuVerdict, w: FunnelWords = TIKTOK_WORDS()) =>
   t(
     `${said(v.sku.name)}: ${fmtInt(v.sku.clicks)} ${w.clicks}, ${w.conv} ${p2(v.conv)}; sản phẩm cùng tầm giá đạt ${p2(v.peerConv)}`,
     `${said(v.sku.name)}: ${fmtInt(v.sku.clicks)} ${w.clicks}, ${w.conv} ${p2(v.conv)}; items in the same price range reach ${p2(v.peerConv)}`
@@ -65,9 +72,21 @@ export const LEAK_ACTION = {
 
 /** Dòng đưa vào trang Nổi bật và vấn đề. */
 const issueOf = (v: SkuVerdict | undefined, cartRate: number | null, w?: FunnelWords): (IssueItem & { impact: number }) | null =>
-  v ? { impact: v.gapGmv, text: `${leakLine(v, w)}.`, fix: LEAK_ACTION[leakStep(v, cartRate)](), owner: "YFB + Brand" } : null;
+  v ? { impact: v.gapGmv, text: `${leakLine(v, w)}.`, fix: LEAK_ACTION[leakStep(v, cartRate)](), owner: "YFB + Brand", goal: t(`${w ? w.conv : METRIC.ctor} lên ${p2(v.peerConv)}, bằng nhóm cùng giá`, `${w ? w.conv : METRIC.ctor} up to ${p2(v.peerConv)}, level with the same price range`) } : null;
 export const funnelIssue = (f: FunnelSlice | null) => issueOf(f?.leaks[0], f && pct(f.all.carts, f.all.clicks));
 export const shopeeFunnelIssue = (f: ShopeeFunnel | null) => issueOf(f?.leaks[0], f?.cartRate ?? null, SHOPEE_WORDS());
+
+/** Sản phẩm dễ mua mà ít người thấy ⇒ một việc: cho nhiều người thấy hơn. Số cần đạt: thêm một nửa lượt bấm, giữ tỷ lệ mua. */
+const pushOf = (v: SkuVerdict | undefined, w: FunnelWords): (IssueItem & { impact: number }) | null =>
+  v ? {
+    impact: v.sku.gmv / 2,
+    text: t(`${said(v.sku.name)}: ${w.conv} ${p2(v.conv)}, cao hơn nhóm cùng giá (${p2(v.peerConv)}) nhưng mới có ${fmtInt(v.sku.clicks)} ${w.clicks}.`, `${said(v.sku.name)}: ${w.conv} ${p2(v.conv)}, above the same price range (${p2(v.peerConv)}) but only ${fmtInt(v.sku.clicks)} ${w.clicks}.`),
+    fix: t("Ghim lâu hơn trong phiên live và làm thêm video cho sản phẩm này.", "Pin it longer in sessions and make more videos for it."),
+    owner: "YFB",
+    goal: t(`${fmtInt(v.sku.clicks * 1.5)} ${w.clicks}, giữ ${w.conv} từ ${p2(v.peerConv)}`, `${fmtInt(v.sku.clicks * 1.5)} ${w.clicks}, ${w.conv} kept above ${p2(v.peerConv)}`)
+  } : null;
+export const pushIssue = (f: FunnelSlice | null) => pushOf(f?.hidden[0], TIKTOK_WORDS());
+export const shopeePushIssue = (f: ShopeeFunnel | null) => pushOf(f?.hidden[0], SHOPEE_WORDS());
 
 /** Câu lớn trang Phễu của report Shopee: khách rơi nhiều nhất ở đâu. */
 export function shopeeFunnelHeadline(f: ShopeeFunnel): string {

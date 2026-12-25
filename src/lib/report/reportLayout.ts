@@ -1,60 +1,46 @@
 import { byLang, t } from "../displayLang";
-import type { ReportScope } from "./reportScope";
 
-// MẪU REPORT THÁNG (23/12) — tách "report gửi brand" khỏi "phân tích nội bộ".
-//   full     = mẫu cũ, đủ trang (mặc định: chưa chọn gì thì report không đổi một dòng nào);
-//   brand    = mẫu gọn gửi brand, 6–10 trang theo dịch vụ đã khai ở CRM;
+// MẪU REPORT THÁNG (23/12, làm lại 25/12) — tách "report gửi brand" khỏi "phân tích nội bộ".
+//   brand    = mẫu CÂU CHUYỆN, 5 trang: kết quả → vì sao → do kênh nào → do sản phẩm nào → tháng sau làm gì. Mặc định từ T12/2026;
+//   full     = mẫu cũ, đủ trang (mặc định của các tháng trước: report đã gửi không đổi một dòng nào);
 //   analysis = các trang phân tích, CHỈ vai nội bộ mở được, không vào file gửi brand.
-// Lựa chọn lưu theo THÁNG × SÀN ở section_notes (khoá REPORT_LAYOUT_KEY) — report đã gửi các tháng trước giữ nguyên mẫu cũ.
+// Lựa chọn lưu theo THÁNG × SÀN ở section_notes (khoá REPORT_LAYOUT_KEY).
 
 export type ReportLayout = "full" | "brand" | "analysis";
 export const REPORT_LAYOUT_KEY = "report_layout";
+/** Tháng đầu tiên mà mẫu câu chuyện là mặc định. */
+export const STORY_FROM_MONTH = "2026-12";
 
-/** Mẫu brand đang thấy của tháng. Giá trị lạ hoặc chưa lưu ⇒ mẫu đầy đủ. */
-export function savedReportLayout(notes: Record<string, { text: string }> | null | undefined): "full" | "brand" {
-  return notes?.[REPORT_LAYOUT_KEY]?.text === "brand" ? "brand" : "full";
+/** Mẫu brand đang thấy của tháng: theo lựa chọn đã lưu, chưa lưu thì theo tháng. */
+export function savedReportLayout(notes: Record<string, { text: string }> | null | undefined, month: string): "full" | "brand" {
+  const saved = notes?.[REPORT_LAYOUT_KEY]?.text;
+  return saved === "brand" || saved === "full" ? saved : month >= STORY_FROM_MONTH ? "brand" : "full";
 }
 
-/** Trang chỉ có ở mẫu gọn / phân tích (các trang khác dùng lại của mẫu đầy đủ). */
-export type CompactPageId = "growth" | "live" | "channels" | "customers" | "funnel" | "highlights" | "answers";
-export type BrandPageId = "summary" | "growth" | "live" | "channels" | "customers" | "funnel" | "ads" | "affiliate" | "highlights" | "next";
-export type AnalysisPageId = "answers" | "why" | "shop" | "funnel" | "people" | "products" | "keymetrics";
+/** Trang chỉ có ở mẫu câu chuyện / phân tích (các trang khác là của mẫu đầy đủ). */
+export type CompactPageId = "result" | "reasons" | "sources" | "items" | "plan" | "answers";
+export type BrandPageId = "result" | "reasons" | "sources" | "items" | "plan";
+export type AnalysisPageId = "answers" | "why" | "shop" | "sources" | "items" | "people" | "products" | "keymetrics";
 
-/** Trang của report gửi brand theo dịch vụ YFB nhận: chỉ live = 6, thêm Ads + Affiliate = 8, vận hành shop = 10. */
-export function brandPages(scope: Pick<ReportScope, "ads" | "affiliate" | "shopOps">): BrandPageId[] {
-  return [
-    "summary",
-    "growth",
-    "live",
-    ...(scope.shopOps ? (["channels", "customers"] as const) : []),
-    "funnel",
-    ...(scope.ads ? (["ads"] as const) : []),
-    ...(scope.affiliate ? (["affiliate"] as const) : []),
-    "highlights",
-    "next"
-  ];
-}
+/** Năm trang cho mọi brand. Dịch vụ YFB nhận chỉ đổi khối BÊN TRONG trang (Ads, phiên creator, khuyến mãi). */
+export const BRAND_PAGES: BrandPageId[] = ["result", "reasons", "sources", "items", "plan"];
 
 export const BRAND_PAGE_META: Record<BrandPageId, { label: string; title: string }> = byLang(() => ({
-  summary: { label: t("Tổng quan", "Overview"), title: t("Tổng quan & KPI", "Overview & KPI") },
-  growth: { label: t("Tăng trưởng", "Growth"), title: t("Tăng trưởng so với các tháng trước", "Growth vs previous months") },
-  live: { label: "Livestream", title: t("Hiệu suất livestream", "Livestream performance") },
-  channels: { label: t("Kênh bán", "Sales channels"), title: t("Kênh bán", "Sales channels") },
-  customers: { label: t("Khách, khuyến mãi", "Customers, promotions"), title: t("Khách, khuyến mãi và vận hành", "Customers, promotions and operations") },
-  funnel: { label: t("Phễu mua hàng", "Purchase funnel"), title: t("Khách xem, bấm và mua sản phẩm", "How shoppers view, click and buy") },
-  ads: { label: "Ads", title: t("Quảng cáo", "Advertising") },
-  affiliate: { label: "Affiliate", title: "Affiliate" },
-  highlights: { label: t("Nổi bật và vấn đề", "Highlights & issues"), title: t("Nổi bật và vấn đề", "Highlights & issues") },
-  next: { label: t("Tháng sau", "Next month"), title: t("Kế hoạch tháng sau & hành động", "Next month's plan & actions") }
+  result: { label: t("Kết quả", "Results"), title: t("Kết quả tháng", "Results of the month") },
+  reasons: { label: t("Vì sao", "Why"), title: t("Vì sao GMV đổi", "Why GMV changed") },
+  sources: { label: t("Do kênh nào", "Which channel"), title: t("Do kênh nào", "Which channel drove it") },
+  items: { label: t("Do sản phẩm nào", "Which product"), title: t("Do sản phẩm nào", "Which products drove it") },
+  plan: { label: t("Tháng sau làm gì", "Next month"), title: t("Tháng sau làm gì", "What to do next month") }
 }));
 
 // Phân tích là màn nội bộ ⇒ luôn tiếng Việt. Tiêu đề là câu hỏi, câu kết luận và việc nên làm nằm ngay dưới.
-export const ANALYSIS_PAGES: AnalysisPageId[] = ["answers", "why", "shop", "funnel", "people", "products", "keymetrics"];
+export const ANALYSIS_PAGES: AnalysisPageId[] = ["answers", "why", "shop", "sources", "items", "people", "products", "keymetrics"];
 export const ANALYSIS_PAGE_META: Record<AnalysisPageId, { label: string; title: string }> = {
   answers: { label: "Kết luận và việc", title: "Mỗi câu hỏi một kết luận, một việc" },
   why: { label: "GMV đổi do đâu", title: "GMV đổi do đâu?" },
   shop: { label: "Livestream hay cả shop", title: "Do livestream hay do cả shop?" },
-  funnel: { label: "Khách rơi ở đâu", title: "Khách rơi ở bước nào, sản phẩm nào cần sửa?" },
+  sources: { label: "Kênh nào nghẽn", title: "Video, creator, Product card: chỗ nào nghẽn?" },
+  items: { label: "Sản phẩm cần sửa", title: "Khách bấm mà không mua sản phẩm nào?" },
   people: { label: "Khung giờ, host", title: "Khung giờ và host nào nên thêm, nên giảm?" },
   products: { label: "Sản phẩm, khuyến mãi", title: "Sản phẩm nào đẩy, sửa, bỏ? Khuyến mãi nào giữ?" },
   keymetrics: { label: "Mọi chỉ số", title: "Chỉ số nào đổi nhiều nhất?" }

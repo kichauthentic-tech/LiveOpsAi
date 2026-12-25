@@ -3,17 +3,19 @@
 Dịch vụ là công tắc, không phải 3 mẫu cứng: bật dịch vụ nào thì thêm phần đó. Khai ở CRM → Hợp đồng
 (`ServiceKey` trong `src/lib/commercial/terms.ts`: live, ads, affiliate, `shop_ops` = "Vận hành shop"), report đọc qua `reportScopeOf`.
 
-| Phạm vi | Report brand | Phân tích nội bộ thêm |
+## Report gửi brand: 5 trang cố định (từ T12/2026)
+| Trang | Trả lời | Khối bật theo dịch vụ |
 |---|---|---|
-| Khung chung | Tổng quan · Tăng trưởng · Nổi bật và vấn đề · Kế hoạch tháng sau | |
-| + Livestream | Livestream | GMV do đâu · khung giờ · sản phẩm · host · khuyến mãi |
-| + Ads | Quảng cáo | Chiến dịch và loại ngày nào hiệu quả |
-| + Affiliate | Affiliate | Creator nào book tiếp |
-| + Vận hành shop | Kênh bán · Khách, khuyến mãi, vận hành | Khách mới/cũ · video và thẻ sản phẩm · rủi ro shop |
+| Kết quả | GMV so tháng trước, livestream so target | |
+| Vì sao | GMV đổi bao nhiêu tiền do lượt khách, tỷ lệ mua, giá trị đơn; livestream do giờ, views, CTR, CTOR, AOV | Shopee: người mua mới / cũ |
+| Do kênh nào | Livestream, video, creator, Product card tăng giảm bao nhiêu tiền; khách bỏ ở bước nào | Ads khi có dịch vụ Ads |
+| Do sản phẩm nào | Mã kéo lên/xuống; bấm nhiều mua ít; dễ mua mà ít người thấy | Số khuyến mãi khi vận hành shop |
+| Tháng sau làm gì | 3 việc: vấn đề, cách làm, ai làm, số cần đạt; GMV/giờ cần đạt | |
 
-Số trang bản gọn: chỉ live 5, thêm Ads + Affiliate 7, vận hành shop 9 (`brandPages`). Phạm vi từng account xem ở CRM, không đoán.
+Dịch vụ chỉ đổi khối bên trong trang (`BRAND_PAGES`, `StoryPages.tsx`). Phạm vi từng account xem ở CRM, không đoán.
+Phân tích nội bộ (`ANALYSIS_PAGES`) có thêm: khung giờ và host, tiền đang hụt theo SKU, mã bị hoàn nhiều, livestream hay cả shop.
 
-## Trang của mẫu Đầy đủ (mặc định)
+## Trang của mẫu Đầy đủ (mặc định tới T11/2026)
 - TikTok, `report/theme.ts` `SECTIONS`: summary, keymetrics, nmv (đang tắt), shop, why, products, people, ads, affiliate, next.
 - Shopee, `ShopeeMonthlyReportTabs.tsx`: thêm growth, channels, promo.
 - Ẩn/hiện trang: `visibleSections` / `shown(id)` ở `MonthlyReportTabs.tsx` và `ShopeeMonthlyReportTabs.tsx`, theo mẫu + dịch vụ + có số hay không.

@@ -165,8 +165,8 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   const canViewWeekly = CAN_VIEW_WEEKLY_ROLES.includes(currentRole);
   const [viewMode, setViewMode] = useState<"month" | "week">("month");
   const [lang, setLang] = useState<DisplayLang>(readLang);
-  // Mẫu report (23/12): null = theo mẫu đã lưu của tháng (mặc định "Đầy đủ"). Vai nội bộ bấm sang mẫu khác là XEM THỬ, chỉ đổi cái brand
-  // thấy khi bấm "Dùng mẫu này". Tab Phân tích chỉ có ở mẫu Gọn và chỉ vai nội bộ thấy.
+  // Mẫu report (23/12): null = theo mẫu đã lưu của tháng (mặc định: Câu chuyện từ T12/2026, trước đó Đầy đủ). Vai nội bộ bấm sang mẫu khác là XEM THỬ, chỉ đổi cái brand
+  // thấy khi bấm "Dùng mẫu này". Tab Phân tích chỉ có ở mẫu Câu chuyện và chỉ vai nội bộ thấy.
   const [previewLayout, setPreviewLayout] = useState<"full" | "brand" | null>(null);
   const [analysisTab, setAnalysisTab] = useState(false);
   const [savingLayout, setSavingLayout] = useState(false);
@@ -179,7 +179,10 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
   };
   const [report, setReport] = useState<BrandMonthlyReportType | null>(null);
-  const savedLayout = savedReportLayout(report?.sectionNotes);
+  // Mở THÁNG ĐÃ HẾT gần nhất có ca của brand — report chỉ phát hành được sau khi hết tháng (0133); mở tháng đang
+  // chạy là gặp ngay "chưa tạo report" (audit người mới 2026-10-04). Xem tháng này: chọn ở bộ chọn tháng.
+  const [month, setMonth] = useState(() => defaultReportMonth(`${getTodayMonth()}-01`, sessions.filter((s) => s.brandId === brandId)));
+  const savedLayout = savedReportLayout(report?.sectionNotes, month);
   const brandLayout = (canManage ? previewLayout : null) ?? savedLayout;
   const analysisOpen = canManage && analysisTab && brandLayout === "brand";
   const shownLayout: ReportLayout = analysisOpen ? "analysis" : brandLayout;
@@ -196,9 +199,6 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
   // Xuất file HTML gửi brand: dựng ẨN một bản report như brand thấy (canManage=false, forBrand) rồi đóng gói DOM thành 1 file.
   const [exportHost, setExportHost] = useState<HTMLDivElement | null>(null);
   const [exportKind, setExportKind] = useState<"html" | "pdf">("html");
-  // Mở THÁNG ĐÃ HẾT gần nhất có ca của brand — report chỉ phát hành được sau khi hết tháng (0133); mở tháng đang
-  // chạy là gặp ngay "chưa tạo report" (audit người mới 2026-10-04). Xem tháng này: chọn ở bộ chọn tháng.
-  const [month, setMonth] = useState(() => defaultReportMonth(`${getTodayMonth()}-01`, sessions.filter((s) => s.brandId === brandId)));
   const monthNowVn = getTodayMonth();
   const reportScope = useMemo(() => reportScopeOf(brandPlatformRates, brandId, platform, termPeriods, monthEndIso(month)), [brandPlatformRates, brandId, platform, termPeriods, month]);
   const [loading, setLoading] = useState(true);
@@ -382,7 +382,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
         ? `• Số liệu chốt lúc ${fmtStamp(stored.computedAt)} và đã có thay đổi sau đó — phát hành bây giờ là gửi số đã chốt. Huỷ rồi bấm "Cập nhật số liệu" nếu muốn gửi số mới nhất.`
         : null,
       !stored ? "• Chưa có số liệu chốt — phát hành sẽ tự tổng hợp số trước." : null,
-      brandLayout !== savedLayout ? `• Đang xem thử mẫu khác. Brand sẽ nhận mẫu ${savedLayout === "brand" ? "Gọn" : "Đầy đủ"} (mẫu đã lưu).` : null,
+      brandLayout !== savedLayout ? `• Đang xem thử mẫu khác. Brand sẽ nhận mẫu ${savedLayout === "brand" ? "Câu chuyện" : "Đầy đủ"} (mẫu đã lưu).` : null,
       cutoffGaps.length > 0 && storedCutoff ? `• ${cutoffGapText(cutoffGaps, storedCutoff)}` : null,
       unreconciledSessions.length > 0
         ? `• Còn ${unreconciledSessions.length} ca chưa đối soát với ${platform} (${manualOnly.length} ca talent tự khai). Phát hành vẫn gửi số hiện có.`
@@ -450,12 +450,12 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
 
   const handleSaveLayout = async () => {
     if (brandLayout === savedLayout) return;
-    const name = brandLayout === "brand" ? "Gọn" : "Đầy đủ";
+    const name = brandLayout === "brand" ? "Câu chuyện" : "Đầy đủ";
     if (isPublished && !(await confirm(`Report ${platform} tháng ${fmtMonth(month)} ĐÃ PHÁT HÀNH — ${brandName} sẽ thấy ngay mẫu ${name}. Đổi mẫu?`, { confirmLabel: `Dùng mẫu ${name}` }))) return;
     setSavingLayout(true);
     setErrorMsg(null);
     try {
-      setReport(await saveMonthlyReportSectionNote(brandId, `${month}-01`, REPORT_LAYOUT_KEY, brandLayout === "brand" ? "brand" : null, platform));
+      setReport(await saveMonthlyReportSectionNote(brandId, `${month}-01`, REPORT_LAYOUT_KEY, brandLayout, platform));
       setPreviewLayout(null);
       showToast(`Report ${platform} tháng ${fmtMonth(month)} dùng mẫu ${name}.`, "success");
     } catch (e) {
@@ -620,7 +620,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
           <div className="border-t border-[var(--border)] pt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs" data-testid="report-layout">
             <span className="text-[var(--text-muted)]">Mẫu gửi brand</span>
             <div className="inline-flex items-center gap-1 bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-1" role="group" aria-label="Mẫu gửi brand">
-              {(["full", "brand"] as const).map((l) => (
+              {(["brand", "full"] as const).map((l) => (
                 <button
                   key={l}
                   onClick={() => {
@@ -630,7 +630,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                   aria-pressed={brandLayout === l}
                   className={`min-h-6 px-3 py-1 rounded-lg text-xs font-bold ${brandLayout === l ? "seg-on" : "text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"}`}
                 >
-                  {l === "full" ? "Đầy đủ" : "Gọn"}
+                  {l === "full" ? "Đầy đủ" : "Câu chuyện"}
                 </button>
               ))}
             </div>
@@ -650,13 +650,13 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
             )}
             {brandLayout !== savedLayout && (
               <>
-                <span className="text-[var(--text-muted)]">Đang xem thử, brand vẫn thấy mẫu {savedLayout === "brand" ? "Gọn" : "Đầy đủ"}.</span>
+                <span className="text-[var(--text-muted)]">Đang xem thử, brand vẫn thấy mẫu {savedLayout === "brand" ? "Câu chuyện" : "Đầy đủ"}.</span>
                 <button
                   onClick={() => void handleSaveLayout()}
                   disabled={savingLayout}
                   className="min-h-6 px-3 py-1 rounded-lg font-bold border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-elevated)] disabled:opacity-60"
                 >
-                  {savingLayout ? "Đang lưu..." : `Dùng mẫu ${brandLayout === "brand" ? "Gọn" : "Đầy đủ"} cho tháng này`}
+                  {savingLayout ? "Đang lưu..." : `Dùng mẫu ${brandLayout === "brand" ? "Câu chuyện" : "Đầy đủ"} cho tháng này`}
                 </button>
               </>
             )}

@@ -453,14 +453,12 @@ export type DataRawReportType =
   | "shopee_flash_sale"
   // migration 0183 (2026-10-27) — "Live Analysis" xuất ở view creator AFFILIATE (cùng 28 cột với live_analysis, nhưng toàn
   // dòng phiên của creator affiliate). Nguồn của trang Affiliate; live_analysis chỉ còn dòng shop cho Report Tuần.
-  | "affiliate_live_analysis";
-// Đã gỡ 2026-09-22 (quyết định của user):
-//   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
-//     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +
-//     product_list — xem fetchShopDaysMonthSlice()/fetchCardGmvMonthSlice() ở lib/dataraw/monthlyProductSlice.ts.
-//   - "transaction_analysis_creator_list" (migration 0074): agency chỉ theo dõi creator CÓ LIVE,
-//     mảng affiliate video/thẻ sản phẩm không quan tâm. Số liệu duy nhất chỉ loại này có là hoa
-//     hồng ước tính (~1% GMV) — user chốt không cần.
+  | "affiliate_live_analysis"
+  // Nội dung và nơi khách gặp sản phẩm trên TikTok — lib/dataraw/tiktokContent.ts.
+  | "tiktok_video_performance"
+  | "transaction_analysis_creator_list"
+  | "product_card_traffic_stats";
+// 2026-12-25: nhận lại hai loại đã gỡ 22/09 (user yêu cầu khai thác hết dữ liệu shop) và thêm file video (0263). Không đọc hoa hồng.
 
 export interface DataRawColumn {
   key: string;

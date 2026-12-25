@@ -12,8 +12,8 @@ import type { ShopeeShopKind, ShopeeSheets } from "../src/lib/dataraw/shopeeShop
 
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
-const { ANALYSIS_PAGES, REPORT_LAYOUT_KEY, brandPages, savedReportLayout } = await import("../src/lib/report/reportLayout");
-const { compareCells, compareTable, compareHeadline, changeCellTone, changeText, biggestMove } = await import("../src/lib/report/monthCompare");
+const { ANALYSIS_PAGES, REPORT_LAYOUT_KEY, BRAND_PAGES, savedReportLayout } = await import("../src/lib/report/reportLayout");
+const { compareCells, compareTable } = await import("../src/lib/report/monthCompare");
 const { autoHighlights, decodeHighlights, encodeHighlights, FACTOR_FIX, MAX_HIGHLIGHTS } = await import("../src/lib/report/brandHighlights");
 const { setDisplayLang } = await import("../src/lib/displayLang");
 const { reportScopeOf } = await import("../src/lib/report/reportScope");
@@ -32,17 +32,16 @@ const pagesIn = (html: string) => [...html.matchAll(/<section id="mr-([a-z]+)"/g
 const noBadText = (html: string) => expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
 
 describe("mẫu report", () => {
-  test("6 trang khi chỉ live, 8 khi thêm Ads + Affiliate, 10 khi vận hành shop", () => {
-    expect(brandPages(SCOPE)).toHaveLength(6);
-    expect(brandPages({ ...SCOPE, ads: true, affiliate: true })).toHaveLength(8);
-    expect(brandPages({ ads: true, affiliate: true, shopOps: true })).toHaveLength(10);
-    expect(brandPages(SCOPE)).not.toContain("channels");
+  test("năm trang cố định, theo đúng thứ tự kể chuyện", () => {
+    expect(BRAND_PAGES).toEqual(["result", "reasons", "sources", "items", "plan"]);
   });
-  test("chưa lưu hoặc giá trị lạ ⇒ mẫu đầy đủ; 'analysis' không bao giờ là mẫu gửi brand", () => {
-    expect(savedReportLayout(null)).toBe("full");
-    expect(savedReportLayout({})).toBe("full");
-    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "analysis" } })).toBe("full");
-    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "brand" } })).toBe("brand");
+  test("chưa lưu: tháng cũ giữ mẫu đầy đủ, từ T12/2026 là mẫu câu chuyện; 'analysis' không bao giờ là mẫu gửi brand", () => {
+    expect(savedReportLayout(null, "2026-11")).toBe("full");
+    expect(savedReportLayout({}, "2026-12")).toBe("brand");
+    expect(savedReportLayout({}, "2027-01")).toBe("brand");
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "analysis" } }, "2026-11")).toBe("full");
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "brand" } }, "2026-11")).toBe("brand");
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "full" } }, "2026-12")).toBe("full");
   });
   test("hợp đồng giữ được dịch vụ Vận hành shop và đưa vào phạm vi report", () => {
     const terms = normalizeTerms({ services: ["live_agency", "shop_ops"] });
@@ -53,28 +52,11 @@ describe("mẫu report", () => {
   });
 });
 
-describe("bảng so tháng", () => {
-  const row = (values: (number | null)[]) => ({ key: "k", label: "Chỉ số", values, fmt: String, goodWhenUp: true });
-  test("so tháng trước, so trung bình; dưới 2 tháng có số thì không có trung bình", () => {
-    const c = compareCells(row([100, 200, 300, 400]));
-    expect(c.avg).toBe(200);
-    expect(c.vsAvg).toBeCloseTo(100);
-    expect(c.vsPrev).toBeCloseTo(33.33, 1);
-    expect(compareCells(row([null, null, 300, 400])).avg).toBeNull();
-  });
-  test("tháng này không có số thì bỏ dòng; dưới 10% thì không tô", () => {
-    expect(compareTable([row([1, 2, 3, null])])).toEqual([]);
-    expect(changeCellTone(5, true)).toBe("nt");
-    expect(changeCellTone(20, false)).toBe("dn");
-    expect(compareHeadline(undefined, "T11")).toBeNull();
-    expect(changeText(compareCells(row([null, null, 1000, 997])), "prev")).toBe("0%");
-    const cells = [row([null, null, 100, 104]), { ...row([null, null, 100, 60]), key: "drop" }, { ...row([null, null, 10, 40]), key: "share", points: true }].map(compareCells);
-    expect(biggestMove(cells)?.row.key).toBe("drop");
-    expect(biggestMove(cells.slice(0, 1))?.row.key).toBe("k");
-    const share = compareCells({ ...row([null, 10, 20, 55]), points: true });
-    expect(changeText(share, "prev")).toBe("+35,0 điểm");
-    expect(changeText(compareCells(row([null, null, null, 5])), "prev")).toBeNull();
-  });
+test("so tháng: so với tháng liền trước; tháng này không có số thì bỏ dòng", () => {
+  const row = (values: (number | null)[]) => ({ key: "k", label: "Chỉ số", values, fmt: String });
+  expect(compareCells(row([100, 200, 300, 400])).vsPrev).toBeCloseTo(33.33, 1);
+  expect(compareCells(row([300, null, 400])).vsPrev).toBeNull();
+  expect(compareTable([row([1, 2, 3, null])])).toEqual([]);
 });
 
 describe("Nổi bật và vấn đề", () => {
@@ -126,7 +108,7 @@ describe("Nổi bật và vấn đề", () => {
     }
   });
   test("bản sửa tay lưu rồi đọc lại đúng; trống hoặc hỏng ⇒ dùng bản tự sinh", () => {
-    const h = { good: [{ text: "Tốt" }], bad: [{ text: "Xấu", fix: "Sửa", owner: "YFB" }] };
+    const h = { good: [{ text: "Tốt" }], bad: [{ text: "Xấu", fix: "Sửa", owner: "YFB", goal: "CTOR 2%" }] };
     expect(decodeHighlights(encodeHighlights(h))).toEqual(h);
     expect(encodeHighlights({ good: [{ text: " " }], bad: [] })).toBeNull();
     for (const bad of [null, "", "{", "null", "[]", '{"good":3}']) expect(decodeHighlights(bad)).toBeNull();
@@ -143,9 +125,14 @@ const ca = (m: string, d: string, gmv: number) => ({
 });
 const sessions = months.flatMap((m, i) => ["05", "11", "15", "25"].map((d) => ca(m, d, (i + 1) * 2e6)));
 const piece = (data: unknown) => ({ stamp: "s", data });
-// Phễu sản phẩm (24/12): bản chụp cũ không có piece này ⇒ trang Phễu mua hàng ẩn.
 const counts = (k: number) => ({ impressions: 1000 * k, clicks: 100 * k, carts: 6 * k, orders: 2 * k, gmv: 1e6 * k });
-const FUNNEL = { all: counts(3), content: counts(2), card: counts(1), refunds: 1e5, leaks: [], hidden: [], refundTop: [], clicked: {}, periodStart: "2026-11-01", periodEnd: "2026-11-30", spansBeyondMonth: false };
+const verdict = (name: string, conv: number, peerConv: number) => ({ sku: { name, clicks: 5000, orders: conv * 50, gmv: 1e6, price: 5e5, carts: 100, refunds: 0, impressions: 90000 }, conv, peerConv, gapOrders: 30, gapGmv: 15e6 });
+const PERIOD = { periodStart: "2026-11-01", periodEnd: "2026-11-30", spansBeyondMonth: false };
+const FUNNEL = { all: counts(3), content: counts(2), card: { ...counts(1), orders: 1 }, refunds: 1e5, leaks: [verdict("Leaky <i>shoe</i>", 0.5, 2)], hidden: [verdict("Hidden bag", 6, 2)], refundTop: [{ sku: { ...verdict("Refund cap", 1, 1).sku, refunds: 9e5 }, rate: 60 }], clicked: {}, ...PERIOD };
+const rank = (m: string, a: number, b: number) => ({ hasAnyBatch: true, periodStart: `${m}-01`, periodEnd: m === "2026-10" ? "2026-10-30" : "2026-11-30", spansBeyondMonth: false, sellingSkus: 2, items: [["Shoe A", a], ["Shoe B", b]].map(([name, gmv], i) => ({ name, gmv, gmvLive: 0, rank: i + 1, itemsSold: 10, orders: 10, impressions: 9000, clicks: 400, shopShare: 50 })) });
+const VIDEO = { videos: 20, selling: 5, views: 9e4, clicks: 1000, orders: 20, gmv: 8e6, toLive: 0, top3Share: 70, top: [{ title: "Video <u>one</u>", creator: "abc", postedAt: "2026-11-02", views: 5000, clicks: 300, orders: 9, gmv: 4e6 }], stuck: [{ title: "Stuck clip", creator: "xyz", postedAt: "2026-11-03", views: 9000, clicks: 400, orders: 0, gmv: 0 }], ...PERIOD };
+const CREATORS = { creators: 12, selling: 4, gmv: 9e6, live: 2e6, video: 6e6, card: 1e6, orders: 10, refunds: 0, top3Share: 80, top: [{ name: "creator.a", gmv: 5e6, live: 1e6, video: 4e6, card: 0, orders: 5, refunds: 0 }], ...PERIOD };
+const card = (m: string, buyers: number) => ({ days: [{ date: `${m}-01`, viewers: 1000, clickers: 100, cartUsers: 20, buyers, orders: buyers, gmv: 1e6 }], periodStart: `${m}-01`, periodEnd: `${m}-30`, spansBeyondMonth: false });
 const tiktokSnap = (withShop: boolean): MonthlyReportSnapshot =>
   ({
     version: 3, brandId: B, month: "2026-11", computedAt: "2026-12-01T00:00:00Z", sessions, planMonthTotals: { [`${B}|2026-11`]: 80e6 }, rates: [],
@@ -153,6 +140,12 @@ const tiktokSnap = (withShop: boolean): MonthlyReportSnapshot =>
       ? {
           ...Object.fromEntries(months.map((m, i) => [`shopDays|${m}`, piece({ hasAnyBatch: true, days: ["05", "11", "15", "25", "30"].map((d) => ({ date: `${m}-${d}`, gmv: (i + 1) * 4e6, refunds: 3e5, orders: 20, visitors: 900, liveLinked: 2e6, affiliate: 5e5, video: 3e5, card: 1e6 })) })])),
           "funnel|2026-11": piece(FUNNEL),
+          "skuRank|2026-10": piece(rank("2026-10", 30e6, 10e6)),
+          "skuRank|2026-11": piece(rank("2026-11", 9e6, 22e6)),
+          "video|2026-11": piece(VIDEO),
+          "creators|2026-11": piece(CREATORS),
+          "cardTraffic|2026-10": piece(card("2026-10", 10)),
+          "cardTraffic|2026-11": piece(card("2026-11", 4)),
           "topPromo|2026-11": piece({ hasAnyBatch: true, excludedMultiMonth: 0, items: [{ name: "Sale <b>1</b>", status: "", period: "", gmv: 9e6, orders: 9, aov: 1e6, itemsSold: 9, discount: 1e6, type: "fix price", discountRate: 10 }] })
         }
       : {},
@@ -171,41 +164,56 @@ describe("report TikTok", () => {
     const html = tiktok({ canManage: true });
     expect(html).toBe(tiktok({ canManage: true, layout: "full" }));
     expect(pagesIn(html)).toEqual(expect.arrayContaining(["summary", "keymetrics", "shop", "why", "people", "next"]));
-    for (const id of ["growth", "live", "channels", "customers", "highlights", "answers"]) expect(pagesIn(html)).not.toContain(id);
+    for (const id of [...BRAND_PAGES, "answers"]) expect(pagesIn(html)).not.toContain(id);
   });
-  test("mẫu gọn, chỉ live: đúng 6 trang, brand không thấy host, nút sửa, nút Excel", () => {
+  test("mẫu câu chuyện: đúng 5 trang theo thứ tự, brand không thấy host, nút sửa, nút Excel", () => {
     const html = tiktok({ layout: "brand" });
     noBadText(html);
-    expect(new Set(pagesIn(html))).toEqual(new Set(brandPages(SCOPE)));
+    expect(pagesIn(html)).toEqual(BRAND_PAGES);
     expect(html).not.toContain("Host Bí Mật");
     expect(html).not.toContain("Dùng lại bản tự viết");
     expect(html).not.toContain("App tự viết");
     expect(html).not.toContain("Xuất Excel");
     expect(tiktok({ canManage: true, layout: "brand" })).toContain("App tự viết");
   });
-  test("vận hành shop: thêm Kênh bán và Khách; tên chương trình được escape; ops được báo trang thiếu số", () => {
-    const scope = { ...SCOPE, ads: true, shopOps: true };
-    const html = tiktok({ layout: "brand", scope, canManage: true });
+  test("số của ba file mới lên đúng trang, tên được escape", () => {
+    const html = tiktok({ layout: "brand" });
+    const page = (id: string) => html.split(`id="mr-${id}"`)[1].split("</section>")[0];
+    expect(page("reasons")).toContain("Lượt khách vào shop");
+    expect(page("sources")).toContain("Video &lt;u&gt;one&lt;/u&gt;");
+    expect(page("sources")).toContain("Stuck clip");
+    expect(page("sources")).toContain("creator.a");
+    expect(page("sources")).toContain("thêm giỏ rồi mua, −60%");
+    expect(page("items")).toContain("Leaky &lt;i&gt;shoe&lt;/i&gt;");
+    expect(page("items")).toContain("Hidden bag");
+    expect(page("items")).toContain("Shoe A");
+    expect(html).not.toMatch(/<[iub]>(shoe|one|1)/);
+  });
+  test("brand không thấy tiền hụt, hoàn tiền từng mã; phân tích nội bộ thấy", () => {
+    const brand = tiktok({ layout: "brand" });
+    expect(brand).not.toMatch(/hụt khoảng|bị hoàn tiền|Refund cap/);
+    const inside = tiktok({ layout: "analysis", canManage: true });
+    expect(inside).toMatch(/hụt khoảng/);
+    expect(inside).toContain("Refund cap");
+  });
+  test("khuyến mãi chỉ hiện khi YFB vận hành shop, tên được escape", () => {
+    const html = tiktok({ layout: "brand", scope: { ...SCOPE, shopOps: true } });
     noBadText(html);
-    expect(pagesIn(html)).toEqual(expect.arrayContaining(["channels", "customers"]));
-    expect(pagesIn(html)).not.toContain("ads");
-    expect(html).toContain("Trang ẩn vì tháng này chưa có số liệu: Ads");
     expect(html).toContain("Sale &lt;b&gt;1&lt;/b&gt;");
-    expect(tiktok({ layout: "brand", scope })).not.toContain("Trang ẩn");
+    expect(tiktok({ layout: "brand" })).not.toContain("Sale &lt;b&gt;");
   });
-  test("chưa có file shop: ẩn trang Kênh bán và Khách, vẫn vẽ được", () => {
-    const html = tiktok({ layout: "brand", shop: false, scope: { ...SCOPE, shopOps: true } });
+  test("chưa có file nào của shop: ẩn trang Kênh và Sản phẩm, trang Vì sao còn phần livestream; ops được báo", () => {
+    const html = tiktok({ layout: "brand", shop: false });
     noBadText(html);
-    expect(pagesIn(html)).not.toContain("channels");
-    expect(pagesIn(html)).not.toContain("customers");
-    expect(pagesIn(html)).toContain("growth");
-    expect(pagesIn(html)).not.toContain("funnel");
+    expect(pagesIn(html)).toEqual(["result", "reasons", "plan"]);
+    expect(html).not.toContain("Trang ẩn");
+    expect(tiktok({ layout: "brand", shop: false, canManage: true })).toContain("Trang ẩn vì tháng này chưa có số liệu: Do kênh nào, Do sản phẩm nào");
   });
-  test("tháng chưa phát hành không lọt vào bảng so tháng của brand", () => {
+  test("tháng chưa phát hành không lọt vào số so sánh của brand", () => {
     const only = sessions.filter((s) => s.date.startsWith("2026-11")) as unknown as LiveSession[];
     const html = tiktok({ layout: "brand", live: only });
     noBadText(html);
-    expect(html.split('id="mr-growth"')[1].split("</section>")[0]).not.toMatch(/T10|10\/2026|So tháng trước/);
+    expect(html).not.toMatch(/T10|10\/2026/);
     expect(html).not.toContain("chưa phát hành");
     expect(tiktok({ layout: "brand", live: only, canManage: true })).toContain("Bản gửi brand không có số so sánh của T8, T9, T10");
   });
@@ -214,12 +222,12 @@ describe("report TikTok", () => {
     noBadText(html);
     expect(new Set(pagesIn(html))).toEqual(new Set(ANALYSIS_PAGES));
     expect(html).toContain("GMV đổi do đâu?");
-    expect(new Set(pagesIn(tiktok({ layout: "analysis" })))).toEqual(new Set(brandPages(SCOPE)));
+    expect(new Set(pagesIn(tiktok({ layout: "analysis" })))).toEqual(new Set(BRAND_PAGES));
   });
   test("bản tiếng Anh của các trang mới không sót tiếng Việt", () => {
     setDisplayLang("en");
     const html = tiktok({ layout: "brand", scope: { ...SCOPE, shopOps: true } });
-    for (const id of ["growth", "live", "channels", "customers", "funnel", "highlights"]) {
+    for (const id of BRAND_PAGES) {
       const text = html.split(`id="mr-${id}"`)[1].split("</section>")[0].replace(/<[^>]+>/g, " ");
       expect(text.match(/\S*[ăâđêôơưạảấầẩậắằặẻẽẹếềểệỉịọỏốồổộớờởợụủứừửựỳỹỷ]\S*/gi) ?? [], id).toEqual([]);
     }
@@ -260,18 +268,16 @@ describe("report Shopee", () => {
     const html = shopee({ canManage: true });
     expect(html).toBe(shopee({ canManage: true, layout: "full" }));
     expect(pagesIn(html)).toEqual(expect.arrayContaining(["summary", "growth", "channels", "promo", "keymetrics", "why", "people", "next"]));
-    for (const id of ["live", "customers", "highlights", "answers"]) expect(pagesIn(html)).not.toContain(id);
+    for (const id of [...BRAND_PAGES, "answers"]) expect(pagesIn(html)).not.toContain(id);
   });
-  test("mẫu gọn, vận hành shop: Khách gồm người mua, khuyến mãi, huỷ; không trang nội bộ", () => {
+  test("mẫu câu chuyện: chỉ có năm trang, có kết quả và sản phẩm; không trang nội bộ, không Excel", () => {
     const html = shopee({ layout: "brand", scope: { ...SCOPE, affiliate: true, shopOps: true } });
     noBadText(html);
-    const ids = pagesIn(html);
-    expect(ids).toEqual(expect.arrayContaining(["summary", "channels", "customers", "highlights", "next"]));
-    for (const id of ["people", "why", "products", "keymetrics", "nmv", "promo", "answers", "affiliate"]) expect(ids).not.toContain(id);
+    expect(BRAND_PAGES).toEqual(expect.arrayContaining(pagesIn(html)));
+    expect(pagesIn(html)).toEqual(expect.arrayContaining(["result", "sources", "plan"]));
     expect(html).not.toContain("Xuất Excel");
   });
-  test("chỉ live: không có trang cả shop; thiếu hết số thì vẫn vẽ được", () => {
-    expect(pagesIn(shopee({ layout: "brand" }))).not.toContain("channels");
+  test("thiếu hết số thì vẫn vẽ được và báo ops trang nào ẩn", () => {
     const empty = shopee({ layout: "brand", shop: false, canManage: true });
     noBadText(empty);
     expect(empty).toContain("Trang ẩn vì tháng này chưa có số liệu");
@@ -279,7 +285,8 @@ describe("report Shopee", () => {
   test("phân tích: chỉ vai nội bộ", () => {
     const html = shopee({ layout: "analysis", canManage: true });
     noBadText(html);
-    expect(new Set(pagesIn(html))).toEqual(new Set(ANALYSIS_PAGES.filter((p) => p !== "shop" && p !== "funnel")));
+    expect(ANALYSIS_PAGES.filter((p) => p !== "shop")).toEqual(expect.arrayContaining(pagesIn(html)));
+    expect(pagesIn(html)).toContain("answers");
     expect(pagesIn(shopee({ layout: "analysis" }))).not.toContain("answers");
   });
 });

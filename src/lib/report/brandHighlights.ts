@@ -8,16 +8,17 @@ import { signed } from "./monthlyReportInsights";
 // Không khuyến nghị khuyến mãi ở đây: với brand YFB chỉ trình số khuyến mãi (user chốt 02/12).
 
 export interface HighlightItem { text: string }
-export interface IssueItem { text: string; fix: string; owner: string }
+/** `goal` = số cần đạt tháng sau, để tháng sau đối chiếu lại. */
+export interface IssueItem { text: string; fix: string; owner: string; goal?: string }
 export interface Highlights { good: HighlightItem[]; bad: IssueItem[] }
 
 export const MAX_HIGHLIGHTS = 3;
 export const highlightsKey = () => t("pg_highlights", "pg_highlights_en");
 
 export interface DayTarget { label: string; actual: number; target: number | null; hoursPct: number | null }
-export interface FactorMove { label: string; change: number | null; fix: string }
+export interface FactorMove { label: string; change: number | null; fix: string; /** Mức tháng trước, đã định dạng. */ prevText?: string }
 /** Kênh ngoài livestream YFB (livestream đã nói ở target và GMV/giờ). `owned` = kênh YFB có làm theo hợp đồng. */
-export interface ChannelMove { label: string; cur: number; prev: number; owned: boolean }
+export interface ChannelMove { label: string; cur: number; prev: number; owned: boolean; /** Khách tự tìm thấy (Product card): việc là sửa trang sản phẩm, không phải lên lịch nội dung. */ card?: boolean }
 export interface HighlightsInput {
   gphLabel: string;
   prevLabel: string;
@@ -32,6 +33,8 @@ export interface HighlightsInput {
   affiliate: { gmv: number; target: number } | null;
   /** Sản phẩm nhiều người bấm ít người mua nhất (lib/report/funnelInsight.ts). */
   product?: (IssueItem & { impact: number }) | null;
+  /** Vấn đề lấy từ nguồn khác (video…), đã kèm số tiền để xếp hạng chung. */
+  extra?: ((IssueItem & { impact: number }) | null)[];
 }
 
 /** Việc YFB làm khi một yếu tố của GMV/giờ giảm — chung hai sàn. Không nhắc giá, voucher (quyền của brand). */
@@ -54,6 +57,8 @@ export function autoHighlights(i: HighlightsInput): Highlights {
   const dayLine = (d: DayTarget) => t(`${d.label} đạt ${Math.round(pctOf(d))}% target (${fmtVndShort(d.actual)} / ${fmtVndShort(d.target!)}).`, `${d.label} reached ${Math.round(pctOf(d))}% of target (${fmtVndShort(d.actual)} / ${fmtVndShort(d.target!)}).`);
   const withTarget = i.days.filter((d) => d.target != null && d.target > 0);
   for (const d of withTarget) if (pctOf(d) >= 100) good.push({ impact: d.actual - d.target!, text: dayLine(d) });
+  const backTo = (label: string, value: string) => t(`${label} về lại ${value} như ${i.prevLabel}`, `${label} back to ${value} as in ${i.prevLabel}`);
+  const worstGoal = worst?.prevText ? backTo(worst.label, worst.prevText) : undefined;
   const missed = withTarget.filter((d) => pctOf(d) < 90).sort((a, b) => b.target! - b.actual - (a.target! - a.actual));
   // Thiếu giờ live thì sửa lịch của đúng loại ngày đó; đủ giờ mà vẫn hụt thì cùng một cách sửa ⇒ gộp một dòng, không lặp lời.
   for (const d of missed.filter((x) => x.hoursPct != null && x.hoursPct < 90))
@@ -61,7 +66,8 @@ export function autoHighlights(i: HighlightsInput): Highlights {
       impact: d.target! - d.actual,
       text: dayLine(d),
       fix: t(`Mới live ${Math.round(d.hoursPct!)}% giờ kế hoạch: chốt đủ phiên và host cho ${d.label} trước 10 ngày.`, `Only ${Math.round(d.hoursPct!)}% of planned hours went live: lock sessions and hosts for ${d.label} 10 days ahead.`),
-      owner: yfb
+      owner: yfb,
+      goal: t(`100% giờ kế hoạch ${d.label}`, `100% of planned ${d.label} hours`)
     });
   const enough = missed.filter((x) => x.hoursPct == null || x.hoursPct >= 90);
   if (enough.length) {
@@ -70,7 +76,8 @@ export function autoHighlights(i: HighlightsInput): Highlights {
       impact: enough.reduce((a, d) => a + d.target! - d.actual, 0),
       text: enough.length === 1 ? dayLine(enough[0]) : t(`${enough.length} loại ngày dưới target: ${list}.`, `${enough.length} day types below target: ${list}.`),
       fix: worst ? `${worst.label} ${signed(worst.change!, 0)}. ${worst.fix}` : t("Rà lại khung giờ và thứ tự sản phẩm trước tháng sau.", "Review time slots and product order before next month."),
-      owner: yfb
+      owner: yfb,
+      goal: worstGoal
     });
   }
 
@@ -83,7 +90,7 @@ export function autoHighlights(i: HighlightsInput): Highlights {
     const impact = Math.abs(i.gmvPerHour.cur! - i.gmvPerHour.prev!) * i.gmvPerHour.hours;
     const line = t(`${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph, 0)} so với ${i.prevLabel}`, `${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph, 0)} vs ${i.prevLabel}`);
     if (gph > 0) good.push({ impact, text: `${line}.` });
-    else if (worst) bad.push({ impact, text: `${line}; ${worst.label} ${signed(worst.change!, 0)}.`, fix: worst.fix, owner: yfb });
+    else if (worst) bad.push({ impact, text: `${line}; ${worst.label} ${signed(worst.change!, 0)}.`, fix: worst.fix, owner: yfb, goal: worstGoal });
   }
 
   for (const c of i.channels) {
@@ -96,9 +103,12 @@ export function autoHighlights(i: HighlightsInput): Highlights {
         impact: c.prev - c.cur,
         text: line,
         fix: c.owned
-          ? t(`Lên lịch nội dung và rà sản phẩm chính của ${c.label} cho tháng sau.`, `Schedule content and review the key products of ${c.label} for next month.`)
+          ? c.card
+            ? t("Rà ảnh bìa, tên và mô tả của các sản phẩm bán chính.", "Review cover images, names and descriptions of the main products.")
+            : t(`Lên lịch nội dung và rà sản phẩm chính của ${c.label} cho tháng sau.`, `Schedule content and review the key products of ${c.label} for next month.`)
           : t(`Ngoài phạm vi YFB: brand rà lại kế hoạch ${c.label}.`, `Outside YFB scope: brand to review the ${c.label} plan.`),
-        owner: c.owned ? yfb : "Brand"
+        owner: c.owned ? yfb : "Brand",
+        goal: backTo(c.label, fmtVndShort(c.prev))
       });
   }
 
@@ -109,7 +119,7 @@ export function autoHighlights(i: HighlightsInput): Highlights {
       const line = t(`ROI Ads ${f(i.ads.roi)}, ${i.prevLabel} là ${f(i.ads.prevRoi)}.`, `Ads ROI ${f(i.ads.roi)} vs ${f(i.ads.prevRoi)} in ${i.prevLabel}.`);
       const impact = Math.abs(i.ads.roi - i.ads.prevRoi) * i.ads.cost;
       if (x > 0) good.push({ impact, text: line });
-      else bad.push({ impact, text: line, fix: t("Dồn ngân sách vào loại ngày có ROI cao, giảm ở ngày ROI thấp.", "Shift budget to high-ROI day types and cut low-ROI days."), owner: yfb });
+      else bad.push({ impact, text: line, fix: t("Dồn ngân sách vào loại ngày có ROI cao, giảm ở ngày ROI thấp.", "Shift budget to high-ROI day types and cut low-ROI days."), owner: yfb, goal: backTo("ROI Ads", f(i.ads.prevRoi)) });
     }
   }
 
@@ -117,20 +127,21 @@ export function autoHighlights(i: HighlightsInput): Highlights {
     const pct = (i.affiliate.gmv / i.affiliate.target) * 100;
     const line = t(`Phiên creator đạt ${Math.round(pct)}% target (${fmtVndShort(i.affiliate.gmv)} / ${fmtVndShort(i.affiliate.target)}).`, `Creator sessions reached ${Math.round(pct)}% of target (${fmtVndShort(i.affiliate.gmv)} / ${fmtVndShort(i.affiliate.target)}).`);
     if (pct >= 100) good.push({ impact: i.affiliate.gmv - i.affiliate.target, text: line });
-    else if (pct < 90) bad.push({ impact: i.affiliate.target - i.affiliate.gmv, text: line, fix: t("Ưu tiên creator đã đạt target, thay nhóm dưới target.", "Prioritise creators who hit target and replace those below."), owner: yfb });
+    else if (pct < 90) bad.push({ impact: i.affiliate.target - i.affiliate.gmv, text: line, fix: t("Ưu tiên creator đã đạt target, thay nhóm dưới target.", "Prioritise creators who hit target and replace those below."), owner: yfb, goal: t(`Phiên creator đạt 100% target`, `Creator sessions at 100% of target`) });
   }
 
   if (i.product) bad.push(i.product);
+  for (const x of i.extra ?? []) if (x) bad.push(x);
 
   const top = <T extends { impact: number }>(xs: T[]) => xs.sort((a, b) => b.impact - a.impact).slice(0, MAX_HIGHLIGHTS);
-  return { good: top(good).map(({ text }) => ({ text })), bad: top(bad).map(({ text, fix, owner }) => ({ text, fix, owner })) };
+  return { good: top(good).map(({ text }) => ({ text })), bad: top(bad).map(({ text, fix, owner, goal }) => ({ text, fix, owner, ...(goal ? { goal } : {}) })) };
 }
 
 const line = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 export function encodeHighlights(h: Highlights): string | null {
   const good = h.good.map((g) => ({ text: g.text.trim() })).filter((g) => g.text);
-  const bad = h.bad.map((b) => ({ text: b.text.trim(), fix: b.fix.trim(), owner: b.owner.trim() })).filter((b) => b.text);
+  const bad = h.bad.map((b) => ({ text: b.text.trim(), fix: b.fix.trim(), owner: b.owner.trim(), ...(b.goal?.trim() ? { goal: b.goal.trim() } : {}) })).filter((b) => b.text);
   return good.length || bad.length ? JSON.stringify({ good, bad }) : null;
 }
 
@@ -142,7 +153,7 @@ export function decodeHighlights(text: string | null | undefined): Highlights | 
     if (!raw || typeof raw !== "object") return null;
     const list = (v: unknown) => (Array.isArray(v) ? v : []).filter((x): x is Record<string, unknown> => !!x && typeof x === "object");
     const good = list(raw.good).map((x) => ({ text: line(x.text) })).filter((x) => x.text).slice(0, MAX_HIGHLIGHTS);
-    const bad = list(raw.bad).map((x) => ({ text: line(x.text), fix: line(x.fix), owner: line(x.owner) })).filter((x) => x.text).slice(0, MAX_HIGHLIGHTS);
+    const bad = list(raw.bad).map((x) => ({ text: line(x.text), fix: line(x.fix), owner: line(x.owner), ...(line(x.goal) ? { goal: line(x.goal) } : {}) })).filter((x) => x.text).slice(0, MAX_HIGHLIGHTS);
     return good.length || bad.length ? { good, bad } : null;
   } catch {
     return null;

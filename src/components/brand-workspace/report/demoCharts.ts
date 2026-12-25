@@ -137,10 +137,21 @@ export function scatter(
 // thanh ngang / bullet: rows = [{name, sub, value, text, dim, mark, cls}]
 export interface HBarRow { name: string; sub?: string; value: number; text: string; dim?: boolean; mark?: number | null; cls?: string }
 export function hbars(rows: HBarRow[], max?: number): string {
-  const m = max || Math.max(...rows.map((r) => Math.max(r.value, r.mark || 0)));
+  const m = max || Math.max(...rows.map((r) => Math.max(r.value, r.mark || 0))) || 1;
   return rows.map((r) => `<div class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</div>
       <div class="trk"><div class="fill ${r.dim ? "dim" : ""} ${r.cls || ""}" style="width:${Math.min(100, (r.value / m) * 100)}%"></div>${r.mark != null ? `<div class="mk" style="left:${(r.mark / m) * 100}%"></div>` : ""}</div>
       <div class="v">${r.text}</div>`).join("");
 }
+// thanh hai chiều quanh vạch 0 (25/12): phải = tăng, trái = giảm. Dấu +/− nằm ở chữ nên không phụ thuộc màu.
+export interface DivergeRow { name: string; sub?: string; value: number; text: string }
+export function diverge(rows: DivergeRow[]): string {
+  const m = Math.max(...rows.map((r) => Math.abs(r.value)), 1e-9);
+  return rows.map((r) => `<div class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</div>
+      <div class="ax"><div class="b ${r.value >= 0 ? "pos" : "neg"}" style="width:${(Math.abs(r.value) / m) * 50}%"></div></div>
+      <div class="v">${r.text}</div>`).join("");
+}
+/** Đường đi của 100 khách: mỗi ô một bước, mũi tên ghi tỷ lệ sang bước sau. */
+export interface PathStep { name: string; per100: string; count: string; rate?: string; note?: string; weak?: boolean }
+export const path = (steps: PathStep[]) => steps.map((s, i) => `${i ? `<div class="arw${s.weak ? " sig" : ""}"><div class="rtv">${s.rate ?? ""}</div><div class="ar">→</div><div>${s.note ?? ""}</div></div>` : ""}<div class="stg"><div class="n">${esc(s.name)}</div><div class="v">${s.per100}</div><div class="p">${s.count}</div></div>`).join("");
 // màu ô nhiệt
 export const heat = (v: number, scale: number, base = "var(--green)", neg = "var(--red)") => `background:color-mix(in srgb, ${v >= 0 ? base : neg} ${Math.round(Math.min(Math.abs(v) / scale, 1) * 55)}%, transparent)`;

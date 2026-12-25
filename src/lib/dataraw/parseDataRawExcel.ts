@@ -5,6 +5,7 @@ import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFile
 import { detectShopeeTrafficKind } from "./shopeeTraffic";
 import { SHOPEE_SHOP_KIND_LABEL, detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
 import { translateShopeeSheets } from "./shopeeEnglish";
+import { CONTENT_WIDTH, type TikTokContentType } from "./tiktokContent";
 import { detectShopeeAdsKind, parseShopeeAdsRows, parseShopeeProductAdsRows, parseShopeeShopAdsRows, type ShopeeAdsKind } from "./shopeeAds";
 
 // Parser cho module Dataraw Brand Workspace (migration 0052) — 4 report Excel export tay từ
@@ -269,6 +270,30 @@ function parseCreatorLivePerformance(rows: unknown[][]): ParsedDataRawImport {
   };
 }
 
+const CONTENT_FILE: Record<TikTokContentType, { name: string; head: RegExp; at: number }> = {
+  tiktok_video_performance: { name: "Video Performance List", head: /^(?:Video ID|ID video)$/i, at: 3 },
+  transaction_analysis_creator_list: { name: "Transaction Analysis — Creator List", head: /^(?:Tên nhà sáng tạo|Creator name)$/i, at: 0 },
+  product_card_traffic_stats: { name: "Product Card Traffic Stats", head: /^(?:Time|Thời gian)$/i, at: 0 }
+};
+
+/** Ba file nội dung TikTok (25/12). Creator List không ghi kỳ trong file ⇒ lấy ở tên file "…_20261101-20261130.xlsx". */
+function parseTikTokContent(rows: unknown[][], type: TikTokContentType, fileName: string): ParsedDataRawImport {
+  const f = CONTENT_FILE[type];
+  const headerIdx = rows.findIndex((r) => f.head.test(String(r?.[f.at] ?? "").trim()) && trimTrailingEmpty(r).length >= CONTENT_WIDTH[type] - 2);
+  if (headerIdx === -1) throw new Error(`Không tìm thấy dòng tiêu đề — file có đúng là "${f.name}" từ TikTok Shop Seller Center không?`);
+  const columns = dedupeHeaders(trimTrailingEmpty(rows[headerIdx]));
+  let data = buildRows(rows, headerIdx + 1, columns);
+  // Creator List có một dòng giải thích cột ngay dưới tiêu đề, ô tên để trống.
+  if (type === "transaction_analysis_creator_list") data = data.filter((r) => String(r[columns[0].key] ?? "").trim() !== "");
+  // Mô tả sản phẩm gắn kèm video dài gấp nhiều lần phần còn lại và không ai đọc ⇒ không lưu.
+  if (type === "tiktok_video_performance" && columns[7]) for (const r of data) r[columns[7].key] = null;
+  const meta = String(rows[0]?.[0] ?? "").match(/(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/);
+  const named = fileName.match(/_(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/);
+  const [start, end] = meta ? [meta[1], meta[2]] : named ? [`${named[1]}-${named[2]}-${named[3]}`, `${named[4]}-${named[5]}-${named[6]}`] : [undefined, undefined];
+  if (!start || !end) throw new Error(`Không đọc được khoảng ngày của file "${f.name}". Giữ nguyên tên file TikTok đặt khi xuất (có ngày đầu và ngày cuối).`);
+  return { periodLabel: `${start} ~ ${end}`, periodStart: start, periodEnd: end, columns, rows: data };
+}
+
 export async function parseDataRawExcel(file: File, reportType: DataRawReportType): Promise<ParsedDataRawImport> {
   const buf = await file.arrayBuffer();
   // File CSV (Shopee: theo ngày, overview) tự đọc bằng parseCsvRows — SheetJS sẽ đổi "01-09-2026" thành ngày kiểu Mỹ.
@@ -298,6 +323,9 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "shop_analytics": return parseShopAnalytics(rows);
     case "live_performance_core_stats": return parseLivePerformanceCoreStats(rows);
     case "creator_live_performance": return parseCreatorLivePerformance(rows);
+    case "tiktok_video_performance":
+    case "transaction_analysis_creator_list":
+    case "product_card_traffic_stats": return parseTikTokContent(rows, reportType, file.name);
     case "ads_campaign_overview": return parseAdsCampaignOverview(rows);
   }
 }

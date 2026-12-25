@@ -7,11 +7,11 @@ description: Design, audit or build the reporting side of LiveOps AI — report 
 
 Trả lời tiếng Việt, câu ngắn. Đọc `WORKSPACE_DESIGN.md` trước; quyết định mới hơn ở đó thắng file này.
 
-## Trạng thái (2026-12-23)
-Đợt 1 (tách report brand / phân tích nội bộ + dịch vụ "Vận hành shop") **đã build**, bật theo từng tháng bằng công tắc "Mẫu gửi brand"; mặc định
-vẫn là mẫu Đầy đủ. Đợt 2–4 (file dữ liệu mới, câu hỏi → việc → kế hoạch, phần toàn shop ở Dashboard) mới là **đề xuất**: hỏi user trước khi build.
-Bản đồ code: `lib/report/reportLayout.ts` (trang của từng mẫu), `monthCompare.ts` (bảng so tháng), `brandHighlights.ts` (nổi bật và vấn đề),
-`components/brand-workspace/report/CompactPages.tsx` (trang mới), công tắc ở `BrandMonthlyReport.tsx`.
+## Trạng thái (2026-12-25)
+Đã build: report gửi brand kể theo câu chuyện, 5 trang (mặc định từ T12/2026), màn Phân tích nội bộ, 3 file TikTok và 4 file Shopee mới, khối "vì đâu" ở
+Dashboard. User đã chê hai bản trước vì xếp lại số cũ và toàn bảng: mỗi khối phải là một hình + một câu có kết luận.
+Bản đồ code: `lib/report/reportLayout.ts` (trang của từng mẫu), `story.ts` (tách mức đổi ra tiền), `brandHighlights.ts` (việc tháng sau),
+`components/brand-workspace/report/StoryPages.tsx` (5 trang), `CompactPages.tsx` (trang việc + trang kết luận), công tắc ở `BrandMonthlyReport.tsx`.
 
 ## Quy trình cho mọi yêu cầu
 1. **Ai đọc?** Brand, đội YFB, hay sếp. Một khối chỉ phục vụ một người đọc.

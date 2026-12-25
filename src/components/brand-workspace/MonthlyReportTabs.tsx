@@ -17,7 +17,7 @@ import { mergeSameCreatorSameDay } from "../../lib/affiliate/trackExport";
 import { fillCreatorAdsFromDaily } from "../../lib/affiliate/creatorAds";
 import { refundImmature, chooseNmvRate, compareRefundRates, refundMonthStatus, type RefundMonthStatus } from "../../lib/refundStatus";
 import { hydrateSnapshotSessions, MonthlyReportSnapshot, reportWindow, snapshotView } from "../../lib/report/monthlySnapshot";
-import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
+import { autoNextSteps, autoSummary, campCompare, channelMix, compareWindow, shopCompareWindow, DRIVER_LABEL, driverBreakdown, liveStatsFromRows, LiveStats, NarrativeInput, pctChange, signed, planCampAllocation, planSlotTargetSum, RATE_FACTORS, shopKpiProgress, shopTotals, skuMoves, skuRankMoves } from "../../lib/report/monthlyReportInsights";
 import { controlGroup, liveGmvByDate, controlLabel, controlLine, controlVerdict, dailyGap, dailyGapLine, dayGroupStats, GIFT_MAX_PRICE, giftCoverageGap, giftLine, giftStats, GiftStats, hostReliability, isBorderline, mixRateSplit, reliabilityText, VERDICT_TEXT } from "../../lib/report/deepAnalysis";
 import { CreatorLivePerfRow, vnDateOf } from "../../lib/dataraw/creatorLivePerfSlice";
 import { fetchMonthPlan } from "../../lib/db/monthPlans";
@@ -58,12 +58,16 @@ import { attributionByType, attributionMonth } from "../../lib/report/liveAttrib
 import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { AffiliateTrackPanel } from "./report/AffiliateTrackPanel";
-import { FunnelPage } from "./report/FunnelPage";
+import type { DemoKpi } from "./report/DemoBlocks";
+import { ItemPage, PlanNeedPanel, ReasonPage, ResultPage, SourcePage, cardWalkOf, cartRateOf, itemHeadline } from "./report/StoryPages";
+import { channelDeltas, channelSentence, skuDeltas, videoIssue, whyChain, whyHeadline } from "../../lib/report/story";
+import { cardSteps } from "../../lib/dataraw/tiktokContent";
+import { pct as pctOf } from "../../lib/dataraw/productFunnel";
 import { useProductFunnel } from "./report/useProductFunnel";
-import { comparablePrev, funnelAnswer, funnelIssue } from "../../lib/report/funnelInsight";
-import { AnswersPage, ComparePage, HighlightsPage, PromoNumbersPanel, type AnswerRow } from "./report/CompactPages";
-import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGE_META, brandPages, type ReportLayout } from "../../lib/report/reportLayout";
-import { biggestMove, channelHeadline, compareHeadline, compareTable, liveHeadline, type CompareRow } from "../../lib/report/monthCompare";
+import { TIKTOK_WORDS, pushIssue, comparablePrev, funnelAnswer, funnelIssue, prevConv } from "../../lib/report/funnelInsight";
+import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
+import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type ReportLayout } from "../../lib/report/reportLayout";
+import { compareTable, type CompareRow } from "../../lib/report/monthCompare";
 import { FACTOR_FIX, autoHighlights, highlightsKey } from "../../lib/report/brandHighlights";
 import { KeyMetricsDemoPage, NmvDemoPage, SummaryDemoPage, type NmvMonth } from "./report/DemoSummaryPages";
 import { REFUND_FINAL_DATE_KEY, decodeRefundFinalDate, encodeRefundFinalDate } from "../../lib/report/refundFinalDate";
@@ -1244,7 +1248,6 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     shop: canManage || !!shopCur,
     why: true,
     products: canManage || !!topSku?.hasAnyBatch || !!topPromo?.hasAnyBatch,
-    funnel: !!funnelCur,
     ads: scope.ads && (canManage || !!adsCur || !!adsPlan),
     // User 27/11: "bỏ phần NMV trong Report tháng" — trang Hoàn & NMV không hiện (cả ops lẫn brand, cả file xuất). Code trang giữ
     // nguyên để bật lại = đổi về `canManage || refundRateShop != null || nmvRate != null`.
@@ -1255,46 +1258,61 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     keymetrics: true
   };
 
-  // ===== Mẫu gọn gửi brand + màn Phân tích (23/12, lib/report/reportLayout.ts) — đọc lại đúng các số đã tính ở trên =====
+  // ===== Mẫu câu chuyện gửi brand + màn Phân tích (lib/report/reportLayout.ts) — đọc lại đúng các số đã tính ở trên =====
   const nz = (v: number | null | undefined) => (v != null && v > 0 ? v : null);
-  const intFmt = (v: number) => fmtInt(v);
-  const pctFmt = (v: number) => fmtPct(v);
   const shopMonths = last4Months.map((m) => shopTotals(shopDaysOf(m), monthRangeLocal(m).start, cutEndOf(m)));
-  const shopRatio = (f: (x: NonNullable<(typeof shopMonths)[number]>) => number | null) => shopMonths.map((x) => (x ? f(x) : null));
   const yfbGmvMonths = trendStats.map((x) => (x.stats.sessions > 0 ? x.stats.gmv : null));
-  const trafficRows: CompareRow[] = [
-    { key: "visitors", label: t("Lượt truy cập shop", "Shop visits"), values: shopRatio((x) => nz(x.visitors)), fmt: intFmt, goodWhenUp: true },
-    { key: "orders", label: t("Orders cả shop", "Whole-shop orders"), values: shopRatio((x) => nz(x.orders)), fmt: intFmt, goodWhenUp: true }
-  ];
-  const growthCells = compareTable([
-    { key: "total", label: "Total GMV", values: shopRatio((x) => nz(x.gmv)), fmt: fmtVndShort, goodWhenUp: true },
-    { key: "live", label: "LIVE GMV (YFB)", values: yfbGmvMonths, fmt: fmtVndShort, goodWhenUp: true },
-    { key: "share", label: t("Livestream YFB trong Total GMV", "YFB livestream share of Total GMV"), values: shopMonths.map((x, i) => (x && x.gmv > 0 && yfbGmvMonths[i] != null ? (yfbGmvMonths[i]! / x.gmv) * 100 : null)), fmt: pctFmt, goodWhenUp: null, points: true },
-    // Account vận hành shop có trang Khách riêng — không để một số ở hai trang.
-    ...(scope.shopOps ? [] : trafficRows)
-  ]);
-  const customerCells = compareTable([
-    ...trafficRows,
-    { key: "cvr", label: t("CVR shop (orders / lượt truy cập)", "Shop CVR (orders / visits)"), values: shopRatio((x) => (x.visitors > 0 ? (x.orders / x.visitors) * 100 : null)), fmt: (v) => `${fmtFixed(v, 2)}%`, goodWhenUp: true },
-    { key: "aov", label: t("Giá trị mỗi đơn", "Order value"), values: shopRatio((x) => (x.orders > 0 ? x.gmv / x.orders : null)), fmt: fmtVndShort, goodWhenUp: true },
-    { key: "refunds", label: t("Tiền hoàn", "Refunds"), values: shopRatio((x) => nz(x.refunds)), fmt: fmtVndShort, goodWhenUp: false },
-    { key: "refundRate", label: t("Tiền hoàn trong Total GMV", "Refunds share of Total GMV"), values: shopRatio((x) => (x.gmv > 0 && x.refunds > 0 ? (x.refunds / x.gmv) * 100 : null)), fmt: pctFmt, goodWhenUp: false, points: true }
-  ]);
-  const channelRows: CompareRow[] = CHANNELS.map((c) => ({ key: c.key, label: c.label, values: channelMixes.map((m) => nz(m?.[c.key])), fmt: fmtVndShort, goodWhenUp: true }));
-  const channelCells = compareTable(channelRows);
-  // Livestream: số theo PHIÊN, cắt cùng số ngày chỉ khi tháng report còn dở (như trang Key Metrics), không cắt theo file shop.
   const liveMonths = last4Months.map((m) => liveStatsFromRows(rowsOf(m), monthRangeLocal(m).start, keyCutEnd(m)));
   const liveCells = compareTable(
     (["hours", "gmvPerHour", "viewsPerHour", "liveCtr", "ctor", "aov"] as const).map((k): CompareRow => {
       const d = KEY_METRICS.find((x) => x.key === k)!;
-      return { key: k, label: d.label, values: liveMonths.map((st) => keyMetricValue(st, k)), fmt: (v) => fmtKeyMetric(d, v), goodWhenUp: d.goodWhenUp };
+      return { key: k, label: d.label, values: liveMonths.map((st) => keyMetricValue(st, k)), fmt: (v) => fmtKeyMetric(d, v) };
     })
   );
   const liveCell = (k: string) => liveCells.find((c) => c.row.key === k);
-  const shopMonthLabels = last4Months.map((m) => (trendDay ? trendColLabel(m) : monthShort(m)));
-  const liveMonthLabels = last4Months.map((m) => (cmp.partial ? `1–${Number(keyCutEnd(m).slice(8))}/${m.slice(5)}` : monthShort(m)));
   const prevShortLabel = monthShort(prevMonth);
   const mixPrevCur = [channelMixes[channelMixes.length - 2], channelMixes[channelMixes.length - 1]] as const;
+
+  // Trang Vì sao: cả shop = lượt khách × đơn trên 100 lượt × giá trị đơn; livestream = giờ × views/giờ × LIVE CTR × CTOR × AOV.
+  const shopStory = shopCur && shopPrevSame
+    ? whyChain(shopPrevSame.gmv, shopCur.gmv, [
+        { key: "visits", label: t("Lượt khách vào shop", "Shop visits"), prev: shopPrevSame.visitors, cur: shopCur.visitors, fmt: (v) => fmtInt(v) },
+        { key: "orderRate", label: t("Đơn trên 100 lượt khách", "Orders per 100 visits"), prev: pctOf(shopPrevSame.orders, shopPrevSame.visitors), cur: pctOf(shopCur.orders, shopCur.visitors), fmt: (v) => fmtFixed(v, 2) },
+        { key: "orderValue", label: t("Giá trị mỗi đơn", "Order value"), prev: shopPrevSame.orders ? shopPrevSame.gmv / shopPrevSame.orders : null, cur: shopCur.orders ? shopCur.gmv / shopCur.orders : null, fmt: fmtVndShort }
+      ])
+    : null;
+  const liveStory = whyChain(livePrevStats.gmv, liveCurStats.gmv, (["hours", "viewsPerHour", "liveCtr", "ctor", "aov"] as const).map((k) => {
+    const d = KEY_METRICS.find((x) => x.key === k)!;
+    return { key: k, label: DRIVER_LABEL[k], prev: livePrevStats[k], cur: liveCurStats[k], fmt: (v: number) => fmtKeyMetric(d, v) };
+  }));
+
+  // Trang Kênh: livestream YFB tách khỏi phần live khác của tài khoản shop.
+  const [yfbBefore, yfbNow] = [yfbGmvMonths[yfbGmvMonths.length - 2], yfbGmvMonths[yfbGmvMonths.length - 1]];
+  const [mixBefore, mixNow] = mixPrevCur;
+  const channelStory = channelDeltas([
+    { key: "yfb", label: t("Livestream YFB", "YFB livestream"), prev: yfbBefore, cur: yfbNow },
+    ...(mixBefore && mixNow && yfbBefore != null && yfbNow != null
+      ? [{ key: "otherLive", label: scope.inhouseLive ? t("Brand tự live", "Brand in-house live") : t("Seller LIVE khác", "Other Seller LIVE"), prev: Math.max(0, mixBefore.liveLinked - yfbBefore), cur: Math.max(0, mixNow.liveLinked - yfbNow) }]
+      : []),
+    ...(["affiliate", "video", "card"] as const).map((k) => ({ key: k, label: CHANNELS.find((c) => c.key === k)!.label, prev: mixBefore?.[k], cur: mixNow?.[k] }))
+  ]);
+  const inMonth = <T extends { spansBeyondMonth: boolean }>(x: T | null | undefined) => (x && !x.spansBeyondMonth ? x : null);
+  const videoCur = inMonth(view.video[month]);
+  // File Video xuất theo tài khoản: phủ trọn tháng thì so được với GMV của cả kênh Video.
+  const videoWhole = !!videoCur && videoCur.periodStart === `${month}-01` && videoCur.periodEnd === monthRangeLocal(month).end;
+  const creatorsCur = inMonth(view.creators[month]);
+  const cardCur = cardSteps(view.cardTraffic[month]);
+  // Hai tháng khác số ngày vẫn so được: chỉ so TỶ LỆ giữa các bước.
+  const cardPrev = hidden(prevMonth) ? null : cardSteps(view.cardTraffic[prevMonth]);
+  const convRows = funnelCur
+    ? ([[t("Livestream, video, creator", "Livestream, video, creator"), funnelCur.content], ["Product card", funnelCur.card]] as const).flatMap(([label, c]) => (c.clicks > 0 ? [{ label, per100: (c.orders / c.clicks) * 100, clicks: c.clicks }] : []))
+    : [];
+  const adsStory = scope.ads && adsCur
+    ? { cost: adsCur.cost, roi: adsCur.roi, prevRoi: adsPrev?.roi ?? null, days: CAMP_DAY_BUCKET_ORDER.flatMap((b) => { const x = adsCur.byBucket?.[b]; return x && x.days > 0 && x.roi != null ? [{ label: DAY_TYPE_SHORT[b], roi: x.roi, cost: x.cost }] : []; }) }
+    : null;
+  const itemMoves = skuDeltas(view.skuRank?.[month], hidden(prevMonth) ? null : view.skuRank?.[prevMonth]);
+  const promoRows = scope.shopOps ? [...(topPromo?.items ?? [])].filter((p) => p.gmv > 0).sort((a, b) => b.gmv - a.gmv) : [];
+
   const highlightsAuto = autoHighlights({
     gphLabel: METRIC.gmvPerHour,
     prevLabel: prevShortLabel,
@@ -1305,37 +1323,44 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     }),
     liveGmv: { label: "LIVE GMV (YFB)", cur: liveCurStats.gmv, prev: livePrevStats.gmv },
     gmvPerHour: { cur: liveCurStats.gmvPerHour, prev: livePrevStats.gmvPerHour, hours: liveCurStats.hours },
-    factors: ([["viewsPerHour", "traffic"], ["liveCtr", "click"], ["ctor", "close"], ["aov", "basket"]] as const).map(([k, fix]) => ({ label: DRIVER_LABEL[k], change: liveCell(k)?.vsPrev ?? null, fix: FACTOR_FIX[fix] })),
+    factors: ([["viewsPerHour", "traffic"], ["liveCtr", "click"], ["ctor", "close"], ["aov", "basket"]] as const).map(([k, fix]) => ({ label: DRIVER_LABEL[k], change: liveCell(k)?.vsPrev ?? null, prevText: liveCell(k)?.row.values.slice(-2)[0] != null ? liveCell(k)!.row.fmt(liveCell(k)!.row.values.slice(-2)[0]!) : undefined, fix: FACTOR_FIX[fix] })),
     channels: (["affiliate", "video", "card"] as const).flatMap((k) => {
       const [a, b] = [nz(mixPrevCur[0]?.[k]), nz(mixPrevCur[1]?.[k])];
-      return a != null && b != null ? [{ label: CHANNELS.find((c) => c.key === k)!.label, prev: a, cur: b, owned: scope.shopOps || (k === "affiliate" && scope.affiliate) }] : [];
+      return a != null && b != null ? [{ label: CHANNELS.find((c) => c.key === k)!.label, prev: a, cur: b, owned: scope.shopOps || (k === "affiliate" && scope.affiliate), card: k === "card" }] : [];
     }),
     ads: scope.ads && adsCur?.roi != null && adsPrev?.roi != null ? { roi: adsCur.roi, prevRoi: adsPrev.roi, cost: adsCur.cost } : null,
     affiliate: scope.affiliate && creatorSum.target > 0 ? { gmv: creatorSum.gmvWithTarget, target: creatorSum.target } : null,
-    product: funnelIssue(funnelCur)
+    product: funnelIssue(funnelCur),
+    extra: [videoIssue(videoCur), pushIssue(funnelCur)]
   });
 
   // Mẫu gọn: trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận) và ops được báo một dòng ở đầu trang.
-  const brandHas: Partial<Record<ReportSectionId, boolean>> = {
-    summary: true,
-    growth: growthCells.length > 0,
-    live: liveCells.length > 0,
-    channels: channelCells.length > 0,
-    customers: customerCells.length > 0,
-    funnel: !!funnelCur,
-    ads: !!adsCur || !!adsPlan,
-    affiliate: creatorRows.length > 0,
-    highlights: true,
-    next: true
-  };
+  const vsPrev = (a: number | null | undefined, b: number | null | undefined) => { const c = pctChange(a, b); return c == null ? null : t(`${signed(c, 0)} so với ${prevShortLabel}`, `${signed(c, 0)} vs ${prevShortLabel}`); };
+  const scoreAll = scoreboard.find((r) => r.key === "all");
+  const liveTarget = scoreAll?.targetToDate ?? scoreAll?.target ?? null;
+  const liveShareNow = mixNow && mixNow.shopGmv > 0 && yfbNow != null ? (yfbNow / mixNow.shopGmv) * 100 : null;
+  const kpiRows: (DemoKpi | null)[] = [
+    ...(shopCur ? [{ lab: "Total GMV", val: fmtVndShort(shopCur.gmv), note: [vsPrev(shopPrevSame?.gmv, shopCur.gmv), shopKpi ? `${fmtFixed(shopKpi.pct, 0)}% KPI` : null].filter(Boolean).join(" · ") }] : []),
+    { lab: "LIVE GMV (YFB)", val: fmtVndShort(liveCurStats.gmv), tone: liveTarget && liveCurStats.gmv < liveTarget * 0.9 ? "red" : undefined, note: [liveTarget ? t(`${Math.round((liveCurStats.gmv / liveTarget) * 100)}% target`, `${Math.round((liveCurStats.gmv / liveTarget) * 100)}% of target`) : null, vsPrev(livePrevStats.gmv, liveCurStats.gmv)].filter(Boolean).join(" · ") },
+    { lab: METRIC.gmvPerHour, val: liveCurStats.gmvPerHour != null ? fmtVndShort(liveCurStats.gmvPerHour) : "—", note: [vsPrev(livePrevStats.gmvPerHour, liveCurStats.gmvPerHour), t(`${fmtHours(liveCurStats.hours)} live`, `${fmtHours(liveCurStats.hours)} live`)].filter(Boolean).join(" · ") },
+    scope.shopOps && refundRateShop != null
+      ? { lab: "Refund rate", val: fmtPct(refundRateShop), note: refundRateShopPrev != null ? `${prevShortLabel}: ${fmtPct(refundRateShopPrev)}` : undefined }
+      : liveShareNow != null
+        ? { lab: t("Livestream YFB trong Total GMV", "YFB livestream share of Total GMV"), val: fmtPct(liveShareNow) }
+        : null
+  ];
+  const resultKpis = kpiRows.filter((x): x is DemoKpi => x !== null);
+  const hasSources = channelStory.length > 0 || convRows.length > 0 || !!videoCur || !!creatorsCur || !!cardCur || !!adsStory;
+  const hasItems = !!itemMoves || !!funnelCur?.leaks.length || !!funnelCur?.hidden.length || promoRows.length > 0;
+  const storyHas: Partial<Record<ReportSectionId, boolean>> = { result: true, reasons: !!shopStory || !!liveStory, sources: hasSources, items: hasItems, plan: true };
   const sectionMeta: { id: ReportSectionId; label: string; title: string }[] =
     layout === "brand"
-      ? brandPages(scope).map((id) => ({ id, ...BRAND_PAGE_META[id] }))
+      ? BRAND_PAGES.map((id) => ({ id, ...BRAND_PAGE_META[id] }))
       : layout === "analysis"
         ? ANALYSIS_PAGES.map((id) => ({ id, ...ANALYSIS_PAGE_META[id] }))
         : SECTIONS;
-  const visibleSections = sectionMeta.filter((s) => (layout === "brand" ? brandHas[s.id] : layout === "analysis" ? s.id !== "funnel" || !!funnelCur : fullShown[s.id]));
-  const hiddenBrandPages = layout === "brand" ? sectionMeta.filter((s) => !brandHas[s.id]).map((s) => s.label) : [];
+  const visibleSections = sectionMeta.filter((s) => (layout === "brand" ? storyHas[s.id] : layout === "analysis" ? storyHas[s.id] ?? true : fullShown[s.id]));
+  const hiddenBrandPages = layout === "brand" ? sectionMeta.filter((s) => !storyHas[s.id]).map((s) => s.label) : [];
   const shown = (id: ReportSectionId) => visibleSections.some((s) => s.id === id);
   const secNo = (id: ReportSectionId) => String(visibleSections.findIndex((s) => s.id === id) + 1);
   const secTitle = (id: ReportSectionId) => sectionMeta.find((s) => s.id === id)!.title;
@@ -1349,7 +1374,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const m = /^#mr-(\w+)/.exec(window.location.hash);
     return m && (sectionIds as string[]).includes(m[1]) ? (m[1] as ReportSectionId) : null;
   };
-  // Lấy trang trong link kể cả khi trang đó chưa có số (Phễu mua hàng nạp sau vài giây); chưa có thì curPage là trang đầu.
+  // Lấy trang trong link kể cả khi trang đó chưa có số (trang Sản phẩm nạp sau vài giây); chưa có thì curPage là trang đầu.
   const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? sectionIds[0] : ((/^#mr-(\w+)/.exec(window.location.hash)?.[1] as ReportSectionId | undefined) ?? sectionIds[0])));
   const curPage: ReportSectionId = sectionIds.includes(pageState) ? pageState : sectionIds[0];
   const curIdx = sectionIds.indexOf(curPage);
@@ -1383,7 +1408,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           hasPage: shown(id)
         }))
       : [];
-  if (layout === "analysis" && funnelCur) answerRows.push({ key: "funnel", question: ANALYSIS_PAGE_META.funnel.title, ...funnelAnswer(funnelCur), hasPage: true });
+  if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: ANALYSIS_PAGE_META.sources.title, answer: channelSentence(channelStory, prevShortLabel) ?? "", action: videoIssue(videoCur)?.fix ?? "", hasPage: true });
+  if (layout === "analysis" && funnelCur && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...funnelAnswer(funnelCur), hasPage: true });
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
   useEffect(() => {
@@ -1701,96 +1727,85 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             <AnswersPage no={secNo("answers")} title="Kết luận và việc" headline={secTitle("answers")} rows={answerRows} onOpen={(k) => goPage(k as ReportSectionId)} />
           </section>
         )}
-        {shown("growth") && (
-          <section id="mr-growth" className="scroll-mt-16" style={secStyle("growth")}>
-            <ComparePage
-              no={secNo("growth")}
-              title={secTitle("growth")}
-              headline={compareHeadline(growthCells[0], prevShortLabel)}
-              tableTitle={t("So với các tháng trước", "Against previous months")}
-              sub={trendDay ? t(`Mỗi tháng tính ngày 1–${trendDay}.`, `Days 1–${trendDay} of each month.`) : t("Mỗi tháng tính cả tháng.", "Full months.")}
-              cells={growthCells}
-              monthLabels={shopMonthLabels}
-              bars={{
-                title: t("LIVE GMV (YFB) trong Total GMV", "LIVE GMV (YFB) within Total GMV"),
-                sub: t("Thanh là LIVE GMV (YFB), vạch là Total GMV.", "Bar = LIVE GMV (YFB), line = Total GMV."),
-                rows: last4Months.flatMap((m, i) =>
-                  yfbGmvMonths[i] == null ? [] : [{ label: shopMonthLabels[i], value: yfbGmvMonths[i]!, mark: nz(shopMonths[i]?.gmv), text: shopMonths[i] ? `${fmtVndShort(yfbGmvMonths[i]!)} / ${fmtVndShort(shopMonths[i]!.gmv)}` : fmtVndShort(yfbGmvMonths[i]!) }]
-                )
-              }}
+        {shown("result") && (
+          <section id="mr-result" className="scroll-mt-16" style={secStyle("result")}>
+            <ResultPage
+              no={secNo("result")}
+              title={secTitle("result")}
+              headline={head("summary").headline}
+              kpis={resultKpis}
+              months={last4Months.map((m, i) => ({ label: trendDay ? trendColLabel(m) : monthShort(m), total: nz(shopMonths[i]?.gmv), live: yfbGmvMonths[i] }))}
+              totalName="Total GMV"
+              liveName="LIVE GMV (YFB)"
+              monthNote={trendDay ? t(`Mỗi tháng tính ngày 1 đến ${trendDay}.`, `Days 1 to ${trendDay} of each month.`) : null}
+              days={scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => ({ label: DAY_TYPE_SHORT[r.key as CampDayBucket], actual: r.actual, target: r.targetToDate ?? r.target }))}
             />
           </section>
         )}
-        {shown("live") && (
-          <section id="mr-live" className="scroll-mt-16" style={secStyle("live")}>
-            <ComparePage
-              no={secNo("live")}
-              title={secTitle("live")}
-              headline={liveHeadline(liveCell("gmvPerHour"), liveCells.filter((c) => c.row.key !== "gmvPerHour" && c.row.key !== "hours"), prevShortLabel)}
-              tableTitle={t("6 chỉ số chính của livestream", "6 key livestream metrics")}
-              sub={t("Tính trên các phiên YFB live.", "Based on YFB sessions.")}
-              cells={liveCells}
-              monthLabels={liveMonthLabels}
+        {shown("reasons") && (
+          <section id="mr-reasons" className="scroll-mt-16" style={secStyle("reasons")}>
+            <ReasonPage
+              no={secNo("reasons")}
+              title={secTitle("reasons")}
+              headline={shopStory ? whyHeadline("Total GMV", shopStory) : whyHeadline("LIVE GMV (YFB)", liveStory!)}
+              prevLabel={prevShortLabel}
+              shop={shopStory && { name: "Total GMV", chain: shopStory }}
+              live={liveStory && { name: "LIVE GMV (YFB)", chain: liveStory }}
             />
           </section>
         )}
-        {shown("channels") && (
-          <section id="mr-channels" className="scroll-mt-16" style={secStyle("channels")}>
-            <ComparePage
-              no={secNo("channels")}
-              title={secTitle("channels")}
-              headline={channelHeadline(growthCells.find((c) => c.row.key === "total"), channelCells, prevShortLabel)}
-              tableTitle={t("GMV từng kênh qua các tháng", "GMV by channel over the months")}
-              sub={trendDay ? t(`Mỗi tháng tính ngày 1–${trendDay}.`, `Days 1–${trendDay} of each month.`) : t("Mỗi tháng tính cả tháng.", "Full months.")}
-              cells={channelCells}
-              monthLabels={shopMonthLabels}
-              bars={{
-                title: t("Tỷ trọng từng kênh tháng này", "Channel share this month"),
-                sub: t("Thanh là tháng này, vạch là tháng trước.", "Bar = this month, line = last month."),
-                rows: channelCells.map((c) => ({
-                  label: c.row.label,
-                  value: c.cur!,
-                  mark: c.row.values[c.row.values.length - 2] ?? null,
-                  text: mixPrevCur[1] ? `${fmtVndShort(c.cur!)} · ${fmtPct((c.cur! / mixPrevCur[1].shopGmv) * 100)}` : fmtVndShort(c.cur!)
-                }))
-              }}
+        {shown("sources") && (
+          <section id="mr-sources" className="scroll-mt-16" style={secStyle("sources")}>
+            <SourcePage
+              no={secNo("sources")}
+              title={secTitle("sources")}
+              headline={channelSentence(channelStory, prevShortLabel) ?? secTitle("sources")}
+              prevLabel={prevShortLabel}
+              deltas={channelStory}
+              conv={convRows}
+              walk={cardWalkOf(cardCur, cardPrev, prevShortLabel)}
+              video={videoCur}
+              videoTotal={videoCur && videoWhole ? mixNow?.video ?? null : null}
+              creators={creatorsCur}
+              ads={adsStory}
             />
           </section>
         )}
-        {shown("customers") && (
-          <section id="mr-customers" className="scroll-mt-16" style={secStyle("customers")}>
-            <ComparePage
-              no={secNo("customers")}
-              title={secTitle("customers")}
-              headline={compareHeadline(biggestMove(customerCells), prevShortLabel)}
-              tableTitle={t("Khách và đơn của cả shop", "Whole-shop customers and orders")}
-              sub={trendDay ? t(`Mỗi tháng tính ngày 1–${trendDay}.`, `Days 1–${trendDay} of each month.`) : t("Mỗi tháng tính cả tháng.", "Full months.")}
-              cells={customerCells}
-              monthLabels={shopMonthLabels}
-            >
-              <PromoNumbersPanel items={topPromo?.items ?? []} />
-            </ComparePage>
-          </section>
-        )}
-        {shown("funnel") && funnelCur && (
-          <section id="mr-funnel" className="scroll-mt-16" style={secStyle("funnel")}>
+        {shown("items") && (
+          <section id="mr-items" className="scroll-mt-16" style={secStyle("items")}>
             {funnels.fromFile && canManage && (
-              <p data-export-hide className="text-xs mb-2" style={{ color: PAL.muted }}>Đọc thẳng từ file Sản Phẩm. Bấm &quot;Cập nhật số liệu&quot; để đưa trang này vào bản gửi brand.</p>
+              <p data-export-hide className="text-xs mb-2" style={{ color: PAL.muted }}>Phần cần sửa, cần đẩy đang đọc thẳng từ file Sản Phẩm. Bấm &quot;Cập nhật số liệu&quot; để đưa vào bản gửi brand.</p>
             )}
-            <FunnelPage no={secNo("funnel")} title={secTitle("funnel")} cur={funnelCur} prev={funnelPrev} prevLabel={prevShortLabel} internal={layout !== "brand" && canManage && !forBrand} />
+            <ItemPage
+              no={secNo("items")}
+              title={secTitle("items")}
+              headline={itemHeadline(itemMoves, funnelCur?.leaks ?? [], prevShortLabel, secTitle("items"))}
+              prevLabel={prevShortLabel}
+              moves={itemMoves}
+              leaks={funnelCur?.leaks ?? []}
+              hidden={funnelCur?.hidden ?? []}
+              words={TIKTOK_WORDS()}
+              cartRate={cartRateOf(funnelCur?.all)}
+              prevOf={(name) => prevConv(funnelPrev, name)}
+              internal={layout === "analysis" && canManage && !forBrand}
+              refunds={funnelCur?.refundTop.map((r) => ({ name: r.sku.name, rate: r.rate, amount: r.sku.refunds }))}
+              promos={promoRows}
+            />
           </section>
         )}
-        {shown("highlights") && (
-          <section id="mr-highlights" className="scroll-mt-16" style={secStyle("highlights")}>
+        {shown("plan") && (
+          <section id="mr-plan" className="scroll-mt-16" style={secStyle("plan")}>
             <HighlightsPage
-              no={secNo("highlights")}
-              title={secTitle("highlights")}
+              no={secNo("plan")}
+              title={secTitle("plan")}
               auto={highlightsAuto}
               note={monthlyReportRow?.sectionNotes?.[highlightsKey()]}
               computedAt={snapshot.computedAt}
               canManage={canManage}
               onSave={async (text) => setMonthlyReportRow(await saveMonthlyReportSectionNote(brandId, `${month}-01`, highlightsKey(), text))}
-            />
+            >
+              <PlanNeedPanel rows={nextRows} gphName={METRIC.gmvPerHour} monthLabel={monthLong(nextMonth)} />
+            </HighlightsPage>
           </section>
         )}
 

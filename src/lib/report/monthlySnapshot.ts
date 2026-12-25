@@ -10,6 +10,9 @@ import {
   ShopDaysMonthSlice,
   fetchProductListAggWithPeriod,
   fetchProductFunnelSlice,
+  fetchVideoSlice,
+  fetchCreatorSlice,
+  fetchCardSlice,
   fetchTopPromotionsMonthSlice,
   PromotionMonthSlice,
   SkuRankSlice,
@@ -19,6 +22,7 @@ import {
 } from "../dataraw/monthlyProductSlice";
 import type { ProductListAgg } from "../dataraw/productListAgg";
 import type { FunnelSlice } from "../dataraw/productFunnel";
+import type { CardSlice, CreatorSlice, VideoSlice } from "../dataraw/tiktokContent";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
 import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
@@ -132,7 +136,8 @@ export function reportWindow(month: string): string[] {
 // ads (2026-10-05, migration 0137): file Ads "Campaign overview data" của tháng report + tháng trước (so tháng trước).
 // Piece mới ⇒ bản chụp cũ thiếu; chỉ báo "file Ads có thay đổi" khi brand thật sự có file (stampOf rỗng thì im).
 // funnel (2026-12-24): phễu hiển thị → bấm → giỏ → mua, sản phẩm cần sửa / nên đẩy, hoàn tiền từng sản phẩm; tháng report + tháng trước.
-type PieceKind = "funnel" | "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads";
+// video / creators / cardTraffic (2026-12-25): file nội dung TikTok; tháng report + tháng trước. Chưa có file thì im, không báo thiếu.
+type PieceKind = "video" | "creators" | "cardTraffic" | "funnel" | "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads";
 
 const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   creatorLive: ["creator_live_performance"],
@@ -143,6 +148,9 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   skuRank: ["product_list"],
   gifts: ["product_list"],
   funnel: ["product_list"],
+  video: ["tiktok_video_performance"],
+  creators: ["transaction_analysis_creator_list"],
+  cardTraffic: ["product_card_traffic_stats"],
   ads: ["ads_campaign_overview"]
 };
 
@@ -152,6 +160,9 @@ export const REPORT_TYPE_LABEL: Partial<Record<DataRawReportType, string>> = {
   shop_analytics: "Shop Analytics",
   product_list: "Sản Phẩm",
   shop_promotion: "Khuyến Mãi",
+  tiktok_video_performance: "Video",
+  transaction_analysis_creator_list: "Creator",
+  product_card_traffic_stats: "Product card",
   ads_campaign_overview: "Ads (TikTok Ads)"
 };
 
@@ -196,6 +207,7 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
     { kind: "skuRank", month: shiftMonth(month, -1) },
     { kind: "funnel", month },
     { kind: "funnel", month: shiftMonth(month, -1) },
+    ...(["video", "creators", "cardTraffic"] as const).flatMap((kind) => [{ kind, month }, { kind, month: shiftMonth(month, -1) }]),
     { kind: "ads", month },
     { kind: "ads", month: shiftMonth(month, -1) }
   ];
@@ -314,6 +326,12 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       return fetchCardGmvMonthSlice(brandId, start, end);
     case "funnel":
       return fetchProductFunnelSlice(brandId, start, end);
+    case "video":
+      return fetchVideoSlice(brandId, start, end);
+    case "creators":
+      return fetchCreatorSlice(brandId, start, end);
+    case "cardTraffic":
+      return fetchCardSlice(brandId, start, end);
     case "ads":
       return fetchAdsMonthSlice(brandId, start, end);
   }
@@ -386,6 +404,10 @@ export interface SnapshotView {
   gifts: Record<string, GiftSlice | null>;
   /** Tháng report + tháng trước. null = bản chụp dựng trước 2026-12-24, hoặc file không đủ cột. */
   funnel: Record<string, FunnelSlice | null>;
+  /** Video, creator, Product card theo ngày: tháng report + tháng trước. null = chưa tải file. */
+  video: Record<string, VideoSlice | null>;
+  creators: Record<string, CreatorSlice | null>;
+  cardTraffic: Record<string, CardSlice | null>;
   /** Tháng report + tháng trước. null = bản chụp dựng trước 2026-10-05 (chưa có phần Ads). */
   ads: Record<string, AdsMonthSlice | null>;
 }
@@ -396,7 +418,7 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
   const cut = s.cutoff ?? null;
   const get = <T,>(kind: PieceKind, m: string): T | null => {
     const v = raw<T>(kind, m);
-    if (!v || !cut || m !== s.month || (kind !== "shopDays" && kind !== "ads")) return v;
+    if (!v || !cut || m !== s.month || (kind !== "shopDays" && kind !== "ads" && kind !== "cardTraffic")) return v;
     const days = (v as unknown as { days?: { date: string }[] }).days;
     return Array.isArray(days) ? ({ ...v, days: days.filter((d) => d.date <= cut) } as T) : v;
   };
@@ -413,14 +435,23 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
   const skuRank: SnapshotView["skuRank"] = {};
   const ads: SnapshotView["ads"] = {};
   const funnel: SnapshotView["funnel"] = {};
+  const video: SnapshotView["video"] = {};
+  const creators: SnapshotView["creators"] = {};
+  const cardTraffic: SnapshotView["cardTraffic"] = {};
   for (const m of [shiftMonth(s.month, -1), s.month]) {
     skuRank[m] = get<SkuRankSlice>("skuRank", m);
     ads[m] = get<AdsMonthSlice>("ads", m);
     funnel[m] = get<FunnelSlice>("funnel", m);
+    video[m] = get<VideoSlice>("video", m);
+    creators[m] = get<CreatorSlice>("creators", m);
+    cardTraffic[m] = get<CardSlice>("cardTraffic", m);
   }
   return {
     ads,
     funnel,
+    video,
+    creators,
+    cardTraffic,
     shopDays,
     cardGmv,
     skuRank,

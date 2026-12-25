@@ -130,7 +130,6 @@ export const SECTIONS: { id: ReportSectionId; label: string; title: string }[] =
     { id: "shop", label: t("Toàn shop", "Whole shop"), title: t("Toàn shop & đóng góp của livestream YFB", "Whole shop & YFB livestream contribution") },
     { id: "why", label: t("Nguyên nhân", "Root cause"), title: t("Phân tích nguyên nhân", "Root-cause analysis") },
     { id: "products", label: t("Sản phẩm", "Products"), title: t("Sản phẩm & khuyến mãi", "Products & promotions") },
-    { id: "funnel", label: t("Phễu mua hàng", "Purchase funnel"), title: t("Khách xem, bấm và mua sản phẩm", "How shoppers view, click and buy") },
     { id: "people", label: "Host", title: t("Host & khung giờ", "Hosts & time slots") },
     { id: "ads", label: "Ads", title: t("Quảng cáo", "Advertising") },
     { id: "affiliate", label: "Affiliate", title: "Affiliate" },

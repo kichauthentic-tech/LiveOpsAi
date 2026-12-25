@@ -1,6 +1,4 @@
 // Phễu mua hàng (24/12): đọc file Sản Phẩm TikTok và 4 file Shopee mới. Số trong test là số giả.
-import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { DataRawColumn } from "../src/types";
 import type { ShopeeSheets } from "../src/lib/dataraw/shopeeShop";
@@ -11,8 +9,6 @@ const { buildProductFunnel, funnelSlice, refundSkus, skuVerdicts } = await impor
 const { comparablePrev, funnelAnswer, funnelHeadline, funnelIssue, leakStep, prevConv, shopeeFunnelHeadline } = await import("../src/lib/report/funnelInsight");
 const { detectShopeeShopKind, parseShopeeShopSheets } = await import("../src/lib/dataraw/shopeeShop");
 const { buildShopeeFunnel } = await import("../src/lib/report/shopeeFunnel");
-const { FunnelPage } = await import("../src/components/brand-workspace/report/FunnelPage");
-const { ShopeeFunnelPage } = await import("../src/components/brand-workspace/report/ShopeeFunnelPage");
 const { setDisplayLang } = await import("../src/lib/displayLang");
 afterEach(() => setDisplayLang("vi"));
 
@@ -87,17 +83,6 @@ describe("phễu sản phẩm TikTok", () => {
     const card = file([p("X", 1000, 30, 100_000, { items: 32, card: [20_000, 1000, 40, 2, 200_000] })]);
     expect(funnelHeadline(funnelSlice(buildProductFunnel(card.columns, card.rows), PERIOD)!)).toMatch(/^Product card chiếm 50% lượt hiển thị/);
   });
-  test("bản gửi brand không có tiền hụt và bảng hoàn tiền; bản nội bộ có", () => {
-    const { columns, rows } = file([...SHOP, p("Túi", 1000, 10, 3_000_000, { refunds: 20_000_000 })]);
-    const cur = funnelSlice(buildProductFunnel(columns, rows), PERIOD)!;
-    const html = (internal: boolean) => renderToStaticMarkup(React.createElement(FunnelPage, { no: "6", title: "Phễu", cur, prev: cur, prevLabel: "T10", internal }));
-    expect(html(false)).not.toMatch(/GMV đang hụt|hoàn tiền/i);
-    expect(html(true)).toContain("GMV đang hụt");
-    expect(html(true)).toContain("Sản phẩm hoàn tiền nhiều");
-    setDisplayLang("en");
-    expect(html(false)).toContain("Many clicks, few orders");
-    for (const h of [html(false), html(true)]) expect(h).not.toMatch(/NaN|undefined|Infinity/);
-  });
 });
 
 const TRAFFIC: ShopeeSheets = {
@@ -153,10 +138,9 @@ describe("bốn file Shopee mới", () => {
   test("thiếu file nào thì ẩn khối đó, không có file nào thì không có trang", () => {
     expect(buildShopeeFunnel({ shopee_voucher: [] })).toBeNull();
     const only = buildShopeeFunnel({ shopee_traffic: rows(TRAFFIC, "shopee_traffic") })!;
-    const html = (cur: typeof only, prev: typeof only | null) => renderToStaticMarkup(React.createElement(ShopeeFunnelPage, { no: "6", title: "Phễu", cur, prev, prevLabel: "T10" }));
-    expect(html(only, null)).not.toContain("Từ xem đến mua");
-    expect(html(full(), full())).toContain("Shopee xếp giá kém cạnh tranh");
-    for (const h of [html(only, null), html(full(), full())]) expect(h).not.toMatch(/NaN|undefined|Infinity/);
+    expect(only.steps).toBeNull();
+    expect(only.leaks).toEqual([]);
+    expect(shopeeFunnelHeadline(only)).toBe("5.000 khách vào shop, 80% là khách mới");
   });
 });
 
@@ -165,7 +149,7 @@ describe("khối Khách và đơn cả shop của Dashboard", () => {
     const { shopeeVisitDays, tiktokVisitDays, visitTotals } = await import("../src/lib/dashboard/shopVisitors");
     const day = (date: string, visitors: number, orders: number, card?: number) => ({ date, gmv: orders * 100, refunds: orders * 10, orders, visitors, liveLinked: 0, affiliate: 0, video: 0, card });
     const days = tiktokVisitDays([day("2026-11-01", 100, 10, 500), day("2026-11-02", 300, 6, 300), day("2026-11-03", 999, 99, 1)]);
-    expect(visitTotals(days, "2026-11-01", "2026-11-02", "gmv")).toEqual({ visits: 400, orders: 16, orderRate: 0.04, orderValue: 100, lostRate: 0.1, cardShare: 0.5, newBuyerShare: null });
+    expect(visitTotals(days, "2026-11-01", "2026-11-02", "gmv")).toEqual({ gmv: 1600, visits: 400, orders: 16, orderRate: 0.04, orderValue: 100, lostRate: 0.1, cardShare: 0.5, newBuyerShare: null });
     expect(visitTotals(tiktokVisitDays([day("2026-11-01", 100, 10)]), "2026-11-01", "2026-11-01", "gmv")!.cardShare).toBeNull();
     expect(visitTotals(days, "2026-10-01", "2026-10-31", "gmv")).toBeNull();
     expect(shopeeVisitDays(null)).toEqual([]);

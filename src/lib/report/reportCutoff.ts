@@ -36,7 +36,9 @@ export const cutoffLabel = (cutoff: string) => dm(cutoff);
 const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "product_list", label: "Sản Phẩm (Product List)" },
-    { type: "shop_promotion", label: "Khuyến Mãi" }
+    { type: "shop_promotion", label: "Khuyến Mãi" },
+    { type: "tiktok_video_performance", label: "Video" },
+    { type: "transaction_analysis_creator_list", label: "Creator" }
   ],
   Shopee: [
     { type: "shopee_product_list", label: "Sản phẩm (Shopee)" },
@@ -59,6 +61,7 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
 const DAILY_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "shop_analytics", label: "Shop Analytics" },
+    { type: "product_card_traffic_stats", label: "Product card" },
     { type: "ads_campaign_overview", label: "Ads (TikTok Ads)" }
   ],
   Shopee: [
