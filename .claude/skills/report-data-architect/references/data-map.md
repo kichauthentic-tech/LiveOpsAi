@@ -14,9 +14,9 @@ Trạng thái: ĐANG = app đã nhận · THÊM CỘT = đã nhận nhưng còn 
 | affiliate_live_analysis | ĐANG | Phiên live của creator | |
 | live_performance_core_stats | CẮT | | Report Tháng không dùng |
 | live_analysis | CẮT cùng `BrandWeeklyReport` | | Chỉ `weeklySlice.ts` đọc |
-| Video Performance List (32 cột) | ĐANG (25/12, cần 0263) | Video nào ra đơn, bấm vào live, tỷ lệ xem hết | Phân tích → Video → Chi tiết → Xuất. Một dòng mỗi video, tổng cả kỳ |
-| Product Card Traffic Stats (16 cột) | ĐANG (25/12, cần 0263) | Phễu thẻ sản phẩm: xem → bấm → giỏ → mua | Có dòng theo ngày |
-| Transaction_Analysis_Creator_List (22 cột) | ĐANG (25/12, cần 0263) | GMV từng creator theo live / video / thẻ, hoàn, mẫu | Dòng đầu dưới tiêu đề là **giải thích cột**, phải bỏ. Kỳ chỉ nằm ở tên file. Không đọc hoa hồng |
+| Video Performance List (32 cột) | ĐANG (25/12, 0263) | Video nào ra đơn, bấm vào live, tỷ lệ xem hết | Phân tích → Video → Chi tiết → Xuất. Một dòng mỗi video, tổng cả kỳ |
+| Product Card Traffic Stats (16 cột), tùy chọn | ĐANG (25/12, 0263) | Phễu thẻ sản phẩm: xem → bấm → giỏ → mua | Có dòng theo ngày |
+| Transaction_Analysis_Creator_List (22 cột) | ĐANG (25/12, 0263) | GMV từng creator theo live / video / thẻ, hoàn, mẫu | Dòng đầu dưới tiêu đề là **giải thích cột**, phải bỏ. Kỳ chỉ nằm ở tên file. Không đọc hoa hồng |
 | Khách mới/cũ, giao hàng, đánh giá, chat | MỚI, chưa thấy nút xuất | Kịch bản cho nhóm khách nào, rủi ro shop | Chỉ xem trên màn hình |
 | Sample_Analysis, `<shop>_<roomId>_product` , La bàn dữ liệu, Product_Traffic_Shop | Chưa cần | | Nhiều file, ít đổi quyết định |
 
@@ -29,12 +29,12 @@ Chỉ xem được trên màn hình, hữu ích khi phân tích: LIVE → Tối 
 | shop-stats (12 sheet) | ĐANG | Đặt / xác nhận / thanh toán, huỷ, hoàn, người mua mới / hiện tại, nguồn | Doanh số "đặt" gồm cả đơn sau đó bị huỷ; luôn nhìn cùng số huỷ. Bản tiếng Việt và tiếng Anh khác tên cột |
 | Voucher, Discount, Composition, Product Card | ĐANG | Khuyến mãi, cơ cấu, SKU | |
 | 3 file Ads | ĐANG | Live Ads, Shop, Product | |
-| In_Shop_Flash_Sale_Metrics | ĐANG (24/12, cần 0263) | Flash Sale của shop: đơn, người mua, hiển thị | |
-| AMSAffiliatePerformance (.csv, 11 cột) | ĐANG (25/12, cần 0263) | KOL nào ra đơn, ai ngừng, ai mới | File không ghi tháng; chỉ giữ 3 tháng; không lưu hoa hồng, ROI |
-| traffic_overview | ĐANG (24/12, cần 0263) | Khách vào shop: mới / cũ, thoát ngay, thời gian xem | Tên cột tiếng Anh |
-| productoverview | ĐANG (24/12, cần 0263) | Khách xem → giỏ → đặt → xác nhận | Khách tính theo từng ngày, cộng ngày thì trùng người |
-| Order.all (62 cột) | ĐANG (25/12, cần 0263) | Lý do hủy, khách bỏ hẳn hay đặt lại, sản phẩm hay bị hủy | Có thông tin cá nhân: đếm trong trình duyệt, chỉ lưu số tổng. Giờ đặt, tỉnh chưa dùng |
-| parentskudetail (40 cột) | ĐANG (24/12, cần 0263) | Giỏ hàng, chuyển đổi, mua lại, giá kém cạnh tranh theo SKU | |
+| In_Shop_Flash_Sale_Metrics, tùy chọn | ĐANG (24/12, 0263) | Flash Sale của shop: đơn, người mua, hiển thị | |
+| AMSAffiliatePerformance (.csv, 11 cột) | ĐANG (25/12, 0263) | KOL nào ra đơn, ai ngừng, ai mới | File không ghi tháng; chỉ giữ 3 tháng; không lưu hoa hồng, ROI |
+| traffic_overview, tùy chọn | ĐANG (24/12, 0263) | Khách vào shop: mới / cũ, thoát ngay, thời gian xem | Tên cột tiếng Anh |
+| productoverview, tùy chọn | ĐANG (24/12, 0263) | Khách xem → giỏ → đặt → xác nhận | Khách tính theo từng ngày, cộng ngày thì trùng người |
+| Order.all (62 cột) | ĐANG (25/12, 0263) | Lý do hủy, khách bỏ hẳn hay đặt lại, sản phẩm hay bị hủy | Có thông tin cá nhân: đếm trong trình duyệt, chỉ lưu số tổng. Giờ đặt, tỉnh chưa dùng |
+| parentskudetail (40 cột), tùy chọn | ĐANG (24/12, 0263) | Giỏ hàng, chuyển đổi, mua lại, giá kém cạnh tranh theo SKU | |
 | Sức khoẻ shop (điểm phạt, đơn không thành công, giao trễ, phản hồi) | MỚI, chỉ xem màn hình | Shop có bị phạt không | |
 
 ## Bẫy

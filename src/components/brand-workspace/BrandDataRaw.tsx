@@ -57,6 +57,8 @@ const SHOPEE_TABS: { id: DataRawReportType; label: string; hint: string }[] = [
   { id: "shopee_live_list", label: "Live List", hint: 'Export "…live_stream_list_export…xlsx" từ Shopee Seller Centre — mỗi phiên live một dòng: Start Time, Duration, Viewers, ATC, Orders, Items Sold, Sales. Dùng cho Report Shopee VÀ để đối soát ca Shopee — tải lên ở đây là tự tạo lần đối soát ngay bên dưới.' },
   { id: "shopee_product_list", label: "Sản phẩm (Shopee)", hint: 'Export "…live_product_list_export…xlsx" từ Shopee Seller Centre — mỗi sản phẩm bán trong live một dòng (Product Clicks, ATC, Orders, Sales).' }
 ];
+/** File không report nào bắt buộc phải có: gập lại cho gọn, có thì report thêm khối tương ứng. */
+const OPTIONAL_TABS: DataRawReportType[] = ["product_card_traffic_stats", "live_performance_core_stats"];
 // Mọi loại file; workspace chỉ hiện loại của sàn đang xem (hồ sơ sàn `dataRawTypes`) — không lẫn file hai sàn.
 const ALL_TABS = [...REPORT_TABS, ...SHOPEE_TABS];
 
@@ -136,6 +138,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   const canManage = CAN_MANAGE.includes(currentRole);
   const prof = profileOf(platform);
   const visibleTabs = ALL_TABS.filter((t) => prof.dataRawTypes.includes(t.id));
+  const [showOptional, setShowOptional] = useState(false);
   const [activeType, setActiveType] = useState<DataRawReportType>(visibleTabs[0]?.id ?? DEFAULT_REPORT_TYPE);
   // Sàn có file cả shop (Shopee, 0193) chia 2 nhóm riêng: file LIVE (đối soát ca + report LIVE) và file cả shop (report whole shop).
   const [section, setSection] = useState<"live" | "shop">("live");
@@ -331,7 +334,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
         )}
         {section === "live" && (
         <div className="flex flex-wrap gap-2">
-            {visibleTabs.map((t) => (
+            {visibleTabs.filter((t) => showOptional || t.id === activeType || !OPTIONAL_TABS.includes(t.id)).map((t) => (
               <button
                 key={t.id}
                 onClick={() => setActiveType(t.id)}
@@ -342,6 +345,11 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
                 {t.label}
               </button>
             ))}
+            {visibleTabs.some((t) => OPTIONAL_TABS.includes(t.id)) && (
+              <button onClick={() => setShowOptional((v) => !v)} aria-expanded={showOptional} className="text-xs font-bold px-2 py-1.5 text-[var(--accent-text)] hover:underline">
+                {showOptional ? "Ẩn file tùy chọn" : "File tùy chọn"}
+              </button>
+            )}
           </div>
         )}
       </PageHeader>

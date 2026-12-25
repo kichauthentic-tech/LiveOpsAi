@@ -35,13 +35,15 @@ describe("mẫu report", () => {
   test("năm trang cố định, theo đúng thứ tự kể chuyện", () => {
     expect(BRAND_PAGES).toEqual(["result", "reasons", "sources", "items", "plan"]);
   });
-  test("chưa lưu: tháng cũ giữ mẫu đầy đủ, từ T12/2026 là mẫu câu chuyện; 'analysis' không bao giờ là mẫu gửi brand", () => {
-    expect(savedReportLayout(null, "2026-11")).toBe("full");
-    expect(savedReportLayout({}, "2026-12")).toBe("brand");
-    expect(savedReportLayout({}, "2027-01")).toBe("brand");
-    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "analysis" } }, "2026-11")).toBe("full");
-    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "brand" } }, "2026-11")).toBe("brand");
-    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "full" } }, "2026-12")).toBe("full");
+  test("mọi report gửi brand là bản 5 trang; chỉ report đã phát hành trước T12/2026 giữ bản đủ trang", () => {
+    expect(savedReportLayout(null, "2026-11", true)).toBe("full");
+    expect(savedReportLayout(null, "2026-11", false)).toBe("brand");
+    expect(savedReportLayout({}, "2026-12", true)).toBe("brand");
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "brand" } }, "2026-11", true)).toBe("brand");
+    // Report cũ thu hồi về nháp: app đã ghi "full" nên vẫn là bản brand từng đọc.
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "full" } }, "2026-11", false)).toBe("full");
+    // "analysis" không bao giờ là bản gửi brand.
+    expect(savedReportLayout({ [REPORT_LAYOUT_KEY]: { text: "analysis" } }, "2026-11", true)).toBe("full");
   });
   test("hợp đồng giữ được dịch vụ Vận hành shop và đưa vào phạm vi report", () => {
     const terms = normalizeTerms({ services: ["live_agency", "shop_ops"] });

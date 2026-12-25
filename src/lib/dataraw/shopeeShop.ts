@@ -26,6 +26,8 @@ export type ShopeeShopKind = "shopee_shop_stats" | "shopee_voucher" | "shopee_di
   // 0263 (24/12): bốn file khách và sản phẩm, đọc ở shopeeTraffic.ts.
   | "shopee_traffic" | "shopee_product_overview" | "shopee_product_detail" | "shopee_flash_sale" | "shopee_kol" | "shopee_orders";
 export const SHOPEE_SHOP_KINDS: ShopeeShopKind[] = ["shopee_shop_stats", "shopee_voucher", "shopee_discount", "shopee_composition", "shopee_shop_products", "shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale", "shopee_kol", "shopee_orders"];
+/** Report vẫn đủ 5 trang khi thiếu các file này; có thì thêm khối tương ứng. */
+export const SHOPEE_SHOP_OPTIONAL: ShopeeShopKind[] = ["shopee_traffic", "shopee_product_overview", "shopee_product_detail", "shopee_flash_sale"];
 export const SHOPEE_SHOP_KIND_LABEL: Record<ShopeeShopKind, string> = {
   shopee_shop_stats: "Shop Stats",
   shopee_voucher: "Voucher",

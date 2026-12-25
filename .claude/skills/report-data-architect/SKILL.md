@@ -7,9 +7,10 @@ description: Design, audit or build the reporting side of LiveOps AI — report 
 
 Trả lời tiếng Việt, câu ngắn. Đọc `WORKSPACE_DESIGN.md` trước; quyết định mới hơn ở đó thắng file này.
 
-## Trạng thái (2026-12-25)
-Đã build: report gửi brand kể theo câu chuyện, 5 trang (mặc định từ T12/2026), màn Phân tích nội bộ, 3 file TikTok và 4 file Shopee mới, khối "vì đâu" ở
+## Trạng thái (2026-12-26)
+Đã build: report gửi brand kể theo câu chuyện, 5 trang (nút "Gửi brand"), màn "Nội bộ" (Phân tích, Tra số), 3 file TikTok và 4 file Shopee mới, khối "vì đâu" ở
 Dashboard. User đã chê hai bản trước vì xếp lại số cũ và toàn bảng: mỗi khối phải là một hình + một câu có kết luận.
+26/12 user thấy rối vì thêm quá nhiều ⇒ không thêm khối, file hay nút cho tới khi user chốt report mẫu Franklin TikTok T11.
 Bản đồ code: `lib/report/reportLayout.ts` (trang của từng mẫu), `story.ts` (tách mức đổi ra tiền), `brandHighlights.ts` (việc tháng sau),
 `components/brand-workspace/report/StoryPages.tsx` (5 trang), `CompactPages.tsx` (trang việc + trang kết luận), công tắc ở `BrandMonthlyReport.tsx`.
 

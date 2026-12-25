@@ -1,20 +1,21 @@
 import { byLang, t } from "../displayLang";
 
 // MẪU REPORT THÁNG (23/12, làm lại 25/12) — tách "report gửi brand" khỏi "phân tích nội bộ".
-//   brand    = mẫu CÂU CHUYỆN, 5 trang: kết quả → vì sao → do kênh nào → do sản phẩm nào → tháng sau làm gì. Mặc định từ T12/2026;
-//   full     = mẫu cũ, đủ trang (mặc định của các tháng trước: report đã gửi không đổi một dòng nào);
-//   analysis = các trang phân tích, CHỈ vai nội bộ mở được, không vào file gửi brand.
-// Lựa chọn lưu theo THÁNG × SÀN ở section_notes (khoá REPORT_LAYOUT_KEY).
+// Trên màn chỉ có 2 nút (user chốt 26/12): "Gửi brand" = brand, "Nội bộ" = analysis + full.
+//   brand    = 5 trang: kết quả → vì sao → do kênh nào → do sản phẩm nào → tháng sau làm gì. Bản duy nhất gửi brand;
+//   analysis = các trang phân tích, CHỈ vai nội bộ mở được, không vào file gửi brand;
+//   full     = mẫu cũ, đủ trang: chỗ tra số của đội. Brand chỉ còn thấy ở report ĐÃ phát hành trước T12/2026 (không đổi một dòng nào).
+// Mẫu của từng THÁNG × SÀN lưu ở section_notes (khoá REPORT_LAYOUT_KEY); app tự ghi khi phát hành, không bắt ops chọn.
 
 export type ReportLayout = "full" | "brand" | "analysis";
 export const REPORT_LAYOUT_KEY = "report_layout";
-/** Tháng đầu tiên mà mẫu câu chuyện là mặc định. */
+/** Report đã phát hành trước tháng này mà chưa lưu mẫu ⇒ brand đã đọc bản đủ trang, giữ nguyên. */
 export const STORY_FROM_MONTH = "2026-12";
 
-/** Mẫu brand đang thấy của tháng: theo lựa chọn đã lưu, chưa lưu thì theo tháng. */
-export function savedReportLayout(notes: Record<string, { text: string }> | null | undefined, month: string): "full" | "brand" {
+/** Mẫu gửi brand của tháng: theo mẫu đã lưu; chưa lưu thì 5 trang, trừ report cũ đã phát hành. */
+export function savedReportLayout(notes: Record<string, { text: string }> | null | undefined, month: string, published: boolean): "full" | "brand" {
   const saved = notes?.[REPORT_LAYOUT_KEY]?.text;
-  return saved === "brand" || saved === "full" ? saved : month >= STORY_FROM_MONTH ? "brand" : "full";
+  return saved === "brand" || saved === "full" ? saved : published && month < STORY_FROM_MONTH ? "full" : "brand";
 }
 
 /** Trang chỉ có ở mẫu câu chuyện / phân tích (các trang khác là của mẫu đầy đủ). */
