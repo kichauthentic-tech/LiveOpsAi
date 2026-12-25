@@ -82,13 +82,24 @@ describe("Nổi bật và vấn đề", () => {
     expect(h.bad).toHaveLength(MAX_HIGHLIGHTS);
     expect(h.bad[0].text).toContain("GMV/h");
     expect(h.bad[1]).toMatchObject({ owner: "Brand" });
-    expect(h.bad[2].fix).toContain("60% giờ kế hoạch");
+    expect(h.bad[2].fix).toContain("so với kế hoạch: Mid-month 60%");
   });
   test("nhiều loại ngày hụt cùng một cách sửa ⇒ một dòng, không lặp lời", () => {
     const days = ["D-Day", "Mid-month", "Daily"].map((label, k) => ({ label, actual: 10e6, target: (k + 5) * 10e6, hoursPct: 100 }));
-    const h = autoHighlights({ ...input(), days, channels: [], ads: null, affiliate: null });
+    const h = autoHighlights({ ...input(), days, gmvPerHour: { cur: 2e6, prev: 2e6, hours: 100 }, channels: [], ads: null, affiliate: null });
     expect(h.bad.filter((b) => b.text.includes("dưới target"))).toHaveLength(1);
     expect(h.bad.find((b) => b.text.includes("dưới target"))!.text).toBe("3 loại ngày dưới target: Daily 14%, Mid-month 17%, D-Day 20%.");
+  });
+  test("thiếu giờ và bán chậm là hai việc: tiền tách theo số giờ đã live, việc của lý do lớn nhất không bị bỏ sót", () => {
+    const days = [{ label: "Daily", actual: 230e6, target: 370e6, hoursPct: 80 }, { label: "Pay Day", actual: 11e6, target: 130e6, hoursPct: 70 }];
+    const only = { ...input(), days, channels: [], ads: null, affiliate: null };
+    const down = autoHighlights({ ...only, gmvPerHour: { cur: 2.8e6, prev: 3.4e6, hours: 130 } });
+    expect(down.bad).toHaveLength(2);
+    // Hụt vì thiếu giờ: 74M + 39M; hụt vì mỗi giờ bán ít: 66M + 80M.
+    expect(down.bad[0].text).toContain("CTOR");
+    expect(down.bad[1].fix).toBe("Chốt đủ phiên và host trước 10 ngày. Giờ đã live so với kế hoạch: Daily 80%, Pay Day 70%.");
+    const flat = autoHighlights({ ...only, gmvPerHour: { cur: 2.8e6, prev: 2.8e6, hours: 130 } });
+    expect(flat.bad[0].text).toBe("Tính riêng số giờ đã live vẫn dưới target: Daily 78%, Pay Day 12%.");
   });
   test("doanh thu live tăng từ 10% là một điểm tốt; giảm thì không nhắc lại (đã nằm ở target và GMV/giờ)", () => {
     const up = autoHighlights({ ...input(), liveGmv: { label: "LIVE GMV", cur: 200e6, prev: 100e6 } });

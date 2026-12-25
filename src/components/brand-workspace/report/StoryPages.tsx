@@ -5,7 +5,7 @@ import { t } from "../../../lib/displayLang";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { signed } from "../../../lib/report/monthlyReportInsights";
 import { cardSentence, creatorSentence, signedVnd, videoSentence, whySentence, type ChannelDelta, type SkuDelta, type WhyChain } from "../../../lib/report/story";
-import { LEAK_ACTION, leakStep, p2, said, type FunnelWords } from "../../../lib/report/funnelInsight";
+import { DROPPED_ACTION, droppedGap, LEAK_ACTION, leakStep, p2, splitLeaks, said, type FunnelWords, type PrevConvOf } from "../../../lib/report/funnelInsight";
 import { pct, type SkuVerdict } from "../../../lib/dataraw/productFunnel";
 import type { CardSteps, CreatorSlice, VideoItem, VideoSlice } from "../../../lib/dataraw/tiktokContent";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, Html, type DemoKpi } from "./DemoBlocks";
@@ -213,6 +213,8 @@ const deltaRows = (xs: SkuDelta[]) => xs.map((d) => ({ name: said(d.name), sub: 
 export interface ItemProps {
   prevLabel: string;
   moves: { up: SkuDelta[]; down: SkuDelta[] } | null;
+  /** Số tăng giảm lấy từ file sản phẩm của livestream (Shopee), không phải cả shop. */
+  liveOnly?: boolean;
   leaks: SkuVerdict[];
   hidden: SkuVerdict[];
   words: FunnelWords;
@@ -225,7 +227,7 @@ export interface ItemProps {
   /** Chỉ trình số, không khuyến nghị (quyền của brand). */
   promos?: { name: string; gmv: number; orders: number }[];
 }
-export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline, prevLabel, moves, leaks, hidden, words, cartRate, prevOf, internal = false, refunds = [], priceAlerts = [], promos = [] }) => {
+export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline, prevLabel, moves, liveOnly = false, leaks, hidden, words, cartRate, prevOf, internal = false, refunds = [], priceAlerts = [], promos = [] }) => {
   const verdictRows = (xs: SkuVerdict[], bad: boolean) => xs.slice(0, 5).map((v) => {
     const old = prevOf?.(v.sku.name) ?? null;
     return {
@@ -237,19 +239,33 @@ export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline,
       text: `${p2(v.conv)}<small>${t("nhóm cùng giá", "same price range")} ${p2(v.peerConv)}</small>`
     };
   });
-  const steps = [...new Set(leaks.slice(0, 5).map((v) => leakStep(v, cartRate)))];
+  const { dropped, weak } = splitLeaks(leaks, prevOf);
+  const steps = [...new Set(weak.slice(0, 5).map((v) => leakStep(v, cartRate)))];
   const markNote = t("Vạch là mức của các sản phẩm cùng tầm giá.", "The line marks items in the same price range.");
   return (
     <DemoPage>
       <DemoHead no={no} title={title} headline={headline} />
       {moves && (
-        <DemoPanel title={t(`Sản phẩm tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest product moves vs ${prevLabel}`)}>
+        <DemoPanel title={liveOnly ? t(`Sản phẩm livestream tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest livestream product moves vs ${prevLabel}`) : t(`Sản phẩm tăng, giảm nhiều nhất so với ${prevLabel}`, `Largest product moves vs ${prevLabel}`)}>
           <Html className="dv" html={diverge([...deltaRows(moves.up), ...deltaRows(moves.down)].filter((r, _i, all) => Math.abs(r.value) >= Math.max(...all.map((x) => Math.abs(x.value))) * 0.03))} />
         </DemoPanel>
       )}
-      {leaks.length > 0 && (
+      {dropped.length > 0 && (
+        <DemoPanel title={t(`Bán tốt ở ${prevLabel}, nay rất ít đơn`, `Sold well in ${prevLabel}, now very few orders`)} sub={`${t("Thanh là", "Bar =")} ${words.conv}. ${t(`Vạch là mức ${prevLabel} của chính sản phẩm.`, `The line marks the same item in ${prevLabel}.`)}`}>
+          <Html className="hb wide" html={hbars(dropped.slice(0, 5).map((v) => ({
+            name: said(v.sku.name),
+            sub: [`${fmtInt(v.sku.clicks)} ${words.clicks}`, internal ? `hụt khoảng ${fmtVndShort(droppedGap(v, prevOf!(v.sku.name)!))}` : ""].filter(Boolean).join(" · "),
+            value: v.conv,
+            mark: prevOf!(v.sku.name)!,
+            cls: "red",
+            text: `${p2(v.conv)}<small>${prevLabel} ${p2(prevOf!(v.sku.name))}</small>`
+          })))} />
+          <div style={{ marginTop: 12 }}><Say>{DROPPED_ACTION()}</Say></div>
+        </DemoPanel>
+      )}
+      {weak.length > 0 && (
         <DemoPanel title={t("Cần sửa: nhiều người bấm, ít người mua", "To fix: many clicks, few orders")} sub={`${t("Thanh là", "Bar =")} ${words.conv}. ${markNote}`}>
-          <Html className="hb wide" html={hbars(verdictRows(leaks, true))} />
+          <Html className="hb wide" html={hbars(verdictRows(weak, true))} />
           <div style={{ marginTop: 12 }}>{steps.map((s) => <Say key={s}>{LEAK_ACTION[s]()}</Say>)}</div>
         </DemoPanel>
       )}
@@ -278,11 +294,14 @@ export const ItemPage: React.FC<PageProps & ItemProps> = ({ no, title, headline,
 };
 
 /** Câu lớn trang sản phẩm: mã kéo mạnh nhất, rồi mã cần sửa trước. */
-export function itemHeadline(moves: ItemProps["moves"], leaks: SkuVerdict[], prevLabel: string, fallback: string): string {
+export function itemHeadline(moves: ItemProps["moves"], leaks: SkuVerdict[], prevLabel: string, fallback: string, liveOnly = false, prevOf?: PrevConvOf): string {
   const down = moves?.down[0], up = moves?.up[0];
   const lead = down && (!up || Math.abs(down.delta) >= up.delta) ? down : up;
-  const move = lead ? t(`${said(lead.name)} ${lead.delta > 0 ? "tăng" : "giảm"} ${fmtVndShort(Math.abs(lead.delta))} so với ${prevLabel}, đổi nhiều nhất trong shop`, `${said(lead.name)} ${lead.delta > 0 ? "up" : "down"} ${fmtVndShort(Math.abs(lead.delta))} vs ${prevLabel}, the largest move in the shop`) : null;
-  const fix = leaks.length ? t(`${leaks.length} sản phẩm nhiều người bấm mà ít người mua`, `${leaks.length} products get many clicks but few orders`) : null;
+  const move = lead ? t(`${said(lead.name)} ${lead.delta > 0 ? "tăng" : "giảm"} ${fmtVndShort(Math.abs(lead.delta))} so với ${prevLabel}, đổi nhiều nhất ${liveOnly ? "trên livestream" : "trong shop"}`, `${said(lead.name)} ${lead.delta > 0 ? "up" : "down"} ${fmtVndShort(Math.abs(lead.delta))} vs ${prevLabel}, the largest move ${liveOnly ? "on livestream" : "in the shop"}`) : null;
+  const { dropped } = splitLeaks(leaks, prevOf);
+  const fix = dropped.length
+    ? t(`${dropped.length} sản phẩm bán tốt ở ${prevLabel} nay rất ít đơn`, `${dropped.length} products sold well in ${prevLabel} but now bring very few orders`)
+    : leaks.length ? t(`${leaks.length} sản phẩm nhiều người bấm mà ít người mua`, `${leaks.length} products get many clicks but few orders`) : null;
   return move || fix ? `${[move, fix].filter(Boolean).join("; ")}.` : fallback;
 }
 export const cartRateOf = (all: { carts: number; clicks: number } | null | undefined) => (all ? pct(all.carts, all.clicks) : null);

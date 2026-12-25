@@ -60,21 +60,40 @@ export function autoHighlights(i: HighlightsInput): Highlights {
   const backTo = (label: string, value: string) => t(`${label} về lại ${value} như ${i.prevLabel}`, `${label} back to ${value} as in ${i.prevLabel}`);
   const worstGoal = worst?.prevText ? backTo(worst.label, worst.prevText) : undefined;
   const missed = withTarget.filter((d) => pctOf(d) < 90).sort((a, b) => b.target! - b.actual - (a.target! - a.actual));
-  // Thiếu giờ live thì sửa lịch của đúng loại ngày đó; đủ giờ mà vẫn hụt thì cùng một cách sửa ⇒ gộp một dòng, không lặp lời.
-  for (const d of missed.filter((x) => x.hoursPct != null && x.hoursPct < 90))
+  // Hụt target tách làm hai phần tiền: thiếu giờ live (sửa lịch) và mỗi giờ bán được ít (sửa phiên). Gộp cả vào "thiếu giờ" thì
+  // lý do lớn nhất ở trang Vì sao không có việc nào đi kèm. Mỗi phần một dòng cho mọi loại ngày, không lặp lời.
+  const lived = (d: DayTarget) => (d.hoursPct == null || d.hoursPct >= 90 ? 1 : d.hoursPct / 100);
+  const short = missed.filter((d) => lived(d) < 1);
+  if (short.length) {
+    const hours = short.map((d) => `${d.label} ${Math.round(d.hoursPct!)}%`).join(", ");
+    const reached = short.map((d) => `${d.label} ${Math.round(pctOf(d))}%`).join(", ");
+    const names = short.map((d) => d.label).join(", ");
     bad.push({
-      impact: d.target! - d.actual,
-      text: dayLine(d),
-      fix: t(`Mới live ${Math.round(d.hoursPct!)}% giờ kế hoạch: chốt đủ phiên và host cho ${d.label} trước 10 ngày.`, `Only ${Math.round(d.hoursPct!)}% of planned hours went live: lock sessions and hosts for ${d.label} 10 days ahead.`),
+      impact: short.reduce((a, d) => a + Math.min(d.target! - d.actual, d.target! * (1 - lived(d))), 0),
+      text: short.length === 1 ? dayLine(short[0]) : t(`Dưới target: ${reached}.`, `Below target: ${reached}.`),
+      fix: t(`Chốt đủ phiên và host trước 10 ngày. Giờ đã live so với kế hoạch: ${hours}.`, `Lock sessions and hosts 10 days ahead. Hours live vs plan: ${hours}.`),
       owner: yfb,
-      goal: t(`100% giờ kế hoạch ${d.label}`, `100% of planned ${d.label} hours`)
+      goal: t(`100% giờ kế hoạch ${names}`, `100% of planned ${names} hours`)
     });
-  const enough = missed.filter((x) => x.hoursPct == null || x.hoursPct >= 90);
-  if (enough.length) {
-    const list = enough.map((d) => `${d.label} ${Math.round(pctOf(d))}%`).join(", ");
+  }
+  const paceOf = (d: DayTarget) => pctOf(d) / lived(d);
+  const slow = missed.filter((d) => paceOf(d) < 90);
+  const slowGap = slow.reduce((a, d) => a + d.target! * lived(d) - d.actual, 0);
+  const gph = chg(i.gmvPerHour.prev, i.gmvPerHour.cur);
+  const gphMove = gph != null && isBigChange(gph) ? Math.abs(i.gmvPerHour.cur! - i.gmvPerHour.prev!) * i.gmvPerHour.hours : 0;
+  const gphLine = gphMove > 0 ? t(`${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph!, 0)} so với ${i.prevLabel}`, `${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph!, 0)} vs ${i.prevLabel}`) : "";
+  // GMV/giờ giảm và loại ngày bán chậm hơn target là cùng một việc ⇒ một dòng, nói bằng số giảm.
+  if (gphMove > 0 && gph! > 0) good.push({ impact: gphMove, text: `${gphLine}.` });
+  if (gphMove > 0 && gph! < 0 && worst)
+    bad.push({ impact: Math.max(gphMove, slowGap), text: `${gphLine}; ${worst.label} ${signed(worst.change!, 0)}.`, fix: worst.fix, owner: yfb, goal: worstGoal });
+  else if (slow.length) {
+    const byHour = slow.some((d) => lived(d) < 1);
+    const list = slow.map((d) => `${d.label} ${Math.round(paceOf(d))}%`).join(", ");
     bad.push({
-      impact: enough.reduce((a, d) => a + d.target! - d.actual, 0),
-      text: enough.length === 1 ? dayLine(enough[0]) : t(`${enough.length} loại ngày dưới target: ${list}.`, `${enough.length} day types below target: ${list}.`),
+      impact: slowGap,
+      text: byHour
+        ? t(`Tính riêng số giờ đã live vẫn dưới target: ${list}.`, `Below target even for the hours that went live: ${list}.`)
+        : slow.length === 1 ? dayLine(slow[0]) : t(`${slow.length} loại ngày dưới target: ${list}.`, `${slow.length} day types below target: ${list}.`),
       fix: worst ? `${worst.label} ${signed(worst.change!, 0)}. ${worst.fix}` : t("Rà lại khung giờ và thứ tự sản phẩm trước tháng sau.", "Review time slots and product order before next month."),
       owner: yfb,
       goal: worstGoal
@@ -84,14 +103,6 @@ export function autoHighlights(i: HighlightsInput): Highlights {
   const live = chg(i.liveGmv.prev, i.liveGmv.cur);
   if (live != null && live > 0 && isBigChange(live))
     good.push({ impact: i.liveGmv.cur! - i.liveGmv.prev!, text: t(`${i.liveGmv.label} ${fmtVndShort(i.liveGmv.cur!)}, ${signed(live, 0)} so với ${i.prevLabel}.`, `${i.liveGmv.label} ${fmtVndShort(i.liveGmv.cur!)}, ${signed(live, 0)} vs ${i.prevLabel}.`) });
-
-  const gph = chg(i.gmvPerHour.prev, i.gmvPerHour.cur);
-  if (gph != null && isBigChange(gph)) {
-    const impact = Math.abs(i.gmvPerHour.cur! - i.gmvPerHour.prev!) * i.gmvPerHour.hours;
-    const line = t(`${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph, 0)} so với ${i.prevLabel}`, `${i.gphLabel} ${fmtVndShort(i.gmvPerHour.cur!)}, ${signed(gph, 0)} vs ${i.prevLabel}`);
-    if (gph > 0) good.push({ impact, text: `${line}.` });
-    else if (worst) bad.push({ impact, text: `${line}; ${worst.label} ${signed(worst.change!, 0)}.`, fix: worst.fix, owner: yfb, goal: worstGoal });
-  }
 
   for (const c of i.channels) {
     const x = chg(c.prev, c.cur);

@@ -73,8 +73,41 @@ export const LEAK_ACTION = {
 /** Dòng đưa vào trang Nổi bật và vấn đề. */
 const issueOf = (v: SkuVerdict | undefined, cartRate: number | null, w?: FunnelWords): (IssueItem & { impact: number }) | null =>
   v ? { impact: v.gapGmv, text: `${leakLine(v, w)}.`, fix: LEAK_ACTION[leakStep(v, cartRate)](), owner: "YFB + Brand", goal: t(`${w ? w.conv : METRIC.ctor} lên ${p2(v.peerConv)}, bằng nhóm cùng giá`, `${w ? w.conv : METRIC.ctor} up to ${p2(v.peerConv)}, level with the same price range`) } : null;
-export const funnelIssue = (f: FunnelSlice | null) => issueOf(f?.leaks[0], f && pct(f.all.carts, f.all.clicks));
-export const shopeeFunnelIssue = (f: ShopeeFunnel | null) => issueOf(f?.leaks[0], f?.cartRate ?? null, SHOPEE_WORDS());
+export type PrevConvOf = (name: string) => number | null;
+/**
+ * Tháng trước chốt ngang nhóm cùng giá, tháng này còn chưa tới một phần ba ⇒ không phải do ảnh hay mô tả (vẫn trang đó mà),
+ * nhiều khả năng hết hàng, hết size hoặc sản phẩm bị ẩn. App không có tồn kho nên việc là "kiểm", không khẳng định.
+ */
+export const isDropped = (v: SkuVerdict, old: number | null | undefined) => old != null && old >= v.peerConv * 0.7 && v.conv <= old / 3;
+export function splitLeaks(leaks: SkuVerdict[], prevOf?: PrevConvOf): { dropped: SkuVerdict[]; weak: SkuVerdict[] } {
+  const hit = (v: SkuVerdict) => isDropped(v, prevOf?.(v.sku.name));
+  return { dropped: leaks.filter(hit), weak: leaks.filter((v) => !hit(v)) };
+}
+/** Hụt so với chính nó ở tháng trước: cùng số lượt bấm, nếu còn chốt như tháng trước. */
+export const droppedGap = (v: SkuVerdict, old: number) => Math.max(0, (old / 100) * v.sku.clicks - v.sku.orders) * (v.sku.gmv / v.sku.orders);
+export const DROPPED_ACTION = () => t("Kiểm tồn kho, size; hết hàng thì gỡ khỏi giỏ live.", "Check stock and sizes; take sold-out items off the live cart.");
+
+const droppedOf = (leaks: SkuVerdict[], prevOf: PrevConvOf | undefined, prevLabel: string, w: FunnelWords): (IssueItem & { impact: number }) | null => {
+  const gapOf = (v: SkuVerdict) => droppedGap(v, prevOf!(v.sku.name)!);
+  const xs = splitLeaks(leaks, prevOf).dropped.sort((a, b) => gapOf(b) - gapOf(a));
+  if (!xs.length) return null;
+  const olds = xs.map((v) => prevOf!(v.sku.name)!);
+  const first = `${said(xs[0].sku.name)} (${w.conv} ${p2(olds[0])} → ${p2(xs[0].conv)})`;
+  const low = p2(Math.min(...olds));
+  return {
+    impact: xs.reduce((a, v, k) => a + droppedGap(v, olds[k]), 0),
+    text: xs.length === 1
+      ? t(`Bán tốt ở ${prevLabel}, nay rất ít đơn: ${first}.`, `Sold well in ${prevLabel}, now very few orders: ${first}.`)
+      : t(`${xs.length} sản phẩm bán tốt ở ${prevLabel}, nay rất ít đơn, đầu tiên là ${first}.`, `${xs.length} products sold well in ${prevLabel} but now bring very few orders, first ${first}.`),
+    fix: DROPPED_ACTION(),
+    owner: "YFB + Brand",
+    goal: xs.length === 1 ? t(`${w.conv} về lại ${low}`, `${w.conv} back to ${low}`) : t(`Cả ${xs.length} sản phẩm về lại ${w.conv} từ ${low}`, `All ${xs.length} back to ${w.conv} of ${low} or more`)
+  };
+};
+export const funnelIssue = (f: FunnelSlice | null, prevOf?: PrevConvOf) => issueOf(f ? splitLeaks(f.leaks, prevOf).weak[0] : undefined, f && pct(f.all.carts, f.all.clicks));
+export const shopeeFunnelIssue = (f: ShopeeFunnel | null, prevOf?: PrevConvOf) => issueOf(f ? splitLeaks(f.leaks, prevOf).weak[0] : undefined, f?.cartRate ?? null, SHOPEE_WORDS());
+export const droppedIssue = (f: FunnelSlice | null, prevOf: PrevConvOf, prevLabel: string) => droppedOf(f?.leaks ?? [], prevOf, prevLabel, TIKTOK_WORDS());
+export const shopeeDroppedIssue = (f: ShopeeFunnel | null, prevOf: PrevConvOf, prevLabel: string) => droppedOf(f?.leaks ?? [], prevOf, prevLabel, SHOPEE_WORDS());
 
 /** Sản phẩm dễ mua mà ít người thấy ⇒ một việc: cho nhiều người thấy hơn. Số cần đạt: thêm một nửa lượt bấm, giữ tỷ lệ mua. */
 const pushOf = (v: SkuVerdict | undefined, w: FunnelWords): (IssueItem & { impact: number }) | null =>
@@ -104,16 +137,20 @@ export function shopeeFunnelHeadline(f: ShopeeFunnel): string {
 }
 
 /** Kết luận + việc cho màn Phân tích. */
-const actionsOf = (f: { leaks: SkuVerdict[]; hidden: SkuVerdict[] }) => {
+const actionsOf = (f: { leaks: SkuVerdict[]; hidden: SkuVerdict[] }, prevOf?: PrevConvOf) => {
   const gap = f.leaks.reduce((a, v) => a + v.gapGmv, 0);
+  const { dropped, weak } = splitLeaks(f.leaks, prevOf);
+  const names = (xs: SkuVerdict[]) => xs.slice(0, 3).map((v) => said(v.sku.name)).join(", ");
   const actions = [
-    f.leaks.length ? `Sửa trước ${f.leaks.slice(0, 3).map((v) => said(v.sku.name)).join(", ")}${gap > 0 ? ` (cả ${f.leaks.length} sản phẩm đang hụt khoảng ${fmtVndShort(gap)} so với nhóm cùng giá)` : ""}.` : "",
-    f.hidden.length ? `Đưa lên sớm và ghim lâu hơn: ${f.hidden.slice(0, 3).map((v) => said(v.sku.name)).join(", ")}.` : ""
+    dropped.length ? `Nay rất ít đơn, kiểm tồn kho và size trước: ${names(dropped)}.` : "",
+    weak.length ? `Sửa trang sản phẩm: ${names(weak)}.` : "",
+    gap > 0 ? `Cả ${f.leaks.length} hụt khoảng ${fmtVndShort(gap)} so với nhóm cùng giá.` : "",
+    f.hidden.length ? `Đưa lên sớm và ghim lâu hơn: ${names(f.hidden)}.` : ""
   ].filter(Boolean);
   return actions.join(" ");
 };
-export const funnelAnswer = (f: FunnelSlice) => ({ answer: `${funnelHeadline(f)}.`, action: actionsOf(f) });
-export const shopeeFunnelAnswer = (f: ShopeeFunnel) => ({
+export const funnelAnswer = (f: FunnelSlice, prevOf?: PrevConvOf) => ({ answer: `${funnelHeadline(f)}.`, action: actionsOf(f, prevOf) });
+export const shopeeFunnelAnswer = (f: ShopeeFunnel, prevOf?: PrevConvOf) => ({
   answer: `${shopeeFunnelHeadline(f)}.`,
-  action: [actionsOf(f), f.priceAlerts.length ? `Báo brand ${f.priceAlerts.length} sản phẩm Shopee xếp giá kém cạnh tranh, đầu tiên là ${said(f.priceAlerts[0].name)}.` : ""].filter(Boolean).join(" ")
+  action: [actionsOf(f, prevOf), f.priceAlerts.length ? `Báo brand ${f.priceAlerts.length} sản phẩm Shopee xếp giá kém cạnh tranh, đầu tiên là ${said(f.priceAlerts[0].name)}.` : ""].filter(Boolean).join(" ")
 });

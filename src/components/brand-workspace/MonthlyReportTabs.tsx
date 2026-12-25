@@ -64,7 +64,7 @@ import { channelDeltas, channelSentence, skuDeltas, videoIssue, whyChain, whyHea
 import { cardSteps } from "../../lib/dataraw/tiktokContent";
 import { pct as pctOf } from "../../lib/dataraw/productFunnel";
 import { useProductFunnel } from "./report/useProductFunnel";
-import { TIKTOK_WORDS, pushIssue, comparablePrev, funnelAnswer, funnelIssue, prevConv } from "../../lib/report/funnelInsight";
+import { TIKTOK_WORDS, pushIssue, comparablePrev, droppedIssue, funnelAnswer, funnelIssue, prevConv } from "../../lib/report/funnelInsight";
 import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type ReportLayout } from "../../lib/report/reportLayout";
 import { compareTable, type CompareRow } from "../../lib/report/monthCompare";
@@ -273,6 +273,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const funnels = useProductFunnel({ brandId, month, prevMonth, cur: view.funnel[month] ?? null, prev: view.funnel[prevMonth] ?? null, live: canManage && !forBrand });
   const funnelCur = funnels.cur;
   const funnelPrev = hidden(prevMonth) ? null : comparablePrev(funnelCur, funnels.prev);
+  const prevConvOf = (name: string) => prevConv(funnelPrev, name);
   const adsCurSlice = view.ads[month] ?? null;
   const adsPrevSlice = hidden(prevMonth) ? null : (view.ads[prevMonth] ?? null);
   const adsCur = useMemo(() => (adsCurSlice?.days.length ? adsMonthStats(adsCurSlice.days, bucketCur) : null), [adsCurSlice, bucketCur]);
@@ -1330,8 +1331,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     }),
     ads: scope.ads && adsCur?.roi != null && adsPrev?.roi != null ? { roi: adsCur.roi, prevRoi: adsPrev.roi, cost: adsCur.cost } : null,
     affiliate: scope.affiliate && creatorSum.target > 0 ? { gmv: creatorSum.gmvWithTarget, target: creatorSum.target } : null,
-    product: funnelIssue(funnelCur),
-    extra: [videoIssue(videoCur), pushIssue(funnelCur)]
+    product: funnelIssue(funnelCur, prevConvOf),
+    extra: [droppedIssue(funnelCur, prevConvOf, prevShortLabel), videoIssue(videoCur), pushIssue(funnelCur)]
   });
 
   // Mẫu gọn: trang không đủ số thì ẩn với MỌI người xem (ops thấy đúng cái brand sẽ nhận) và ops được báo một dòng ở đầu trang.
@@ -1346,7 +1347,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     scope.shopOps && refundRateShop != null
       ? { lab: "Refund rate", val: fmtPct(refundRateShop), note: refundRateShopPrev != null ? `${prevShortLabel}: ${fmtPct(refundRateShopPrev)}` : undefined }
       : liveShareNow != null
-        ? { lab: t("Livestream YFB trong Total GMV", "YFB livestream share of Total GMV"), val: fmtPct(liveShareNow) }
+        ? { lab: t("Livestream YFB trong Total GMV", "YFB livestream share of Total GMV"), val: `${fmtFixed(liveShareNow, 0)}%` }
         : null
   ];
   const resultKpis = kpiRows.filter((x): x is DemoKpi => x !== null);
@@ -1409,7 +1410,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         }))
       : [];
   if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: ANALYSIS_PAGE_META.sources.title, answer: channelSentence(channelStory, prevShortLabel) ?? "", action: videoIssue(videoCur)?.fix ?? "", hasPage: true });
-  if (layout === "analysis" && funnelCur && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...funnelAnswer(funnelCur), hasPage: true });
+  if (layout === "analysis" && funnelCur && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...funnelAnswer(funnelCur, prevConvOf), hasPage: true });
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
   useEffect(() => {
@@ -1779,14 +1780,14 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             <ItemPage
               no={secNo("items")}
               title={secTitle("items")}
-              headline={itemHeadline(itemMoves, funnelCur?.leaks ?? [], prevShortLabel, secTitle("items"))}
+              headline={itemHeadline(itemMoves, funnelCur?.leaks ?? [], prevShortLabel, secTitle("items"), false, prevConvOf)}
               prevLabel={prevShortLabel}
               moves={itemMoves}
               leaks={funnelCur?.leaks ?? []}
               hidden={funnelCur?.hidden ?? []}
               words={TIKTOK_WORDS()}
               cartRate={cartRateOf(funnelCur?.all)}
-              prevOf={(name) => prevConv(funnelPrev, name)}
+              prevOf={prevConvOf}
               internal={layout === "analysis" && canManage && !forBrand}
               refunds={funnelCur?.refundTop.map((r) => ({ name: r.sku.name, rate: r.rate, amount: r.sku.refunds }))}
               promos={promoRows}

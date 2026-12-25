@@ -6,7 +6,7 @@ import type { ShopeeSheets } from "../src/lib/dataraw/shopeeShop";
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const { buildProductFunnel, funnelSlice, refundSkus, skuVerdicts } = await import("../src/lib/dataraw/productFunnel");
-const { comparablePrev, funnelAnswer, funnelHeadline, funnelIssue, leakStep, prevConv, shopeeFunnelHeadline } = await import("../src/lib/report/funnelInsight");
+const { comparablePrev, droppedIssue, funnelAnswer, funnelHeadline, funnelIssue, leakStep, prevConv, shopeeFunnelHeadline } = await import("../src/lib/report/funnelInsight");
 const { detectShopeeShopKind, parseShopeeShopSheets } = await import("../src/lib/dataraw/shopeeShop");
 const { buildShopeeFunnel } = await import("../src/lib/report/shopeeFunnel");
 const { setDisplayLang } = await import("../src/lib/displayLang");
@@ -80,6 +80,12 @@ describe("phễu sản phẩm TikTok", () => {
     expect(comparablePrev(cur, { ...cur, spansBeyondMonth: true })).toBeNull();
     expect(funnelIssue(cur)!.owner).toBe("YFB + Brand");
     expect(funnelAnswer(cur).action).toContain("Vợt E");
+    // Tháng trước chốt ngang nhóm, tháng này còn chưa tới một phần ba ⇒ việc là kiểm hàng, không phải sửa ảnh.
+    expect(funnelIssue(cur, () => 2.4)).toBeNull();
+    expect(droppedIssue(cur, () => 2.4, "T10")).toMatchObject({ fix: expect.stringContaining("tồn kho"), text: expect.stringContaining("2,40% → 0,50%") });
+    expect(droppedIssue(cur, () => 0.6, "T10")).toBeNull();
+    expect(droppedIssue(cur, () => null, "T10")).toBeNull();
+    expect(funnelAnswer(cur, () => 2.4).action).toMatch(/^Nay rất ít đơn, kiểm tồn kho và size trước: Vợt A/);
     const card = file([p("X", 1000, 30, 100_000, { items: 32, card: [20_000, 1000, 40, 2, 200_000] })]);
     expect(funnelHeadline(funnelSlice(buildProductFunnel(card.columns, card.rows), PERIOD)!)).toMatch(/^Product card chiếm 50% lượt hiển thị/);
   });

@@ -78,7 +78,7 @@ import type { DemoKpi } from "./report/DemoBlocks";
 import { channelDeltas, channelSentence, skuDeltas, whyChain, whyHeadline, type WhyChain } from "../../lib/report/story";
 import { pct as pctOf } from "../../lib/dataraw/productFunnel";
 import { shopeeSourceEn } from "../../lib/dataraw/shopeeEnglish";
-import { SHOPEE_WORDS, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
+import { SHOPEE_WORDS, shopeeDroppedIssue, shopeePushIssue, shopeeFunnelAnswer, shopeeFunnelHeadline, shopeeFunnelIssue } from "../../lib/report/funnelInsight";
 import { AnswersPage, HighlightsPage, type AnswerRow } from "./report/CompactPages";
 import { ANALYSIS_PAGES, ANALYSIS_PAGE_META, BRAND_PAGES, BRAND_PAGE_META, type CompactPageId, type ReportLayout } from "../../lib/report/reportLayout";
 import { AudiencePanel } from "./report/AudiencePanel";
@@ -436,6 +436,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const shop = s.shop ?? null;
   const shopPrev = s.shopPrev ?? null;
   const funnelData = shop?.funnel ? { ...shop.funnel, hidden: withoutHighCancel(shop.funnel.hidden, shop.cancel) } : null;
+  const prevConvOf = (name: string) => { const x = shopPrev?.funnel?.clicked[name]; return x && x[0] >= 50 ? pctOf(x[1], x[0]) : null; };
   const shopHeads = shopeeShopHeadlines(shop, shopPrev);
   const trend = shopeeShopTrend(shop, month, s.shopHistory);
   const shopProps = { shop, prev: shopPrev, trend, prevLabel: monthLong(prevMonth), monthDays: lastDayOf(month), canManage };
@@ -529,8 +530,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     channels: outsideLive,
     ads: null,
     affiliate: null,
-    product: shopeeFunnelIssue(funnelData),
-    extra: [shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate), cancelIssue(shop?.cancel ?? null)]
+    product: shopeeFunnelIssue(funnelData, prevConvOf),
+    extra: [shopeeDroppedIssue(funnelData, prevConvOf, prevShort), shopeePushIssue(funnelData), audienceIssue(audience, shop?.placed ?? 0), kolIssue(kolMove, monthShortLabel(prevMonth), scope.affiliate), cancelIssue(shop?.cancel ?? null)]
   });
   const hasSources = channelStory.length > 0 || !!steps || cardOrigins.length > 0 || !!kol;
   const hasItems = !!itemMoves || !!funnelData?.leaks.length || !!funnelData?.hidden.length || promoRows.length > 0;
@@ -595,7 +596,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
       : [];
 
   if (layout === "analysis" && hasSources) answerRows.push({ key: "sources", question: secTitle("sources"), answer: channelSentence(channelStory, prevShort) ?? (funnelData ? `${shopeeFunnelHeadline(funnelData)}.` : ""), action: "", hasPage: true });
-  if (layout === "analysis" && funnelData && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...shopeeFunnelAnswer(funnelData), hasPage: true });
+  if (layout === "analysis" && funnelData && hasItems) answerRows.push({ key: "items", question: ANALYSIS_PAGE_META.items.title, ...shopeeFunnelAnswer(funnelData, prevConvOf), hasPage: true });
 
   // ======================= 2 · Key Metrics (cùng khung KeyMetricsDemoPage) =======================
   const kmTable = pm.km[kmTab];
@@ -899,14 +900,15 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             <ItemPage
               no={secNo("items")}
               title={secTitle("items")}
-              headline={itemHeadline(itemMoves, funnelData?.leaks ?? [], prevShort, secTitle("items"))}
+              headline={itemHeadline(itemMoves, funnelData?.leaks ?? [], prevShort, secTitle("items"), true, prevConvOf)}
               prevLabel={prevShort}
               moves={itemMoves}
+              liveOnly
               leaks={funnelData?.leaks ?? []}
               hidden={funnelData?.hidden ?? []}
               words={SHOPEE_WORDS()}
               cartRate={funnelData?.cartRate ?? null}
-              prevOf={(name) => { const x = shopPrev?.funnel?.clicked[name]; return x && x[0] >= 50 ? pctOf(x[1], x[0]) : null; }}
+              prevOf={prevConvOf}
               internal={layout === "analysis" && canManage}
               priceAlerts={funnelData?.priceAlerts}
               promos={promoRows}
