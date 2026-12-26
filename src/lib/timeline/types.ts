@@ -57,6 +57,8 @@ export interface TimelineDay {
   stacks?: Partial<Record<NumKey, Record<string, number>>>;
   /** Ngày có vài đơn rất lớn (xem markBigOrders): vẫn vẽ đủ, nhưng không tính vào mức thường của giai đoạn. */
   bigOrders?: boolean;
+  /** Doanh số của đơn hủy trong ngày (Shopee vẫn để trong `gmv`). */
+  cancelled?: number;
   /** Từ Sổ Ca. */
   hours: number;
   zeroHours: number;
@@ -75,4 +77,6 @@ export interface Stage {
 }
 
 export interface ChangePoint { date: string; text: string; items: string[] }
+/** Hàng quà tặng mà sàn ghi giá vào doanh số (còn nằm trong `gmv`). */
+export interface GiftSales { name: string; sales: number; orders: number }
 export interface Finding { title: string; body: string; start: string; end: string }

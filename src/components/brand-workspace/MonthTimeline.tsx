@@ -118,7 +118,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
     const nums = spec.numLanes;
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
+    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
   }, [data, notes, sessions, brandId, brandName, platform, spec, today, wide]);
 
   const [hover, setHover] = useState<string | null>(null);

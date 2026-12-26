@@ -2,7 +2,7 @@ import { addDays } from "../dateUtils";
 import { getCampaignDayInfo, resolveCampBucketType, type CampOverrides } from "../campaignDays";
 import { daysBetween, dm, mil, span, vn } from "./dates";
 import type { NumLane, TimelineSpec, Words } from "./spec";
-import type { ChangePoint, Finding, SegKey, Stage, TimelineBar, TimelineDay } from "./types";
+import type { ChangePoint, Finding, GiftSales, SegKey, Stage, TimelineBar, TimelineDay } from "./types";
 
 const TIKTOK_WORDS: Words = { gmv: "GMV", live: "LIVE GMV", visit: "khách vào shop" };
 
@@ -207,14 +207,16 @@ export function weakest(days: TimelineDay[], stages: Stage[]): Stage | null {
 }
 
 /** Câu đọc tự động: chỉ nói điều số liệu cho thấy, không khẳng định nguyên nhân khi nhiều thứ đổi cùng lúc. */
-export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: Stage[], { liveOnly = false, nums: lanes = [], noPromo, spec }: { liveOnly?: boolean; nums?: NumLane[]; /** Tháng chưa có file khuyến mãi. */ noPromo?: Set<string>; spec?: TimelineSpec } = {}): Finding[] {
+export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: Stage[], { liveOnly = false, nums: lanes = [], noPromo, spec, gifts }: { gifts?: GiftSales[];  liveOnly?: boolean; nums?: NumLane[]; /** Tháng chưa có file khuyến mãi. */ noPromo?: Set<string>; spec?: TimelineSpec } = {}): Finding[] {
   const w = spec?.words ?? TIKTOK_WORDS;
   const why = (s: Stage) => (spec?.drivers && !liveOnly ? drivers(days, s, spec) : []);
   const who = liveOnly ? "livestream " : "";
   const out: Finding[] = [];
   const rated = stages.filter((s) => s.gmvPerDay != null);
-  const big = liveOnly ? null : bigOrders(days, w, spec);
+  const big = liveOnly ? null : bigOrders(days, w, spec, gifts);
   if (big) out.push(big);
+  // Tỷ trọng kênh và Ads theo loại: vài đơn rất lớn làm lệch hẳn ⇒ tính trên ngày thường, và nói ra.
+  const usual = days.filter((d) => !d.bigOrders);
   const started = (s: Stage) => bars.filter((b) => b.lane !== "camp" && b.lane !== "note" && !b.undated && b.start >= addDays(s.start, -2) && b.start <= s.end && b.start > days[0].date && b.tone !== "bad" && b.tone !== "mid" && b.orders !== 0);
   const ended = (s: Stage) => bars.filter((b) => b.orders !== 0 && !b.undated && b.lane !== "camp" && b.lane !== "stock" && b.lane !== "note" && !b.endEstimated && addDays(b.end, 1) >= addDays(s.start, -2) && addDays(b.end, 1) <= addDays(s.start, 2));
   // Hàng hết từ đầu kỳ không giải thích được vì sao riêng quãng này yếu.
@@ -263,7 +265,7 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
       start: d.start, end: d.end
     });
   }
-  out.push(...[adsByKind(days, lanes), flashShare(days, w), spec?.drivers && !liveOnly ? channelMix(days, spec) : null].filter((x): x is Finding => !!x));
+  out.push(...[adsByKind(usual, lanes), flashShare(days, w), spec?.drivers && !liveOnly ? channelMix(usual, spec) : null].filter((x): x is Finding => !!x).map((f) => (usual.length < days.length && !f.title.startsWith("Flash") ? { ...f, body: `${f.body} Không tính ngày có đơn rất lớn.` } : f)));
   const idle = bars.filter((x) => x.lane === "stock" && x.tone === "mid");
   if (idle.length) out.push({ title: "Còn hàng mà không ra đơn", body: idle.slice(0, 3).map((b) => `${b.item ?? b.name} (${(b.detail ?? "").replace("Tồn ", "còn ")}, ${span(b.start, b.end)})`).join("; ") + ".", start: idle[0].start, end: idle[0].end });
   const zero = bars.filter((b) => (b.lane === "voucher" || b.lane === "gift" || b.lane === "combo") && b.orders === 0 && daysBetween(b.start, b.end).length >= 5);
@@ -300,16 +302,27 @@ export function drivers(days: TimelineDay[], s: Pick<Stage, "start" | "end">, sp
   if (ada != null && adb != null && Math.max(ada, adb) > 0 && (gap < 0 ? ada < adb * 0.5 : adb < ada * 0.67)) out.push(`Chi Ads ${mil(ada)} mỗi ngày, các ngày khác ${mil(adb)}`);
   return out;
 }
-/** Vài đơn rất lớn làm nên bao nhiêu doanh số, vào qua kênh nào. */
-export function bigOrders(days: TimelineDay[], w: Words, spec?: TimelineSpec): Finding | null {
-  const ds = days.filter((d) => d.bigOrders), usual = days.filter((d) => !d.bigOrders && d.gmv != null);
+/** Vài đơn rất lớn làm nên bao nhiêu doanh số. File ghi rõ hàng quà tặng bị tính giá thì nói đúng tên nó, không gọi là đơn lớn. */
+export function bigOrders(days: TimelineDay[], w: Words, spec?: TimelineSpec, gifts: GiftSales[] = []): Finding | null {
+  const ds = days.filter((d) => d.bigOrders), known = days.filter((d) => d.gmv != null), usual = known.filter((d) => !d.bigOrders);
+  const sum = (xs: TimelineDay[], k: "gmv" | "orders" | "cancelled" | SegKey) => xs.reduce((a, d) => a + (d[k] ?? 0), 0);
+  const total = sum(known, "gmv"), gift = gifts.reduce((a, g) => a + g.sales, 0);
+  const name = w.gmv === "GMV" ? "GMV" : w.gmv.toLowerCase(), dates = ds.map((d) => dm(d.date)).join(", ");
+  if (gift >= total * 0.05 && gift < total) {
+    const top = [...gifts].sort((a, b) => b.sales - a.sales)[0], at = ds.length ? ds : known;
+    const same = ds.length > 0 && gift <= sum(ds, "gmv") && gift >= sum(ds, "gmv") * 0.6;
+    return {
+      title: `${mil(gift)} ${name} là hàng quà tặng, ${vn((gift / total) * 100)}% cả kỳ`,
+      body: `${top.name.replace(/^\(quà tặng không bán\)\s*/i, "").replace(/\s*\([^)]*\)?$/, "").slice(0, 50).trim()}, sàn vẫn ghi giá vào ${name}. Trừ ra còn ${mil(total - gift)}.${same ? ` Nằm ở ${ds.length} ngày có đơn rất lớn: ${dates}${sum(ds, "cancelled") >= gift * 0.98 ? ", đơn đã hủy" : ""}.` : ""}`,
+      start: at[0].date, end: at[at.length - 1].date
+    };
+  }
   if (!ds.length) return null;
-  const sum = (xs: TimelineDay[], k: "gmv" | "orders" | "adsSales" | SegKey) => xs.reduce((a, d) => a + (d[k] ?? 0), 0);
-  const all = sum(ds, "gmv"), n = sum(ds, "orders"), ads = sum(ds, "adsSales");
+  const all = sum(ds, "gmv"), n = sum(ds, "orders");
   const by = (spec?.segments ?? []).map((g) => ({ g, v: sum(ds, g.key) / all })).sort((a, b) => b.v - a.v)[0];
   return {
-    title: `${ds.length} ngày có đơn rất lớn: ${mil(all)}, ${vn((all / (all + sum(usual, "gmv"))) * 100)}% ${w.gmv.toLowerCase().replace("gmv", "GMV")}`,
-    body: `${ds.map((d) => dm(d.date)).join(", ")}: ${vn(n)} đơn, trung bình ${mil(all / n)} một đơn, ngày khác ${mil(sum(usual, "gmv") / Math.max(1, sum(usual, "orders")))}.${by && by.v >= 0.6 ? ` ${vn(by.v * 100)}% vào qua ${by.g.label}.` : ""}${ads >= all * 0.05 ? ` ${mil(ads)} đi qua Ads.` : ""} Mức mỗi ngày của các giai đoạn không tính những ngày này.`,
+    title: `${ds.length} ngày có đơn rất lớn: ${mil(all)}, ${vn((all / total) * 100)}% ${name}`,
+    body: `${dates}: ${vn(n)} đơn, trung bình ${mil(all / n)} một đơn, ngày khác ${mil(sum(usual, "gmv") / Math.max(1, sum(usual, "orders")))}.${by && by.v >= 0.6 ? ` ${vn(by.v * 100)}% vào qua ${by.g.label}.` : ""} Mức mỗi ngày của các giai đoạn không tính những ngày này.`,
     start: ds[0].date, end: ds[ds.length - 1].date
   };
 }

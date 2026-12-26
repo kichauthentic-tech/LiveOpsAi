@@ -4,7 +4,7 @@ import { detectShopFileTemplate, vnDateOfTimestamp, type ShopFileTemplate } from
 import { DataRawColumn, DataRawReportType } from "../../types";
 import { dedupeInFlight } from "../db/dedupeInFlight";
 import { fetchRowsPaged } from "./fetchRowsPaged";
-import { readShopDays } from "./shopAnalyticsDays";
+import { readShopDays, SHOP_ORDERS_COL } from "./shopAnalyticsDays";
 import { readAdsDays, type AdsDay } from "./adsCampaignOverview";
 import { periodKey, shopeePeriodInput, tiktokPeriodInput, type PeriodInput } from "../sku/skuHistory";
 import { buildProductListAgg, cleanProductName, findCol, isCurrentProductAgg, num, PRODUCT_AGG_VERSION, ProductListAgg } from "./productListAgg";
@@ -307,7 +307,7 @@ export async function fetchTopPromotionsMonthSlice(brandId: string, monthStart: 
     status: findCol(columns, /^(?:Trạng thái|Status)$/i),
     period: findCol(columns, /^(?:Thời gian khuyến mãi|Promotion period)$/i),
     gmv: findCol(columns, /^GMV/i),
-    orders: findCol(columns, /^(?:Đơn hàng|Orders)$/i),
+    orders: findCol(columns, SHOP_ORDERS_COL),
     aov: findCol(columns, /^(?:Giá trị trung bình đơn|Avg\. order value)/i),
     itemsSold: findCol(columns, /^(?:Số món bán ra|Items sold)$/i),
     discount: findCol(columns, /^(?:Số tiền giảm giá|Discount amount)/i),

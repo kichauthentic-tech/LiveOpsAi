@@ -135,6 +135,12 @@ describe("giai đoạn và nhận xét", () => {
     expect(headline(m, s)).toMatch(/^Mạnh nhất 9–12\/11/);
     expect(buildFindings(m, [], s)[0].title).toMatch(/^1 ngày có đơn rất lớn/);
     expect(bigOrders(d, SHOPEE_TIMELINE.words)).toBeNull();
+    const g = bigOrders(m, SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "(Quà tặng không bán) Bóng", sales: 380, orders: 2 }])!;
+    expect(g.title).toMatch(/doanh số là hàng quà tặng, 31% cả kỳ$/);
+    expect(g.body).toContain("Nằm ở 1 ngày có đơn rất lớn: 20/11.");
+    expect(g.body).not.toContain("đã hủy");
+    const off = bigOrders(m.map((x) => ({ ...x, cancelled: x.bigOrders ? 390 : 0 })), SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "Bóng", sales: 380, orders: 2 }])!;
+    expect(off.body).toContain("20/11, đơn đã hủy.");
     expect(markBigOrders(d.slice(0, 5))).toEqual(d.slice(0, 5));
   });
   it("có đợt vọt lên mà không có quãng yếu thì không gọi là đều", () => {

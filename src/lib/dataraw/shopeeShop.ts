@@ -130,6 +130,26 @@ function walkSources(rows: unknown[][], onRow: (block: string, source: string, h
   }
 }
 
+const GIFT_NAME = /quà tặng không bán/i;
+function giftRows(rows: unknown[][]): Row[] {
+  const by = new Map<string, { t: "gift"; id: string; name: string; sales: number; orders: number }>();
+  let block = "", h: Record<string, number> = {};
+  for (const r of rows) {
+    if (!r || blank(r)) continue;
+    const first = cell(r[0]);
+    if (onlyFirst(r)) { block = BLOCK_KEY[norm(first)] ?? ""; continue; }
+    if (first === "Mã sản phẩm") { h = headerIndex(r); continue; }
+    const name = cell(r[h["Sản phẩm"]]);
+    // Ads là lát cắt chồng lên bốn kênh kia ⇒ không cộng.
+    if (!block || block === "ads" || !GIFT_NAME.test(name)) continue;
+    const g = by.get(first) ?? { t: "gift" as const, id: first, name, sales: 0, orders: 0 };
+    g.sales += pick(r, h, "Doanh số");
+    g.orders += pick(r, h, "Tổng số đơn hàng");
+    by.set(first, g);
+  }
+  return [...by.values()].filter((g) => g.sales > 0);
+}
+
 function viewsOf(r: unknown[], h: Record<string, number>): number {
   for (const c of VIEW_COLS) if (h[c] !== undefined) return n(r[h[c]]);
   return 0;
@@ -212,6 +232,8 @@ function parseStats(sheets: ShopeeSheets): { rows: Row[]; period: { start: strin
       rows.push({ t: "channelDay", block, source, date, sales: pick(r, h, "Doanh số"), clicks: pick(r, h, "Lượt nhấp vào sản phẩm"), orders: pick(r, h, "Tổng số đơn hàng") });
     });
   }
+  // Hàng quà tặng mà Shopee vẫn ghi giá vào doanh số (sheet "Theo sản phẩm" chỉ có 5 món đầu mỗi kênh ⇒ đây là mức tối thiểu). Chỉ ghi lại, không trừ.
+  rows.push(...giftRows(sheetStarts(sheets, "Theo sản phẩm (đơn đã đặt)") ?? []));
   // Kiểm tra: bốn kênh chính cộng đúng Total; tổng ngày đúng Total.
   const warnings: string[] = [];
   const tot = rows.find((r) => r.t === "channelTotal" && r.basis === "placed");
