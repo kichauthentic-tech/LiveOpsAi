@@ -1,5 +1,5 @@
 import React from "react";
-import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, History, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Tag, Trophy, User, UserPlus, Users } from "lucide-react";
+import { BookOpen, BrainCircuit, Calculator, LineChart, ClipboardCheck, ClipboardList, Briefcase, Building2, CalendarCheck, CalendarCheck2, Clapperboard, CalendarClock, Calendar as CalendarIcon, CalendarRange, Database, FileSignature, FileText, ChartNoAxesGantt, History, LayoutDashboard, Link2, Megaphone, Package, ShieldCheck, ShoppingBasket, Tag, Trophy, User, UserPlus, Users } from "lucide-react";
 import { PermissionKey, UserRole } from "../types";
 
 // Cấu hình sidebar + vài hằng số điều hướng, tách khỏi App.tsx 2026-10-01 (App.tsx 2.867 dòng).
@@ -34,6 +34,7 @@ export const TAB_CHANNEL_SCOPE: Record<string, "all" | "one"> = {
   brand_skus: "one",
   brand_live_basket: "one",
   brand_monthly_report: "one",
+  brand_month_timeline: "one",
   brand_commitment_view: "one",
   brand_next_month_plan: "one",
   brand_affiliate: "one",
@@ -252,6 +253,8 @@ export function brandNavGroups(currentRole: UserRole): NavGroup[] {
         { id: "brand_skus", label: "Sản phẩm lên live", icon: Package, perm: undefined },
         { id: "brand_live_basket", label: "Giỏ live đề xuất", icon: ShoppingBasket, perm: undefined },
         { id: "brand_monthly_report", label: "Report Tháng", icon: FileText, perm: undefined },
+        // Toàn Cảnh Tháng (26/12): GMV + mọi thay đổi trên một trục ngày. Có Ads, tồn kho, ghi chú nội bộ ⇒ ẩn với brand.
+        ...(currentRole === "brand" ? [] : [{ id: "brand_month_timeline", label: "Toàn Cảnh Tháng", icon: ChartNoAxesGantt, perm: undefined }]),
         // Trang Affiliate (2026-09-22) — bảng phân tích theo TỪNG PHIÊN của creator affiliate,
         // tách hẳn khỏi form Report Tháng (yêu cầu ops). Brand xem được (migration 0102 nới RLS
         // đọc), chỉ ops mới sửa được — khác "Nhập Ads"/"Dữ Liệu Gốc" vốn ẩn với brand.

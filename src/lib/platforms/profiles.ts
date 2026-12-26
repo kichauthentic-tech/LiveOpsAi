@@ -1,5 +1,6 @@
 import type { DataRawReportType, LiveSession } from "../../types";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
+import { SHOPEE_TIMELINE, TIKTOK_TIMELINE, type TimelineSpec } from "../timeline/spec";
 import { fmtKeyMetric, KEY_METRIC_GROUPS, KEY_METRICS, keyMetricsOfSessions, keyMetricValue, type KeyMetricKey, type KeyMetrics } from "../report/keyMetrics";
 import { byHost, splitUnassignedHost } from "../performance/hostPerformance";
 import { driverBreakdown, DRIVER_LABEL, type LiveStats } from "../report/monthlyReportInsights";
@@ -156,6 +157,8 @@ export interface PlatformProfile {
   reconciliationFile: string;
   /** Loại Dữ Liệu Gốc tải ở màn Dữ Liệu Gốc (không gồm file Ads). */
   dataRawTypes: DataRawReportType[];
+  /** Toàn Cảnh Tháng của sàn: nguồn, làn số, tên gọi (lib/timeline/spec.ts). */
+  monthTimeline: TimelineSpec;
   /** Đuôi file nhận ở Dữ Liệu Gốc + nhãn. */
   dataRawAccept: string;
   dataRawAcceptLabel: string;
@@ -209,9 +212,10 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     liveUnitWord: "room",
     showsTikTokCounters: true,
     reconciliationFile: "Creator-Live-Performance",
-    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis"],
-    dataRawAccept: ".xlsx,.xls",
-    dataRawAcceptLabel: "Excel",
+    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history"],
+    monthTimeline: TIKTOK_TIMELINE,
+    dataRawAccept: ".xlsx,.xls,.csv",
+    dataRawAcceptLabel: "Excel / CSV",
     sellerCenterLabel: "TikTok Shop",
     dataRawReplaceNote: "(file TikTok luôn luỹ kế từ đầu tháng)",
     wholeShopFiles: false,
@@ -255,6 +259,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     showsTikTokCounters: false,
     reconciliationFile: "Live List",
     dataRawTypes: ["shopee_live_list", "shopee_product_list", "shopee_daily", "shopee_overview"],
+    monthTimeline: SHOPEE_TIMELINE,
     dataRawAccept: ".xlsx,.xls,.csv",
     dataRawAcceptLabel: "Excel / CSV",
     sellerCenterLabel: "Shopee Seller Centre",

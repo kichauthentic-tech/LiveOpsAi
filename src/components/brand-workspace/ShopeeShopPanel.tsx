@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Loader2, ShoppingBag, Trash2, Upload } from "lucide-react";
 import type { BrandDataRawImport } from "../../types";
-import { parseShopeeShopAuto, preloadSpreadsheetReader, type ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
+import { parseShopeeShopAuto, preloadSpreadsheetReader, type ParsedDataRawImport, type ShopeeUploadKind } from "../../lib/dataraw/parseDataRawExcel";
 import {
-  SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData,
-  type ShopeeShopKind
+  SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData
 } from "../../lib/dataraw/shopeeShop";
+import { SHOPEE_FLASH_HINT, SHOPEE_FLASH_LABEL } from "../../lib/dataraw/shopeeFlash";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
 import { createOrReplaceDataRawImport, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
@@ -20,6 +20,11 @@ import { StatTile } from "../common/StatTile";
 // loại theo tên sheet / cột. Mỗi loại 1 file / brand / tháng (tải lại thì thay). Report Shopee đọc lại qua bản chụp. Brand chỉ dùng dịch vụ
 // LIVE không cần nhóm này.
 
+// Flash Sale chỉ màn Toàn Cảnh Tháng dùng: nhận ở cùng ô, không tính là file report còn thiếu.
+const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale"];
+const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL };
+const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT };
+
 interface Props {
   brandId: string;
   brandName: string;
@@ -27,14 +32,14 @@ interface Props {
 }
 
 interface Pending {
-  kind: ShopeeShopKind;
+  kind: ShopeeUploadKind;
   parsed: ParsedDataRawImport;
   fileName: string;
   replace?: BrandDataRawImport;
 }
 
 type Rows = Record<string, unknown>[];
-type Loaded = Partial<Record<ShopeeShopKind, Rows>> & { daily?: Rows };
+type Loaded = Partial<Record<ShopeeUploadKind, Rows>> & { daily?: Rows };
 
 const monthEnd = (month: string) => {
   const [y, m] = month.split("-").map(Number);
@@ -49,7 +54,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0
 const pct = (a: number, b: number) => (b > 0 ? `${fmtFixed((a / b) * 100, 1)}%` : "—");
 
 /** Một dòng tóm tắt cho từng loại file, từ các dòng đã đọc. */
-function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
+function summaryOf(kind: ShopeeUploadKind, rows: Rows): string | null {
   if (!rows.length) return null;
   if (kind === "shopee_shop_stats") {
     const d = shopeeShopData(rows);
@@ -68,13 +73,17 @@ function summaryOf(kind: ShopeeShopKind, rows: Rows): string | null {
     const nw = rows.find((r) => r.t === "buyerGroup" && r.basis === "placed" && r.name === "new");
     return nw ? `người mua mới ${num(nw.buyers)} · ${fmtFixed(num(nw.share), 1)}% doanh số` : "đã lưu";
   }
+  if (kind === "shopee_flash_sale") {
+    const d = rows.filter((r) => r.t === "day");
+    return `${d.length} ngày · doanh số ${fmtVndShort(d.reduce((a, r) => a + num(r.sales), 0))}`;
+  }
   return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
 }
 
 export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
   const confirm = useConfirm();
   const [month, setMonth] = useState(defaultMonth);
-  const [imports, setImports] = useState<Record<ShopeeShopKind, BrandDataRawImport[]>>({ shopee_shop_stats: [], shopee_voucher: [], shopee_discount: [], shopee_composition: [], shopee_shop_products: [] });
+  const [imports, setImports] = useState<Partial<Record<ShopeeUploadKind, BrandDataRawImport[]>>>({});
   const [version, setVersion] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; rows: Loaded } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,19 +95,19 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
   useEffect(() => { preloadSpreadsheetReader(); }, []);
   useEffect(() => {
     let alive = true;
-    Promise.all(SHOPEE_SHOP_KINDS.map((k) => fetchDataRawImports(brandId, k)))
-      .then((ls) => alive && setImports(Object.fromEntries(SHOPEE_SHOP_KINDS.map((k, i) => [k, ls[i]])) as Record<ShopeeShopKind, BrandDataRawImport[]>))
+    Promise.all(KINDS.map((k) => fetchDataRawImports(brandId, k)))
+      .then((ls) => alive && setImports(Object.fromEntries(KINDS.map((k, i) => [k, ls[i]])) as Record<ShopeeUploadKind, BrandDataRawImport[]>))
       .catch((e) => alive && setError(errorMessage(e, "Không tải được danh sách file cả shop Shopee")));
     return () => { alive = false; };
   }, [brandId, version]);
   useEffect(() => {
     let alive = true;
-    Promise.all([...SHOPEE_SHOP_KINDS, "shopee_daily" as const].map((k) => fetchOverlappingBatchRows(brandId, k, start, end)))
+    Promise.all([...KINDS, "shopee_daily" as const].map((k) => fetchOverlappingBatchRows(brandId, k, start, end)))
       .then((rs) => {
         if (!alive) return;
         const out: Loaded = {};
-        SHOPEE_SHOP_KINDS.forEach((k, i) => { if (rs[i].hasAnyBatch) out[k] = rs[i].rows; });
-        if (rs[SHOPEE_SHOP_KINDS.length].hasAnyBatch) out.daily = rs[SHOPEE_SHOP_KINDS.length].rows;
+        KINDS.forEach((k, i) => { if (rs[i].hasAnyBatch) out[k] = rs[i].rows; });
+        if (rs[KINDS.length].hasAnyBatch) out.daily = rs[KINDS.length].rows;
         setLoaded({ key, rows: out });
       })
       .catch((e) => {
@@ -111,7 +120,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
 
   const loading = loaded?.key !== key;
   const rows = loading ? null : loaded!.rows;
-  const importOf = (k: ShopeeShopKind) => findExistingImportForMonth(imports[k], start);
+  const importOf = (k: ShopeeUploadKind) => findExistingImportForMonth(imports[k] ?? [], start);
   const data = useMemo(() => (rows?.shopee_shop_stats ? shopeeShopData(rows.shopee_shop_stats) : null), [rows]);
   const dailyLive = useMemo(() => (rows?.daily ? readShopeeDays(rows.daily).reduce((s, d) => s + d.salesPlaced, 0) : 0), [rows]);
   const liveWarning = useMemo(() => (data?.channels ? reconcileShopLive(data.channels.live, dailyLive) : null), [data, dailyLive]);
@@ -124,8 +133,8 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
     for (const file of files) {
       try {
         const { kind, parsed } = await parseShopeeShopAuto(file);
-        if (out.some((p) => p.kind === kind)) throw new Error(`Có 2 file ${SHOPEE_SHOP_KIND_LABEL[kind]} — mỗi loại chỉ một file cho một tháng.`);
-        out.push({ kind, parsed, fileName: file.name, replace: findExistingImportForMonth(imports[kind], parsed.periodStart) });
+        if (out.some((p) => p.kind === kind)) throw new Error(`Có 2 file ${LABEL[kind]} — mỗi loại chỉ một file cho một tháng.`);
+        out.push({ kind, parsed, fileName: file.name, replace: findExistingImportForMonth(imports[kind] ?? [], parsed.periodStart) });
       } catch (e) {
         errs.push(errorMessage(e, `Không đọc được ${file.name}.`));
       }
@@ -152,10 +161,10 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       setSaving(false);
     }
   };
-  const onDelete = async (k: ShopeeShopKind) => {
+  const onDelete = async (k: ShopeeUploadKind) => {
     const imp = importOf(k);
     if (!imp) return;
-    if (!(await confirm(`Xoá file ${SHOPEE_SHOP_KIND_LABEL[k]} tháng ${fmtMonth(month)}? Report Shopee sẽ không còn phần này của tháng cho tới khi tải lại.`, { danger: true }))) return;
+    if (!(await confirm(`Xoá file ${LABEL[k]} tháng ${fmtMonth(month)}? Phần dùng file này sẽ trống cho tới khi tải lại.`, { danger: true }))) return;
     try {
       await deleteDataRawImport(imp.id);
       setVersion((v) => v + 1);
@@ -165,7 +174,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
   };
 
   const missing = rows ? SHOPEE_SHOP_KINDS.filter((k) => !rows[k]) : [];
-  const pendingWarnings = pending.flatMap((p) => ((p.parsed.summary as { warnings?: string[] } | undefined)?.warnings ?? []).map((w) => `${SHOPEE_SHOP_KIND_LABEL[p.kind]}: ${w}`));
+  const pendingWarnings = pending.flatMap((p) => ((p.parsed.summary as { warnings?: string[] } | undefined)?.warnings ?? []).map((w) => `${LABEL[p.kind]}: ${w}`));
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
@@ -176,7 +185,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
             Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />
@@ -207,12 +216,12 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           {pending.map((p) => (
             <div key={p.kind} className="text-xs text-[var(--text-muted)]">
               <p className="font-semibold text-[var(--text)] flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-emerald-500" /> {SHOPEE_SHOP_KIND_LABEL[p.kind]} · {p.fileName}
+                <FileSpreadsheet className="w-4 h-4 text-emerald-500" /> {LABEL[p.kind]} · {p.fileName}
               </p>
               <p>
                 Kỳ {p.parsed.periodStart} đến {p.parsed.periodEnd} · {summaryOf(p.kind, p.parsed.rows as Rows) ?? `${p.parsed.rows.length} dòng`}
               </p>
-              {p.replace && <p className="text-2xs text-amber-300">Đã có file {SHOPEE_SHOP_KIND_LABEL[p.kind]} tháng này (tải {new Date(p.replace.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.</p>}
+              {p.replace && <p className="text-2xs text-amber-300">Đã có file {LABEL[p.kind]} tháng này (tải {new Date(p.replace.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.</p>}
             </div>
           ))}
           {pendingWarnings.map((w) => <p key={w} className="text-2xs text-amber-300">{w}</p>)}
@@ -242,19 +251,19 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           )}
           {liveWarning && <div className="p-3 bg-amber-950/40 border border-amber-800/50 rounded-xl text-amber-300 text-xs font-semibold">{liveWarning}</div>}
           <div className="divide-y divide-[var(--border-muted)] border border-[var(--border)] rounded-xl">
-            {SHOPEE_SHOP_KINDS.map((k) => {
+            {KINDS.map((k) => {
               const imp = importOf(k);
               const sm = rows?.[k] ? summaryOf(k, rows[k]!) : null;
               return (
                 <div key={k} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs">
-                  <span className="font-bold text-[var(--text)] w-36">{SHOPEE_SHOP_KIND_LABEL[k]}</span>
+                  <span className="font-bold text-[var(--text)] w-36">{LABEL[k]}</span>
                   {imp && sm ? (
                     <span className="text-[var(--text-muted)] flex-1 min-w-0">
                       {sm}
                       <span className="text-[var(--text-faint)]"> · {imp.fileName ?? "—"}, tải {new Date(imp.importedAt).toLocaleString("vi-VN")}</span>
                     </span>
                   ) : (
-                    <span className="text-[var(--text-faint)] flex-1">Chưa có file tháng {fmtMonth(month)}. {SHOPEE_SHOP_KIND_HINT[k]}</span>
+                    <span className="text-[var(--text-faint)] flex-1">Chưa có file tháng {fmtMonth(month)}. {HINT[k]}</span>
                   )}
                   {imp && canManage && (
                     <button onClick={() => void onDelete(k)} className="text-2xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1 px-2 py-1 rounded-lg">
@@ -266,7 +275,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
             })}
           </div>
           {missing.length > 0 && missing.length < SHOPEE_SHOP_KINDS.length && (
-            <p className="text-2xs text-amber-300">Còn thiếu {missing.map((k) => SHOPEE_SHOP_KIND_LABEL[k]).join(", ")}: các trang dùng file đó trong report sẽ ẩn cho tới khi tải đủ.</p>
+            <p className="text-2xs text-amber-300">Còn thiếu {missing.map((k) => LABEL[k]).join(", ")}: các trang dùng file đó trong report sẽ ẩn cho tới khi tải đủ.</p>
           )}
           <p className="text-2xs text-[var(--text-faint)]">
             Bốn nguồn doanh số ({SHOPEE_SHOP.productCard}, {SHOPEE_SHOP.sellerLive}, {SHOPEE_SHOP.sellerVideo}, {SHOPEE_SHOP.affiliate}) cộng đúng tổng doanh số. Doanh số qua {SHOPEE_SHOP.shopeeAds} nằm trong tổng, không cộng thêm. {SHOPEE_SHOP.sellerLive} được đối chiếu với tổng ngày của file Daily cùng tháng.

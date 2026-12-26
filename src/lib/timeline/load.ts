@@ -1,0 +1,157 @@
+import { effectiveCamp, type CampOverrides } from "../campaignDays";
+import { fetchAdsDaily } from "../db/adsDaily";
+import { fetchMonthPlan } from "../db/monthPlans";
+import { sideTotal } from "../ads/adsTracking";
+import { readAdsDays } from "../dataraw/adsCampaignOverview";
+import { fetchOverlappingBatchRows, fetchProductListAgg, normalizeSkuName, topSkuFromAgg } from "../dataraw/monthlyProductSlice";
+import { readShopDays } from "../dataraw/shopAnalyticsDays";
+import { readStockRows, type StockRow } from "../dataraw/stockHistory";
+import { shiftMonth } from "../performance/teamReview";
+import { monthEndIso as monthEnd } from "../refundStatus";
+import { addDays } from "../dateUtils";
+import { daysBetween } from "./dates";
+import { promoBars, readPromos, type PromoFile, type PromoResult } from "./promos";
+import { shopeeAdsDay, shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
+import type { SourceKey, TimelineSpec } from "./spec";
+import type { TimelineDay } from "./types";
+
+// Đọc mọi nguồn của Toàn Cảnh Tháng cho một brand × sàn. Mỗi nguồn hỏng riêng không làm hỏng cả màn: ghi vào `sources`.
+
+export interface SourceInfo {
+  key: SourceKey;
+  /** Tháng nào có file, phủ tới ngày nào, nạp lúc nào. */
+  months: { month: string; until: string | null; importedAt: string | null }[];
+  error?: string;
+}
+export interface TimelineData {
+  days: Omit<TimelineDay, "hours" | "zeroHours" | "liveGmv">[];
+  promos: PromoResult;
+  stock: StockRow[];
+  sellers: Set<string>;
+  camps: Record<string, CampOverrides>;
+  sources: Partial<Record<SourceKey, SourceInfo>>;
+}
+
+/** File Khuyến Mãi ghi ngày cuối LOẠI TRỪ ("2026-11-01 ~ 2026-12-01" = tới hết 30/11), các file khác ghi ngày cuối tính cả ngày đó. */
+function lastDay(type: string, periodEnd: string | null, m: string): string {
+  const z = monthEnd(m);
+  if (!periodEnd) return z;
+  const d = type === "shop_promotion" ? addDays(periodEnd, -1) : periodEnd;
+  return d < z ? d : z;
+}
+
+type BatchType = Parameters<typeof fetchOverlappingBatchRows>[1];
+type Put = (date: string, v: Partial<TimelineDay>) => void;
+
+/** Đọc file một tháng, ghi lại tháng nào có, tới ngày nào. */
+function reader(brandId: string, sources: Partial<Record<SourceKey, SourceInfo>>) {
+  return async (key: SourceKey, type: BatchType, m: string) => {
+    const info = (sources[key] ??= { key, months: [] });
+    try {
+      let b = await fetchOverlappingBatchRows(brandId, type, `${m}-01`, monthEnd(m));
+      // File Khuyến Mãi tháng 11 ghi tới 01/12 ⇒ chạm vào tháng 12 mà không có ngày nào của tháng 12.
+      if (b.hasAnyBatch && lastDay(type, b.periodEnd, m) < `${m}-01`) b = { rows: [], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null };
+      info.months.push({ month: m, until: b.hasAnyBatch ? lastDay(type, b.periodEnd, m) : null, importedAt: b.importedAt });
+      return b;
+    } catch (e) {
+      info.error = e instanceof Error ? e.message : String(e);
+      return null;
+    }
+  };
+}
+
+function dayBook() {
+  const byDate = new Map<string, Partial<TimelineDay>>();
+  // Các phần của làn (`stacks`) đến từ nhiều file ⇒ ghép, không ghi đè.
+  const put: Put = (date, v) => { const o = byDate.get(date); byDate.set(date, { ...o, ...v, ...(o?.stacks || v.stacks ? { stacks: { ...o?.stacks, ...v.stacks } } : {}) }); };
+  const days = (months: string[]): TimelineData["days"] => daysBetween(`${months[0]}-01`, monthEnd(months[months.length - 1])).map((date) => {
+    return { gmv: null, live: null, card: null, other: null, orders: null, visitors: null, platformPct: null, ads: null, ...byDate.get(date), date };
+  });
+  return { put, days };
+}
+const inOrder = (sources: Partial<Record<SourceKey, SourceInfo>>) => { for (const s of Object.values(sources)) s.months.sort((x, y) => x.month.localeCompare(y.month)); return sources; };
+
+export const loadTimeline = (loader: TimelineSpec["loader"], brandId: string, months: string[]): Promise<TimelineData> => LOADERS[loader](brandId, months);
+const LOADERS: Record<TimelineSpec["loader"], (brandId: string, months: string[]) => Promise<TimelineData>> = { tiktok: loadTikTok, shopee: loadShopee };
+
+async function loadShopee(brandId: string, months: string[]): Promise<TimelineData> {
+  const adsInfo: SourceInfo = { key: "ads", months: [] };
+  const sources: TimelineData["sources"] = { ads: adsInfo };
+  const batch = reader(brandId, sources), book = dayBook();
+  const camps: Record<string, CampOverrides> = {};
+  const files: ShopeePromoFile[] = [];
+  const before = shiftMonth(months[0], -1);
+  const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
+  const [, oldPromo, oldVoucher] = await Promise.all([
+    Promise.all(months.map(async (m) => {
+      const [shop, promo, voucher, flash, plan, daily] = await Promise.all([
+        batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m),
+        fetchMonthPlan(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
+      ]);
+      camps[m] = effectiveCamp(plan?.plan.campRanges);
+      if (shop) shopeeDays(shop.rows, voucher?.rows ?? [], `${m}-01`, monthEnd(m)).forEach(({ date, ...d }) => book.put(date, d));
+      for (const r of flash?.rows ?? []) if (r.t === "day" && String(r.date).startsWith(m)) book.put(String(r.date), { flash: Number(r.sales) || 0 });
+      const spent = daily.filter((d) => d.actual);
+      spent.forEach((d) => book.put(d.date, shopeeAdsDay(d.actual!)));
+      adsInfo.months.push({ month: m, until: spent.length ? spent[spent.length - 1].date : null, importedAt: null });
+      if (promo?.hasAnyBatch) files.push({ month: m, kind: "promo", rows: promo.rows });
+      if (voucher?.hasAnyBatch) files.push({ month: m, kind: "voucher", rows: voucher.rows });
+    })),
+    old("shopee_discount"), old("shopee_voucher")
+  ]);
+  if (oldPromo?.hasAnyBatch) files.push({ month: before, kind: "promo", rows: oldPromo.rows });
+  if (oldVoucher?.hasAnyBatch) files.push({ month: before, kind: "voucher", rows: oldVoucher.rows });
+  return { days: book.days(months), promos: shopeePromoBars(files, months), stock: [], sellers: new Set(), camps, sources: inOrder(sources) };
+}
+
+async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {
+  const sources: TimelineData["sources"] = {};
+  const batch = reader(brandId, sources), book = dayBook(), put = book.put;
+  const camps: Record<string, CampOverrides> = {};
+  const promoFiles: PromoFile[] = [];
+  const stock: StockRow[] = [];
+  const sellers = new Set<string>();
+
+  await Promise.all(months.map(async (m) => {
+    const a = `${m}-01`, z = monthEnd(m);
+    const [shop, promo, ads, st, plan] = await Promise.all([
+      batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m),
+      fetchMonthPlan(brandId, m, "TikTok").catch(() => null)
+    ]);
+    camps[m] = effectiveCamp(plan?.plan.campRanges);
+    if (shop) {
+      for (const d of readShopDays(shop.columns, shop.rows, a, z)) {
+        const card = d.productCard ?? 0;
+        const live = Math.min(d.linkedLiveAttr, d.gmv);
+        put(d.date, {
+          gmv: d.gmv, live, card: Math.min(card, Math.max(0, d.gmv - live)), other: Math.max(0, d.gmv - live - card), orders: d.orders, visitors: d.visitors,
+          // "Tổng doanh thu" gồm phần giảm do TikTok trả; "GMV" là phần khách trả ⇒ hiệu là tiền sàn bù.
+          platformPct: d.grossRevenue > 0 && d.grossRevenue >= d.gmv ? ((d.grossRevenue - d.gmv) / d.grossRevenue) * 100 : null
+        });
+      }
+    }
+    const adsDays = ads ? readAdsDays(ads.columns, ads.rows).filter((d) => d.date >= a && d.date <= z) : [];
+    if (adsDays.length) adsDays.forEach((d) => put(d.date, { ads: d.cost }));
+    else {
+      // Brand tự chạy Ads (CROCS): không có file TikTok, dùng bảng Ads theo ngày ở Nhập Ads.
+      const daily = await fetchAdsDaily(brandId, m).catch(() => []);
+      const got = daily.filter((d) => d.actual);
+      got.forEach((d) => put(d.date, { ads: sideTotal(d.actual!) }));
+      const info = sources.ads?.months.find((x) => x.month === m);
+      if (info && got.length) info.until = got[got.length - 1].date;
+    }
+    if (promo?.hasAnyBatch) promoFiles.push({ month: m, promos: readPromos(promo.columns, promo.rows) });
+    if (st) stock.push(...readStockRows(st.rows));
+  }));
+  // File của tháng liền trước: để trừ ra đơn riêng của tháng (số trong file là luỹ kế).
+  const before = shiftMonth(months[0], -1);
+  const prevPromo = await fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null);
+  if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
+  if (stock.length) {
+    // Hàng hết suốt kỳ không có lượt bán trong file tồn ⇒ cần danh sách hàng từng bán ở tháng đó và tháng trước.
+    const ms = [...new Set([...months, shiftMonth(months[0], -1)])];
+    const aggs = await Promise.all(ms.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).catch(() => null)));
+    for (const g of aggs) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
+  }
+  return { days: book.days(months), promos: promoBars(promoFiles, months), stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources) };
+}

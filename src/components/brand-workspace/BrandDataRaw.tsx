@@ -13,6 +13,7 @@ import { errorMessage } from "../../lib/errorMessage";
 import { useConfirm } from "../../hooks/useConfirm";
 import { platformOf } from "../../lib/reportPlatform";
 import { liveListNeedsMerge, mergeShopeeLiveList } from "../../lib/dataraw/shopeeFiles";
+import { mergeStockHistory } from "../../lib/dataraw/stockHistory";
 import { ShopeeShopPanel } from "./ShopeeShopPanel";
 import { profileOf } from "../../lib/platforms/profiles";
 import { PageHeader } from "../common/PageHeader";
@@ -44,7 +45,8 @@ const REPORT_TABS: { id: DataRawReportType; label: string; hint: string }[] = [
   { id: "live_analysis", label: "Live Analysis", hint: 'Export "Live Analysis" từ TikTok Shop Seller Center ở chế độ mặc định (chỉ tài khoản shop) — cột đối chiếu của Report Tuần. Phiên của creator affiliate tải lên ở tab "Live Analysis — Affiliate".' },
   { id: "affiliate_live_analysis", label: "Live Analysis — Affiliate", hint: 'Export "Live Analysis" từ TikTok Shop Seller Center ở chế độ xem creator affiliate (cùng định dạng, mỗi dòng là một phiên live của một creator affiliate) — nguồn cho trang Affiliate và mục Affiliate của Chốt tháng.' },
   { id: "shop_analytics", label: "Shop Analytics", hint: 'Export "Shop Analytics — Key metrics" từ TikTok Shop Seller Center.' },
-  { id: "live_performance_core_stats", label: "Live Performance", hint: 'Export "Live Performance Core Stats" từ TikTok Shop Seller Center — GMV LIVE theo ngày. Report Tháng KHÔNG dùng (từ 2026-09-29): file này cộng cả live của creator affiliate nên không phải số agency; chỉ lưu để tra cứu.' }
+  { id: "live_performance_core_stats", label: "Live Performance", hint: 'Export "Live Performance Core Stats" từ TikTok Shop Seller Center — GMV LIVE theo ngày. Report Tháng KHÔNG dùng (từ 2026-09-29): file này cộng cả live của creator affiliate nên không phải số agency; chỉ lưu để tra cứu.' },
+  { id: "tiktok_stock_history", label: "Tồn kho", hint: "File \"ton-kho_TikTok_….csv\" do Claude lấy từ Quản lý hàng có sẵn khi bạn nhắn \"cập nhật số liệu\". TikTok chỉ giữ lịch sử kho 1 tháng." }
 ];
 
 // 4 file Shopee Seller Centre (Shopee Live) — nguồn của Report Tháng Shopee và của đối soát ca Shopee (0139).
@@ -154,6 +156,9 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   // File mỗi sàn dùng để ĐỐI SOÁT ca (một dòng mỗi phiên live) — cũng là file giao ca: up ở loại này là tự tạo lần đối soát, không up lần hai.
   const isReconType = activeType === SNAPSHOT_FILE_TYPE[platform];
   const mergeLiveList = activeType === "shopee_live_list" && !!parsedPreview && liveListNeedsMerge(replaceTarget, parsedPreview);
+  // Tồn kho: hai lần chạy trong tháng (ngày 15, ngày 1) nối vào nhau, ngày cũ TikTok đã xoá vẫn giữ.
+  const mergeStock = activeType === "tiktok_stock_history" && !!parsedPreview && !!replaceTarget;
+  const mergeSaved = mergeLiveList || mergeStock;
   const brandSessions = useMemo(() => allSessions.filter((s) => s.brandId === brandId), [allSessions, brandId]);
 
   const activeTab = ALL_TABS.find((t) => t.id === activeType)!;
@@ -205,7 +210,9 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
       // Live List Shopee lệch kỳ với bản cùng tháng ⇒ ghép dòng cũ + file mới (không xoá phiên của bản cũ). Đối soát vẫn chạy trên đúng file vừa up.
       const toSave = mergeLiveList
         ? mergeShopeeLiveList((await fetchDataRawRows(replaceTarget!.id)).map((r) => r.raw), parsedPreview)
-        : parsedPreview;
+        : mergeStock
+          ? mergeStockHistory((await fetchDataRawRows(replaceTarget!.id)).map((r) => r.raw), parsedPreview)
+          : parsedPreview;
       const batch = await createOrReplaceDataRawImport(brandId, activeType, fileName, toSave, replaceTarget?.id);
       setImports((prev) => (replaceTarget ? prev.map((i) => (i.id === batch.id ? batch : i)) : [batch, ...prev]));
       setExpandedGroups((prev) => new Set(prev).add(groupMonthKey(batch)));
@@ -388,7 +395,10 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
                 <span>Đã có {fmtPeriodLabel(replaceTarget.periodLabel ?? "")} ({replaceTarget.rowCount} phiên) ⇒ sẽ <span className="underline">GHÉP</span>, phiên trùng giờ lấy số file mới.</span>
               </div>
             )}
-            {replaceTarget && !mergeLiveList && (
+            {mergeStock && (
+              <p className="text-xs text-[var(--text-muted)]">Ghép vào tồn kho đã lưu của tháng này, không xoá ngày cũ.</p>
+            )}
+            {replaceTarget && !mergeSaved && (
               <div className="bg-amber-950/40 border border-amber-800/50 text-amber-400 text-xs font-semibold p-3 rounded-xl flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Đã có import tháng này ({replaceTarget.rowCount} dòng, tải lúc {new Date(replaceTarget.importedAt).toLocaleString("vi-VN")}) — xác nhận sẽ <span className="underline">THAY THẾ</span> toàn bộ bằng {parsedPreview.rows.length} dòng mới, không cộng dồn.</span>
@@ -414,7 +424,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
             </div>
             <div className="flex gap-2">
               <button onClick={handleConfirmImport} disabled={loading} className="bg-[var(--accent)] text-[var(--accent-contrast)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
-                {loading ? "Đang lưu..." : mergeLiveList ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
+                {loading ? "Đang lưu..." : mergeSaved ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
               </button>
               <button onClick={() => { setParsedPreview(null); setReplaceTarget(undefined); setFileName(""); }} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
                 Huỷ

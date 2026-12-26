@@ -86,7 +86,8 @@ test("sidebar: không nhóm có tiêu đề nào chỉ một mục (9 nhóm/19 m
   expect(brandNavGroups("ceo").filter((g) => g.items.length > 0)).toHaveLength(3);
   expect(brandNavGroups("brand").filter((g) => g.items.length > 0)).toHaveLength(2);
   // Mục nào cũng còn (chỉ đổi nhóm, không mất màn).
-  expect(brandNavGroups("ceo").flatMap((g) => g.items.map((i) => i.id))).toHaveLength(12);
+  expect(brandNavGroups("ceo").flatMap((g) => g.items.map((i) => i.id))).toHaveLength(13); // 26/12: +Toàn Cảnh Tháng
+  expect(brandNavGroups("brand").flatMap((g) => g.items.map((i) => i.id))).not.toContain("brand_month_timeline");
 });
 
 test("lịch tháng của brand và lưới Kế Hoạch Tháng bắt đầu Thứ 2 như Lịch & Studio / Điều Phối Lịch Live", () => {

@@ -1,0 +1,102 @@
+---
+name: cap-nhat-so-lieu-thang
+description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu một tháng của một brand, đối chiếu rồi nhập vào app để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "nhập data <brand>", "đã đăng nhập <brand>" sau khi hẹn lấy số, "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "Chưa có". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
+---
+
+# Cập nhật số liệu tháng
+
+User chỉ làm ba việc: đăng nhập đúng shop trên Chrome, xem bảng tóm tắt, trả lời "lưu". Mọi việc còn lại Claude làm.
+Trả lời tiếng Việt, câu ngắn.
+
+## Chạy ở đâu
+App chính (bản production) hoặc app mở bằng `preview_start` từ `main` đều được, cùng ghi vào một DB công ty.
+Nhập bằng đúng màn của app, không ghi thẳng DB.
+
+## Sáu lượt đăng nhập
+Mỗi shop một tài khoản, làm xong shop này mới xin shop kế: TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee VERA, FRANKLIN. User đã đăng nhập shop nào thì làm shop đó trước. Đừng bắt user đăng nhập khi tháng đó đã đủ file.
+
+## Khi nào chạy
+Ngày 1 (tháng vừa xong) và ngày 15 (nửa tháng đang chạy). **Tồn kho chỉ giữ 1 tháng trên TikTok**: trễ quá là mất, không lấy lại được.
+Shop Analytics, khuyến mãi, sản phẩm vẫn lấy lại được sau đó.
+
+## Luật
+- Seller Center: chỉ xem và xuất file. Không sửa tồn, không bấm "Về lại hàng", không đổi khuyến mãi, không đổi tài khoản đăng nhập.
+- Gặp trang đăng nhập, CAPTCHA, mã xác minh: dừng, nhờ user làm trên chính tab đó.
+- Kiểm **tên shop** ở góc phải trước khi lấy số. Sai shop thì dừng, nhờ user đổi.
+- Không ghi vào app khi user chưa trả lời "lưu". Một lần "lưu" chỉ cho các file trong bảng tóm tắt vừa gửi.
+- Repo công khai: không commit file tải về, không đưa doanh số vào commit hay PR. Không giữ mã đơn, tên khách.
+- Không đoán. Số không thấy trên Seller Center thì ghi "chưa có".
+
+## Lấy ở đâu
+Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó tìm theo tên menu.
+
+| File | Trang | Kỳ chọn | Vào mục nào của app | Cho dòng nào |
+|---|---|---|---|---|
+| Shop Analytics (Key metrics) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
+| Shop Promotion List | `/compass/promotion-analytics`, Xuất | cả tháng | Dữ Liệu Gốc → Khuyến Mãi | Giảm giá, voucher, combo, quà, flash sale |
+| Product List | `/compass/product-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Sản Phẩm | Hàng bán được, để biết hàng nào hết là đáng nói |
+| Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
+| Ads theo ngày ("Campaign overview data") | TikTok Ads, GMV Max, toàn cửa hàng | cả tháng, theo ngày | Nhập Ads | Ads |
+| Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
+
+Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
+Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
+
+### Shopee (VERA, FRANKLIN)
+Màn Shopee có khung riêng, khai ở `SHOPEE_TIMELINE` theo đúng số Shopee có: doanh số theo bốn kênh, lượt nhấp theo nguồn, chuyển đổi, Ads ba loại, Flash Sale, khuyến mãi, voucher. Đừng bê khung TikTok sang.
+Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chiếu giống TikTok.
+
+| Số | Trang | Vào mục nào của app | Cho dòng nào |
+|---|---|---|---|
+| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads |
+| Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
+| Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Kênh Marketing → Flash Sale của shop → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
+| Discount (`discount_…xlsx`) | Kênh Marketing → Khuyến mãi → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
+| Voucher (`voucher_…xlsx`) | Kênh Marketing → Voucher → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
+
+- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó. Các trang Marketing thì không.
+- Ads: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
+- Dán Ads là **ghi đè cả target và ghi chú** của ngày đó: ngày đã có target thì phải giữ lại trong khối dán.
+- Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
+- Shopee không có lịch sử tồn kho, chỉ có tồn hiện tại. Màn không vẽ làn Hàng, không tính là thiếu.
+- "Lượt truy cập" của Shopee gồm cả người xem live, đừng chia đơn cho số này. Chuyển đổi = đơn ÷ lượt nhấp vào sản phẩm.
+- Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
+
+### Report Tháng cần thêm
+Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sales Composition, Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
+
+## Các bước
+1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):
+   - Dòng "Chưa có…" dưới tiêu đề Toàn Cảnh Tháng: nguồn chưa có gì.
+   - Dữ Liệu Gốc, "Lịch Sử Import" của từng mục: kỳ dừng trước ngày cuối tháng là file cũ, phải lấy lại. Nhập Ads: "Thực tế tới dd/mm".
+   - Ads dừng sớm chưa chắc là thiếu: ngày sau đó có thể không chạy. Mở trang Ads xem trước khi kết luận.
+   Chỉ lấy cái thiếu hoặc cũ. Báo user cần đăng nhập shop nào.
+2. Mở Seller Center bằng Claude in Chrome, tab mới. Kiểm tên shop.
+3. Xuất từng file cho đúng một tháng, từ ngày 1. File nằm trong thư mục Downloads.
+4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
+   - Shop ≤ 200 SKU: để trống `only`. Shop nhiều SKU: truyền tên 15–20 sản phẩm bán nhiều nhất của tháng (từ Product List).
+   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút). Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
+   - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
+   - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
+5. Đối chiếu trước khi tải lên:
+   - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
+   - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
+   - Tồn kho: 3 SKU bất kỳ, tồn cuối khớp cột "Có sẵn" trên màn.
+6. Gửi bảng tóm tắt: file, kỳ, số dòng, một con số để user nhận ra, thiếu gì. Hỏi "lưu" hay không.
+7. User trả lời "lưu": nhập từng thứ, **chờ app báo xong rồi mới chuyển trang** (chuyển lúc còn "Đang lưu…" là mất, đã bị một lần):
+   - File TikTok: Dữ Liệu Gốc, đúng mục trong bảng trên. File Shopee: Dữ Liệu Gốc → "File cả shop", thả vào một ô, app tự nhận loại.
+   - Tìm ô chọn file bằng `find` với `type="file"`, đưa file bằng `file_upload`, không bấm nút chọn file. Đọc bản xem trước (đúng brand, đúng kỳ, đúng tổng) rồi mới bấm Lưu.
+   - Ads Shopee: Nhập Ads, sàn Shopee, dán khối của `shopeeAds.paste(...)`, so tổng từng tháng ở bản xem trước, bấm Lưu, chờ dòng "Đã lưu N ngày".
+   - Mở lại đúng mục đó, thấy file và kỳ mới thì mới tính là đã lưu.
+8. Mở Toàn Cảnh Tháng của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
+   Trả lời của user lưu bằng nút "Ghi chú ngày này" trên màn (không tạo ô nhập khác).
+9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
+
+## Bẫy đã gặp
+- Khuyến mãi: cột "Loại" trống với voucher, quà và flash sale. Đơn và GMV là **luỹ kế từ lúc bật**: app trừ file tháng trước để ra đơn của tháng, nên phải có đủ file từng tháng.
+- Khuyến mãi bị tắt giữa chừng vẫn ghi ngày kết thúc theo lịch. App vẽ mờ dần.
+- "OpenAPI" trong lịch sử kho là kho của brand tự đồng bộ (thường do bán ở kênh khác), không phải nhập hàng.
+- Đơn hủy trả hàng về kho bằng dòng +1 trong "Lịch sử mua hàng".
+- Tồn trên TikTok có thể lệch kho thật 1–2 cái. App coi còn ≤ 2 cái là hết.
+- "Download Inventory Record" trong mục Kho vận là của kho khác, không dùng.
+- CROCS: brand tự chạy Ads, không có file; số Ads lấy từ bảng ở Nhập Ads.

@@ -143,7 +143,9 @@ test("không dùng alert/confirm/prompt gốc của trình duyệt — dùng use
 
 test("mọi var(--token) dùng trong src/ đều được khai báo (index.css hoặc class [--token:…])", () => {
   // demo.css (Report Tháng, tiền tố .rt) khai báo bảng màu của bản demo; markup của các trang demo dùng var(--…) của nó.
-  const css = readFileSync(join(SRC, "index.css"), "utf8") + readFileSync(join(SRC, "components/brand-workspace/report/demo.css"), "utf8");
+  const css = readFileSync(join(SRC, "index.css"), "utf8") + readFileSync(join(SRC, "components/brand-workspace/report/demo.css"), "utf8")
+    // Toàn Cảnh Tháng khai báo màu từng làn (--tl-*) trong file riêng.
+    + readFileSync(join(SRC, "components/brand-workspace/timeline/timeline.css"), "utf8");
   const declared = new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   const used = new Map<string, string>();
   for (const file of sourceFiles(SRC)) {
