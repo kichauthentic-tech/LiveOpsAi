@@ -1,0 +1,63 @@
+---
+name: cap-nhat-so-lieu-thang
+description: Tự vào TikTok Shop Seller Center lấy đủ số liệu của một brand (Shop Analytics, khuyến mãi, sản phẩm, live, Ads, lịch sử tồn kho), đối chiếu rồi tải lên Dữ Liệu Gốc để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "chưa có file". Account TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee chưa làm.
+---
+
+# Cập nhật số liệu tháng (TikTok)
+
+User chỉ làm ba việc: đăng nhập đúng shop trên Chrome, xem bảng tóm tắt, trả lời "lưu". Mọi việc còn lại Claude làm.
+Trả lời tiếng Việt, câu ngắn.
+
+## Khi nào chạy
+Ngày 1 (tháng vừa xong) và ngày 15 (nửa tháng đang chạy). **Tồn kho chỉ giữ 1 tháng trên TikTok**: trễ quá là mất, không lấy lại được.
+Shop Analytics, khuyến mãi, sản phẩm vẫn lấy lại được sau đó.
+
+## Luật
+- Seller Center: chỉ xem và xuất file. Không sửa tồn, không bấm "Về lại hàng", không đổi khuyến mãi, không đổi tài khoản đăng nhập.
+- Gặp trang đăng nhập, CAPTCHA, mã xác minh: dừng, nhờ user làm trên chính tab đó.
+- Kiểm **tên shop** ở góc phải trước khi lấy số. Sai shop thì dừng, nhờ user đổi.
+- Không ghi vào app khi user chưa trả lời "lưu". Một lần "lưu" chỉ cho các file trong bảng tóm tắt vừa gửi.
+- Repo công khai: không commit file tải về, không đưa doanh số vào commit hay PR. Không giữ mã đơn, tên khách.
+- Không đoán. Số không thấy trên Seller Center thì ghi "chưa có".
+
+## Lấy ở đâu
+Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó tìm theo tên menu.
+
+| File | Trang | Kỳ chọn | Vào mục nào của app | Cho dòng nào |
+|---|---|---|---|---|
+| Shop Analytics (Key metrics) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
+| Shop Promotion List | `/compass/promotion-analytics`, Xuất | cả tháng | Dữ Liệu Gốc → Khuyến Mãi | Giảm giá, voucher, combo, quà, flash sale |
+| Product List | `/compass/product-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Sản Phẩm | Hàng bán được, để biết hàng nào hết là đáng nói |
+| Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
+| Ads theo ngày ("Campaign overview data") | TikTok Ads, GMV Max, toàn cửa hàng | cả tháng, theo ngày | Nhập Ads | Ads |
+| Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
+
+Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
+Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
+
+## Các bước
+1. Mở Dữ Liệu Gốc hoặc cuối màn Toàn Cảnh Tháng ("Số lấy từ đâu") của brand: tháng nào thiếu file nào. Chỉ lấy cái thiếu hoặc cũ.
+2. Mở Seller Center bằng Claude in Chrome, tab mới. Kiểm tên shop.
+3. Xuất từng file cho đúng một tháng, từ ngày 1. File nằm trong thư mục Downloads.
+4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
+   - Shop ≤ 200 SKU: để trống `only`. Shop nhiều SKU: truyền tên 15–20 sản phẩm bán nhiều nhất của tháng (từ Product List).
+   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút). Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
+   - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
+5. Đối chiếu trước khi tải lên:
+   - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
+   - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
+   - Tồn kho: 3 SKU bất kỳ, tồn cuối khớp cột "Có sẵn" trên màn.
+6. Gửi bảng tóm tắt: file, kỳ, số dòng, một con số để user nhận ra, thiếu gì. Hỏi "lưu" hay không.
+7. User trả lời "lưu": tải từng file lên đúng mục, đọc lại màn để chắc đã nhận đúng tháng.
+8. Mở Toàn Cảnh Tháng của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
+   Trả lời của user lưu bằng nút "Ghi chú ngày này" trên màn (không tạo ô nhập khác).
+9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
+
+## Bẫy đã gặp
+- Khuyến mãi: cột "Loại" trống với voucher, quà và flash sale. Đơn và GMV là **luỹ kế từ lúc bật**: app trừ file tháng trước để ra đơn của tháng, nên phải có đủ file từng tháng.
+- Khuyến mãi bị tắt giữa chừng vẫn ghi ngày kết thúc theo lịch. App vẽ mờ dần.
+- "OpenAPI" trong lịch sử kho là kho của brand tự đồng bộ (thường do bán ở kênh khác), không phải nhập hàng.
+- Đơn hủy trả hàng về kho bằng dòng +1 trong "Lịch sử mua hàng".
+- Tồn trên TikTok có thể lệch kho thật 1–2 cái. App coi còn ≤ 2 cái là hết.
+- "Download Inventory Record" trong mục Kho vận là của kho khác, không dùng.
+- CROCS: brand tự chạy Ads, không có file; số Ads lấy từ bảng ở Nhập Ads.

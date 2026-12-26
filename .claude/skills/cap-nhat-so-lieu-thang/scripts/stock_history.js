@@ -3,7 +3,7 @@
 //   stockHistory.start({ only: ["Túi", "Áo thể thao"], maxSku: 200 })   // only: chuỗi có trong tên; bỏ trống = mọi hàng
 //   stockHistory.status()                                               // hỏi lại mỗi 20–30 giây tới khi state = "done"
 //   stockHistory.save()                                                 // tải mỗi tháng một file ton-kho_TikTok_<tháng>.csv
-// TikTok giữ lịch sử 1 tháng và không có nút xuất ⇒ mở ngăn "Lịch sử" của từng SKU (khoảng 4 giây mỗi SKU).
+// TikTok giữ lịch sử 1 tháng và không có nút xuất ⇒ mở ngăn "Lịch sử" của từng SKU (2–6 giây mỗi SKU, SKU không có biến động thì nhanh hơn).
 (() => {
   const COLS = ["Ngày", "ID SKU", "Sản phẩm", "Phân loại", "Tồn cuối ngày", "Nhập kho", "Bán ra", "Điều chỉnh"];
   const EDIT = "Lịch sử chỉnh sửa", BUY = "Lịch sử mua hàng", TITLE = "Lịch sử hàng có sẵn";
@@ -14,10 +14,20 @@
 
   const titleEl = () => [...document.querySelectorAll("span,div,h1,h2,h3")].find((e) => !e.children.length && text(e) === TITLE && e.getBoundingClientRect().width > 0);
   const drawer = () => { let p = titleEl(); while (p && !(p.innerText || "").includes(BUY)) p = p.parentElement; return p || null; };
-  // Dòng mua hàng bắt đầu bằng mã đơn (≥ 12 số); chỉ giữ thời điểm và số lượng, không giữ mã đơn.
-  const events = (buy) => [...(drawer()?.innerText ?? "").matchAll(/([^\n]+)\n+\s*(\d\d)\/(\d\d)\/(\d{4}) \d\d:\d\d:\d\d\s*\n+\s*([+-]?[\d.,]+)/g)]
-    .filter((m) => /^\d{12,}/.test(m[1].trim()) === buy)
-    .map((m) => ({ date: `${m[4]}-${m[3]}-${m[2]}`, q: +m[5].replace(/[.,]/g, "") }));
+  // Hai bảng có thể cùng nằm trong ngăn: tiêu đề "Cập nhật bởi" mở bảng chỉnh sửa, "Đơn hàng" mở bảng mua hàng. Đơn hủy có thêm một
+  // dòng nhãn giữa mã đơn và giờ ⇒ chỉ dựa vào dòng ngày giờ và dòng số ngay sau. Không giữ mã đơn.
+  const events = (buy) => {
+    const out = []; out.empty = false; let inBuy = null, date = null;
+    for (const l of (drawer()?.innerText ?? "").split(/[\n\t]+/).map((x) => x.trim()).filter(Boolean)) {
+      if (l === "Cập nhật bởi") inBuy = false; else if (l === "Đơn hàng") inBuy = true;
+      if (l === "Hiện không có gì ở đây" && inBuy === buy) out.empty = true;
+      const m = l.match(/^(\d\d)\/(\d\d)\/(\d{4}) \d\d:\d\d:\d\d$/);
+      if (m) { date = `${m[3]}-${m[2]}-${m[1]}`; continue; }
+      if (date && /^[+-]?[\d.,]+$/.test(l) && inBuy === buy) out.push({ date, q: +l.replace(/[.,]/g, "") });
+      date = null;
+    }
+    return out;
+  };
   const close = async () => {
     for (let i = 0; i < 3 && drawer(); i++) {
       const t = titleEl().getBoundingClientRect();
@@ -29,7 +39,8 @@
     const tab = [...drawer().querySelectorAll("[role=tab]")].find((e) => text(e) === name);
     if (!tab) throw new Error(`Không thấy tab "${name}"`);
     tab.click();
-    await until(() => events(buy).length > 0, 3000);
+    await until(() => { const e = events(buy); return e.length > 0 || e.empty; }, 4000);
+    if (events(buy).empty) { await wait(700); if (events(buy).empty) return []; } // chờ thêm: bảng có thể trống trong lúc đang tải
     await wait(300);
     for (let i = 0; i < 60; i++) {
       const n = events(buy).length;
