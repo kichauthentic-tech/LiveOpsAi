@@ -3,6 +3,7 @@ import { buildProductListAgg } from "./productListAgg";
 import { detectTikTokCampaignDayFile, mergeTikTokCampaignDayFiles, parseAdsCampaignOverview } from "./adsCampaignOverview";
 import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFiles";
 import { detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
+import { parseStockHistory } from "./stockHistory";
 import { translateShopeeSheets } from "./shopeeEnglish";
 import { detectShopeeAdsKind, parseShopeeAdsRows, parseShopeeProductAdsRows, parseShopeeShopAdsRows, type ShopeeAdsKind } from "./shopeeAds";
 
@@ -294,6 +295,7 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "live_performance_core_stats": return parseLivePerformanceCoreStats(rows);
     case "creator_live_performance": return parseCreatorLivePerformance(rows);
     case "ads_campaign_overview": return parseAdsCampaignOverview(rows);
+    case "tiktok_stock_history": return parseStockHistory(rows);
   }
 }
 

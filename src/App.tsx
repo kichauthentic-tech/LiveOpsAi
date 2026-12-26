@@ -89,6 +89,7 @@ const BrandLiveBasket = lazyNamed(() => import("./components/brand-workspace/Bra
 const BrandScheme = lazyNamed(() => import("./components/brand-workspace/BrandScheme"), "BrandScheme");
 const BrandSkuShowcase = lazyNamed(() => import("./components/brand-workspace/BrandSkuShowcase"), "BrandSkuShowcase");
 const BrandMonthlyReport = lazyNamed(() => import("./components/brand-workspace/BrandMonthlyReport"), "BrandMonthlyReport");
+const MonthTimeline = lazyNamed(() => import("./components/brand-workspace/MonthTimeline"), "MonthTimeline");
 const BrandDashboard = lazyNamed(() => import("./components/brand-workspace/BrandDashboard"), "default");
 const BrandAdsReport = lazyNamed(() => import("./components/brand-workspace/BrandAdsReport"), "BrandAdsReport");
 const BrandCommitmentView = lazyNamed(() => import("./components/brand-workspace/BrandCommitmentView"), "BrandCommitmentView");
@@ -159,6 +160,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   brand_price_plan: [BrandScheme],
   brand_live_basket: [BrandLiveBasket],
   brand_monthly_report: [BrandMonthlyReport],
+  brand_month_timeline: [MonthTimeline],
   brand_commitment_view: [BrandCommitmentView],
   brand_next_month_plan: [BrandNextMonthPlan],
   brand_affiliate: [BrandAffiliateTable],
@@ -2483,6 +2485,17 @@ export default function App() {
                     engineParams={engineParams}
                     planMonthTotals={planMonthTotals}
                     onOpenAdsReport={() => setActiveTab("brand_ads_report")}
+                  />
+                )}
+
+                {activeTab === "brand_month_timeline" && effectiveWorkspace.type === "brand" && currentRole !== "brand" && (
+                  <MonthTimeline
+                    key={`${currentBrandId}|${platformScope}`}
+                    brandId={currentBrandId!}
+                    brandName={currentBrandName}
+                    platform={platformScope}
+                    sessions={platformSessions}
+                    onOpenDataRaw={() => setActiveTab("brand_dataraw")}
                   />
                 )}
 

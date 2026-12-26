@@ -449,7 +449,10 @@ export type DataRawReportType =
   | "shopee_shop_products"
   // migration 0183 (2026-10-27) — "Live Analysis" xuất ở view creator AFFILIATE (cùng 28 cột với live_analysis, nhưng toàn
   // dòng phiên của creator affiliate). Nguồn của trang Affiliate; live_analysis chỉ còn dòng shop cho Report Tuần.
-  | "affiliate_live_analysis";
+  | "affiliate_live_analysis"
+  // migration 0264 (2026-12-26) — lịch sử tồn kho theo SKU × ngày, ghi ra từ Seller Center bởi skill cap-nhat-so-lieu-thang
+  // (lib/dataraw/stockHistory.ts). Nguồn dòng "Hàng" của Toàn Cảnh Tháng.
+  | "tiktok_stock_history";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
 //     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +

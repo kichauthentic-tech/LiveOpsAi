@@ -48,6 +48,7 @@ export const BRAND_TAB_LABELS: Record<string, string> = {
   brand_skus: "Sản phẩm lên live",
   brand_live_basket: "Giỏ live đề xuất",
   brand_monthly_report: "Report Tháng",
+  brand_month_timeline: "Toàn Cảnh Tháng",
   brand_commitment_view: "Hợp Đồng",
   brand_next_month_plan: "Kế Hoạch Tháng Sau",
   brand_rate_card: "Rate Card", // đã gộp vào tab Hợp Đồng (06/10) — giữ tên cho lượt mở cũ
