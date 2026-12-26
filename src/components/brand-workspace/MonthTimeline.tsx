@@ -23,12 +23,14 @@ import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./time
 import { isCampDay } from "../../lib/report/monthChanges";
 import { bookOf } from "../../lib/orders/load";
 import { mergeBooks } from "../../lib/orders/orderView";
+import { ANALYTICS_TABS, parseAnalyticsTab, withAnalyticsTab, type AnalyticsTab } from "../../lib/routes";
 import { orderHeadline, orderKpis, OrderPanels, orderSpan } from "./orders/OrderPanels";
 import { DemoKpis } from "./report/DemoBlocks";
 import "./report/demo.css";
 import "./timeline/timeline.css";
 
 // Analytics (tên cũ Toàn Cảnh Tháng, 26/12/2026): GMV và mọi thứ thay đổi trên cùng một trục ngày, để đọc "cái gì đổi thì GMV đổi ra sao".
+// Hai tab (27/12): Toàn cảnh = biểu đồ theo ngày; Đơn hàng = khách đặt giờ nào, trả bao nhiêu, vì sao hủy. Nạp một lần cho cả hai.
 // Chỉ ceo/admin/operations (có Ads, tồn kho, ghi chú nội bộ). Dữ liệu do skill cap-nhat-so-lieu-thang tải lên Dữ Liệu Gốc.
 
 interface Props {
@@ -43,11 +45,13 @@ const MAX_BARS: Partial<Record<LaneKey, number>> = { price: 5, voucher: 5, combo
 const WEEKDAY = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const numText = (l: NumLane, v: number): string => (l.unit === "pct" ? `${vn(v, v < 1 ? 2 : v < 10 ? 1 : 0)}%` : l.unit === "count" ? vn(v) : mil(v));
 
+/** File chỉ dùng ở tab Đơn hàng: thiếu thì báo ở tab đó. */
+const tabOf = (s: SourceSpec): AnalyticsTab => (s.key === "orders" || s.key === "fees" ? "orders" : "overview");
 const gone = (s: SourceSpec, month: string, today: string): boolean => !!s.keepDays && monthEndIso(month) < addDays(today, -s.keepDays);
 /** "Total GMV, khuyến mãi (tháng 12)": nguồn nào chưa có file ở tháng nào. */
-function missingText(spec: TimelineSpec, data: TimelineData, today: string): string {
+function missingText(sources: SourceSpec[], data: TimelineData, today: string): string {
   const by = new Map<string, string[]>();
-  for (const s of spec.sources) {
+  for (const s of sources) {
     if (data.sources[s.key]?.error) continue;
     const ms = (data.sources[s.key]?.months ?? []).filter((m) => !m.until && !gone(s, m.month, today)).map((m) => +m.month.slice(5));
     if (ms.length) by.set(ms.join(", "), [...(by.get(ms.join(", ")) ?? []), s.short]);
@@ -75,6 +79,12 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   // Đầu tháng thì tháng vừa xong mới là tháng cần đọc.
   const [month, setMonth] = useState(+today.slice(8) <= 10 ? shiftMonth(thisMonth, -1) : thisMonth);
   const [wide, setWide] = useState(false);
+  const [tab, setTab] = useState<AnalyticsTab>(() => parseAnalyticsTab(window.location.search));
+  useEffect(() => {
+    const write = (t: AnalyticsTab | null) => window.history.replaceState(null, "", window.location.pathname + withAnalyticsTab(window.location.search, t));
+    write(tab);
+    return () => write(null);
+  }, [tab]);
   const months = useMemo(() => (wide ? [shiftMonth(thisMonth, -2), shiftMonth(thisMonth, -1), thisMonth] : [month]), [wide, month, thisMonth]);
   const loadKey = `${brandId}|${platform}|${months.join(",")}`;
   const [loaded, setLoaded] = useState<{ key: string; data: TimelineData | null; notes: Record<string, string>; error: string | null } | null>(null);
@@ -124,8 +134,8 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
     const nums = spec.numLanes.filter((l) => !l.optional || days.some((d) => d[l.key] != null));
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
-  }, [data, notes, sessions, brandId, brandName, platform, spec, today, wide]);
+    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words) };
+  }, [data, notes, sessions, brandId, brandName, platform, spec, wide, today]);
 
   // Đơn hàng: khách đặt giờ nào, kênh nào, trả bao nhiêu, vì sao hủy. Phí sàn chỉ hiện ở màn này.
   const orders = useMemo(() => {
@@ -175,9 +185,16 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     <PageHeader
       icon={ChartNoAxesCombined}
       title={`Analytics — ${brandName}`}
-      description={`${spec.words.gmv} mỗi ngày và mọi thứ thay đổi trong tháng trên cùng một trục. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
+      description={tab === "orders"
+        ? "Khách đặt hàng giờ nào, trả bao nhiêu, vì sao hủy và phí sàn giữ lại. Số đếm từ file đơn hàng của sàn."
+        : `${spec.words.gmv} mỗi ngày và mọi thứ thay đổi trong tháng trên cùng một trục. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
       tabs={(
-        <div className="flex gap-1.5 overflow-x-auto">
+        <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Phần phân tích">
+          {ANALYTICS_TABS.map((t) => <button key={t.id} aria-pressed={t.id === tab} onClick={() => setTab(t.id)} className={seg(t.id === tab)}>{t.label}</button>)}
+        </div>
+      )}
+      actions={(
+        <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Kỳ xem">
           {[-3, -2, -1, 0].map((k) => shiftMonth(thisMonth, k)).map((m) => (
             <button key={m} aria-pressed={!wide && m === month} onClick={() => show(m)} className={seg(!wide && m === month)}>Tháng {+m.slice(5)}</button>
           ))}
@@ -190,14 +207,34 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   if (!ready) return box("Đang tải số liệu…");
   if (ready.error || !view || !data) return box(ready.error ?? "Không có số liệu.");
 
+  const mine = spec.sources.filter((s) => tabOf(s) === tab);
+  const unread = mine.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ");
+  const missing = missingText(mine, data, today);
+  const status = (
+    <>
+      {unread && <p className="tl-miss text-[var(--danger)]">Không đọc được: {unread}. Tải lại trang để thử lại.</p>}
+      {missing && <p className="tl-miss"><span>Chưa có: {missing}. Nhắn “cập nhật số liệu {brandName} {platform}” để điền.</span><button className="tl-btn" onClick={onOpenDataRaw}>Mở Dữ Liệu Gốc</button></p>}
+    </>
+  );
+  if (tab === "orders") return (
+    <div className="space-y-4 tl">
+      {header}
+      <div>
+        <p className="tl-head">{orders ? orderHeadline(orders.cur) : "Chưa có số liệu đơn hàng của kỳ này"}</p>
+        {orders && <p className="text-xs text-[var(--text-muted)]">{orderSpan(orders.cur)}</p>}
+        {status}
+      </div>
+      {orders && <div className="rt"><DemoKpis items={orderKpis(orders.cur, orders.prev)} /><OrderPanels b={orders.cur} prev={orders.prev} isCamp={isCamp} internal /></div>}
+    </div>
+  );
+
   const shownDay = hover ?? pinned ?? best ?? view.days[view.days.length - 1].date;
   return (
     <div className="space-y-4 tl">
       {header}
       <div>
         <p className="tl-head">{view.title}</p>
-        {view.unread && <p className="tl-miss text-[var(--danger)]">Không đọc được: {view.unread}. Tải lại trang để thử lại.</p>}
-        {view.missing && <p className="tl-miss"><span>Chưa có: {view.missing}. Nhắn “cập nhật số liệu {brandName} {platform}” để điền.</span><button className="tl-btn" onClick={onOpenDataRaw}>Mở Dữ Liệu Gốc</button></p>}
+        {status}
       </div>
       <div ref={chartRef}>
         <div className="tl-strip" aria-live="polite">
@@ -211,20 +248,13 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
         {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
       </div>
 
-      {view.findings.length > 0 && (
+      {(view.findings.length > 0 || orders) && (
         <section className="space-y-3 pt-5">
           <h2>Đọc được gì</h2>
           <div className="tl-rd">
             {view.findings.map((f) => <button key={f.title} onClick={() => focus(f.title, f.start, f.end)}><h3>{f.title}</h3><p>{f.body}</p></button>)}
+            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Mở tab Đơn hàng để xem theo giờ, theo kênh và lý do hủy.</p></button>}
           </div>
-        </section>
-      )}
-
-      {orders && (
-        <section className="space-y-3 pt-5">
-          <h2>{orderHeadline(orders.cur)}</h2>
-          <p className="text-xs text-[var(--text-muted)]">{orderSpan(orders.cur)}</p>
-          <div className="rt"><DemoKpis items={orderKpis(orders.cur, orders.prev)} /><OrderPanels b={orders.cur} prev={orders.prev} isCamp={isCamp} internal /></div>
         </section>
       )}
     </div>

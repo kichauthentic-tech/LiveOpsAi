@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { brandSlug, findBrandBySlug, parsePath, routeToPath, slugify } from "../src/lib/routes";
+import { brandSlug, findBrandBySlug, parseAnalyticsTab, parsePath, routeToPath, slugify, withAnalyticsTab } from "../src/lib/routes";
 import { AGENCY_TAB_LABELS, BRAND_TAB_LABELS, TALENT_TAB_LABELS } from "../src/lib/tabLabels";
 
 const brands = [
@@ -69,4 +69,13 @@ test("tên tab trong src/lib/tabLabels.ts khớp nhãn menu", () => {
     ({ id, label }) => all[id] !== label && TALENT_TAB_LABELS[id] !== label && BRAND_TAB_LABELS[id] !== label
   );
   expect(wrong).toEqual([]);
+});
+
+test("tab Analytics nhớ trên địa chỉ, giữ nguyên sàn, rời màn thì bỏ", () => {
+  expect(parseAnalyticsTab("?san=tiktok")).toBe("overview");
+  expect(parseAnalyticsTab("?san=shopee&phan=don-hang")).toBe("orders");
+  expect(parseAnalyticsTab("?phan=khong-co")).toBe("overview");
+  expect(withAnalyticsTab("?san=shopee", "orders")).toBe("?san=shopee&phan=don-hang");
+  expect(withAnalyticsTab("?san=shopee&phan=don-hang", "overview")).toBe("?san=shopee");
+  expect(withAnalyticsTab("?phan=don-hang", null)).toBe("");
 });

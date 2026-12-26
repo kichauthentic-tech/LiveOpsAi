@@ -134,3 +134,26 @@ export function withPlatformParam(search: string, scope: ChannelScope | null): s
   const out = q.toString();
   return out ? `?${out}` : "";
 }
+
+// Tab của màn Analytics (27/12), nhớ ở `?phan=` để tải lại trang, đổi sàn và gửi link vẫn mở đúng phần. Tab đầu là mặc định,
+// không ghi lên địa chỉ. Thêm phần mới (Customer, Affiliate) = thêm một dòng ở đây và một nhánh vẽ ở MonthTimeline.
+export const ANALYTICS_TABS = [
+  { id: "overview", slug: "toan-canh", label: "Toàn cảnh" },
+  { id: "orders", slug: "don-hang", label: "Đơn hàng" }
+] as const;
+export type AnalyticsTab = (typeof ANALYTICS_TABS)[number]["id"];
+
+export function parseAnalyticsTab(search: string): AnalyticsTab {
+  const v = new URLSearchParams(search).get("phan");
+  return ANALYTICS_TABS.find((t) => t.slug === v)?.id ?? ANALYTICS_TABS[0].id;
+}
+
+/** `search` mới với tab đang xem. Tab mặc định hoặc null (rời màn) = bỏ tham số. */
+export function withAnalyticsTab(search: string, tab: AnalyticsTab | null): string {
+  const q = new URLSearchParams(search);
+  const hit = ANALYTICS_TABS.find((t) => t.id === tab);
+  if (hit && hit !== ANALYTICS_TABS[0]) q.set("phan", hit.slug);
+  else q.delete("phan");
+  const out = q.toString();
+  return out ? `?${out}` : "";
+}
