@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAdsTrackingPaste } from "../src/lib/ads/adsTracking";
 import { mergeStockHistory, parseStockHistory, readStockRows, STOCK_COLS } from "../src/lib/dataraw/stockHistory";
 import { isShopeeFlash, parseShopeeFlash } from "../src/lib/dataraw/shopeeFlash";
-import { adsSwitches, asLiveBasis, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly } from "../src/lib/timeline/build";
+import { adsSwitches, asLiveBasis, bigOrders, markBigOrders, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly } from "../src/lib/timeline/build";
 import { SHOPEE_TIMELINE } from "../src/lib/timeline/spec";
 import { cleanShopeeName, shopeeAdsDay, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
 import { cleanPromoName, pickBars, promoBars, promoBounds, promoLane, type PromoRecord } from "../src/lib/timeline/promos";
@@ -124,6 +124,18 @@ describe("giai đoạn và nhận xét", () => {
     expect(headline(days, stages)).toMatch(/^Mạnh nhất/);
     const empty = [day("2026-12-01", null)];
     expect(headline(empty, buildStages(empty, []))).toContain("Chưa có số");
+  });
+  it("vài đơn rất lớn không biến quãng thường thành mạnh nhất; ngày campaign nhiều đơn cỡ thường vẫn được tính", () => {
+    const d = month((n) => (n === 20 ? 400 : n >= 9 && n <= 11 ? 100 : 20)).map((x) => ({ ...x, orders: x.gmv === 400 ? 2 : x.gmv! / 4 }));
+    const m = markBigOrders(d);
+    expect(m.filter((x) => x.bigOrders).map((x) => x.date)).toEqual(["2026-11-20"]);
+    expect(headline(d, buildStages(d, camps))).toMatch(/^Mạnh nhất/);
+    const s = buildStages(m, camps);
+    expect(s.find((x) => x.start <= "2026-11-20" && x.end >= "2026-11-20")!.gmvPerDay).toBe(20);
+    expect(headline(m, s)).toMatch(/^Mạnh nhất 9–12\/11/);
+    expect(buildFindings(m, [], s)[0].title).toMatch(/^1 ngày có đơn rất lớn/);
+    expect(bigOrders(d, SHOPEE_TIMELINE.words)).toBeNull();
+    expect(markBigOrders(d.slice(0, 5))).toEqual(d.slice(0, 5));
   });
   it("có đợt vọt lên mà không có quãng yếu thì không gọi là đều", () => {
     const d = month((n) => (n >= 9 && n <= 11 ? 60 : 20));

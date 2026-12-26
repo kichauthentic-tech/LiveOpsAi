@@ -55,6 +55,8 @@ export interface TimelineDay {
   flash?: number | null;
   /** Phần của từng làn số: làn → phần → số. */
   stacks?: Partial<Record<NumKey, Record<string, number>>>;
+  /** Ngày có vài đơn rất lớn (xem markBigOrders): vẫn vẽ đủ, nhưng không tính vào mức thường của giai đoạn. */
+  bigOrders?: boolean;
   /** Từ Sổ Ca. */
   hours: number;
   zeroHours: number;
