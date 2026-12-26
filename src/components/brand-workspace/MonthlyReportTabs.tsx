@@ -40,6 +40,8 @@ import { chartNum, fmtHours, fmtInt, fmtPct, fmtSessionStart, monthRangeLocal, n
 import { ChartLegend, PageInsight, KpiTile, Panel, ReportTable, toWaterfall, PageHead, PagePager, PageRail, type PageMetric } from "./report/ui";
 import { dropHeadline, keyMetricsHeadline, observeHeadline, summaryHeadline } from "../../lib/report/pageHeadlines";
 import { bridgePoints, cancelledPlanTarget, planHourRows, skuImageKey, targetBridge, type ScatterPoint } from "../../lib/report/reportVisuals";
+import { OrdersPage } from "./report/OrdersPage";
+import { orderSheets } from "./orders/OrderPanels";
 import "./report/demo.css";
 import { PLATFORM_PROFILES } from "../../lib/platforms/profiles";
 import { DEFAULT_REPORT_SCOPE, outOfScopeLabel, type ReportScope } from "../../lib/report/reportScope";
@@ -58,6 +60,8 @@ import { attributionByType, attributionMonth } from "../../lib/report/liveAttrib
 import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { AffiliateTrackPanel } from "./report/AffiliateTrackPanel";
+import { MonthChangesPage, changeSheets } from "./report/MonthChangesPage";
+import { liveDays } from "../../lib/timeline/sessions";
 import { KeyMetricsDemoPage, NmvDemoPage, SummaryDemoPage, type NmvMonth } from "./report/DemoSummaryPages";
 import { REFUND_FINAL_DATE_KEY, decodeRefundFinalDate, encodeRefundFinalDate } from "../../lib/report/refundFinalDate";
 import { affiliateTrackColumns, affiliateTrackTotals } from "../../lib/report/affiliateTrack";
@@ -800,7 +804,6 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     giftMaxPriceLabel: fmtVndShort(GIFT_MAX_PRICE),
     promo: topPromo,
     promoPrev: view.topPromoPrev?.totalDiscount != null && view.topPromoPrev.totalDiscount > 0 && !hidden(prevMonth) ? { totalDiscount: view.topPromoPrev.totalDiscount, label: monthShort(prevMonth), comparable: !cmp.partial } : null,
-    promoShop: view.shopDays[month]?.days?.length ? { days: view.shopDays[month]!.days.map((d) => ({ date: d.date, gmv: d.gmv, orders: d.orders })), monthStart: start } : null,
     prevMonthNo: Number(prevMonth.slice(5)),
     points: skuPoints
   };
@@ -1228,7 +1231,9 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     summary: true,
     shop: canManage || !!shopCur,
     why: true,
-    products: canManage || !!topSku?.hasAnyBatch || !!topPromo?.hasAnyBatch,
+    changes: canManage || !!view.changes?.days.length,
+    orders: canManage || !!view.orders.cur,
+    products: canManage || !!topSku?.hasAnyBatch,
     ads: scope.ads && (canManage || !!adsCur || !!adsPlan),
     // User 27/11: "bỏ phần NMV trong Report tháng" — trang Hoàn & NMV không hiện (cả ops lẫn brand, cả file xuất). Code trang giữ
     // nguyên để bật lại = đổi về `canManage || refundRateShop != null || nmvRate != null`.
@@ -1273,6 +1278,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     return () => window.removeEventListener("hashchange", onHash);
   });
   const railItems = visibleSections.map((x) => ({ id: x.id, label: x.label }));
+  const liveByDate = useMemo(() => liveDays(sessions, start, end), [sessions, start, end]);
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
   useEffect(() => {
@@ -1412,6 +1418,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             "Mức giảm (%)": n(promoRate(p))
           }))
         },
+        ...changeSheets(view.changes),
+        ...orderSheets(view.orders.cur),
         {
           name: "5 Host Performance",
           rows: hostPerformance.map((h) => {
@@ -1609,11 +1617,21 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             driverLabels={{ from: waterfallData[0]?.label ?? "", to: waterfallData[waterfallData.length - 1]?.label ?? "" }}
             funnel={funnel && funnel.length === 5 ? { impressions: funnel[0], views: funnel[1], productImpressions: funnel[2], productClicks: funnel[3], orders: funnel[4] } : null}
             dayRows={dayTypeRows}
-            keyMonths={keyMonths}
-            monthShort={monthShort}
             insight={demoInsight("why")}
           />
         </section>
+
+        {/* ===== Thay đổi trong tháng: chương trình bật tắt, hàng hết / về (27/12) ===== */}
+        {sectionShown.orders && (
+        <section id="mr-orders" className="scroll-mt-16" style={secStyle("orders")}>
+          <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="TikTok" book={view.orders.cur} prev={view.orders.prev} camps={view.changes?.camps ?? null} canManage={canManage} />
+        </section>
+        )}
+        {sectionShown.changes && (
+        <section id="mr-changes" className="scroll-mt-16" style={secStyle("changes")}>
+          <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="TikTok" changes={view.changes} live={liveByDate} canManage={canManage} />
+        </section>
+        )}
 
         {/* ===== 4. Sản phẩm ===== */}
         {sectionShown.products && (

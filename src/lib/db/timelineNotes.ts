@@ -1,7 +1,7 @@
 import { supabase } from "../supabaseClient";
 import { featureOffError } from "../featureOff";
 
-// Ghi chú theo ngày của Toàn Cảnh Tháng: lý do mà số liệu không cho biết (Brand cắt ngân sách, hàng về trễ…). Dùng chung bảng
+// Ghi chú theo ngày của Analytics: lý do mà số liệu không cho biết (Brand cắt ngân sách, hàng về trễ…). Dùng chung bảng
 // `dashboard_notes` (0260, chỉ ceo/operations/admin): month = tháng của ngày, note_key = "tl|<brandId>|<sàn>|<ngày>". Tiền tố
 // "tl|" đứng sau mọi khoá theo tuần ("2026-…") nên không lẫn vào ghi chú Dashboard.
 

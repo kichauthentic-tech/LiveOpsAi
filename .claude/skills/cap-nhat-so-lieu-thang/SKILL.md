@@ -1,6 +1,6 @@
 ---
 name: cap-nhat-so-lieu-thang
-description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu một tháng của một brand, đối chiếu rồi nhập vào app để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "nhập data <brand>", "đã đăng nhập <brand>" sau khi hẹn lấy số, "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "Chưa có". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
+description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu một tháng của một brand, đối chiếu rồi nhập vào app để màn Analytics và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "nhập data <brand>", "đã đăng nhập <brand>" sau khi hẹn lấy số, "lấy số tháng này", "tồn kho tháng", hoặc khi màn Analytics (tên cũ Toàn Cảnh Tháng) báo "Chưa có". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
 ---
 
 # Cập nhật số liệu tháng
@@ -38,6 +38,8 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
+| Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
+| Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
 
 Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
 Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
@@ -53,10 +55,11 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
 | Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
+| Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
 
 - Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó.
 - Chọn kỳ: ô "Khung Thời Gian" → "Theo tháng" → chọn tháng. Tháng đang chạy cũng chọn được, ra từ ngày 1 tới hôm qua.
-- **Quà tặng bị ghi giá**: mã "(Quà tặng không bán)" vẫn vào doanh số, kể cả đơn đã hủy (Franklin gặp ở T9, T11, T12). Màn Toàn Cảnh Tháng tự nêu ra khi file Shop Stats có mã đó; nhắc user khi báo cáo, đừng đọc doanh số tổng như bán thật.
+- **Quà tặng bị ghi giá**: mã "(Quà tặng không bán)" vẫn vào doanh số, kể cả đơn đã hủy (Franklin gặp ở T9, T11, T12). Màn Analytics tự nêu ra khi file Shop Stats có mã đó; nhắc user khi báo cáo, đừng đọc doanh số tổng như bán thật.
 - Ads: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
 - Dán Ads là **ghi đè cả target và ghi chú** của ngày đó: ngày đã có target thì phải giữ lại trong khối dán.
 - Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
@@ -69,7 +72,7 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
 
 ## Các bước
 1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):
-   - Dòng "Chưa có…" dưới tiêu đề Toàn Cảnh Tháng: nguồn chưa có gì.
+   - Dòng "Chưa có…" dưới tiêu đề Analytics: nguồn chưa có gì.
    - Dữ Liệu Gốc, "Lịch Sử Import" của từng mục: kỳ dừng trước ngày cuối tháng là file cũ, phải lấy lại. Nhập Ads: "Thực tế tới dd/mm".
    - Ads dừng sớm chưa chắc là thiếu: ngày sau đó có thể không chạy. Mở trang Ads xem trước khi kết luận.
    Chỉ lấy cái thiếu hoặc cũ. Báo user cần đăng nhập shop nào.
@@ -91,11 +94,14 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - Tìm ô chọn file bằng `find` với `type="file"`, đưa file bằng `file_upload`, không bấm nút chọn file. Đọc bản xem trước (đúng brand, đúng kỳ, đúng tổng) rồi mới bấm Lưu.
    - Ads Shopee: Nhập Ads, sàn Shopee, dán khối của `shopeeAds.paste(...)`, so tổng từng tháng ở bản xem trước, bấm Lưu, chờ dòng "Đã lưu N ngày".
    - Mở lại đúng mục đó, thấy file và kỳ mới thì mới tính là đã lưu.
-8. Mở Toàn Cảnh Tháng của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
+8. Mở Analytics của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
    Trả lời của user lưu bằng nút "Ghi chú ngày này" trên màn (không tạo ô nhập khác).
 9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
 
 ## Bẫy đã gặp
+- File đơn hàng có tên, số điện thoại, địa chỉ khách: chỉ đưa thẳng vào app, không in ra, không chép đi nơi khác, không commit. App tự đếm và chỉ lưu số đã cộng. Trên trang đơn hàng chỉ xem và xuất, không bấm xác nhận, hủy hay giao đơn.
+- File đơn TikTok quên chọn kỳ sẽ có nhiều tháng, app từ chối: tách theo cột `Created Time` thành mỗi tháng một file, giữ nguyên dòng, nhập xong thì xoá bản tách.
+- Đơn Shopee phải xuất ở tab "Tất cả" (`Order.all`), file tab Đơn hủy bị app từ chối.
 - Khuyến mãi: cột "Loại" trống với voucher, quà và flash sale. Đơn và GMV là **luỹ kế từ lúc bật**: app trừ file tháng trước để ra đơn của tháng, nên phải có đủ file từng tháng.
 - Khuyến mãi bị tắt giữa chừng vẫn ghi ngày kết thúc theo lịch. App vẽ mờ dần.
 - "OpenAPI" trong lịch sử kho là kho của brand tự đồng bộ (thường do bán ở kênh khác), không phải nhập hàng.

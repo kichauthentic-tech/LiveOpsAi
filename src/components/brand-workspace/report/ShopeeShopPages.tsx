@@ -389,7 +389,6 @@ export const ShopeePromoPage: React.FC<PageProps> = (p) => {
     { lab: `${SS.voucher} (${SS.claimed})`, val: v ? nf(v.claims) : "—", note: v ? `${SS.usageRate} ${pc(ratio(v.orders, v.claims), 1)}` : undefined }
   ];
   const typeHtml = d ? tbl([tr("Loại", "Type"), tr("Doanh số", "Sales"), tr("Đơn", "Orders"), tr("Người mua", "Buyers")], d.types.map((t) => [esc(t.type), fmtM(t.sales), String(t.orders), String(t.buyers)])) : "";
-  const progHtml = d?.programs.length ? tbl([tr("Tên chương trình", "Programme"), tr("Loại khuyến mãi", "Promotion type"), tr("Thời gian diễn ra", "Period"), tr("Doanh số", "Sales"), tr("Đơn", "Orders")], d.programs.map((x) => [esc(x.name), esc(x.type.replace(/\s*\(.*\)/, "")), esc(x.period), fmtM(x.sales), String(x.orders)]), [0]) : "";
   const vouHtml = v?.list.length ? tbl([tr("Tên mã giảm giá", "Voucher"), tr("Loại Voucher", "Voucher type"), tr("Trạng thái", "Status"), tr("Doanh số", "Sales"), SS.cost, `${SS.cost} / ${tr("doanh số", "sales")}`], v.list.map((x) => [esc(x.name), esc(x.type), esc(x.status), fmtM(x.sales), x.cost > 0 ? fmtM(x.cost) : "—", x.sales > 0 ? pc(ratio(x.cost, x.sales), 1) : "—"]), [0]) : "";
   return (
     <DemoPage>
@@ -401,9 +400,6 @@ export const ShopeePromoPage: React.FC<PageProps> = (p) => {
           {typeHtml ? <DemoTable html={typeHtml} /> : <MissingFile what="Discount (discount_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
         </DemoPanel>
       </DemoStack>
-      <DemoPanel title={tr(`${SS.promoProgram} lớn nhất`, `Largest ${SS.promoProgram}s`)} sub={<>{tr("Xếp theo doanh số (Đơn đã đặt).", "Ranked by sales (placed orders).")}<ContextTag /></>}>
-        {progHtml ? <DemoTable html={progHtml} /> : <MissingFile what="Discount (discount_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
-      </DemoPanel>
       <DemoPanel title={SS.voucher} sub={<>{tr("Doanh số và chi phí từng mã giảm giá.", "Sales and cost of each voucher.")}<ContextTag /></>}>
         {vouHtml ? <DemoTable html={vouHtml} /> : <MissingFile what="Voucher (voucher_…xlsx)" canManage={p.canManage} gift={!!shop.gift} />}
       </DemoPanel>
@@ -430,41 +426,6 @@ export const ShopeeShopProductsPanel: React.FC<{ shop: ShopeeShopSnapshot | null
           {tr("Hàng quà tặng không bán nhưng ghi nhận doanh số — cần xác nhận với brand đây là hàng gắn vào đơn combo hay ghi nhận sai.", "Gift items are not sold but are recorded as sales — to be confirmed with the brand whether they are attached to bundle orders or recorded in error.")}
         </p>
       )}
-    </DemoPanel>
-  );
-};
-
-/** Đơn huỷ và thực nhận của cả shop (gắn dưới trang Đơn huỷ). Cột "doanh số đơn huỷ" của file chưa dùng vì lệch với số xác nhận. */
-export const ShopeeShopCancelPanel: React.FC<{ shop: ShopeeShopSnapshot | null; liveGmv: number; liveConfirmed: number; canManage: boolean; trend?: ShopeeShopMonth[] }> = ({ shop, liveGmv, liveConfirmed, canManage, trend = [] }) => {
-  if (!shop) return <DemoPanel title={tr("Cả shop: Đơn đã đặt và Đơn đã xác nhận", "Whole shop: placed vs confirmed orders")}><MissingFile what="Shop Stats (…shopee-shop-stats…xlsx)" canManage={canManage} /></DemoPanel>;
-  const rate = ratio(shop.confirmed, shop.placed);
-  const liveRate = liveGmv > 0 && liveConfirmed > 0 ? ratio(liveConfirmed, liveGmv) : null;
-  const max = shop.placed / 1e6;
-  const bars = hbars([
-    { name: SS.salesPlaced, sub: `${nf(shop.orders)} ${SS.orders.toLowerCase()}`, value: shop.placed / 1e6, text: fmtM(shop.placed), cls: "" },
-    { name: SS.salesConfirmed, sub: `${pc(rate, 1)} ${SS.salesPlaced.toLowerCase()}`, value: shop.confirmed / 1e6, text: fmtM(shop.confirmed), cls: "" },
-    ...(liveGmv > 0 ? [{ name: `${SS.sellerLive}: ${SS.salesPlaced}`, sub: tr("file theo ngày", "daily file"), value: liveGmv / 1e6, text: fmtM(liveGmv), cls: "" }] : []),
-    ...(liveConfirmed > 0 ? [{ name: `${SS.sellerLive}: ${SS.salesConfirmed}`, sub: `${pc(liveRate, 1)} ${tr("doanh số đã đặt", "of placed sales")}`, value: liveConfirmed / 1e6, text: fmtM(liveConfirmed), cls: "" }] : [])
-  ], max);
-  return (
-    <DemoPanel
-      title={tr("Cả shop: Đơn đã đặt và Đơn đã xác nhận", "Whole shop: placed vs confirmed orders")}
-      sub={tr(
-        `${SS.cancelledOrders} ${nf(shop.cancelOrders)} trên ${nf(shop.orders)} đơn (${pc(ratio(shop.cancelOrders, shop.orders), 1)}), ${SS.refundedOrders.toLowerCase()} ${nf(shop.refundOrders)} đơn.`,
-        `${SS.cancelledOrders} ${nf(shop.cancelOrders)} of ${nf(shop.orders)} orders (${pc(ratio(shop.cancelOrders, shop.orders), 1)}), ${SS.refundedOrders.toLowerCase()} ${nf(shop.refundOrders)}.`
-      )}
-    >
-      <Html className="hb" html={bars} />
-      {liveRate != null && rate != null && liveRate < rate - 3 && <p className="pns">{tr(`Livestream giữ lại ${pc(liveRate, 1)} khi xác nhận, thấp hơn cả shop (${pc(rate, 1)}).`, `Livestream keeps ${pc(liveRate, 1)} after confirmation, below the whole shop (${pc(rate, 1)}).`)}</p>}
-      {trend.length >= 2 && (
-        <DemoTable
-          html={trendTable(trend, [
-            { name: `${SS.salesConfirmed} / ${SS.salesPlaced.toLowerCase()}`, vals: trend.map((m) => ratio(m.confirmed, m.placed)), fmt: (v) => pc(v), kind: "pt" },
-            { name: `${SS.cancelledOrders} / ${SS.orders.toLowerCase()}`, vals: trend.map((m) => ratio(m.cancelOrders, m.orders)), fmt: (v) => pc(v), kind: "pt" }
-          ])}
-        />
-      )}
-      <p className="pns">{tr(`Báo cáo dùng số ${SS.cancelledOrders.toLowerCase()}, chưa dùng cột "Doanh số đơn hủy" của file Shopee vì lệch với số xác nhận.`, `The report uses the count of ${SS.cancelledOrders.toLowerCase()}, not the Shopee file's cancelled-sales column, which does not match the confirmed figures.`)}</p>
     </DemoPanel>
   );
 };

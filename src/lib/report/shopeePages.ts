@@ -694,6 +694,9 @@ function withoutPrevRank(s: ShopeeReportSnapshot, rows: SkuMoves["rows"], b: Ins
   };
 }
 
+/** Tháng chưa có file livestream nào của Shopee: số live là "chưa có file", không phải bán được 0. */
+export const shopeeNoLive = (s: ShopeeReportSnapshot): boolean => !s.files.live && !s.files.daily && !s.files.overview && s.streams.length === 0;
+
 /** Tiêu đề kết luận: Tổng quan / Key Metrics / Nguyên nhân theo đúng câu mẫu của TikTok, trang khác = câu đầu khối Quan sát. */
 export function shopeeHeadlines(s: ShopeeReportSnapshot, p: ShopeePageModel, blocks: Record<ShopeeInsightPage, InsightBlocks>, labels: Record<ShopeeInsightPage, string>): Record<ShopeeInsightPage, string> {
   return deepPlatformText(shopeeHeadlinesRaw(s, p, blocks, labels), "Shopee");
@@ -705,7 +708,12 @@ function shopeeHeadlinesRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, blocks:
   const last = p.model.months.length - 1;
   const fb = (id: ShopeeInsightPage) => `${labels[id]}: ${t("chưa đủ số liệu để nêu kết luận.", "not enough data to draw a conclusion yet.")}`;
   const out = Object.fromEntries((Object.keys(labels) as ShopeeInsightPage[]).map((id) => [id, observeHeadline(blocks[id], fb(id))])) as Record<ShopeeInsightPage, string>;
-  out.summary = summaryHeadline({
+  const shopTotal = s.shop?.placed ?? null;
+  out.summary = shopeeNoLive(s)
+    ? shopTotal != null
+      ? t(`Tổng doanh số ${fmtVndShort(shopTotal)}. Livestream chưa có số liệu của tháng này.`, `Total sales ${fmtVndShort(shopTotal)}. No livestream data for this month yet.`)
+      : t("Livestream chưa có số liệu của tháng này.", "No livestream data for this month yet.")
+    : summaryHeadline({
     gmvLabel: SM.gmv,
     liveActual: all?.actual ?? s.headline.gmv,
     liveTarget: all ? all.targetToDate ?? all.target : null,

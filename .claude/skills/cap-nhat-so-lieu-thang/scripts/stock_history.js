@@ -1,4 +1,4 @@
-// Đọc lịch sử tồn kho TikTok thành CSV cho Toàn Cảnh Tháng. CHỈ XEM: không gõ vào ô tồn, không bấm "Về lại hàng".
+// Đọc lịch sử tồn kho TikTok thành CSV cho Analytics. CHỈ XEM: không gõ vào ô tồn, không bấm "Về lại hàng".
 // Chạy trong trang seller-vn.tiktok.com/product/stock (dán cả file vào javascript_tool), rồi:
 //   stockHistory.start({ only: ["Túi", "Áo thể thao"], maxSku: 200 })   // only: chuỗi có trong tên; bỏ trống = mọi hàng
 //   stockHistory.status()                                               // hỏi lại mỗi 20–30 giây tới khi state = "done"

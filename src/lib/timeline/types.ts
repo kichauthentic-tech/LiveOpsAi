@@ -1,7 +1,7 @@
-// Toàn Cảnh Tháng (26/12/2026): GMV và MỌI thứ thay đổi (chiến dịch, giảm giá, voucher, combo, quà, hàng, Ads, giờ live) trên
+// Analytics (26/12/2026): GMV và MỌI thứ thay đổi (chiến dịch, giảm giá, voucher, combo, quà, hàng, Ads, giờ live) trên
 // cùng một trục ngày. Tầng này thuần (không gọi DB) để test được; đọc dữ liệu ở lib/timeline/load.ts.
 
-export type NumKey = "platformPct" | "ads" | "voucherPct" | "adsSales" | "clicks" | "conv" | "flash";
+export type NumKey = "platformPct" | "ads" | "voucherPct" | "adsSales" | "clicks" | "conv" | "flash" | "placed" | "paidPerOrder";
 export type SegKey = "live" | "card" | "other" | "kolLive" | "video";
 export type LaneKey = "camp" | "price" | "voucher" | "combo" | "gift" | "flash" | "stock" | "note";
 
@@ -59,6 +59,11 @@ export interface TimelineDay {
   bigOrders?: boolean;
   /** Doanh số của đơn hủy trong ngày (Shopee vẫn để trong `gmv`). */
   cancelled?: number;
+  /** Shopee: doanh số của đơn trả hàng / hoàn tiền trong ngày. */
+  refunded?: number;
+  /** File đơn hàng: đơn khách đặt trong ngày (gồm đơn hủy), và số tiền khách thực trả trung bình một đơn giữ lại. */
+  placed?: number | null;
+  paidPerOrder?: number | null;
   /** Từ Sổ Ca. */
   hours: number;
   zeroHours: number;

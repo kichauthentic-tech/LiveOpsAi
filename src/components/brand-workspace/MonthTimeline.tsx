@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChartNoAxesGantt } from "lucide-react";
+import { ChartNoAxesCombined } from "lucide-react";
 import type { LiveSession } from "../../types";
 import { PageHeader } from "../common/PageHeader";
 import { errorMessage } from "../../lib/errorMessage";
@@ -20,9 +20,15 @@ import { liveDays } from "../../lib/timeline/sessions";
 import { productStocks, stockBars, stockCoverage } from "../../lib/timeline/stock";
 import type { LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types";
 import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./timeline/TimelineChart";
+import { isCampDay } from "../../lib/report/monthChanges";
+import { bookOf } from "../../lib/orders/load";
+import { mergeBooks } from "../../lib/orders/orderView";
+import { orderHeadline, orderKpis, OrderPanels, orderSpan } from "./orders/OrderPanels";
+import { DemoKpis } from "./report/DemoBlocks";
+import "./report/demo.css";
 import "./timeline/timeline.css";
 
-// Toàn Cảnh Tháng (26/12/2026): GMV và mọi thứ thay đổi trên cùng một trục ngày, để đọc "cái gì đổi thì GMV đổi ra sao".
+// Analytics (tên cũ Toàn Cảnh Tháng, 26/12/2026): GMV và mọi thứ thay đổi trên cùng một trục ngày, để đọc "cái gì đổi thì GMV đổi ra sao".
 // Chỉ ceo/admin/operations (có Ads, tồn kho, ghi chú nội bộ). Dữ liệu do skill cap-nhat-so-lieu-thang tải lên Dữ Liệu Gốc.
 
 interface Props {
@@ -117,9 +123,18 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     if (noteBars.length) { lanes.note = { empty: "" }; shown.push(...noteBars); }
     const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
-    const nums = spec.numLanes;
+    const nums = spec.numLanes.filter((l) => !l.optional || days.some((d) => d[l.key] != null));
     return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
   }, [data, notes, sessions, brandId, brandName, platform, spec, today, wide]);
+
+  // Đơn hàng: khách đặt giờ nào, kênh nào, trả bao nhiêu, vì sao hủy. Phí sàn chỉ hiện ở màn này.
+  const orders = useMemo(() => {
+    if (!data) return null;
+    const mine = sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform);
+    const cur = mergeBooks(data.orders.map((f) => bookOf(f, mine)));
+    return cur && { cur, prev: data.ordersBefore && bookOf(data.ordersBefore, mine) };
+  }, [data, sessions, brandId, platform]);
+  const isCamp = useCallback((d: string) => isCampDay(d, data?.camps[d.slice(0, 7)] ?? null), [data]);
 
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -158,8 +173,8 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   const seg = (on: boolean) => `text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${on ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`;
   const header = (
     <PageHeader
-      icon={ChartNoAxesGantt}
-      title={`Toàn Cảnh Tháng — ${brandName}`}
+      icon={ChartNoAxesCombined}
+      title={`Analytics — ${brandName}`}
       description={`${spec.words.gmv} mỗi ngày và mọi thứ thay đổi trong tháng trên cùng một trục. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
       tabs={(
         <div className="flex gap-1.5 overflow-x-auto">
@@ -202,6 +217,14 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
           <div className="tl-rd">
             {view.findings.map((f) => <button key={f.title} onClick={() => focus(f.title, f.start, f.end)}><h3>{f.title}</h3><p>{f.body}</p></button>)}
           </div>
+        </section>
+      )}
+
+      {orders && (
+        <section className="space-y-3 pt-5">
+          <h2>{orderHeadline(orders.cur)}</h2>
+          <p className="text-xs text-[var(--text-muted)]">{orderSpan(orders.cur)}</p>
+          <div className="rt"><DemoKpis items={orderKpis(orders.cur, orders.prev)} /><OrderPanels b={orders.cur} prev={orders.prev} isCamp={isCamp} internal /></div>
         </section>
       )}
     </div>

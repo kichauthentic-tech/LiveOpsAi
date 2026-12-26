@@ -9,9 +9,6 @@ import type { DriverBreakdown } from "../../../lib/report/monthlyReportInsights"
 import { DRIVER_LABEL } from "../../../lib/report/monthlyReportInsights";
 import type { DayTypeFactorRow } from "../../../lib/report/brandReport";
 import { DAY_TYPE_FACTORS } from "../../../lib/report/brandReport";
-import type { KeyMetricsMonth } from "../../../lib/report/brandReport";
-import { dayAbsRows, DAY_ABS_METRICS } from "../../../lib/report/reportVisuals";
-import { KEY_METRICS, fmtKeyMetric } from "../../../lib/report/keyMetrics";
 import { fmtFixed } from "../../../lib/format";
 import { DAY_TYPE_SHORT } from "./theme";
 import { type AttributionMonth } from "../../../lib/report/liveAttribution";
@@ -322,15 +319,11 @@ export interface DemoWhyProps {
   driverLabels: { from: string; to: string };
   funnel: { impressions: FunnelStageLite; views: FunnelStageLite; productImpressions: FunnelStageLite; productClicks: FunnelStageLite; orders: FunnelStageLite } | null;
   dayRows: DayTypeFactorRow[];
-  keyMonths: KeyMetricsMonth[];
-  monthShort: (m: string) => string;
   insight: React.ReactNode;
 }
 const nf = (v: number) => Math.round(v).toLocaleString(numLocale());
 const pct1 = (v: number) => fmtP(v, 2, false);
 const FACTOR_ORDER = DAY_TYPE_FACTORS;
-const TAB_CLS: Record<string, string> = { daily: "g-daily", dday: "g-dday", midmonth: "g-mm", payday: "g-pd" };
-const ABS_ORDER = ["gmv", "hours", "gmvPerHour", "err", "viewsPerHour", "liveCtr", "ctor", "aov", "upt"];
 
 const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevShort: string }> = ({ funnel, prevShort }) => {
   const { impressions: im, views: vw, productImpressions: pi, productClicks: pc, orders: od } = funnel;
@@ -390,7 +383,7 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
   );
 };
 
-export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, keyMonths, monthShort, insight }) => {
+export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, insight }) => {
   const c = (p: number | null, q: number | null) => pctOf(p, q);
   const gph = c(stats.prev.gmvPerHour, stats.cur.gmvPerHour), vph = c(stats.prev.viewsPerHour, stats.cur.viewsPerHour), err = c(stats.prev.err, stats.cur.err), ctor = c(stats.prev.ctor, stats.cur.ctor);
   const col = (v: number | null): "red" | "green" | undefined => (v == null || !isBigChange(v) ? undefined : v < 0 ? "red" : "green");
@@ -450,40 +443,6 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
       )
     : "";
 
-  // Số đo từng loại ngày
-  const tabs = (["daily", "dday", "midmonth", "payday"] as const).filter((t) => keyMonths.some((m) => m.stats[t].sessions > 0));
-  let absHtml = "";
-  if (keyMonths.length >= 2 && tabs.length) {
-    const rows = dayAbsRows(keyMonths, [...tabs]);
-    const def = (k: string) => KEY_METRICS.find((d) => d.key === k)!;
-    const ordered = ABS_ORDER.filter((k) => DAY_ABS_METRICS.includes(k as never)).map((k) => rows.find((r) => r.key === k)!).filter(Boolean);
-    const nM = keyMonths.length;
-    absHtml =
-      `<thead><tr><th rowspan="2">${t("Chỉ số", "Metric")}</th>${tabs.map((t) => `<th class="grpH gs ${TAB_CLS[t]}" colspan="${nM}">${DAY_TYPE_SHORT[t]}</th>`).join("")}</tr><tr>${tabs.map((t) => keyMonths.map((m, i) => `<th class="sub${i === 0 ? " gs" : ""} ${TAB_CLS[t]}">${monthShort(m.month)}</th>`).join("")).join("")}</tr></thead><tbody>` +
-      ordered
-        .map(
-          (r) =>
-            `<tr><td><b>${def(r.key).label}</b></td>${tabs
-              .map((t) =>
-                (r.cells[t] ?? [])
-                  .map((cell, i) => {
-                    const txt = cell.value != null ? fmtKeyMetric(def(r.key), cell.value) : "—";
-                    if (i === 0) return `<td class="cellc base gs ${TAB_CLS[t]}">${txt}</td>`;
-                    const v = cell.change;
-                    // 27/11 (user: "màu xanh dương là sao?"): bỏ xanh dương — mọi ô đổi từ 10% tô theo chiều, tăng xanh lá / giảm đỏ,
-                    // cùng luật Key Metrics (Giờ live, GMV, UPT gồm quà tặng không còn màu riêng).
-                    const st = v == null || !isBigChange(v) ? "" : heat(v, 30) + (cell.significant ? ";box-shadow:inset 0 0 0 1.5px var(--cream);font-weight:800" : "");
-                    return `<td class="cellc" style="${st}">${txt}${v != null ? `<small>${fmtP(v)}</small>` : ""}</td>`;
-                  })
-                  .join("")
-              )
-              .join("")}</tr>`
-        )
-        .join("") +
-      "</tbody>";
-  }
-  const first = keyMonths[0] ? monthShort(keyMonths[0].month) : "";
-
   return (
     <>
       <DemoHead no={no} title={title} headline={headline} kpis={kpis} />
@@ -502,33 +461,6 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
           <Tbl html={dayHtml} />
           <div className="legend"><span>{t(`Màu xanh: tăng · màu đỏ: giảm. ${METRIC.liveHours} do lịch quyết định nên đọc kèm số giờ, không coi là tốt hay xấu.`, `Green: up · red: down. ${METRIC.liveHours} is set by the schedule, so read it alongside the hours, not as good or bad.`)}</span></div>
         </div>
-      )}
-      {absHtml && (
-        // 29/11 (gộp trùng): cột tháng này của bảng này = bảng "Thay đổi các yếu tố theo loại ngày" ở trên ⇒ gập lại, bấm để mở
-        // (đủ số T-2/T-1/T vẫn ở đây và ở file Excel).
-        <details className="pn">
-          <summary className="pnh" style={{ cursor: "pointer" }}>{t(`Số đo từng loại ngày · ${keyMonths.map((m) => monthShort(m.month)).join(", ")} (bấm để mở)`, `Measures by day type · ${keyMonths.map((m) => monthShort(m.month)).join(", ")} (click to expand)`)}</summary>
-          <div className="pns">
-            {t(
-              `Ô đổi từ 10% trở lên so với tháng trước được tô (xanh tăng, đỏ giảm, đậm hơn khi thay đổi lớn). Mỗi loại ngày là một nhóm cột ${keyMonths.map((m) => monthShort(m.month)).join(", ")} cùng màu nhận diện.`,
-              `Cells that changed 10% or more vs last month are coloured (green up, red down, darker for larger changes). Each day type is a group of ${keyMonths.map((m) => monthShort(m.month)).join(", ")} columns in its own colour.`
-            )}
-          </div>
-          <div className="tw"><table id="dayAbs" className="vt" dangerouslySetInnerHTML={{ __html: absHtml }} /></div>
-          <div className="legend">
-            <span>
-              {t(
-                `${keyMonths[1] ? monthShort(keyMonths[1].month) : ""} tô màu theo thay đổi so với ${first}, ${keyMonths[2] ? `${monthShort(keyMonths[2].month)} theo thay đổi so với ${monthShort(keyMonths[1].month)}` : ""} · ${first} là mốc, không tô · chỉ tô khi đổi từ 10% · xanh tăng, đỏ giảm`,
-                `${keyMonths[1] ? monthShort(keyMonths[1].month) : ""} coloured by change vs ${first}${keyMonths[2] ? `, ${monthShort(keyMonths[2].month)} by change vs ${monthShort(keyMonths[1].month)}` : ""} · ${first} is the baseline, not coloured · coloured only from 10% · green up, red down`
-              )}
-            </span>
-          </div>
-          <details>
-            <summary>{t("Ghi chú", "Notes")}</summary>
-            <p>{t("UPT và Avg. price có thể gồm quà tặng kèm của các chương trình trong kỳ. Report chưa tách quà tặng theo loại ngày.", "UPT and Avg. price may include free gifts from the period's promotions. The report does not yet separate gifts by day type.")}</p>
-            <p>{t("Tách cơ cấu và hiệu suất: hiệu ứng cơ cấu = thay đổi tỷ trọng Giờ live giữa Daily và các đợt Campaign; hiệu ứng hiệu suất = thay đổi GMV/giờ trong từng loại ngày.", "Mix vs performance: the mix effect = change in the share of live hours between Daily and Campaign periods; the performance effect = change in GMV/hour within each day type.")}</p>
-          </details>
-        </details>
       )}
       {insight}
     </>

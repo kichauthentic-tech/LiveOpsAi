@@ -13,9 +13,11 @@ import { daysBetween } from "./dates";
 import { promoBars, readPromos, type PromoFile, type PromoResult } from "./promos";
 import { shopeeAdsDay, shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
 import type { SourceKey, TimelineSpec } from "./spec";
+import { ORDER_FILES, orderFileOf } from "../orders/load";
+import type { OrderFile } from "../orders/orderView";
 import type { GiftSales, TimelineDay } from "./types";
 
-// Đọc mọi nguồn của Toàn Cảnh Tháng cho một brand × sàn. Mỗi nguồn hỏng riêng không làm hỏng cả màn: ghi vào `sources`.
+// Đọc mọi nguồn của Analytics cho một brand × sàn. Mỗi nguồn hỏng riêng không làm hỏng cả màn: ghi vào `sources`.
 
 export interface SourceInfo {
   key: SourceKey;
@@ -31,6 +33,10 @@ export interface TimelineData {
   sellers: Set<string>;
   camps: Record<string, CampOverrides>;
   sources: Partial<Record<SourceKey, SourceInfo>>;
+  /** File đơn hàng theo tháng, tháng nào có. */
+  orders: OrderFile[];
+  /** File đơn của tháng liền trước, để so khi xem một tháng. */
+  ordersBefore: OrderFile | null;
 }
 
 /** File Khuyến Mãi ghi ngày cuối LOẠI TRỪ ("2026-11-01 ~ 2026-12-01" = tới hết 30/11), các file khác ghi ngày cuối tính cả ngày đó. */
@@ -70,9 +76,33 @@ function dayBook() {
   });
   return { put, days };
 }
+/** File đơn (và phí sàn): ghi số theo ngày vào sổ, trả các file để màn tính phần Đơn hàng. */
+async function loadOrders(batch: ReturnType<typeof reader>, put: Put, loader: keyof typeof ORDER_FILES, months: string[]): Promise<OrderFile[]> {
+  const kinds = ORDER_FILES[loader];
+  const files = await Promise.all(months.map(async (m) => {
+    const [o, f] = await Promise.all([batch("orders", kinds.orders, m), kinds.fees ? batch("fees", kinds.fees, m) : null]);
+    return orderFileOf(o, f, m);
+  }));
+  const out = files.filter((f): f is OrderFile => !!f);
+  for (const { rows } of out) {
+    const day = new Map<string, { n: number; x: number; kept: number; paid: number }>();
+    for (const r of rows) {
+      if (r.t !== "cell" && r.t !== "price") continue;
+      const d = String(r.d), o = day.get(d) ?? { n: 0, x: 0, kept: 0, paid: 0 };
+      if (r.t === "cell") { o.n += Number(r.n) || 0; o.x += Number(r.x) || 0; } else { o.kept += Number(r.n) || 0; o.paid += Number(r.paid) || 0; }
+      day.set(d, o);
+    }
+    for (const [d, o] of day) put(d, { placed: o.n, paidPerOrder: o.kept ? o.paid / o.kept : null, stacks: { placed: { x: o.x, kept: o.n - o.x } } });
+  }
+  return out;
+}
 const inOrder = (sources: Partial<Record<SourceKey, SourceInfo>>) => { for (const s of Object.values(sources)) s.months.sort((x, y) => x.month.localeCompare(y.month)); return sources; };
 
 export const loadTimeline = (loader: TimelineSpec["loader"], brandId: string, months: string[]): Promise<TimelineData> => LOADERS[loader](brandId, months);
+const orderBefore = (loader: keyof typeof ORDER_FILES, brandId: string, months: string[]): Promise<OrderFile | null> => {
+  const m = shiftMonth(months[0], -1);
+  return months.length > 1 ? Promise.resolve(null) : fetchOverlappingBatchRows(brandId, ORDER_FILES[loader].orders, `${m}-01`, monthEnd(m)).then((b) => orderFileOf(b, null, m)).catch(() => null);
+};
 const LOADERS: Record<TimelineSpec["loader"], (brandId: string, months: string[]) => Promise<TimelineData>> = { tiktok: loadTikTok, shopee: loadShopee };
 
 async function loadShopee(brandId: string, months: string[]): Promise<TimelineData> {
@@ -84,7 +114,7 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const gifts: GiftSales[] = [];
   const before = shiftMonth(months[0], -1);
   const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
-  const [, oldPromo, oldVoucher] = await Promise.all([
+  const [, oldPromo, oldVoucher, orders, ordersBefore] = await Promise.all([
     Promise.all(months.map(async (m) => {
       const [shop, promo, voucher, flash, plan, daily] = await Promise.all([
         batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m),
@@ -101,11 +131,11 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
       if (promo?.hasAnyBatch) files.push({ month: m, kind: "promo", rows: promo.rows });
       if (voucher?.hasAnyBatch) files.push({ month: m, kind: "voucher", rows: voucher.rows });
     })),
-    old("shopee_discount"), old("shopee_voucher")
+    old("shopee_discount"), old("shopee_voucher"), loadOrders(batch, book.put, "shopee", months), orderBefore("shopee", brandId, months)
   ]);
   if (oldPromo?.hasAnyBatch) files.push({ month: before, kind: "promo", rows: oldPromo.rows });
   if (oldVoucher?.hasAnyBatch) files.push({ month: before, kind: "voucher", rows: oldVoucher.rows });
-  return { days: book.days(months), promos: shopeePromoBars(files, months), gifts, stock: [], sellers: new Set(), camps, sources: inOrder(sources) };
+  return { days: book.days(months), promos: shopeePromoBars(files, months), gifts, stock: [], sellers: new Set(), camps, sources: inOrder(sources), orders, ordersBefore };
 }
 
 async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {
@@ -116,7 +146,7 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const stock: StockRow[] = [];
   const sellers = new Set<string>();
 
-  await Promise.all(months.map(async (m) => {
+  const [orders] = await Promise.all([loadOrders(batch, put, "tiktok", months), ...months.map(async (m) => {
     const a = `${m}-01`, z = monthEnd(m);
     const [shop, promo, ads, st, plan] = await Promise.all([
       batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m),
@@ -146,10 +176,10 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     }
     if (promo?.hasAnyBatch) promoFiles.push({ month: m, promos: readPromos(promo.columns, promo.rows) });
     if (st) stock.push(...readStockRows(st.rows));
-  }));
+  })]);
   // File của tháng liền trước: để trừ ra đơn riêng của tháng (số trong file là luỹ kế).
   const before = shiftMonth(months[0], -1);
-  const prevPromo = await fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null);
+  const [prevPromo, ordersBefore] = await Promise.all([fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null), orderBefore("tiktok", brandId, months)]);
   if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
   if (stock.length) {
     // Hàng hết suốt kỳ không có lượt bán trong file tồn ⇒ cần danh sách hàng từng bán ở tháng đó và tháng trước.
@@ -157,5 +187,5 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     const aggs = await Promise.all(ms.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).catch(() => null)));
     for (const g of aggs) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
   }
-  return { days: book.days(months), promos: promoBars(promoFiles, months), gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources) };
+  return { days: book.days(months), promos: promoBars(promoFiles, months), gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore };
 }

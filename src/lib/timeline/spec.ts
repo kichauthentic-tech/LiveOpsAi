@@ -1,9 +1,9 @@
 import type { LaneKey, NumKey, SegKey } from "./types";
 
-// Mỗi sàn có gì để vẽ lên Toàn Cảnh Tháng: cột chia theo kênh nào, làn số nào, nguồn nào, gọi tên ra sao. Màn và biểu đồ chỉ đọc bản
+// Mỗi sàn có gì để vẽ lên Analytics: cột chia theo kênh nào, làn số nào, nguồn nào, gọi tên ra sao. Màn và biểu đồ chỉ đọc bản
 // khai này (hồ sơ sàn `profileOf(...).monthTimeline`), không tự hỏi đang ở sàn nào. Hai sàn KHÔNG dùng chung khung: khai theo đúng số sàn đó có.
 
-export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash";
+export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "orders" | "fees";
 
 export interface Part { key: string; label: string; color: string }
 export interface NumLane {
@@ -20,6 +20,8 @@ export interface NumLane {
   top?: boolean;
   /** Tụt bao nhiêu (so với doanh số ngày) mới đáng một nhận xét. Mặc định 15%. */
   alert?: number;
+  /** Chỉ vẽ khi kỳ có số (file không bắt buộc). */
+  optional?: boolean;
 }
 export interface SourceSpec {
   key: SourceKey;
@@ -42,6 +44,12 @@ export interface TimelineSpec {
   drivers?: boolean;
 }
 
+// Từ file đơn hàng, giống nhau ở hai sàn.
+const ORDER_LANES: NumLane[] = [
+  { key: "placed", label: "Đơn đặt", sub: "mỗi ngày", short: "Đơn đặt", unit: "count", color: "var(--tl-rest)", alert: 1, optional: true, parts: [{ key: "x", label: "Đã hủy", color: "var(--danger)" }, { key: "kept", label: "Giữ lại", color: "var(--tl-rest)" }] },
+  { key: "paidPerOrder", label: "Khách trả", sub: "triệu mỗi đơn", short: "Khách trả mỗi đơn", unit: "money", color: "var(--tl-gift)", alert: 1, optional: true }
+];
+
 export const TIKTOK_TIMELINE: TimelineSpec = {
   loader: "tiktok",
   words: { gmv: "GMV", live: "LIVE GMV", visit: "khách vào shop" },
@@ -52,13 +60,16 @@ export const TIKTOK_TIMELINE: TimelineSpec = {
   ],
   numLanes: [
     { key: "platformPct", label: "Voucher sàn", sub: "% TikTok trả thêm", short: "TikTok trả thêm", unit: "pct", color: "var(--tl-voucher)" },
-    { key: "ads", label: "Ads", sub: "triệu mỗi ngày", short: "Ads", unit: "money", color: "var(--tl-price)" }
+    { key: "ads", label: "Ads", sub: "triệu mỗi ngày", short: "Ads", unit: "money", color: "var(--tl-price)" },
+    ...ORDER_LANES
   ],
   sources: [
     { key: "shop", short: "Total GMV" },
     { key: "promo", short: "khuyến mãi" },
     { key: "ads", short: "Ads" },
-    { key: "stock", short: "tồn kho", keepDays: 30 }
+    { key: "stock", short: "tồn kho", keepDays: 30 },
+    { key: "orders", short: "đơn hàng" },
+    { key: "fees", short: "phí sàn" }
   ]
 };
 
@@ -95,7 +106,8 @@ export const SHOPEE_TIMELINE: TimelineSpec = {
     { key: "ads", label: "Chi Ads", sub: "triệu mỗi ngày", short: "Chi Ads", unit: "money", color: "var(--tl-note)", top: true, alert: 0.03, parts: ADS_PARTS },
     { key: "adsSales", label: "Bán qua Ads", sub: "triệu mỗi ngày", short: "Bán qua Ads", unit: "money", color: "var(--tl-note)", top: true, alert: 1, parts: ADS_PARTS },
     { key: "flash", label: "Flash Sale", sub: "triệu mỗi ngày", short: "Flash Sale", unit: "money", color: "var(--tl-flash)", top: true, alert: 1 },
-    { key: "voucherPct", label: "Tiền voucher", sub: "% doanh số", short: "Tiền voucher", unit: "pct", color: "var(--tl-voucher)" }
+    { key: "voucherPct", label: "Tiền voucher", sub: "% doanh số", short: "Tiền voucher", unit: "pct", color: "var(--tl-voucher)" },
+    ...ORDER_LANES
   ],
   laneLabels: { voucher: "Voucher", combo: "Combo", gift: "Quà mua kèm" },
   sources: [
@@ -103,6 +115,7 @@ export const SHOPEE_TIMELINE: TimelineSpec = {
     { key: "ads", short: "Ads" },
     { key: "flash", short: "Flash Sale" },
     { key: "promo", short: "giảm giá, combo, quà" },
-    { key: "voucher", short: "voucher" }
+    { key: "voucher", short: "voucher" },
+    { key: "orders", short: "đơn hàng" }
   ]
 };

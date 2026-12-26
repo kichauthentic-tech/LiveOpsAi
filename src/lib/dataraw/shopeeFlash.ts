@@ -7,7 +7,7 @@ import type { ShopeeSheets } from "./shopeeShop";
 // Dòng lưu cùng khuôn với nhánh report (0263).
 
 export const SHOPEE_FLASH_LABEL = "Flash Sale của shop";
-export const SHOPEE_FLASH_HINT = 'File "In_Shop_Flash_Sale_Metrics_…xlsx" — Phân tích bán hàng → Marketing → Flash Sale của shop. Màn Toàn Cảnh Tháng dùng, report không cần.';
+export const SHOPEE_FLASH_HINT = 'File "In_Shop_Flash_Sale_Metrics_…xlsx" — Phân tích bán hàng → Marketing → Flash Sale của shop. Màn Analytics dùng, report không cần.';
 
 const cell = (v: unknown): string => (v === null || v === undefined ? "" : String(v).trim());
 

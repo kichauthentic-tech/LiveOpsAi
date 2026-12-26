@@ -17,6 +17,10 @@ import {
   TopSkuMonthSlice
 } from "../dataraw/monthlyProductSlice";
 import type { ProductListAgg } from "../dataraw/productListAgg";
+import { loadTimeline } from "../timeline/load";
+import { loadOrderBook } from "../orders/load";
+import { liveMinutes, type OrderBook } from "../orders/orderView";
+import { buildReportChanges, cutChanges, type ReportChanges } from "./monthChanges";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
 import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
@@ -129,7 +133,10 @@ export function reportWindow(month: string): string[] {
 // biểu đồ duy nhất dùng nó đã bỏ. Bản chụp cũ còn piece này trong JSON — không ai đọc, không tính vào độ mới.
 // ads (2026-10-05, migration 0137): file Ads "Campaign overview data" của tháng report + tháng trước (so tháng trước).
 // Piece mới ⇒ bản chụp cũ thiếu; chỉ báo "file Ads có thay đổi" khi brand thật sự có file (stampOf rỗng thì im).
-type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads";
+// changes (2026-12-27): trang "Thay đổi trong tháng" — chương trình bật tắt, hàng hết / về (lib/report/monthChanges.ts). Piece mới ⇒ bản chụp cũ
+// báo file có thay đổi, bấm Cập nhật là có.
+// orders (2026-12-27): trang "Đơn hàng", tháng report và tháng trước. Chỉ báo có thay đổi khi brand thật sự có file (như ads).
+type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads" | "changes" | "orders";
 
 const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   creatorLive: ["creator_live_performance"],
@@ -139,7 +146,9 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   cardGmv: ["product_list"],
   skuRank: ["product_list"],
   gifts: ["product_list"],
-  ads: ["ads_campaign_overview"]
+  ads: ["ads_campaign_overview"],
+  changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history"],
+  orders: ["tiktok_orders"]
 };
 
 // Nhãn cho thông báo "file nào mới up" — cùng tên ops thấy ở Dữ Liệu Gốc.
@@ -148,7 +157,9 @@ export const REPORT_TYPE_LABEL: Partial<Record<DataRawReportType, string>> = {
   shop_analytics: "Shop Analytics",
   product_list: "Sản Phẩm",
   shop_promotion: "Khuyến Mãi",
-  ads_campaign_overview: "Ads (TikTok Ads)"
+  ads_campaign_overview: "Ads (TikTok Ads)",
+  tiktok_stock_history: "Tồn kho",
+  tiktok_orders: "Đơn hàng"
 };
 
 function pieceKey(kind: PieceKind, month: string): string {
@@ -191,6 +202,9 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
     { kind: "skuRank", month },
     { kind: "skuRank", month: shiftMonth(month, -1) },
     { kind: "ads", month },
+    { kind: "changes", month },
+    { kind: "orders", month },
+    { kind: "orders", month: shiftMonth(month, -1) },
     { kind: "ads", month: shiftMonth(month, -1) }
   ];
   for (const m of reportWindow(month)) {
@@ -284,7 +298,7 @@ function coverageOf(sessions: LiveSession[], imports: DataRawImportStamp[], bran
 // topSku và skuRank cùng đọc bản tổng hợp product_list của 1 tháng — trong 1 lần dựng chỉ đọc 1 lần.
 type AggMemo = Map<string, Promise<{ agg: ProductListAgg; periodStart: string; periodEnd: string } | null>>;
 
-async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMemo: AggMemo): Promise<unknown> {
+async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMemo: AggMemo, sessions: LiveSession[]): Promise<unknown> {
   const { start, end } = monthBounds(month);
   const agg = () => {
     if (!aggMemo.has(month)) aggMemo.set(month, fetchProductListAggWithPeriod(brandId, start, end));
@@ -308,6 +322,10 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       return fetchCardGmvMonthSlice(brandId, start, end);
     case "ads":
       return fetchAdsMonthSlice(brandId, start, end);
+    case "changes":
+      return buildReportChanges(await loadTimeline("tiktok", brandId, [month]), month, sessions[0]?.brandName ?? "");
+    case "orders":
+      return loadOrderBook("tiktok", brandId, month, sessions);
   }
 }
 
@@ -338,7 +356,7 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
         reused.push(key);
         return;
       }
-      pieces[key] = { stamp, data: await fetchPiece(kind, brandId, m, aggMemo) };
+      pieces[key] = { stamp, data: await fetchPiece(kind, brandId, m, aggMemo, sessions) };
       fetched.push(key);
     })
   );
@@ -378,6 +396,10 @@ export interface SnapshotView {
   gifts: Record<string, GiftSlice | null>;
   /** Tháng report + tháng trước. null = bản chụp dựng trước 2026-10-05 (chưa có phần Ads). */
   ads: Record<string, AdsMonthSlice | null>;
+  /** Trang "Thay đổi trong tháng". null = bản chụp dựng trước 2026-12-27. */
+  changes: ReportChanges | null;
+  /** Sổ đơn tháng report và tháng trước. null = chưa có file đơn hàng. */
+  orders: { cur: OrderBook | null; prev: OrderBook | null };
 }
 
 export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
@@ -391,6 +413,8 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
     return Array.isArray(days) ? ({ ...v, days: days.filter((d) => d.date <= cut) } as T) : v;
   };
   const liveRaw: SnapshotView["liveRaw"] = {};
+  // Giờ shop live tính lại từ ca trong bản chụp: phần đơn hàng được giữ nguyên khi file không đổi, còn ca thì có thể đã đổi.
+  const bookAt = (m: string): OrderBook | null => { const b = raw<OrderBook>("orders", m); return b && { ...b, live: liveMinutes(hydrateSnapshotSessions(s), b.from, b.to) }; };
   const shopDays: SnapshotView["shopDays"] = {};
   const cardGmv: SnapshotView["cardGmv"] = {};
   const gifts: SnapshotView["gifts"] = {};
@@ -415,7 +439,9 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
     liveRaw,
     topSku: get<TopSkuMonthSlice>("topSku", s.month),
     topPromo: get<PromotionMonthSlice>("topPromo", s.month),
-    topPromoPrev: get<PromotionMonthSlice>("topPromo", shiftMonth(s.month, -1))
+    topPromoPrev: get<PromotionMonthSlice>("topPromo", shiftMonth(s.month, -1)),
+    changes: cutChanges(raw<ReportChanges>("changes", s.month), cut),
+    orders: { cur: bookAt(s.month), prev: bookAt(shiftMonth(s.month, -1)) }
   };
 }
 

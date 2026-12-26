@@ -8,6 +8,8 @@ let imports: DataRawImportStamp[] = [];
 const calls: string[] = [];
 
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
+vi.mock("../src/lib/timeline/load", () => ({ loadTimeline: async () => ({ days: [], promos: { bars: [], hiddenZero: 0 }, gifts: [], stock: [], sellers: new Set(), camps: {}, sources: {} }) }));
+vi.mock("../src/lib/orders/load", () => ({ loadOrderBook: async () => null }));
 vi.mock("../src/lib/db/brandDataRaw", () => ({ fetchDataRawImportStamps: async () => imports }));
 vi.mock("../src/lib/db/monthlyReportSnapshots", () => ({ fetchSnapshotPieces: async () => null }));
 vi.mock("../src/lib/dataraw/creatorLivePerfSlice", () => ({

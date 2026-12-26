@@ -41,6 +41,9 @@ describe("Report Shopee — trạng thái rỗng", () => {
     expect(html).toContain("Chưa có file Live List");
     expect(html).toContain("Chưa có file overview");
     expect(html).toContain("Chưa có file Product List");
+    // 27/12: thiếu file live thì nói thiếu, không ghi "đạt 0% Target".
+    expect(html).toContain("Livestream chưa có số liệu của tháng này");
+    expect(html).not.toContain("đạt 0% Target");
     expect(html).toContain("Chỉ OPS thấy");
     // cùng khung trang với TikTok: thanh trang + trang section#mr-* (Đơn huỷ ở vị trí trang NMV)
     for (const id of ["summary", "keymetrics", "nmv", "why", "products", "people", "ads", "next"]) expect(html).toContain(`id="mr-${id}"`);

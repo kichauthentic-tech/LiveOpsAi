@@ -40,6 +40,8 @@ export interface SummaryDemoProps {
   prevMonthShort: string;
   prevEndDay: number;
   liveActual: number;
+  /** Chưa có file livestream của sàn: ghi "chưa có file", không ghi 0 và 0% Target. */
+  noLive?: boolean;
   liveTargetMonth: number | null;
   liveTargetToDate: number | null;
   liveProjected: number | null;
@@ -301,6 +303,11 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       }
     ];
 
+    if (p.noLive) {
+      const none = t("chưa có số liệu livestream của tháng này", "no livestream data for this month yet");
+      tiles.splice(1, 3, { lab: gl, val: "—", note: none }, { lab: METRIC.liveHours, val: "—", note: none }, { lab: METRIC.gmvPerHour, val: "—", note: none });
+    }
+
     const liveSplit = cur.liveLinked + cur.affiliate;
     // Cột GMV 3 tháng cùng ngày (tháng trước nữa · tháng trước · tháng này) — số tuyệt đối; tỷ trọng 4 tháng nằm ở trang Thị trường.
     const p2 = p.channels.prev2?.mix ?? null;
@@ -328,7 +335,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       { color: CH_COLOR.video, v: cur.video },
       { color: CH_COLOR.card, v: cur.card ?? 0 }
     ];
-    const dayRows = p.score.filter((r) => r.key !== "all" && r.key !== "shop");
+    const dayRows = p.noLive ? [] : p.score.filter((r) => r.key !== "all" && r.key !== "shop");
     const dayBars = dayRows
       .map((r) => {
         const t = r.targetToDate ?? r.target;
@@ -472,7 +479,7 @@ export const KeyMetricsDemoPage: React.FC<{
   windowNote?: string;
   insight: React.ReactNode;
 }> = ({ no, title, headline, months, directShare, monthLabel, windowNote, insight }) => {
-  // Audit 27/11: chỉ còn "Cả tháng". 4 tab loại ngày trùng từng ô với bảng "Số đo từng loại ngày" ở trang Phân tích nguyên nhân.
+  // Audit 27/11: chỉ còn "Cả tháng". 4 tab loại ngày trùng từng ô với bảng "Số đo từng loại ngày" ở trang Phân tích nguyên nhân. Bảng đó user bỏ 27/12.
   const tab: KeyMetricsTab = "all";
   const table = keyMetricsTable(months, tab);
   const byKey = new Map(table.rows.map((r) => [r.def.key, r]));

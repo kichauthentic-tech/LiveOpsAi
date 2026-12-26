@@ -17,6 +17,9 @@ test("agency: tab ↔ link hai chiều", () => {
 
 test("link /phong-dieu-hanh cũ mở Bảng Vận Hành · Cả tháng (gộp 24/10): parse ra id cũ để App chọn chế độ, không còn sinh link riêng", () => {
   expect(parsePath("/phong-dieu-hanh")).toEqual({ type: "agency", tab: "control_room" });
+  // 27/12: Toàn Cảnh Tháng đổi tên thành Analytics, link cũ vẫn mở.
+  expect(parsePath("/brand/franklin/analytics")).toEqual({ type: "brand", brandSlug: "franklin", tab: "brand_month_timeline" });
+  expect(parsePath("/brand/franklin/toan-canh-thang")).toEqual({ type: "brand", brandSlug: "franklin", tab: "brand_month_timeline" });
   expect(routeToPath({ type: "agency" }, "control_room", brands)).toBeNull();
   expect(routeToPath({ type: "agency" }, "calendar", brands)).toBe("/bang-van-hanh");
 });
