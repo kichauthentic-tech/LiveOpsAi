@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { dm, vn } from "../../../lib/timeline/dates";
+import type { NumLane } from "../../../lib/timeline/spec";
 import type { ChangePoint, LaneKey, Stage, TimelineBar, TimelineDay } from "../../../lib/timeline/types";
 
 export const LANES: { key: LaneKey; label: string; color: string }[] = [
@@ -24,6 +25,7 @@ interface Props {
   bars: TimelineBar[];
   points: ChangePoint[];
   lanes: Partial<Record<LaneKey, LaneNote>>;
+  nums: NumLane[];
   /** Khoảng đang chọn để tô nền. */
   range: { start: string; end: string; color: string } | null;
   onHover: (date: string | null) => void;
@@ -44,7 +46,7 @@ const press = (fn: () => void) => ({ onClick: (e: React.MouseEvent) => { e.stopP
 
 const TOP = 72, GH = 214, ROW = 25;
 
-const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes, range, onHover, onDay, onPick }) => {
+const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes, nums, range, onHover, onDay, onPick }) => {
   const scr = useRef<HTMLDivElement>(null);
   const lab = useRef<HTMLDivElement>(null);
   const cur = useRef<SVGRectElement>(null);
@@ -66,7 +68,7 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
   const x0 = (d: string) => idx.get(d < first ? first : d)! * w;
   const x1 = (d: string) => (idx.get(d > last ? last : d)! + 1) * w;
   const max = niceMax(Math.max(...days.map((d) => d.gmv ?? d.liveGmv ?? 0)) / 1e6);
-  const labels: { y: number; t: string; sub?: string }[] = [{ y: TOP + 26, t: "GMV", sub: "triệu mỗi ngày" }];
+  const labels: { y: number; t: string; sub?: string }[] = [{ y: TOP + 26, t: days.every((d) => d.gmv == null) ? "LIVE GMV" : "GMV", sub: "triệu mỗi ngày" }];
 
   const ticks = (y: number) => days.map((d, i) => {
     const day = +d.date.slice(8), step = long ? 7 : w < 26 ? 2 : 1;
@@ -82,36 +84,48 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
     const note = lanes[L.key];
     if (!note) continue;
     const list = bars.filter((b) => b.lane === L.key && b.end >= first && b.start <= last);
-    const ends: string[] = [];
+    // Xếp hàng trước, rồi mới biết mỗi thanh còn bao nhiêu chỗ trống hai bên để viết tên.
+    const rows: TimelineBar[][] = [];
+    const rowOf = new Map<TimelineBar, number>();
+    for (const b of list) {
+      let r = rows.findIndex((x) => x[x.length - 1].end < b.start);
+      if (r < 0) r = rows.push([]) - 1;
+      rows[r].push(b);
+      rowOf.set(b, r);
+    }
     laneEls.push(line(y, `l${L.key}`));
     labels.push({ y: y + 7, t: L.label, sub: note.sub });
     const top = y;
     list.forEach((b) => {
-      let r = ends.findIndex((e) => e < b.start);
-      if (r < 0) r = ends.push("") - 1;
-      ends[r] = b.end;
+      const r = rowOf.get(b)!, at = rows[r].indexOf(b);
       const x = x0(b.start), ww = x1(b.end) - x, yy = top + 6 + r * ROW, c = barColor(b);
       const zero = b.orders === 0, fade = b.endEstimated;
       const name = `${b.name}${b.count && b.count > 1 ? ` ×${b.count}` : ""}${zero ? " · 0 đơn" : ""}`;
-      // Ghi chú là một điểm: chữ tràn sang phải tới hết hàng.
-      const room = b.lane === "note" ? Math.min(260, W - x) : ww;
+      // Thanh ngắn: tên tràn sang chỗ trống bên phải, hết chỗ thì sang bên trái (chỉ khi thanh trước chưa viết tới đó).
+      const need = name.length * 6.6 + 14;
+      const next = rows[r][at + 1], prev = rows[r][at - 1];
+      const right = (next ? x0(next.start) : W) - x - 4;
+      const left = x - (prev ? Math.max(x1(prev.end), x0(prev.start) + 9 + prev.name.length * 6.6) : 0) - 8;
+      const toLeft = need > right && left > right && left >= Math.min(need, 120);
+      const room = toLeft ? left : Math.max(ww, right);
       laneEls.push(
         <g key={b.id} className="tl-pg" tabIndex={0} role="button" aria-label={name} {...press(() => onPick({ bar: b }))}>
           <title>{`${name}, ${dm(b.start)} đến ${dm(b.end)}`}</title>
           {fade && <linearGradient id={`tlg-${b.id}`}><stop offset=".55" stopColor={c} stopOpacity=".3" /><stop offset="1" stopColor={c} stopOpacity=".04" /></linearGradient>}
           <rect className="f" x={x + 1} y={yy} width={Math.max(2, ww - 2)} height={21} rx={4} fill={fade ? `url(#tlg-${b.id})` : c} fillOpacity={fade ? 1 : zero ? 0.06 : 0.26} stroke={zero ? c : undefined} strokeDasharray={zero ? "3 3" : undefined} />
           {b.start >= first && <rect x={x + 1} y={yy} width={3} height={21} rx={1.5} fill={c} />}
-          <text className="b" x={x + 9} y={yy + 15}>{clip(name, room - 14)}</text>
+          <text className="b" x={toLeft ? x - 5 : x + 9} y={yy + 15} textAnchor={toLeft ? "end" : undefined}>{clip(name, room - 14)}</text>
         </g>
       );
     });
     if (!list.length) laneEls.push(<text key={`e${L.key}`} x={8} y={y + 21}>{note.empty}</text>);
-    y += Math.max(1, ends.length, note.sub ? 1.5 : 1) * ROW + 11;
+    y += Math.max(1, rows.length, note.sub ? 1.5 : 1) * ROW + 11;
   }
 
   // ---- làn số
   const numLane = (key: string, t: string, sub: string, get: (d: TimelineDay) => number | null, color: string, fmt: (v: number) => string) => {
-    const H = 74, B = y + H - 8, vals = days.map(get), top = Math.max(...vals.map((v) => v ?? 0), 0) || 1;
+    const vals = days.map(get), none = vals.every((v) => v == null);
+    const H = none ? 46 : 74, B = y + H - 8, top = Math.max(...vals.map((v) => v ?? 0), 0) || 1;
     laneEls.push(line(y, `l${key}`));
     labels.push({ y: y + 11, t, sub });
     days.forEach((d, i) => {
@@ -127,11 +141,10 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
     let z = n;
     while (z > a && vals[z - 1] == null) z--;
     const gap = a === n ? [0, n] : n - z > 3 ? [z, n] : a > 3 ? [0, a] : null;
-    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={B - 14}>Chưa có file</text>);
+    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={none ? y + 21 : B - 14}>Chưa có file</text>);
     y += H;
   };
-  numLane("pf", "Voucher sàn", "% TikTok trả thêm", (d) => d.platformPct, "var(--tl-voucher)", (v) => vn(v));
-  numLane("ad", "Ads", "triệu mỗi ngày", (d) => (d.ads == null ? null : d.ads / 1e6), "var(--tl-price)", (v) => vn(v, v < 10 ? 1 : 0));
+  for (const l of nums) numLane(l.key, l.label, l.sub, (d) => { const v = d[l.key]; return v == null ? null : l.unit === "money" ? v / 1e6 : v; }, l.color, (v) => vn(v, v < 10 ? 1 : 0));
   {
     const H = 78, B = y + H - 8, top = Math.max(...days.map((d) => d.hours), 1);
     laneEls.push(line(y, "lh"));
@@ -169,12 +182,13 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
             {range && range.start <= last && range.end >= first && <rect x={x0(range.start)} y={62} width={x1(range.end) - x0(range.start)} height={total - 84} fill={range.color} opacity={0.1} />}
             {stages.map((s) => {
               const x = x0(s.start), ww = x1(s.end) - x, c = s.tone === "high" ? "var(--accent)" : s.tone === "low" ? "var(--danger)" : "var(--tl-rest)";
+              const avg = s.gmvPerDay == null ? "" : `${vn(s.gmvPerDay / 1e6, ww > 54 && s.gmvPerDay < 99.95e6 ? 1 : 0)}M`;
               return (
                 <g key={s.start} className="tl-pg" tabIndex={0} role="button" aria-label={`Giai đoạn ${dm(s.start)} đến ${dm(s.end)}`} {...press(() => onPick({ stage: s }))}>
                   <rect className="f" x={x + 1} y={20} width={Math.max(2, ww - 2)} height={36} fill="transparent" />
                   <rect x={x + 1} y={56} width={Math.max(2, ww - 2)} height={3} rx={1.5} fill={c} />
-                  {s.gmvPerDay != null && ww > 34 && <text className="v" x={x + 2} y={49} style={{ fontSize: ww > 70 ? 14 : 12 }}>{vn(s.gmvPerDay / 1e6, ww > 54 && s.gmvPerDay < 99.95e6 ? 1 : 0)}M</text>}
-                  <text x={x + 2} y={32}>{clip(s.label, ww, 6.1)}</text>
+                  {avg.length * 7 + 2 < ww && <text className="v" x={x + 2} y={49} style={{ fontSize: ww > 70 ? 14 : 12 }}>{avg}</text>}
+                  <text x={x + 2} y={32}>{clip(s.label, ww - 5, 6.1)}</text>
                 </g>
               );
             })}

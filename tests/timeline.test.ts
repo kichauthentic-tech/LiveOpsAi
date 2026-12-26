@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mergeStockHistory, parseStockHistory, readStockRows, STOCK_COLS } from "../src/lib/dataraw/stockHistory";
-import { buildFindings, buildStages, changePoints, headline, productTable } from "../src/lib/timeline/build";
+import { asLiveBasis, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly, productTable } from "../src/lib/timeline/build";
+import { cleanShopeeName, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
 import { cleanPromoName, pickBars, promoBars, promoBounds, promoLane, type PromoRecord } from "../src/lib/timeline/promos";
 import { productStocks, shortProduct, stockBars } from "../src/lib/timeline/stock";
 import type { TimelineBar, TimelineDay } from "../src/lib/timeline/types";
@@ -26,6 +27,10 @@ describe("khuyến mãi", () => {
     expect(cleanPromoName("DAILY T11 18:5:40, 01/11/2026", "price")).toBe("DAILY T11");
     expect(cleanPromoName(" 27/11/2026 10:25:13", "voucher")).toBe("Voucher");
     expect(cleanPromoName("30k 11/11/2026 20:27:54", "voucher")).toBe("Voucher 30k");
+    expect(cleanPromoName("4-15.11 QL LẺ", "combo")).toBe("QL LẺ");
+    expect(cleanPromoName("[9-12.11] Tặng 1 chain", "gift")).toBe("Tặng 1 chain");
+    expect(cleanPromoName("1-12.2026 - VC 10K", "voucher")).toBe("1-12.2026 - VC 10K");
+    expect(cleanPromoName("11.11", "price")).toBe("11.11");
   });
   it("kết thúc trong giờ đầu của ngày là hết hôm trước", () => {
     expect(promoBounds("2026-11-11 21:34 - 2026-11-13 00:01")).toEqual({ start: "2026-11-11", end: "2026-11-12" });
@@ -129,5 +134,83 @@ describe("giai đoạn và nhận xét", () => {
   it("mốc đánh số cách nhau ít nhất hai ngày", () => {
     const p = changePoints(days, camps);
     expect(p.map((x) => x.date)).toEqual(["2026-11-09", "2026-11-13"]);
+  });
+});
+
+describe("Shopee", () => {
+  const stats = [
+    { t: "day", date: "2026-11-01", placed: 100, orders: 4, visits: 50 },
+    { t: "channelDay", date: "2026-11-01", block: "card", source: "Thẻ sản phẩm", sales: 40 },
+    { t: "channelDay", date: "2026-11-01", block: "card", source: "Tìm kiếm", sales: 30 },
+    { t: "channelDay", date: "2026-11-01", block: "live", source: "Live", sales: 35 },
+    { t: "channelDay", date: "2026-11-01", block: "live", source: "Video", sales: 5 },
+    { t: "channelDay", date: "2026-11-01", block: "affiliate", source: "Tiếp thị liên kết", sales: 25 },
+    { t: "channelDay", date: "2026-11-01", block: "ads", source: "Ads A", sales: 20 },
+    { t: "channelDay", date: "2026-11-01", block: "ads", source: "Ads B", sales: 10 }
+  ];
+  it("ngày: chỉ lấy dòng tổng của kênh, nguồn con không cộng hai lần, Ads đứng riêng", () => {
+    expect(shopeeDays(stats, [{ t: "day", date: "2026-11-01", cost: 5 }], "2026-11-01", "2026-11-30")).toEqual([
+      { date: "2026-11-01", gmv: 100, live: 35, card: 40, other: 25, orders: 4, visitors: 50, voucherPct: 5, adsSales: 30 }
+    ]);
+  });
+  it("đọc ngày chạy, làn và tên chương trình", () => {
+    expect(shopeeBounds("21:00 28-11-2026 - 23:59 30-11-2026")).toEqual({ start: "2026-11-28", end: "2026-11-30" });
+    expect(shopeeBounds("22-11-2026 - 31-12-2026")).toEqual({ start: "2026-11-22", end: "2026-12-31" });
+    expect(shopeeBounds("-")).toBeNull();
+    expect([shopeeLane("Chương Trình Khuyến Mãi"), shopeeLane("Combo Khuyến Mãi"), shopeeLane("Mua Kèm Deal Sốc (Mua Để Nhận Quà)"), shopeeLane("Mua Kèm Deal Sốc")]).toEqual(["price", "combo", "gift", "combo"]);
+    expect(cleanShopeeName("16.11 - 24.11 | INSHOP | -20K ")).toBe("INSHOP | -20K");
+    expect(cleanShopeeName("2.11-10.11| 329K |CỘT")).toBe("329K | CỘT");
+  });
+  const prog = (period: string, orders: number, name = "Giảm") => ({ t: "program", type: "Chương Trình Khuyến Mãi", name, period, orders, sales: orders });
+  it("đơn trong file là của kỳ xuất: cộng các tháng, không trừ", () => {
+    const p = "00:00 20-10-2026 - 23:59 10-11-2026";
+    const files = [{ month: "2026-10", kind: "promo" as const, rows: [prog(p, 7)] }, { month: "2026-11", kind: "promo" as const, rows: [prog(p, 3)] }];
+    expect(shopeePromoBars(files, ["2026-11"]).bars).toMatchObject([{ orders: 3, start: "2026-10-20", end: "2026-11-10" }]);
+    expect(shopeePromoBars(files, ["2026-10", "2026-11"]).bars[0].orders).toBe(10);
+  });
+  it("tháng chưa có file: chương trình còn hạn vẫn hiện, không ghi 0 đơn; đã có file mà không thấy thì thôi", () => {
+    const old = { month: "2026-11", kind: "promo" as const, rows: [prog("00:00 01-11-2026 - 23:59 31-12-2026", 9)] };
+    expect(shopeePromoBars([old], ["2026-12"]).bars).toMatchObject([{ orders: null }]);
+    expect(shopeePromoBars([old, { month: "2026-12", kind: "promo", rows: [] }], ["2026-12"]).bars).toEqual([]);
+  });
+  it("voucher không ghi ngày chạy không tạo mốc", () => {
+    const r = shopeePromoBars([{ month: "2026-11", kind: "voucher", rows: [{ t: "voucher", name: "Tự động", period: "-", orders: 8, sales: 1 }] }], ["2026-10", "2026-11"]);
+    expect(r.bars).toMatchObject([{ undated: true, start: "2026-11-01", orders: 8 }]);
+    expect(changePoints(month(() => 1), [...r.bars, { ...r.bars[0], start: "2026-11-09" }])).toEqual([]);
+  });
+});
+
+describe("hết số liệu giữa giai đoạn", () => {
+  it("cắt giai đoạn tại ngày cuối có số", () => {
+    const d = month((n) => n).map((x, i) => (i >= 20 ? { ...x, gmv: null } : x));
+    const s = buildStages(d, []);
+    expect(s[s.length - 1]).toMatchObject({ start: "2026-11-21", gmvPerDay: null });
+    expect(s[s.length - 2].end).toBe("2026-11-20");
+  });
+});
+
+describe("thiếu file khuyến mãi", () => {
+  it("không kết luận 'không có chương trình nào', nói là chưa biết", () => {
+    const d = month((n) => (n >= 10 && n <= 12 ? 90e6 : 10e6)), stages = buildStages(d, [bar({ lane: "camp", start: "2026-11-10", end: "2026-11-12", orders: null })]);
+    expect(buildFindings(d, [], stages)[0].body).toContain("Không có chương trình");
+    expect(buildFindings(d, [], stages, { noPromo: new Set(["2026-11"]) })[0].body).toContain("Chưa có file khuyến mãi");
+  });
+});
+
+describe("làn tiền", () => {
+  it("báo quãng Ads tụt từ 2 ngày liền, bỏ qua ngày thường sau một ngày đỉnh", () => {
+    const d = month(() => 1).map((x, i) => ({ ...x, ads: i === 10 ? 500 : i === 27 || i === 28 ? 9 : 50 }));
+    expect(moneyDrop(d, "ads")).toEqual({ start: "2026-11-28", end: "2026-11-29", now: 9, before: 50 });
+    expect(moneyDrop(d.slice(0, 25), "ads")).toBeNull();
+  });
+});
+
+describe("chưa có số cả shop", () => {
+  it("đọc theo LIVE GMV và nói rõ", () => {
+    const d = month((n) => (n >= 10 && n <= 12 ? 90e6 : 10e6)).map((x) => ({ ...x, gmv: null }));
+    expect(isLiveOnly(d)).toBe(true);
+    const b = asLiveBasis(d), stages = buildStages(b, [bar({ lane: "camp", name: "11.11", start: "2026-11-10", end: "2026-11-12", orders: null })]);
+    expect(headline(b, stages, true)).toMatch(/^Livestream mạnh nhất 10–12\/11, 90,0M/);
+    expect(buildFindings(b, [], stages, { liveOnly: true })[0].title).toContain("livestream bán mạnh nhất");
   });
 });

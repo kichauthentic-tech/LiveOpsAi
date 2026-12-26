@@ -28,9 +28,9 @@ export interface ProductStock {
 }
 
 /** Tên listing TikTok dài và nhồi từ khoá ⇒ bỏ phần quảng cáo, giữ tối đa `max` ký tự, cắt theo từ. */
-export function shortProduct(name: string, max = 34): string {
+export function shortProduct(name: string, max = 34, drop: string[] = []): string {
   let s = name.replace(/^\s*[[(【][^\])】]*[\])】]\s*/, "").split(/\s[–—|]\s|\s-\s|[|,–—]/)[0];
-  s = s.replace(/chính hãng|cao cấp|chuyên nghiệp|unisex|nam nữ|người lớn/giu, " ").replace(/\s+/g, " ").trim();
+  s = s.replace(/chính hãng|cao cấp|chuyên nghiệp|unisex|nam nữ|người lớn/giu, " ").split(" ").filter((w, i) => i === 0 || !drop.includes(w.toLowerCase())).join(" ").replace(/\s+/g, " ").trim();
   if (!s) s = name.trim();
   if (s.length <= max) return s;
   const cut = s.slice(0, max);
@@ -42,7 +42,14 @@ export function stockCoverage(rows: StockRow[]): { start: string; end: string } 
   return { start: rows.reduce((a, r) => (r.date < a ? r.date : a), rows[0].date), end: rows.reduce((a, r) => (r.date > a ? r.date : a), rows[0].date) };
 }
 
-export function productStocks(rows: StockRow[]): ProductStock[] {
+/** Từ có ở hầu hết listing của brand ("Pickleball", tên brand) không giúp phân biệt món nào. Chỉ xét từ ≥ 8 chữ (không phải tiếng Việt đơn). */
+function commonWords(names: string[], brand: string): string[] {
+  const n = new Map<string, number>();
+  for (const name of names) for (const w of new Set(name.toLowerCase().split(/\s+/))) n.set(w, (n.get(w) ?? 0) + 1);
+  return [...(brand ? [brand.toLowerCase()] : []), ...[...n].filter(([w, c]) => w.length >= 8 && names.length >= 8 && c >= names.length * 0.5).map(([w]) => w)];
+}
+
+export function productStocks(rows: StockRow[], brand = ""): ProductStock[] {
   const cov = stockCoverage(rows);
   if (!cov) return [];
   const days = daysBetween(cov.start, cov.end);
@@ -52,9 +59,10 @@ export function productStocks(rows: StockRow[]): ProductStock[] {
     skus.set(r.skuId, [...(skus.get(r.skuId) ?? []), r]);
     byProduct.set(r.product, skus);
   }
+  const drop = commonWords([...byProduct.keys()], brand);
   const out: ProductStock[] = [];
   for (const [product, skus] of byProduct) {
-    const p: ProductStock = { product, short: shortProduct(product), stock: new Map(), sold: new Map(), imported: new Map(), mainStock: new Map(), mainVariants: [], variants: skus.size, skus: [], totalSold: 0 };
+    const p: ProductStock = { product, short: shortProduct(product, 34, drop), stock: new Map(), sold: new Map(), imported: new Map(), mainStock: new Map(), mainVariants: [], variants: skus.size, skus: [], totalSold: 0 };
     const soldOf = [...skus.entries()].map(([id, list]) => ({ id, name: list[0].variant, sold: list.reduce((a, r) => a + Math.max(0, r.sold), 0) })).sort((a, b) => b.sold - a.sold);
     p.totalSold = soldOf.reduce((a, s) => a + s.sold, 0);
     const main = new Set<string>();
@@ -87,7 +95,7 @@ export function productStocks(rows: StockRow[]): ProductStock[] {
   }
   // Tên rút gọn trùng nhau ⇒ cắt dài hơn; vẫn trùng (cùng mẫu, mỗi màu một listing) ⇒ thêm phần cuối của tên, thường là màu.
   const clash = () => { const n = new Map<string, number>(); for (const p of out) n.set(p.short, (n.get(p.short) ?? 0) + 1); return out.filter((p) => n.get(p.short)! > 1); };
-  for (const p of clash()) p.short = shortProduct(p.product, 52);
+  for (const p of clash()) p.short = shortProduct(p.product, 52, drop);
   for (const p of clash()) {
     const tail = p.product.split(/[|–—]|\s-\s/).pop()!.trim();
     if (tail && !p.short.includes(tail)) p.short = `${p.short.replace(/…$/, "")} ${tail}`;
@@ -119,13 +127,13 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
   cand.forEach((p, i) => {
     const w = p.totalSold + (sellers.has(norm(p.product)) ? 3 : 0);
     const add = (name: string, start: string, end: string, tone: "ok" | "mid" | "bad", detail: string, weight: number) =>
-      scored.push({ w: weight, bar: { id: `s${i}${tone}${start}`, lane: "stock", name, start, end, orders: null, gmv: null, tone, detail } });
+      scored.push({ w: weight, bar: { id: `s${i}${tone}${start}`, lane: "stock", name, start, end, orders: null, gmv: null, tone, detail, item: p.short } });
     const isOut = (d: string) => (p.stock.get(d) ?? 0) <= OUT_MAX;
     const out = runs(days, isOut).filter((r) => r.n >= OUT_DAYS);
     out.forEach((r) => add(`Hết ${p.short}`, r.start, r.end, "bad", r.start === days[0] ? "Hết từ trước kỳ có số liệu" : `Còn ${vn(p.stock.get(addDays(r.start, -1)) ?? 0)} cái hôm trước`, w * 2 + r.n));
     if (p.variants > 2 && p.mainVariants.length) {
       const thin = runs(days, (d) => !isOut(d) && (p.mainStock.get(d) ?? 0) <= OUT_MAX).filter((r) => r.n >= OUT_DAYS);
-      thin.forEach((r) => add(`${p.short}: hết loại bán chính`, r.start, r.end, "bad", p.mainVariants.slice(0, 4).join(", "), w * 1.5 + r.n));
+      thin.forEach((r) => add(`Hết loại bán chính: ${p.short}`, r.start, r.end, "bad", p.mainVariants.slice(0, 4).join(", "), w * 1.5 + r.n));
     }
     // Hàng ít phân loại (vợt 14mm / 16mm): một phân loại bán tốt hết trong khi loại kia còn cũng là chuyện đáng nói.
     if (p.variants >= 2 && p.variants <= 3) {
@@ -139,10 +147,10 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
       const before = p.stock.get(addDays(d, -1)) ?? 0;
       if (d === days[0] || q < 20 || q < before * 1.5) continue;
       const next = out.find((r) => r.start > d);
-      add(`${p.short} về ${vn(q)} cái`, d, next ? addDays(next.start, -1) : days[days.length - 1], "ok", `Hôm trước còn ${vn(before)} cái`, w * 1.5 + 5);
+      add(`Về ${vn(q)} cái: ${p.short}`, d, next ? addDays(next.start, -1) : days[days.length - 1], "ok", `Hôm trước còn ${vn(before)} cái`, w * 1.5 + 5);
     }
     const idle = runs(days, (d) => (p.stock.get(d) ?? 0) >= IDLE_MIN_STOCK && (p.sold.get(d) ?? 0) <= 0).filter((r) => r.n >= IDLE_DAYS);
-    idle.forEach((r) => add(`${p.short}: còn hàng, không ra đơn`, r.start, r.end, "mid", `Tồn ${vn(p.stock.get(r.end) ?? 0)} cái`, w + r.n / 2));
+    idle.forEach((r) => add(`Không ra đơn: ${p.short}`, r.start, r.end, "mid", `Tồn ${vn(p.stock.get(r.end) ?? 0)} cái`, w + r.n / 2));
   });
   return scored
     .sort((a, b) => b.w - a.w)

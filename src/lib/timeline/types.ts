@@ -20,6 +20,10 @@ export interface TimelineBar {
   count?: number;
   tone?: "ok" | "mid" | "bad";
   detail?: string;
+  /** Tên hàng, với làn Hàng. */
+  item?: string;
+  /** File không ghi ngày chạy: đầu / cuối thanh không phải mốc bật / tắt. */
+  undated?: boolean;
 }
 
 export interface TimelineDay {
@@ -34,6 +38,10 @@ export interface TimelineDay {
   /** Phần TikTok trả thêm, % của tổng doanh thu. */
   platformPct: number | null;
   ads: number | null;
+  /** Shopee: tiền voucher, % doanh số đặt. */
+  voucherPct?: number | null;
+  /** Shopee: doanh số đi qua quảng cáo (chồng lên các kênh, không cộng). */
+  adsSales?: number | null;
   /** Từ Sổ Ca. */
   hours: number;
   zeroHours: number;
@@ -50,8 +58,8 @@ export interface Stage {
   ordersPerDay: number | null;
   hoursPerDay: number;
   liveGmvPerHour: number | null;
-  adsPerDay: number | null;
-  platformPct: number | null;
+  /** Trung bình của các làn số (Ads, voucher sàn…) theo khoá trong TimelineDay. */
+  nums: Partial<Record<"platformPct" | "ads" | "voucherPct" | "adsSales", number | null>>;
   tone: "high" | "low" | "normal";
 }
 

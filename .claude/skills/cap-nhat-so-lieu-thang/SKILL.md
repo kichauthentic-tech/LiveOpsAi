@@ -1,9 +1,9 @@
 ---
 name: cap-nhat-so-lieu-thang
-description: Tự vào TikTok Shop Seller Center lấy đủ số liệu của một brand (Shop Analytics, khuyến mãi, sản phẩm, live, Ads, lịch sử tồn kho), đối chiếu rồi tải lên Dữ Liệu Gốc để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "chưa có file". Account TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee chưa làm.
+description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu của một brand (Shop Analytics, khuyến mãi, sản phẩm, live, Ads, lịch sử tồn kho), đối chiếu rồi tải lên Dữ Liệu Gốc để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "chưa có file". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
 ---
 
-# Cập nhật số liệu tháng (TikTok)
+# Cập nhật số liệu tháng
 
 User chỉ làm ba việc: đăng nhập đúng shop trên Chrome, xem bảng tóm tắt, trả lời "lưu". Mọi việc còn lại Claude làm.
 Trả lời tiếng Việt, câu ngắn.
@@ -34,6 +34,19 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 
 Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
 Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
+
+### Shopee (VERA, FRANKLIN)
+Màn Toàn Cảnh Tháng của Shopee đọc ba file; bước chạy, luật và cách đối chiếu giống TikTok. Vào Seller Centre theo tên menu.
+
+| File | Trang | Vào mục nào của app | Cho dòng nào |
+|---|---|---|---|
+| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan | Dữ Liệu Gốc → nhóm cả shop → Shop Stats | GMV, đơn, khách, kênh bán, bán từ Ads |
+| Voucher (`voucher_…xlsx`) | Kênh Marketing → Voucher → Hiệu suất | Voucher | Voucher shop, tiền voucher |
+| Discount (`discount_…xlsx`) | Kênh Marketing → Khuyến mãi → Hiệu suất | Discount | Giảm giá, combo, quà |
+
+- Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
+- Ads Shopee chỉ xuất được tổng cả tháng. Lịch sử tồn kho theo ngày của Shopee chưa có nguồn. Màn đã ghi sẵn hai điều này, không tính là thiếu file.
+- Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
 ## Các bước
 1. Mở Dữ Liệu Gốc hoặc cuối màn Toàn Cảnh Tháng ("Số lấy từ đâu") của brand: tháng nào thiếu file nào. Chỉ lấy cái thiếu hoặc cũ.

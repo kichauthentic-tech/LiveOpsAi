@@ -36,6 +36,8 @@ export function cleanPromoName(name: string, lane: LaneKey): string {
     .replace(/\s*\d{1,2}:\d{1,2}(:\d{1,2})?\s*,\s*\d{1,2}\/\d{1,2}\/\d{4}/g, " ")
     .replace(/\s*\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{1,2}(:\d{1,2})?/g, " ")
     .replace(/\s*\b20\d{6}\s+\d{1,2}:\d{1,2}(:\d{1,2})?/g, " ")
+    // Ngày ops ghi đầu tên ("4-15.11 QL…", "[9-12.11] Tặng…"): trục ngày đã nói rồi, bỏ đi thì các đợt cùng tên mới gộp được.
+    .replace(/^\s*\[?\s*(?:\d{1,2}(?:\.\d{1,2})?\s*-\s*)?\d{1,2}\.\d{1,2}(?!\d)\s*\]?\s*[|:-]?\s*(?=\S)/, "")
     .replace(/\s+/g, " ")
     .trim();
   if (/^\d+\s?k$/i.test(s)) return `${DEFAULT_NAME[lane] ?? ""} ${s}`.trim();
@@ -82,7 +84,7 @@ export function readPromos(columns: DataRawColumn[], rows: Record<string, unknow
   return out;
 }
 
-const monthLast = (m: string): string => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+export const monthLast = (m: string): string => { const [y, mo] = m.split("-").map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
 
 export interface PromoResult { bars: TimelineBar[]; hiddenZero: number }
 
@@ -131,7 +133,7 @@ const prevMonth = (m: string): string => addDays(`${m}-01`, -1).slice(0, 7);
 const add = (a: number | null, b: number | null): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 
 /** Cùng làn, cùng tên, nối ngày (cách nhau ≤ 2 ngày) ⇒ một thanh "×n": đơn cộng dồn. */
-function mergeSameName(raw: (TimelineBar & { key: string })[]): TimelineBar[] {
+export function mergeSameName(raw: (TimelineBar & { key: string })[]): TimelineBar[] {
   const groups = new Map<string, (TimelineBar & { key: string })[]>();
   for (const b of raw) groups.set(b.key, [...(groups.get(b.key) ?? []), b]);
   const out: TimelineBar[] = [];
@@ -145,6 +147,7 @@ function mergeSameName(raw: (TimelineBar & { key: string })[]): TimelineBar[] {
         cur.orders = add(cur.orders, b.orders);
         cur.gmv = add(cur.gmv, b.gmv);
         cur.lifetime = cur.lifetime || b.lifetime;
+        cur.undated = cur.undated && b.undated;
         cur.count = (cur.count ?? 1) + 1;
       } else {
         cur = { ...b };
