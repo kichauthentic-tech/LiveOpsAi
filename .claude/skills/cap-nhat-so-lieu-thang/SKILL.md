@@ -9,7 +9,7 @@ User chỉ làm ba việc: đăng nhập đúng shop trên Chrome, xem bảng t�
 Trả lời tiếng Việt, câu ngắn.
 
 ## Chạy ở đâu
-Ô nhận file Tồn kho và Flash Sale chỉ có trong bản app chứa màn Toàn Cảnh Tháng. Bản đó chưa lên production (`git merge-base --is-ancestor origin/feat/toan-canh-thang origin/main` lỗi) thì mở app bằng `preview_start` từ worktree của nhánh `feat/toan-canh-thang`; đã lên rồi thì chạy từ `main`. Cả hai ghi vào cùng một DB công ty.
+App chính (bản production) hoặc app mở bằng `preview_start` từ `main` đều được, cùng ghi vào một DB công ty.
 Nhập bằng đúng màn của app, không ghi thẳng DB.
 
 ## Sáu lượt đăng nhập
