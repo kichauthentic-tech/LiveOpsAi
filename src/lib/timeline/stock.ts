@@ -22,6 +22,8 @@ export interface ProductStock {
   mainStock: Map<string, number>;
   mainVariants: string[];
   variants: number;
+  /** Từng phân loại: bán bao nhiêu, tồn cuối mỗi ngày. */
+  skus: { name: string; sold: number; stock: Map<string, number> }[];
   totalSold: number;
 }
 
@@ -52,7 +54,7 @@ export function productStocks(rows: StockRow[]): ProductStock[] {
   }
   const out: ProductStock[] = [];
   for (const [product, skus] of byProduct) {
-    const p: ProductStock = { product, short: shortProduct(product), stock: new Map(), sold: new Map(), imported: new Map(), mainStock: new Map(), mainVariants: [], variants: skus.size, totalSold: 0 };
+    const p: ProductStock = { product, short: shortProduct(product), stock: new Map(), sold: new Map(), imported: new Map(), mainStock: new Map(), mainVariants: [], variants: skus.size, skus: [], totalSold: 0 };
     const soldOf = [...skus.entries()].map(([id, list]) => ({ id, name: list[0].variant, sold: list.reduce((a, r) => a + Math.max(0, r.sold), 0) })).sort((a, b) => b.sold - a.sold);
     p.totalSold = soldOf.reduce((a, s) => a + s.sold, 0);
     const main = new Set<string>();
@@ -65,6 +67,8 @@ export function productStocks(rows: StockRow[]): ProductStock[] {
     }
     for (const [id, list] of skus) {
       const at = new Map(list.map((r) => [r.date, r]));
+      const own = new Map<string, number>();
+      p.skus.push({ name: list[0].variant, sold: list.reduce((a, r) => a + Math.max(0, r.sold), 0), stock: own });
       // SKU xuất hiện sau đầu kỳ (listing mới tạo) ⇒ trước đó chưa có hàng.
       let cur = 0;
       for (const d of days) {
@@ -74,11 +78,19 @@ export function productStocks(rows: StockRow[]): ProductStock[] {
           if (r.sold) p.sold.set(d, (p.sold.get(d) ?? 0) + r.sold);
           if (r.imported) p.imported.set(d, (p.imported.get(d) ?? 0) + r.imported);
         }
+        own.set(d, cur);
         p.stock.set(d, (p.stock.get(d) ?? 0) + cur);
         if (main.has(id)) p.mainStock.set(d, (p.mainStock.get(d) ?? 0) + cur);
       }
     }
     out.push(p);
+  }
+  // Tên rút gọn trùng nhau ⇒ cắt dài hơn; vẫn trùng (cùng mẫu, mỗi màu một listing) ⇒ thêm phần cuối của tên, thường là màu.
+  const clash = () => { const n = new Map<string, number>(); for (const p of out) n.set(p.short, (n.get(p.short) ?? 0) + 1); return out.filter((p) => n.get(p.short)! > 1); };
+  for (const p of clash()) p.short = shortProduct(p.product, 52);
+  for (const p of clash()) {
+    const tail = p.product.split(/[|–—]|\s-\s/).pop()!.trim();
+    if (tail && !p.short.includes(tail)) p.short = `${p.short.replace(/…$/, "")} ${tail}`;
   }
   return out.sort((a, b) => b.totalSold - a.totalSold);
 }
@@ -114,6 +126,13 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
     if (p.variants > 2 && p.mainVariants.length) {
       const thin = runs(days, (d) => !isOut(d) && (p.mainStock.get(d) ?? 0) <= OUT_MAX).filter((r) => r.n >= OUT_DAYS);
       thin.forEach((r) => add(`${p.short}: hết loại bán chính`, r.start, r.end, "bad", p.mainVariants.slice(0, 4).join(", "), w * 1.5 + r.n));
+    }
+    // Hàng ít phân loại (vợt 14mm / 16mm): một phân loại bán tốt hết trong khi loại kia còn cũng là chuyện đáng nói.
+    if (p.variants >= 2 && p.variants <= 3) {
+      for (const s of p.skus.filter((x) => x.sold >= Math.max(3, p.totalSold * 0.25))) {
+        for (const r of runs(days, (d) => !isOut(d) && (s.stock.get(d) ?? 0) <= OUT_MAX).filter((x) => x.n >= OUT_DAYS))
+          add(`Hết ${p.short} ${s.name}`, r.start, r.end, "bad", `Loại khác còn ${vn(p.stock.get(r.end) ?? 0)} cái`, s.sold * 2 + r.n);
+      }
     }
     // Hàng về: nhập trong ngày ≥ 20 cái và ít nhất gấp rưỡi tồn hôm trước (bỏ hàng hoàn, bù lẻ).
     for (const [d, q] of p.imported) {

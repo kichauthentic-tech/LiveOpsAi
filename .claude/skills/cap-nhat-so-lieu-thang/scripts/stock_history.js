@@ -10,7 +10,8 @@
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (f, ms = 4000) => { for (let t = 0; t < ms; t += 200) { if (f()) return true; await wait(200); } return false; };
   const text = (e) => e.textContent.trim();
-  const st = { state: "idle", page: 0, pages: 0, done: 0, skipped: [], failed: [], error: null, sku: {} };
+  const st = { state: "idle", page: 0, pages: 0, done: 0, skipped: [], failed: [], error: null, sku: window.stockHistory?.data ?? {} }; // dán lại script giữa chừng: giữ SKU đã đọc
+  st.done = Object.keys(st.sku).length;
 
   const titleEl = () => [...document.querySelectorAll("span,div,h1,h2,h3")].find((e) => !e.children.length && text(e) === TITLE && e.getBoundingClientRect().width > 0);
   const drawer = () => { let p = titleEl(); while (p && !(p.innerText || "").includes(BUY)) p = p.parentElement; return p || null; };
@@ -33,6 +34,8 @@
       const t = titleEl().getBoundingClientRect();
       const xs = [...document.querySelectorAll("svg,button,[class*=close]")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.width < 60 && r.x > t.right && Math.abs(r.y + r.height / 2 - (t.y + t.height / 2)) < 24; });
       for (const e of xs.reverse()) { e.dispatchEvent(new MouseEvent("click", { bubbles: true })); if (await until(() => !drawer(), 800)) return; }
+      for (const m of document.querySelectorAll("[class*=drawer-mask],[class*=drawer__mask]")) m.click();
+      await until(() => !drawer(), 800);
     }
   };
   const readTab = async (name, buy) => {
@@ -58,6 +61,8 @@
     const at = L.findIndex((x) => x.startsWith("ID SKU"));
     return { id, product: L[0], variant: at > 1 ? L[1] : "", stock: +String(L[at + 1] ?? "").replace(/[.,]/g, "") };
   };
+  const norm = (s) => s.replace(/\s+/g, " ").trim();
+  const isFor = (row) => { const L = (drawer()?.innerText ?? "").split(/\n+/).map(norm).filter(Boolean).slice(0, 5); return L.includes(norm(row.product)) && (!row.variant || L.includes(norm(row.variant))); };
   const pageItems = () => [...document.querySelectorAll("[class*=pagination] li")].filter((e) => /^\d+$/.test(e.innerText.trim()));
   const goPage = async (n) => {
     const li = pageItems().find((e) => e.innerText.trim() === String(n));
@@ -70,7 +75,7 @@
 
   async function start({ only = [], maxSku = 200 } = {}) {
     if (st.state === "run") return "đang chạy";
-    Object.assign(st, { state: "run", error: null });
+    Object.assign(st, { state: "run", error: null, skipped: [], failed: [] });
     const match = (name) => !only.length || only.some((x) => name.toLowerCase().includes(x.toLowerCase()));
     try {
       await close();
@@ -85,11 +90,15 @@
           if (!b) { st.failed.push(id); continue; }
           const row = rowOf(b);
           if (!match(row.product) || st.done >= maxSku || !Number.isFinite(row.stock)) { st.skipped.push(id); continue; }
-          b.click();
-          if (!(await until(drawer))) { st.failed.push(id); continue; }
+          // Ngăn cũ có lúc không đóng được ⇒ chỉ đọc khi tên và phân loại trên ngăn đúng là của SKU này (26/12: từng đọc nhầm 15 SKU).
+          let ok = false;
+          for (let k = 0; k < 3 && !ok; k++) { if (k) await close(); b.click(); ok = await until(() => isFor(row), 3000); }
+          if (!ok) { st.failed.push(id); continue; }
           await wait(400);
           const edits = await readTab(EDIT, false);
-          st.sku[id] = { ...row, edits, buys: await readTab(BUY, true) };
+          const buys = await readTab(BUY, true);
+          if (!isFor(row)) { st.failed.push(id); continue; }
+          st.sku[id] = { ...row, edits, buys };
           st.done++;
         }
         if (!pageItems().some((e) => +e.innerText > p)) break;
@@ -131,6 +140,8 @@
     }
     return Object.fromEntries(Object.entries(files).map(([n, b]) => [n, b.split("\n").length - 1]));
   }
-  const status = () => ({ state: st.state, page: `${st.page}/${st.pages}`, done: st.done, skipped: st.skipped.length, failed: st.failed, error: st.error });
-  window.stockHistory = { start: (o) => { void start(o); return "đã chạy"; }, stop: () => { st.state = "stop"; }, status, rows, csv, save };
+  // Tồn đầu kỳ âm quá 3 cái = đọc thiếu hoặc nhầm. SKU nằm trong đây phải mở tay đối chiếu, không tải lên.
+  const suspect = () => Object.entries(st.sku).filter(([, s]) => s.stock - [...s.edits, ...s.buys].reduce((a, e) => a + e.q, 0) < -3).map(([id]) => id);
+  const status = () => ({ state: st.state, page: `${st.page}/${st.pages}`, done: st.done, skipped: st.skipped.length, failed: st.failed, suspect: suspect(), error: st.error });
+  window.stockHistory = { start: (o) => { void start(o); return "đã chạy"; }, stop: () => { st.state = "stop"; }, status, rows, csv, save, data: st.sku };
 })();

@@ -87,6 +87,17 @@ describe("tồn kho", () => {
     const stages = buildStages(days, [bar({ lane: "camp", name: "11.11", start: "2026-11-09", end: "2026-11-11" })]);
     expect(productTable(products, stages)[0]).toMatchObject({ sold: 70, stockEnd: 180, stageSold: [50, 0, 20], stageOut: [false, true, false] });
   });
+  it("mỗi màu một listing thì tên rút gọn kèm màu", () => {
+    const f = parseStockHistory(csv([["2026-11-01", "a", "Áo X | Đỏ/Đen", "M", 5, 0, 0, 0], ["2026-11-01", "b", "Áo X | Xanh/Đen", "M", 5, 0, 0, 0]]));
+    expect(productStocks(readStockRows(f.rows)).map((p) => p.short).sort()).toEqual(["Áo X Xanh/Đen", "Áo X Đỏ/Đen"].sort());
+  });
+  it("một phân loại bán tốt hết trong khi loại kia còn", () => {
+    const f = parseStockHistory(csv([
+      ["2026-11-01", "a", "Vợt Y", "16mm", 9, 0, 0, 0], ["2026-11-03", "a", "Vợt Y", "16mm", 0, 0, 9, 0], ["2026-11-10", "a", "Vợt Y", "16mm", 0, 0, 0, 0],
+      ["2026-11-01", "b", "Vợt Y", "14mm", 20, 0, 0, 0], ["2026-11-10", "b", "Vợt Y", "14mm", 15, 0, 5, 0]
+    ]));
+    expect(stockBars(productStocks(readStockRows(f.rows))).filter((b) => b.tone === "bad")).toMatchObject([{ name: "Hết Vợt Y 16mm", start: "2026-11-03", end: "2026-11-10" }]);
+  });
   it("rút gọn tên listing", () => expect(shortProduct("[Mã 1] Áo thể thao cao cấp - vải thoáng")).toBe("Áo thể thao"));
 });
 

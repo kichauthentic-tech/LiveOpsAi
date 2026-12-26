@@ -42,6 +42,7 @@ Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang
 4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
    - Shop ≤ 200 SKU: để trống `only`. Shop nhiều SKU: truyền tên 15–20 sản phẩm bán nhiều nhất của tháng (từ Product List).
    - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút). Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
+   - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
 5. Đối chiếu trước khi tải lên:
    - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
