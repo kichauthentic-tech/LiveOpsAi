@@ -80,6 +80,12 @@ export default tseslint.config(
     }
   },
 
+  // ---- Script của skill, dán vào trang Seller Center (chạy trong browser) ----
+  {
+    files: [".claude/skills/**/*.js"],
+    languageOptions: { globals: { ...globals.browser } }
+  },
+
   // ---- Code chạy trong Node ----
   {
     files: ["server.ts", "api/**/*.ts", "src/server/**/*.ts", "vite.config.ts", "scripts/**/*.mjs"],
