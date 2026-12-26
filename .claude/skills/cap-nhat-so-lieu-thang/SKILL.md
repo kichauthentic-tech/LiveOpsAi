@@ -36,16 +36,23 @@ Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ 
 Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
 
 ### Shopee (VERA, FRANKLIN)
-Màn Toàn Cảnh Tháng của Shopee đọc ba file; bước chạy, luật và cách đối chiếu giống TikTok. Vào Seller Centre theo tên menu.
+Màn Shopee có khung riêng, khai ở `SHOPEE_TIMELINE` theo đúng số Shopee có: doanh số theo bốn kênh, lượt nhấp theo nguồn, chuyển đổi, Ads ba loại, Flash Sale, khuyến mãi, voucher. Đừng bê khung TikTok sang.
+Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chiếu giống TikTok.
 
-| File | Trang | Vào mục nào của app | Cho dòng nào |
+| Số | Trang | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|
-| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan | Dữ Liệu Gốc → nhóm cả shop → Shop Stats | GMV, đơn, khách, kênh bán, bán từ Ads |
-| Voucher (`voucher_…xlsx`) | Kênh Marketing → Voucher → Hiệu suất | Voucher | Voucher shop, tiền voucher |
-| Discount (`discount_…xlsx`) | Kênh Marketing → Khuyến mãi → Hiệu suất | Discount | Giảm giá, combo, quà |
+| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads |
+| Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
+| Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Kênh Marketing → Flash Sale của shop → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
+| Discount (`discount_…xlsx`) | Kênh Marketing → Khuyến mãi → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
+| Voucher (`voucher_…xlsx`) | Kênh Marketing → Voucher → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
 
+- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó. Các trang Marketing thì không.
+- Ads: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
+- Dán Ads là **ghi đè cả target và ghi chú** của ngày đó: ngày đã có target thì phải giữ lại trong khối dán.
 - Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
-- Ads Shopee chỉ xuất được tổng cả tháng. Lịch sử tồn kho theo ngày của Shopee chưa có nguồn. Màn đã ghi sẵn hai điều này, không tính là thiếu file.
+- Shopee không có lịch sử tồn kho, chỉ có tồn hiện tại. Màn không vẽ làn Hàng, không tính là thiếu.
+- "Lượt truy cập" của Shopee gồm cả người xem live, đừng chia đơn cho số này. Chuyển đổi = đơn ÷ lượt nhấp vào sản phẩm.
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
 ## Các bước

@@ -60,7 +60,7 @@ export const AdsTrackingPanel: React.FC<Props> = ({ brandId, brandName, platform
   const read = (raw: string) => {
     setMsg(null);
     const year = defaultPasteYear(raw, todayVn());
-    const r = parseAdsTrackingPaste(raw, year);
+    const r = parseAdsTrackingPaste(raw, year, platform);
     if (r.rows.length === 0) {
       setPreview(null);
       setMsg({ tone: "err", text: "Không thấy dòng ngày nào. Copy từ sheet \"Daily Ads Report\" cả cột Month + Date (ví dụ \"10 ⇥ 01/10 ⇥ …\")." });

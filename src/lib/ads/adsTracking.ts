@@ -10,6 +10,9 @@ export type AdsPart = "live" | "product" | "creator";
 export const ADS_PARTS: AdsPart[] = ["live", "product", "creator"];
 export const ADS_PART_LABEL: Record<AdsPart, string> = { live: "Live", product: "Product (GMV Max)", creator: "Creator" };
 
+/** Loại Ads nằm trong Total mà không có cột riêng. Shopee: Shop+ ⇒ Total lớn hơn ba cột cộng lại là đúng, không cảnh báo. */
+export const ADS_REST: Partial<Record<"TikTok" | "Shopee", string>> = { Shopee: "Shop+" };
+
 export interface AdsSide {
   total: number | null;
   live: number | null;
@@ -90,7 +93,7 @@ export const sideTotal = (s: AdsSide): number => s.total ?? partsSum(s);
  * Đọc khối dán. `year`: năm cho ngày dạng "dd/mm" (sheet không ghi năm). Cột 0 = tháng, cột 1 = ngày — dòng nào cột 1 không phải
  * ngày (tiêu đề, dòng tổng cuối) thì bỏ. Ngày trùng trong một lần dán ⇒ lấy dòng sau.
  */
-export function parseAdsTrackingPaste(text: string, year: number): AdsPasteResult {
+export function parseAdsTrackingPaste(text: string, year: number, platform: "TikTok" | "Shopee" = "TikTok"): AdsPasteResult {
   const byDate = new Map<string, AdsDayRow>();
   const warnings: string[] = [];
   let skipped = 0;
@@ -108,7 +111,7 @@ export function parseAdsTrackingPaste(text: string, year: number): AdsPasteResul
     // Sheet ghi 0 ở Total cho ngày chưa tới và để trống các phần ⇒ coi là chưa có số.
     const actual = hasParts(actualRaw) || (actualRaw.total ?? 0) > 0 ? actualRaw : null;
     for (const [name, s] of [["target", target], ["actual", actual]] as const) {
-      if (s && s.total != null && hasParts(s) && Math.abs(s.total - partsSum(s)) > 1) {
+      if (s && s.total != null && hasParts(s) && (ADS_REST[platform] ? partsSum(s) - s.total : Math.abs(s.total - partsSum(s))) > 1) {
         warnings.push(`${date}: ${name === "target" ? "target" : "thực tế"} Total ${s.total.toLocaleString("vi-VN")} khác tổng Live + Product + Creator ${partsSum(s).toLocaleString("vi-VN")}.`);
       }
     }

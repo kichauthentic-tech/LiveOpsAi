@@ -2,8 +2,11 @@ import { addDays } from "../dateUtils";
 import { getCampaignDayInfo, resolveCampBucketType, type CampOverrides } from "../campaignDays";
 import { daysBetween, dm, mil, span, vn } from "./dates";
 import type { ProductStock } from "./stock";
-import type { NumLane } from "./spec";
-import type { ChangePoint, Finding, ProductRow, Stage, TimelineBar, TimelineDay } from "./types";
+import type { NumLane, TimelineSpec, Words } from "./spec";
+import type { ChangePoint, Finding, NumKey, ProductRow, Stage, TimelineBar, TimelineDay } from "./types";
+
+const TIKTOK_WORDS: Words = { gmv: "GMV", live: "LIVE GMV", visit: "khách vào shop" };
+const NUM_KEYS: NumKey[] = ["platformPct", "ads", "voucherPct", "adsSales", "clicks", "flash"];
 
 const avg = (v: number[]): number | null => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const nums = (days: TimelineDay[], k: keyof TimelineDay): number[] => days.map((d) => d[k]).filter((x): x is number => typeof x === "number");
@@ -100,8 +103,13 @@ function stageOf(ds: TimelineDay[], label: string): Stage {
     gmvPerDay: mean(ds, "gmv"), ordersPerDay: mean(ds, "orders"),
     hoursPerDay: hours / n,
     liveGmvPerHour: hours > 0 && nums(ds, "liveGmv").length ? sum("liveGmv") / hours : null,
-    nums: { ads: mean(ds, "ads"), platformPct: mean(ds, "platformPct"), voucherPct: mean(ds, "voucherPct"), adsSales: mean(ds, "adsSales") }, tone: "normal"
+    nums: { ...Object.fromEntries(NUM_KEYS.map((k) => [k, mean(ds, k)])), conv: conversion(ds) }, tone: "normal"
   };
+}
+/** Chuyển đổi của một quãng = tổng đơn ÷ tổng lượt nhấp, không lấy trung bình các tỷ lệ ngày. */
+function conversion(ds: TimelineDay[]): number | null {
+  const v = ds.filter((d) => d.conv != null).reduce((a, d) => a + (d.clicks ?? 0), 0);
+  return v > 0 ? (ds.reduce((a, d) => a + (d.orders ?? 0), 0) / v) * 100 : null;
 }
 
 export const overlaps = (b: TimelineBar, a: string, z: string): boolean => b.start <= z && b.end >= a;
@@ -127,6 +135,7 @@ export function changePoints(days: TimelineDay[], bars: TimelineBar[], max = 9):
     push(b.start, VERB(b), b.lane === "camp" ? 2 : b.lane === "stock" ? 2.5 : 1);
     if (b.lane !== "stock" && b.lane !== "camp" && !b.endEstimated) push(addDays(b.end, 1), `Hết ${b.name}`, 1);
   }
+  for (const s of adsSwitches(days)) push(s.date, s.on ? "Bật Ads" : "Tắt Ads", 2.5);
   const scored = [...map.entries()].filter(([, e]) => e.w >= 2).map(([date, e]) => {
     const a = mean(between(days, addDays(date, -7), addDays(date, -1)), "gmv"), z = mean(between(days, date, addDays(date, 6)), "gmv");
     const shift = a && z ? Math.min(3, Math.abs(Math.log2(Math.max(z, 1) / Math.max(a, 1)))) : 0.5;
@@ -140,6 +149,22 @@ export function changePoints(days: TimelineDay[], bars: TimelineBar[], max = 9):
   return picked.sort((a, b) => a.date.localeCompare(b.date)).map(({ date, e }) => ({
     date, items: e.items, text: e.items.slice(0, 2).join(". ") + (e.items.length > 2 ? ` và ${e.items.length - 2} thay đổi khác` : "")
   }));
+}
+
+/** Ngày Ads tắt hẳn hoặc bật lại: hai phía mốc đều kéo dài từ 3 ngày. Dưới 15% mức thường ngày coi là tắt. */
+export function adsSwitches(days: TimelineDay[]): { date: string; on: boolean }[] {
+  const ds = days.filter((d) => d.ads != null);
+  const spent = ds.map((d) => d.ads!).filter((v) => v > 0).sort((a, b) => a - b);
+  if (spent.length < 5) return [];
+  const floor = spent[Math.floor(spent.length / 2)] * 0.15;
+  const runs: { on: boolean; start: string; n: number }[] = [];
+  for (const d of ds) {
+    const on = d.ads! >= floor, last = runs[runs.length - 1];
+    if (last?.on === on) last.n++; else runs.push({ on, start: d.date, n: 1 });
+  }
+  // Một hai ngày bật lẻ giữa quãng tắt (hoặc ngược lại) không phải là đổi trạng thái.
+  const solid = runs.filter((r) => r.n >= 3);
+  return solid.filter((r, i) => i > 0 && solid[i - 1].on !== r.on).map((r) => ({ date: r.start, on: r.on }));
 }
 
 /** So 7 ngày trước / trong lúc này / 7 ngày sau, kèm thứ khác đổi trong 2 ngày quanh mốc. */
@@ -192,7 +217,9 @@ export function weakest(days: TimelineDay[], stages: Stage[]): Stage | null {
 }
 
 /** Câu đọc tự động: chỉ nói điều số liệu cho thấy, không khẳng định nguyên nhân khi nhiều thứ đổi cùng lúc. */
-export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: Stage[], { liveOnly = false, nums: lanes = [], noPromo }: { liveOnly?: boolean; nums?: NumLane[]; /** Tháng chưa có file khuyến mãi. */ noPromo?: Set<string> } = {}): Finding[] {
+export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: Stage[], { liveOnly = false, nums: lanes = [], noPromo, spec }: { liveOnly?: boolean; nums?: NumLane[]; /** Tháng chưa có file khuyến mãi. */ noPromo?: Set<string>; spec?: TimelineSpec } = {}): Finding[] {
+  const w = spec?.words ?? TIKTOK_WORDS;
+  const why = (s: Stage) => (spec?.drivers && !liveOnly ? drivers(days, s, spec) : []);
   const who = liveOnly ? "livestream " : "";
   const out: Finding[] = [];
   const rated = stages.filter((s) => s.gmvPerDay != null);
@@ -206,15 +233,17 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
     const top = [...rated].sort((a, b) => b.gmvPerDay! - a.gmvPerDay!)[0];
     const low = weakest(days, stages);
     const on = started(top);
+    const programs = on.length === 0 ? `${blind(top) ? BLIND : "Không có chương trình hay hàng mới nào bật quanh lúc đó."} Giờ live ${vn(top.hoursPerDay, 1)} giờ mỗi ngày.`
+        : on.length === 1 ? `Cùng lúc có ${on[0].name}.`
+        : `Cùng lúc có ${list(on.map((b) => b.name), 3)}. Nhiều thứ đổi cùng lúc nên chưa tách được thứ nào kéo mạnh nhất.`;
+    const up = why(top);
     out.push({
       title: `${span(top.start, top.end)} ${who}bán mạnh nhất, ${mil(top.gmvPerDay!)} mỗi ngày`,
-      body: on.length === 0 ? `${blind(top) ? BLIND : "Không có chương trình hay hàng mới nào bật quanh lúc đó."} Giờ live ${vn(top.hoursPerDay, 1)} giờ mỗi ngày.`
-        : on.length === 1 ? `Cùng lúc có ${on[0].name}.`
-        : `Cùng lúc có ${list(on.map((b) => b.name), 3)}. Nhiều thứ đổi cùng lúc nên chưa tách được thứ nào kéo mạnh nhất.`,
+      body: up.length ? `${up.join(". ")}.${on.length ? ` Cùng lúc có ${list(on.map((b) => b.name), 2)}.` : ""}` : programs,
       start: top.start, end: top.end
     });
     if (low) {
-      const parts: string[] = [];
+      const parts: string[] = why(low);
       const s = short(low), e = ended(low), before = [...stages].reverse().find((x) => x.end < low.start);
       if (s.length) parts.push(list(s.map((b) => b.name)));
       if (e.length) parts.push(`Vừa kết thúc ${list(e.map((b) => b.name))}`);
@@ -226,10 +255,23 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
     out.push({ title: `${b.name} từ ${dm(b.start)}`, body: `${b.detail ?? ""}. Kéo dài ${daysBetween(b.start, b.end).length} ngày, tới ${dm(b.end)}.`.replace(/^\. /, ""), start: b.start, end: b.end });
   }
   for (const l of lanes.filter((x) => x.unit === "money")) {
+    // Đã có số chi thì chỉ nói chi; bán qua Ads tụt theo là chuyện đương nhiên.
+    if (l.key === "adsSales" && days.some((x) => x.ads != null)) continue;
     const d = moneyDrop(days, l.key);
     // Tụt vài trăm nghìn so với GMV cả shop thì không đáng một nhận xét.
-    if (d && d.before - d.now >= (mean(days, "gmv") ?? 0) * 0.15) out.push({ title: `${l.short} tụt ở ${span(d.start, d.end)}`, body: `Còn ${mil(d.now)} mỗi ngày, 7 ngày trước đó thường khoảng ${mil(d.before)}.`, start: d.start, end: d.end });
+    if (!d || d.before - d.now < (mean(days, "gmv") ?? 0) * (l.alert ?? 0.15)) continue;
+    const move = (k: "gmv" | "clicks", name: string, f: (v: number) => string) => {
+      const was = mean(between(days, addDays(d.start, -7), addDays(d.start, -1)), k), now = mean(between(days, d.start, d.end), k);
+      return was && now != null ? ` ${name} cùng lúc từ ${f(was)} ${now < was ? "còn" : "lên"} ${f(now)} mỗi ngày.` : "";
+    };
+    const off = d.now < d.before * 0.1;
+    out.push({
+      title: `${l.short} ${off ? "gần như tắt" : "tụt"} ở ${span(d.start, d.end)}`,
+      body: `${off ? "" : `Còn ${mil(d.now)} mỗi ngày. `}7 ngày trước đó thường khoảng ${mil(d.before)} mỗi ngày.${move("clicks", "Lượt nhấp", vn)}${move("gmv", liveOnly ? w.live : w.gmv, mil)}`,
+      start: d.start, end: d.end
+    });
   }
+  out.push(...[adsByKind(days, lanes), flashShare(days, w), spec?.drivers && !liveOnly ? channelMix(days, spec) : null].filter((x): x is Finding => !!x));
   const idle = bars.filter((x) => x.lane === "stock" && x.tone === "mid");
   if (idle.length) out.push({ title: "Còn hàng mà không ra đơn", body: idle.slice(0, 3).map((b) => `${b.item ?? b.name} (${(b.detail ?? "").replace("Tồn ", "còn ")}, ${span(b.start, b.end)})`).join("; ") + ".", start: idle[0].start, end: idle[0].end });
   const zero = bars.filter((b) => (b.lane === "voucher" || b.lane === "gift" || b.lane === "combo") && b.orders === 0 && daysBetween(b.start, b.end).length >= 5);
@@ -241,6 +283,64 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
   }
   return out.slice(0, 6);
 }
+
+/** So một giai đoạn với các ngày còn lại của kỳ: kênh lệch nhiều nhất, rồi lượt nhấp / chuyển đổi / giá trị đơn cái nào đổi nhiều nhất, rồi Ads. */
+export function drivers(days: TimelineDay[], s: Pick<Stage, "start" | "end">, spec: TimelineSpec): string[] {
+  const known = days.filter((d) => d.gmv != null);
+  const a = between(known, s.start, s.end), b = known.filter((d) => d.date < s.start || d.date > s.end);
+  if (!a.length || b.length < 3) return [];
+  const out: string[] = [];
+  const gap = mean(a, "gmv")! - mean(b, "gmv")!;
+  const by = spec.segments.map((g) => ({ g, now: mean(a, g.key) ?? 0, was: mean(b, g.key) ?? 0 })).sort((x, y) => (gap < 0 ? x.now - x.was - (y.now - y.was) : y.now - y.was - (x.now - x.was)))[0];
+  if (by && gap !== 0 && (by.now - by.was) / gap >= 0.35) out.push(`${gap < 0 ? "Hụt" : "Tăng"} nhiều nhất ở ${by.g.label}: ${mil(by.now)} mỗi ngày, các ngày khác ${mil(by.was)}`);
+  const sum = (ds: TimelineDay[], k: "clicks" | "orders" | "gmv") => ds.reduce((t, d) => t + (d[k] ?? 0), 0);
+  const [va, vb, oa, ob] = [sum(a, "clicks") / a.length, sum(b, "clicks") / b.length, sum(a, "orders"), sum(b, "orders")];
+  if (va > 0 && vb > 0 && oa > 0 && ob > 0) {
+    const ca = conversion(a), cb = conversion(b), pa = sum(a, "gmv") / oa, pb = sum(b, "gmv") / ob;
+    const f = [
+      { t: `Lượt nhấp ${vn(va)} mỗi ngày, các ngày khác ${vn(vb)}`, r: va / vb },
+      ...(ca && cb ? [{ t: `Chuyển đổi ${pct(ca)}, các ngày khác ${pct(cb)}`, r: ca / cb }] : []),
+      { t: `AOV ${mil(pa)}, các ngày khác ${mil(pb)}`, r: pa / pb }
+    ].map((x) => ({ ...x, l: Math.log(x.r) * Math.sign(gap) })).sort((x, y) => y.l - x.l);
+    if (f[0].l > 0.15) out.push(f[0].t);
+  }
+  const ada = mean(a, "ads"), adb = mean(b, "ads");
+  if (ada != null && adb != null && Math.max(ada, adb) > 0 && (gap < 0 ? ada < adb * 0.5 : adb < ada * 0.67)) out.push(`Chi Ads ${mil(ada)} mỗi ngày, các ngày khác ${mil(adb)}`);
+  return out;
+}
+const pct = (v: number): string => `${vn(v, v < 1 ? 2 : 1)}%`;
+
+/** Loại Ads ăn từ 10% tiền trở lên mà mỗi đồng bán ra chưa bằng một phần ba mức chung. Chỉ tính ngày có đủ cả chi lẫn bán. */
+export function adsByKind(days: TimelineDay[], lanes: NumLane[]): Finding | null {
+  const parts = lanes.find((l) => l.key === "ads")?.parts;
+  const ds = days.filter((d) => d.stacks?.ads && d.stacks.adsSales);
+  if (!parts || ds.length < 7) return null;
+  const rows = parts.map((p) => ({ p, chi: ds.reduce((a, d) => a + (d.stacks!.ads![p.key] ?? 0), 0), ban: ds.reduce((a, d) => a + (d.stacks!.adsSales![p.key] ?? 0), 0) }));
+  const chi = rows.reduce((a, r) => a + r.chi, 0), ban = rows.reduce((a, r) => a + r.ban, 0);
+  if (chi <= 0) return null;
+  const bad = rows.filter((r) => r.chi >= chi * 0.1 && r.ban / r.chi < ban / chi / 3).sort((x, y) => y.chi - x.chi)[0];
+  const best = rows.filter((r) => r !== bad && r.chi > 0).sort((x, y) => y.ban - x.ban)[0];
+  if (!bad || !best) return null;
+  return { title: `Ads ${bad.p.label.toLowerCase()} chi ${mil(bad.chi)}, bán được ${mil(bad.ban)}`, body: `Ads ${best.p.label.toLowerCase().replace("shop+", "Shop+")} chi ${mil(best.chi)}, bán được ${mil(best.ban)}.`, start: ds[0].date, end: ds[ds.length - 1].date };
+}
+
+/** Kênh nào bán nhiều nhất cả kỳ, các kênh còn lại bao nhiêu phần. */
+export function channelMix(days: TimelineDay[], spec: TimelineSpec): Finding | null {
+  const ds = days.filter((d) => d.gmv != null), all = ds.reduce((a, d) => a + d.gmv!, 0);
+  if (!(all > 0)) return null;
+  const by = spec.segments.map((g) => ({ g, v: ds.reduce((a, d) => a + (d[g.key] ?? 0), 0) / all })).sort((a, b) => b.v - a.v);
+  return { title: `${by[0].g.label} bán nhiều nhất, ${vn(by[0].v * 100)}% ${spec.words.gmv.toLowerCase()}`, body: `${by.slice(1).filter((x) => x.v >= 0.005).map((x) => `${x.g.label} ${vn(x.v * 100)}%`).join(", ")}.`, start: ds[0].date, end: ds[ds.length - 1].date };
+}
+
+/** Flash Sale của shop chiếm bao nhiêu doanh số, ngày nào mạnh nhất. Dưới 5% thì không nói. */
+export function flashShare(days: TimelineDay[], w: Words): Finding | null {
+  const ds = days.filter((d) => d.flash != null && d.gmv != null);
+  const all = ds.reduce((a, d) => a + d.gmv!, 0), f = ds.reduce((a, d) => a + d.flash!, 0);
+  if (!(all > 0) || f / all < 0.05) return null;
+  const top = [...ds].sort((a, b) => b.flash! - a.flash!)[0];
+  return { title: `Flash Sale của shop chiếm ${vn((f / all) * 100)}% ${w.gmv.toLowerCase()}`, body: `Mạnh nhất ${dm(top.date)}: ${mil(top.flash!)}, bằng ${vn((top.flash! / Math.max(top.gmv!, 1)) * 100)}% ngày đó.`, start: top.date, end: top.date };
+}
+
 /** Quãng tụt sâu nhất của một làn tiền: từ 2 ngày liền chỉ còn dưới 40% mức 7 ngày trước đó. */
 export function moneyDrop(days: TimelineDay[], k: NumLane["key"]): { start: string; end: string; now: number; before: number } | null {
   let best: { start: string; end: string; now: number; before: number } | null = null;
@@ -260,10 +360,10 @@ const median = (v: number[]): number => { const s = [...v].sort((a, b) => a - b)
 const zeroHours = (days: TimelineDay[], s: Stage) => between(days, s.start, s.end).reduce((a, d) => a + d.zeroHours, 0);
 
 /** Tiêu đề kết luận của cả kỳ. */
-export function headline(days: TimelineDay[], stages: Stage[], liveOnly = false): string {
+export function headline(days: TimelineDay[], stages: Stage[], liveOnly = false, w: Words = TIKTOK_WORDS): string {
   const r = stages.filter((s) => s.gmvPerDay != null);
   if (!r.length) return "Chưa có số cho kỳ này";
-  const g = liveOnly ? "LIVE GMV" : "GMV", lead = liveOnly ? "Livestream mạnh nhất" : "Mạnh nhất";
+  const g = liveOnly ? w.live : w.gmv, lead = liveOnly ? "Livestream mạnh nhất" : "Mạnh nhất";
   const top = [...r].sort((a, b) => b.gmvPerDay! - a.gmvPerDay!)[0];
   const low = weakest(days, stages);
   const all = mil(mean(days, "gmv")!);

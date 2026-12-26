@@ -11,7 +11,7 @@ import { monthEndIso as monthEnd } from "../refundStatus";
 import { addDays } from "../dateUtils";
 import { daysBetween } from "./dates";
 import { promoBars, readPromos, type PromoFile, type PromoResult } from "./promos";
-import { shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
+import { shopeeAdsDay, shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
 import type { SourceKey, TimelineSpec } from "./spec";
 import type { TimelineDay } from "./types";
 
@@ -62,13 +62,10 @@ function reader(brandId: string, sources: Partial<Record<SourceKey, SourceInfo>>
 
 function dayBook() {
   const byDate = new Map<string, Partial<TimelineDay>>();
-  const put: Put = (date, v) => { byDate.set(date, { ...byDate.get(date), ...v }); };
+  // Các phần của làn (`stacks`) đến từ nhiều file ⇒ ghép, không ghi đè.
+  const put: Put = (date, v) => { const o = byDate.get(date); byDate.set(date, { ...o, ...v, ...(o?.stacks || v.stacks ? { stacks: { ...o?.stacks, ...v.stacks } } : {}) }); };
   const days = (months: string[]): TimelineData["days"] => daysBetween(`${months[0]}-01`, monthEnd(months[months.length - 1])).map((date) => {
-    const d = byDate.get(date) ?? {};
-    return {
-      date, gmv: d.gmv ?? null, live: d.live ?? null, card: d.card ?? null, other: d.other ?? null, orders: d.orders ?? null, visitors: d.visitors ?? null,
-      platformPct: d.platformPct ?? null, ads: d.ads ?? null, voucherPct: d.voucherPct ?? null, adsSales: d.adsSales ?? null
-    };
+    return { gmv: null, live: null, card: null, other: null, orders: null, visitors: null, platformPct: null, ads: null, ...byDate.get(date), date };
   });
   return { put, days };
 }
@@ -78,7 +75,8 @@ export const loadTimeline = (loader: TimelineSpec["loader"], brandId: string, mo
 const LOADERS: Record<TimelineSpec["loader"], (brandId: string, months: string[]) => Promise<TimelineData>> = { tiktok: loadTikTok, shopee: loadShopee };
 
 async function loadShopee(brandId: string, months: string[]): Promise<TimelineData> {
-  const sources: TimelineData["sources"] = {};
+  const adsInfo: SourceInfo = { key: "ads", months: [] };
+  const sources: TimelineData["sources"] = { ads: adsInfo };
   const batch = reader(brandId, sources), book = dayBook();
   const camps: Record<string, CampOverrides> = {};
   const files: ShopeePromoFile[] = [];
@@ -86,13 +84,16 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
   const [, oldPromo, oldVoucher] = await Promise.all([
     Promise.all(months.map(async (m) => {
-      const [shop, promo, voucher, plan, daily] = await Promise.all([
-        batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m),
-        fetchMonthPlan(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch(() => [])
+      const [shop, promo, voucher, flash, plan, daily] = await Promise.all([
+        batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m),
+        fetchMonthPlan(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
       ]);
       camps[m] = effectiveCamp(plan?.plan.campRanges);
       if (shop) shopeeDays(shop.rows, voucher?.rows ?? [], `${m}-01`, monthEnd(m)).forEach(({ date, ...d }) => book.put(date, d));
-      daily.filter((d) => d.actual).forEach((d) => book.put(d.date, { ads: sideTotal(d.actual!) }));
+      for (const r of flash?.rows ?? []) if (r.t === "day" && String(r.date).startsWith(m)) book.put(String(r.date), { flash: Number(r.sales) || 0 });
+      const spent = daily.filter((d) => d.actual);
+      spent.forEach((d) => book.put(d.date, shopeeAdsDay(d.actual!)));
+      adsInfo.months.push({ month: m, until: spent.length ? spent[spent.length - 1].date : null, importedAt: null });
       if (promo?.hasAnyBatch) files.push({ month: m, kind: "promo", rows: promo.rows });
       if (voucher?.hasAnyBatch) files.push({ month: m, kind: "voucher", rows: voucher.rows });
     })),

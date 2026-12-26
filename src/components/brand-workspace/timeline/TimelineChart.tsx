@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { dm, vn } from "../../../lib/timeline/dates";
-import type { NumLane } from "../../../lib/timeline/spec";
+import type { NumLane, Part, TimelineSpec } from "../../../lib/timeline/spec";
 import type { ChangePoint, LaneKey, Stage, TimelineBar, TimelineDay } from "../../../lib/timeline/types";
 
 export const LANES: { key: LaneKey; label: string; color: string }[] = [
@@ -20,6 +20,7 @@ export interface LaneNote { /** Dòng nhỏ dưới tên làn. */ sub?: string; 
 export type Pick = { bar: TimelineBar } | { point: ChangePoint } | { stage: Stage };
 
 interface Props {
+  spec: TimelineSpec;
   days: TimelineDay[];
   stages: Stage[];
   bars: TimelineBar[];
@@ -46,7 +47,7 @@ const press = (fn: () => void) => ({ onClick: (e: React.MouseEvent) => { e.stopP
 
 const TOP = 72, GH = 214, ROW = 25;
 
-const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes, nums, range, onHover, onDay, onPick }) => {
+const TimelineChartInner: React.FC<Props> = ({ spec, days, stages, bars, points, lanes, nums, range, onHover, onDay, onPick }) => {
   const scr = useRef<HTMLDivElement>(null);
   const lab = useRef<HTMLDivElement>(null);
   const cur = useRef<SVGRectElement>(null);
@@ -68,7 +69,7 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
   const x0 = (d: string) => idx.get(d < first ? first : d)! * w;
   const x1 = (d: string) => (idx.get(d > last ? last : d)! + 1) * w;
   const max = niceMax(Math.max(...days.map((d) => d.gmv ?? d.liveGmv ?? 0)) / 1e6);
-  const labels: { y: number; t: string; sub?: string }[] = [{ y: TOP + 26, t: days.every((d) => d.gmv == null) ? "LIVE GMV" : "GMV", sub: "triệu mỗi ngày" }];
+  const labels: { y: number; t: string; sub?: string; parts?: Part[] }[] = [{ y: TOP + 26, t: days.every((d) => d.gmv == null) ? spec.words.live : spec.words.gmv, sub: "triệu mỗi ngày", parts: days.every((d) => d.gmv == null) ? undefined : [...spec.segments].reverse() }];
 
   const ticks = (y: number) => days.map((d, i) => {
     const day = +d.date.slice(8), step = long ? 7 : w < 26 ? 2 : 1;
@@ -76,10 +77,44 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
     return <text key={d.date} x={long && i === 0 ? 2 : i * w + w / 2} y={y} textAnchor={long && i === 0 ? "start" : "middle"}>{long ? dm(d.date) : day}</text>;
   });
 
-  // ---- làn chương trình
   let y = TOP + GH + 28;
   const laneEls: React.ReactNode[] = [];
   const line = (yy: number, k: string) => <line key={k} x1={0} x2={W} y1={yy} y2={yy} stroke="var(--border)" />;
+  // ---- làn số
+  const drawNum = (l: NumLane) => {
+    const { key, color } = l;
+    const scale = l.unit === "money" ? 1e6 : 1;
+    const fmt = (v: number) => (l.unit === "count" ? (v >= 1000 ? `${vn(v / 1000, 1)}K` : vn(v)) : vn(v, v < 1 && l.unit === "pct" ? 2 : v < 10 ? 1 : 0));
+    const vals = days.map((d) => { const v = d[key]; return v == null ? null : v / scale; }), none = vals.every((v) => v == null);
+    // Tên các phần nằm ngay dưới tên làn ⇒ làn có phần cao hơn một chút.
+    const H = none ? 46 : l.parts ? 47 + 15 * l.parts.length : 74, B = y + H - 8, top = Math.max(...vals.map((v) => v ?? 0), 0) || 1;
+    laneEls.push(line(y, `l${key}`));
+    labels.push({ y: y + 11, t: l.label, sub: none ? undefined : l.sub, parts: none ? undefined : l.parts });
+    days.forEach((d, i) => {
+      const v = vals[i];
+      if (v == null) return;
+      const h = Math.max(v > 0 ? 1 : 0, ((H - 26) * v) / top), st = l.parts && d.stacks?.[key];
+      let yy = B;
+      const rects: [string, number, string][] = st ? l.parts!.map((p) => [p.key, (h * (st[p.key] ?? 0)) / scale / (v || 1), p.color]) : [["", h, color]];
+      rects.forEach(([k, hh, c]) => {
+        if (hh <= 0) return;
+        yy -= hh;
+        laneEls.push(<rect key={`${key}${i}${k}`} x={i * w + 1.5} y={yy} width={Math.max(1, w - 3)} height={hh} rx={hh > 3 ? 1.5 : 0} fill={c} />);
+      });
+      if (w >= 28 && v > 0) laneEls.push(<text key={`${key}t${i}`} x={i * w + w / 2} y={B - h - 3} textAnchor="middle" style={{ fontSize: 11 }}>{fmt(v)}</text>);
+    });
+    // Quãng thiếu file ở đầu hoặc cuối kỳ: nói ra, không để trống như thể bằng 0.
+    let a = 0;
+    while (a < n && vals[a] == null) a++;
+    let z = n;
+    while (z > a && vals[z - 1] == null) z--;
+    const gap = a === n ? [0, n] : n - z > 3 ? [z, n] : a > 3 ? [0, a] : null;
+    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={none ? y + 21 : B - 14}>Chưa có số</text>);
+    y += H;
+  };
+  nums.filter((l) => l.top).forEach(drawNum);
+
+  // ---- làn chương trình
   for (const L of LANES) {
     const note = lanes[L.key];
     if (!note) continue;
@@ -94,7 +129,7 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
       rowOf.set(b, r);
     }
     laneEls.push(line(y, `l${L.key}`));
-    labels.push({ y: y + 7, t: L.label, sub: note.sub });
+    labels.push({ y: y + 7, t: spec.laneLabels?.[L.key] ?? L.label, sub: note.sub });
     const top = y;
     list.forEach((b) => {
       const r = rowOf.get(b)!, at = rows[r].indexOf(b);
@@ -122,29 +157,7 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
     y += Math.max(1, rows.length, note.sub ? 1.5 : 1) * ROW + 11;
   }
 
-  // ---- làn số
-  const numLane = (key: string, t: string, sub: string, get: (d: TimelineDay) => number | null, color: string, fmt: (v: number) => string) => {
-    const vals = days.map(get), none = vals.every((v) => v == null);
-    const H = none ? 46 : 74, B = y + H - 8, top = Math.max(...vals.map((v) => v ?? 0), 0) || 1;
-    laneEls.push(line(y, `l${key}`));
-    labels.push({ y: y + 11, t, sub });
-    days.forEach((d, i) => {
-      const v = vals[i];
-      if (v == null) return;
-      const h = Math.max(v > 0 ? 1 : 0, ((H - 26) * v) / top);
-      laneEls.push(<rect key={`${key}${i}`} x={i * w + 1.5} y={B - h} width={Math.max(1, w - 3)} height={h} rx={1.5} fill={color} />);
-      if (w >= 28 && v > 0) laneEls.push(<text key={`${key}t${i}`} x={i * w + w / 2} y={B - h - 3} textAnchor="middle" style={{ fontSize: 11 }}>{fmt(v)}</text>);
-    });
-    // Quãng thiếu file ở đầu hoặc cuối kỳ: nói ra, không để trống như thể bằng 0.
-    let a = 0;
-    while (a < n && vals[a] == null) a++;
-    let z = n;
-    while (z > a && vals[z - 1] == null) z--;
-    const gap = a === n ? [0, n] : n - z > 3 ? [z, n] : a > 3 ? [0, a] : null;
-    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={none ? y + 21 : B - 14}>Chưa có file</text>);
-    y += H;
-  };
-  for (const l of nums) numLane(l.key, l.label, l.sub, (d) => { const v = d[l.key]; return v == null ? null : l.unit === "money" ? v / 1e6 : v; }, l.color, (v) => vn(v, v < 10 ? 1 : 0));
+  nums.filter((l) => !l.top).forEach(drawNum);
   {
     const H = 78, B = y + H - 8, top = Math.max(...days.map((d) => d.hours), 1);
     laneEls.push(line(y, "lh"));
@@ -166,10 +179,10 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
       <div className="tl-scroll" ref={scr}>
         <div className="tl-in">
           <div className="tl-lab" ref={lab} style={{ height: total }}>
-            {labels.map((l) => <div key={l.t} style={{ top: l.y }}>{l.t}{l.sub && <small>{l.sub}</small>}</div>)}
+            {labels.map((l) => <div key={l.t} style={{ top: l.y }}>{l.t}{l.parts ? <small className="tl-pt">{l.parts.map((p) => <span key={p.key}><i style={{ background: p.color }} />{p.label}</span>)}</small> : l.sub && <small>{l.sub}</small>}</div>)}
           </div>
           <svg
-            width={W} height={total} viewBox={`0 0 ${W} ${total}`} role="group" aria-label="GMV và mọi thay đổi theo ngày"
+            width={W} height={total} viewBox={`0 0 ${W} ${total}`} role="group" aria-label={`${spec.words.gmv} và mọi thay đổi theo ngày`}
             onPointerMove={(e) => {
               if (e.pointerType === "touch") return;
               const d = dayAt(e.clientX, e.currentTarget);
@@ -197,7 +210,7 @@ const TimelineChartInner: React.FC<Props> = ({ days, stages, bars, points, lanes
               return <g key={v}><line x1={0} x2={W} y1={yy} y2={yy} stroke="var(--border)" /><text x={W - 3} y={yy - 4} textAnchor="end">{vn(v, v % 1 ? 1 : 0)}</text></g>;
             })}
             {days.map((d, i) => {
-              const parts: [number, string, number][] = d.gmv != null ? [[d.live ?? 0, "var(--accent)", 1], [d.card ?? 0, "var(--tl-card)", 1], [d.other ?? 0, "var(--tl-rest)", 1]] : d.liveGmv != null ? [[d.liveGmv, "var(--accent)", 0.45]] : [];
+              const parts: [number, string, number][] = d.gmv != null ? spec.segments.map((g) => [d[g.key] ?? 0, g.color, 1]) : d.liveGmv != null ? [[d.liveGmv, "var(--accent)", 0.45]] : [];
               let yy = TOP + GH;
               return parts.map(([v, c, op], j) => {
                 const h = Math.max(v > 0 ? 1 : 0, (GH * v) / 1e6 / max);

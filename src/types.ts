@@ -447,6 +447,8 @@ export type DataRawReportType =
   | "shopee_discount"
   | "shopee_composition"
   | "shopee_shop_products"
+  // migration 0263/0264 — Flash Sale của shop theo ngày (lib/dataraw/shopeeFlash.ts), cho màn Toàn Cảnh Tháng.
+  | "shopee_flash_sale"
   // migration 0183 (2026-10-27) — "Live Analysis" xuất ở view creator AFFILIATE (cùng 28 cột với live_analysis, nhưng toàn
   // dòng phiên của creator affiliate). Nguồn của trang Affiliate; live_analysis chỉ còn dòng shop cho Report Tuần.
   | "affiliate_live_analysis"

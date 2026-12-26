@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { parseAdsTrackingPaste } from "../src/lib/ads/adsTracking";
 import { mergeStockHistory, parseStockHistory, readStockRows, STOCK_COLS } from "../src/lib/dataraw/stockHistory";
-import { asLiveBasis, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly, productTable } from "../src/lib/timeline/build";
-import { cleanShopeeName, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
+import { isShopeeFlash, parseShopeeFlash } from "../src/lib/dataraw/shopeeFlash";
+import { adsSwitches, asLiveBasis, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly, productTable } from "../src/lib/timeline/build";
+import { SHOPEE_TIMELINE } from "../src/lib/timeline/spec";
+import { cleanShopeeName, shopeeAdsDay, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
 import { cleanPromoName, pickBars, promoBars, promoBounds, promoLane, type PromoRecord } from "../src/lib/timeline/promos";
 import { productStocks, shortProduct, stockBars } from "../src/lib/timeline/stock";
 import type { TimelineBar, TimelineDay } from "../src/lib/timeline/types";
@@ -138,20 +141,67 @@ describe("giai đoạn và nhận xét", () => {
 });
 
 describe("Shopee", () => {
+  const ch = (block: string, source: string, sales: number, clicks = 0) => ({ t: "channelDay", date: "2026-11-01", block, source, sales, clicks });
   const stats = [
-    { t: "day", date: "2026-11-01", placed: 100, orders: 4, visits: 50 },
-    { t: "channelDay", date: "2026-11-01", block: "card", source: "Thẻ sản phẩm", sales: 40 },
-    { t: "channelDay", date: "2026-11-01", block: "card", source: "Tìm kiếm", sales: 30 },
-    { t: "channelDay", date: "2026-11-01", block: "live", source: "Live", sales: 35 },
-    { t: "channelDay", date: "2026-11-01", block: "live", source: "Video", sales: 5 },
-    { t: "channelDay", date: "2026-11-01", block: "affiliate", source: "Tiếp thị liên kết", sales: 25 },
-    { t: "channelDay", date: "2026-11-01", block: "ads", source: "Ads A", sales: 20 },
-    { t: "channelDay", date: "2026-11-01", block: "ads", source: "Ads B", sales: 10 }
+    { t: "day", date: "2026-11-01", placed: 100, orders: 4, visits: 500, clicks: 50 },
+    ch("card", "Thẻ sản phẩm", 40, 30), ch("card", "Tìm kiếm", 30, 12), ch("card", "Đề xuất", 5, 8), ch("card", "Cửa hàng", 5, 6),
+    ch("live", "Live", 35, 9), ch("live", "Video", 5, 1), ch("live", "Cửa hàng", 5, 2),
+    ch("affiliate", "Tiếp thị liên kết", 20, 10), ch("affiliate", "Affiliate Live", 15, 7), ch("affiliate", "Affiliate Video", 5, 3), ch("video", "Video", 5, 1),
+    ch("ads", "Product Ads (GMV Max-Shop)", 20), ch("ads", "Quảng cáo cửa hàng", 6), ch("ads", "Dịch Vụ Hiển Thị Live", 4)
   ];
-  it("ngày: chỉ lấy dòng tổng của kênh, nguồn con không cộng hai lần, Ads đứng riêng", () => {
-    expect(shopeeDays(stats, [{ t: "day", date: "2026-11-01", cost: 5 }], "2026-11-01", "2026-11-30")).toEqual([
-      { date: "2026-11-01", gmv: 100, live: 35, card: 40, other: 25, orders: 4, visitors: 50, voucherPct: 5, adsSales: 30 }
-    ]);
+  it("ngày: bốn kênh cộng đúng doanh số, KOL livestream tách riêng, nguồn con không cộng hai lần, Ads đứng riêng", () => {
+    const [d] = shopeeDays(stats, [{ t: "day", date: "2026-11-01", cost: 5 }], "2026-11-01", "2026-11-30");
+    expect(d).toEqual({
+      date: "2026-11-01", gmv: 100, card: 40, live: 35, kolLive: 15, video: 10, orders: 4, visitors: 500, clicks: 50, conv: 8, voucherPct: 5, adsSales: 30,
+      stacks: { clicks: { search: 12, recommend: 8, shop: 6, live: 9, kol: 10, rest: 5 }, adsSales: { product: 20, shop: 6, live: 4 } }
+    });
+    expect(SHOPEE_TIMELINE.segments.reduce((a, g) => a + (d[g.key] ?? 0), 0)).toBe(d.gmv);
+  });
+  it("chi Ads: Shop+ là phần còn lại của tổng", () => {
+    expect(shopeeAdsDay({ total: 100, live: 20, product: 50, creator: null })).toEqual({ ads: 100, stacks: { ads: { product: 50, live: 20, shop: 30 } } });
+    expect(shopeeAdsDay({ total: null, live: 20, product: 50, creator: null }).ads).toBe(70);
+  });
+  it("dán Ads Shopee: Total lớn hơn ba cột là Shop+, không cảnh báo; ngày 0đ vẫn là có số", () => {
+    const text = "11\t01/11\t\t\t\t\t\t100\t20\t50\t\n11\t02/11\t\t\t\t\t\t0\t0\t0\t";
+    const r = parseAdsTrackingPaste(text, 2026, "Shopee");
+    expect(r.warnings).toEqual([]);
+    expect(r.rows.map((x) => shopeeAdsDay(x.actual!).ads)).toEqual([100, 0]);
+    expect(parseAdsTrackingPaste(text, 2026).warnings).toHaveLength(1);
+    expect(parseAdsTrackingPaste("11\t01/11\t\t\t\t\t\t10\t20\t50\t", 2026, "Shopee").warnings).toHaveLength(1);
+  });
+  it("mốc tắt / bật Ads cần 3 ngày mỗi phía, một ngày bật lẻ không tính", () => {
+    const d = month(() => 1).map((x, i) => ({ ...x, ads: i >= 18 && i <= 27 ? (i === 22 ? 50 : 0) : 100 }));
+    expect(adsSwitches(d)).toEqual([{ date: "2026-11-19", on: false }]);
+    expect(adsSwitches(month(() => 1))).toEqual([]);
+  });
+  const full = month(() => 1).map((x, i): TimelineDay => {
+    const low = i >= 17 && i <= 26;
+    return {
+      ...x, gmv: low ? 3e6 : 20e6, card: low ? 1e6 : 15e6, live: low ? 2e6 : 5e6, kolLive: 0, video: 0, orders: low ? 3 : 20, clicks: low ? 150 : 1000, conv: 2, visitors: 9999,
+      ads: low ? 0 : 1e6, adsSales: low ? 0 : 9e6, flash: 0, stacks: { ads: { product: low ? 0 : 7e5, shop: 0, live: low ? 0 : 3e5 }, adsSales: { product: low ? 0 : 9e6, shop: 0, live: 0 } }
+    };
+  });
+  it("quãng yếu: nói kênh hụt nhiều nhất, cái đổi nhiều nhất và Ads", () => {
+    const f = buildFindings(full, [], buildStages(full, [bar({ lane: "camp", start: "2026-11-28", end: "2026-11-30", orders: null })]), { nums: SHOPEE_TIMELINE.numLanes, spec: SHOPEE_TIMELINE });
+    const low = f.find((x) => x.title.includes("yếu nhất"))!;
+    expect(low.body).toBe("Hụt nhiều nhất ở Product card: 1,0M mỗi ngày, các ngày khác 15,0M. Lượt nhấp 150 mỗi ngày, các ngày khác 1.000. Chi Ads 0,0M mỗi ngày, các ngày khác 1,0M.");
+    expect(f.find((x) => x.title.startsWith("Chi Ads gần như tắt"))).toMatchObject({ start: "2026-11-18", end: "2026-11-27" });
+    expect(f.some((x) => x.title.startsWith("Bán qua Ads"))).toBe(false);
+    expect(f.find((x) => x.title.startsWith("Ads livestream chi 6,0M"))!.body).toContain("Ads sản phẩm");
+  });
+  it("Flash Sale dưới 5% doanh số thì không nói", () => {
+    expect(flashShare(full, SHOPEE_TIMELINE.words)).toBeNull();
+    expect(flashShare(full.map((d) => ({ ...d, flash: 2e6 })), SHOPEE_TIMELINE.words)!.title).toMatch(/^Flash Sale của shop chiếm 14% doanh số/);
+  });
+  it("đọc file Flash Sale, chặn file hai tháng", () => {
+    const head = ["Sales (Placed Order)(₫)", "Orders (Placed Order)", "Buyers (Placed Order)", "Click-Through Rate (CTR)"];
+    const file = (days: string[]) => ({ "Key Metrics": [["Date Period", ...head], ["x", "3.000.000", "6", "5", "2,77%"]], "Metrics Trends": [["Time Period", ...head], ...days.map((d) => [d, "1.500.000", "3", "3", "2,77%"])] });
+    expect(isShopeeFlash(file(["01-11-2026"]))).toBe(true);
+    expect(isShopeeFlash({ Sheet1: [["a"]] })).toBe(false);
+    const p = parseShopeeFlash(file(["02-11-2026", "01-11-2026"]));
+    expect([p.periodStart, p.periodEnd]).toEqual(["2026-11-01", "2026-11-02"]);
+    expect(p.rows[1]).toMatchObject({ t: "day", date: "2026-11-01", sales: 1500000, orders: 3 });
+    expect(() => parseShopeeFlash(file(["30-11-2026", "01-12-2026"]))).toThrow(/nhiều tháng/);
   });
   it("đọc ngày chạy, làn và tên chương trình", () => {
     expect(shopeeBounds("21:00 28-11-2026 - 23:59 30-11-2026")).toEqual({ start: "2026-11-28", end: "2026-11-30" });

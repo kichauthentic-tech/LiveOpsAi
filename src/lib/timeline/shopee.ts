@@ -1,3 +1,4 @@
+import { sideTotal, type AdsSide } from "../ads/adsTracking";
 import { addDays } from "../dateUtils";
 import { shopeeShopData } from "../dataraw/shopeeShop";
 import { mergeSameName, monthLast, type PromoResult } from "./promos";
@@ -9,31 +10,56 @@ import type { LaneKey, TimelineBar, TimelineDay } from "./types";
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-/** Dòng tổng của từng kênh trong sheet theo ngày; các nguồn con bên dưới đã nằm trong dòng này. Ads không có dòng tổng ⇒ cộng các loại. */
-const HEAD: Record<string, string> = { card: "thẻ sản phẩm", live: "live", video: "video", affiliate: "tiếp thị liên kết" };
+/** Dòng tổng của từng kênh trong sheet theo ngày; các nguồn con bên dưới đã nằm trong dòng này. */
+const HEAD: Record<string, string> = { card: "thẻ sản phẩm", live: "live" };
+const CLICK_SOURCE: Record<string, string> = { "tìm kiếm": "search", "đề xuất": "recommend", "cửa hàng": "shop" };
+/** "Quảng cáo cửa hàng" = Shop+; "Dịch Vụ Hiển Thị Live" = livestream; mọi loại GMV Max còn lại (cả "GMV Max-Shop") là Ads sản phẩm. */
+const adsKind = (source: string): string => (/^(quảng cáo cửa hàng|shop\+)/.test(source) ? "shop" : /\blive\b/.test(source) ? "live" : "product");
 
-/** GMV Shopee = doanh số ĐẶT. Bốn kênh loại trừ nhau; Ads là lát cắt chồng lên, đứng riêng một làn. */
+/**
+ * Doanh số Shopee = doanh số ĐẶT. Product card / livestream của shop / livestream của KOL / video loại trừ nhau; Ads và Flash Sale là lát
+ * cắt chồng lên, đứng riêng một làn. Chuyển đổi = đơn ÷ lượt NHẤP: "lượt truy cập" của Shopee gồm cả người xem live nên không dùng để chia.
+ */
 export function shopeeDays(stats: Row[], voucher: Row[], from: string, to: string): (Partial<TimelineDay> & { date: string })[] {
   const shop = shopeeShopData(stats);
   if (!shop) return [];
-  const ch = new Map<string, Record<string, number>>();
+  type Ch = { card: number; live: number; kolLive: number; by: Record<string, number>; ads: Record<string, number> };
+  const ch = new Map<string, Ch>();
   for (const r of stats) {
     if (r.t !== "channelDay") continue;
-    const block = String(r.block);
-    if (block !== "ads" && String(r.source).normalize("NFC").toLowerCase() !== HEAD[block]) continue;
-    const d = ch.get(String(r.date)) ?? {};
-    d[block] = (d[block] ?? 0) + num(r.sales);
-    ch.set(String(r.date), d);
+    const block = String(r.block), source = String(r.source).normalize("NFC").toLowerCase(), date = String(r.date), sales = num(r.sales);
+    const d = ch.get(date) ?? { card: 0, live: 0, kolLive: 0, by: {}, ads: {} };
+    ch.set(date, d);
+    if (block === "ads") d.ads[adsKind(source)] = (d.ads[adsKind(source)] ?? 0) + sales;
+    else if (block === "affiliate") {
+      if (source === "affiliate live") d.kolLive += sales;
+      if (source === "tiếp thị liên kết") d.by.kol = num(r.clicks);
+    }
+    else if (source === HEAD[block]) {
+      if (block === "card") d.card += sales;
+      else { d.live += sales; d.by.live = num(r.clicks); }
+    } else if (block === "card" && CLICK_SOURCE[source]) d.by[CLICK_SOURCE[source]] = num(r.clicks);
   }
   const cost = new Map(voucher.filter((r) => r.t === "day").map((r) => [String(r.date), num(r.cost)]));
+  const total = (o: Record<string, number>) => Object.values(o).reduce((a, x) => a + x, 0);
   return shop.days.filter((d) => d.date >= from && d.date <= to).map((d) => {
     const c = ch.get(d.date), v = cost.get(d.date);
-    const live = Math.min(c?.live ?? 0, d.placed), card = Math.min(c?.card ?? 0, d.placed - live);
+    let left = d.placed;
+    const take = (x = 0) => { const y = Math.min(x, left); left -= y; return y; };
+    const card = take(c?.card), live = take(c?.live), kolLive = take(c?.kolLive);
     return {
-      date: d.date, gmv: d.placed, live, card, other: Math.max(0, d.placed - live - card), orders: d.orders, visitors: d.visits,
-      voucherPct: v != null && d.placed > 0 ? (v / d.placed) * 100 : null, adsSales: c ? c.ads ?? 0 : null
+      date: d.date, gmv: d.placed, card, live, kolLive, video: left, orders: d.orders, visitors: d.visits,
+      clicks: d.clicks, conv: d.clicks > 0 ? (d.orders / d.clicks) * 100 : null,
+      voucherPct: v != null && d.placed > 0 ? (v / d.placed) * 100 : null, adsSales: c ? total(c.ads) : null,
+      ...(c ? { stacks: { clicks: { ...c.by, rest: Math.max(0, d.clicks - total(c.by)) }, adsSales: c.ads } } : {})
     };
   });
+}
+
+/** Chi Ads một ngày (bảng Ads theo ngày) → tổng và ba loại. Shop+ không có cột riêng: là phần còn lại của tổng. */
+export function shopeeAdsDay(a: AdsSide): Pick<TimelineDay, "ads" | "stacks"> {
+  const all = sideTotal(a), live = a.live ?? 0, product = a.product ?? 0;
+  return { ads: all, stacks: { ads: { product, live, shop: Math.max(0, all - live - product) } } };
 }
 
 /** "21:00 28-11-2026 - 23:59 30-11-2026" hoặc "22-11-2026 - 31-12-2026". Voucher Shopee tự tạo ghi "-" ⇒ null. */
