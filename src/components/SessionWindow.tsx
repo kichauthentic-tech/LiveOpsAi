@@ -7,6 +7,7 @@ import { SESSION_STATUS_CLS, SESSION_STATUS_LABEL_VI } from "../lib/sessionStatu
 import { hasSessionData, isUnconfirmedPast } from "../lib/sessionStatus";
 import { AlertTriangle, CheckCircle2, EyeOff, Hand, Link2, Pencil, X } from "lucide-react";
 import { AuditLogEntry, Brand, LiveSession, ShiftSlot, Studio, Talent, UserRole } from "../types";
+import { pickableTalents } from "../lib/talentStatus";
 import { findPersonClashes, personClash, studioClash, studioClashLabel } from "../lib/scheduling/conflicts";
 import { PlatformChip } from "./common/PlatformChip";
 import { fmtVndFull, fmtVndShort } from "../lib/format";
@@ -523,11 +524,11 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 <label className="block"><span className="font-bold text-[var(--text-muted)] block mb-1">Host</span>
                   <SearchSelect value={edit.hostId} disabled={hasStaffSegments(s, "host")} onChange={(v) => setEdit({ ...edit, hostId: v })} className={`${inputCls} disabled:opacity-60`} emptyLabel="-- Chưa gán --" ariaLabel="Host"
-                    options={talents!.map((t) => ({ value: t.id, label: t.name }))} />
+                    options={pickableTalents(talents!, edit.date, [s.hostId]).map((t) => ({ value: t.id, label: t.name }))} />
                 </label>
                 <label className="block"><span className="font-bold text-[var(--text-muted)] block mb-1">Trợ live</span>
                   <SearchSelect value={edit.coHostId} disabled={hasStaffSegments(s, "co_host")} onChange={(v) => setEdit({ ...edit, coHostId: v })} className={`${inputCls} disabled:opacity-60`} emptyLabel="-- Không có --" ariaLabel="Trợ live"
-                    options={talents!.filter((t) => t.id !== edit.hostId).map((t) => ({ value: t.id, label: t.name }))} />
+                    options={pickableTalents(talents!, edit.date, [s.coHostId]).filter((t) => t.id !== edit.hostId).map((t) => ({ value: t.id, label: t.name }))} />
                 </label>
               </div>
               {(hasStaffSegments(s, "host") || hasStaffSegments(s, "co_host")) && (

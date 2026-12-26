@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import SearchSelect from "./ui/SearchSelect";
 import { Plus, Trash2, Users } from "lucide-react";
 import type { LiveSession, StaffSegment, Talent } from "../types";
+import { pickableTalents } from "../lib/talentStatus";
 import { clockAtOffset, effectiveSegments, hasStaffSegments, neighbourShift, offsetOfClock, outsideShift, segmentRange, sessionMinutes, validateSegments } from "../lib/staffSegments";
 import { personClash } from "../lib/scheduling/conflicts";
 import { useConfirm } from "../hooks/useConfirm";
@@ -150,7 +151,7 @@ export const StaffSegmentsEditor: React.FC<Props> = ({ session: s, talents, allS
                 <option value="co_host">Trợ live</option>
               </select>
               <SearchSelect value={r.talentId} onChange={(v) => update(i, { talentId: v })} className={inputCls} ariaLabel="Người" emptyLabel="-- Chọn người --"
-                options={talents.map((t) => ({ value: t.id, label: t.name }))} />
+                options={pickableTalents(talents, s.date, [r.talentId]).map((t) => ({ value: t.id, label: t.name }))} />
               <input type="time" value={r.from} onChange={(e) => update(i, { from: e.target.value })} className={`${inputCls} font-mono`} aria-label="Từ giờ" />
               <input type="time" value={r.to} onChange={(e) => update(i, { to: e.target.value })} className={`${inputCls} font-mono`} aria-label="Đến giờ" />
               <button

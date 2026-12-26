@@ -11,6 +11,7 @@ import { PlanSettings, calendarEventsRead, deleteMonthPlan, fetchBoostSlots, fet
 import { INTAKE_ADD_MAX, INTAKE_ALLOCATE_MAX, pickExtraSlots, targetIntake } from "../lib/scheduling/targetIntake";
 import { channelHourCost } from "../lib/scheduling/extraHoursCost";
 import { addDays } from "../lib/dateUtils";
+import { hasLeft } from "../lib/talentStatus";
 import { buildCalibration, evaluatePlan } from "../lib/scheduling/planEvaluation";
 import { computeCommitmentProgress, monthCommitmentOf, todayVn } from "../lib/performance/brandCommitment";
 import { useDefaultBrand } from "../hooks/useDefaultBrand";
@@ -409,7 +410,7 @@ export default function MonthPlan({
     () => crossBrandCheck(liveDrafts, { brandId, platform, studioId: brandStudioId || undefined, sessions, shiftSlots, today }),
     [liveDrafts, brandId, platform, brandStudioId, sessions, shiftSlots, today]
   );
-  const hostCapacity = talents.filter((t) => t.role !== "Assistant").length;
+  const hostCapacity = talents.filter((t) => t.role !== "Assistant" && !hasLeft(t, `${month}-01`)).length;
   const overCapacity = crossBrand.peak && (crossBrand.peak.concurrent > studios.length || crossBrand.peak.concurrent > hostCapacity) ? crossBrand.peak : null;
   // 0091: kế hoạch đã chốt vẫn sửa được; "Chốt lại" đồng bộ ca (thêm mới / huỷ ca mở bị bỏ).
   const editable = true;

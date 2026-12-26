@@ -11,6 +11,7 @@ import { useConfirm, usePrompt } from "../hooks/useConfirm";
 import { errorMessage } from "../lib/errorMessage";
 import { fmtVndShort } from "../lib/format";
 import { talentShortName } from "../lib/talentName";
+import { pickableTalents } from "../lib/talentStatus";
 import { addDays, getTodayDate, isoWeekStart } from "../lib/dateUtils";
 import { sumGmvByPlatform } from "../lib/platforms/perf";
 import { cancelOpenSlot, reopenCancelledSlot, updateOpenSlotTime } from "../lib/db/shiftSlots";
@@ -835,14 +836,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const personTalent = personOn && personId ? talentById.get(personId) : undefined;
   const monthCtx = useMemo(() => ({ ...ctx, shifts: monthShifts }), [ctx, monthShifts]);
   const personCounts = useMemo(() => (personOn ? registrationCounts(monthShifts, viewMonth) : new Map<string, { registered: number; placed: number }>()), [personOn, monthShifts, viewMonth]);
+  // Người đã nghỉ (0263) không hiện ở danh sách chọn người của tháng: tháng đang chạy xét theo hôm nay, tháng khác theo ngày 1.
+  const monthPeople = useMemo(() => pickableTalents(p.talents, today.startsWith(viewMonth) ? today : `${viewMonth}-01`), [p.talents, today, viewMonth]);
   const personPeople = useMemo(
     () =>
-      p.talents
+      monthPeople
         // Mọi host/trợ đều chọn được (người mới chưa đăng ký ca nào vẫn tìm thấy để xếp tay); người đăng ký nhiều lên trước.
         .filter((t) => personCounts.has(t.id) || t.role === "Host" || t.role === "Assistant")
         .map((t) => ({ talent: t, registered: personCounts.get(t.id)?.registered ?? 0 }))
         .sort((a, b) => b.registered - a.registered || talentShortName(a.talent).localeCompare(talentShortName(b.talent), "vi")),
-    [p.talents, personCounts]
+    [monthPeople, personCounts]
   );
   const roleNow: RosterRole = personRole ?? (personTalent ? defaultRole(personTalent, { hostId: undefined, coHostId: undefined, noAssistant: false } as RosterShift) : "host");
   const personRows = useMemo(() => (personTalent ? buildPersonRows(monthShifts, personTalent, viewMonth, monthCtx, roleNow) : []), [personTalent, monthShifts, viewMonth, monthCtx, roleNow]);
@@ -1137,7 +1140,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
   };
   const nudge = (month: string) => {
     const st = statusOf(month);
-    const missing = p.talents.filter((t) => t.profileId && (t.role === "Host" || t.role === "Assistant") && !st.signedIds.has(t.id)).map((t) => talentShortName(t));
+    const missing = pickableTalents(p.talents, `${month}-01`).filter((t) => t.profileId && (t.role === "Host" || t.role === "Assistant") && !st.signedIds.has(t.id)).map((t) => talentShortName(t));
     if (missing.length === 0) {
       showToast("Ai có tài khoản cũng đã đăng ký ít nhất một ca.");
       return;
@@ -1343,7 +1346,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 onChange={(id) => { setFindId(id); if (id) setPersonOn(false); setSelectedKey(null); setQuick(null); }}
                 emptyLabel="Mọi người"
                 searchPlaceholder="Gõ tên talent…"
-                options={p.talents.filter((t) => t.role === "Host" || t.role === "Assistant").map((t) => ({ value: t.id, label: talentShortName(t) })).sort((a, b) => a.label.localeCompare(b.label, "vi"))}
+                options={pickableTalents(p.talents, today, monthShifts.flatMap((s) => [s.hostId, s.coHostId])).filter((t) => t.role === "Host" || t.role === "Assistant").map((t) => ({ value: t.id, label: talentShortName(t) })).sort((a, b) => a.label.localeCompare(b.label, "vi"))}
                 className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-bold"
               />
               </div>
@@ -1538,11 +1541,11 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 showCost={showCost}
               />
             )}
-            {section === "people" && <PersonRulesGrid month={viewMonth} onMonth={setViewMonth} today={getTodayDate()} talents={p.talents} brands={ruleBrands} nameOf={nameOf} rules={monthRules} autoCaps={autoCaps} sessions={p.sessions} roleKind={brandRules?.roleKind} readOnly={readOnly} />}
+            {section === "people" && <PersonRulesGrid month={viewMonth} onMonth={setViewMonth} today={getTodayDate()} talents={monthPeople} brands={ruleBrands} nameOf={nameOf} rules={monthRules} autoCaps={autoCaps} sessions={p.sessions} roleKind={brandRules?.roleKind} readOnly={readOnly} />}
             {section === "next" && <NextDesk {...deskProps} registrations={p.shiftRegistrations} drafts={drafts} weeks={weeks} />}
             {section === "checks" && <ChecksPanel analysis={analysis} shifts={wk} onSelect={setSelectedKey} />}
             {section === "absence" && <AbsencePanel key={weekStart} weekStart={weekStart} shifts={shifts} analysis={analysis} ctx={ctx} talents={p.talents} showCost={showCost} readOnly={readOnly} busy={busy} onAssign={assign} />}
-            {section === "matrix" && <MatrixPanel channels={channels} fam={fam} talents={p.talents} />}
+            {section === "matrix" && <MatrixPanel channels={channels} fam={fam} talents={monthPeople} />}
             {section === "hours" && (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">

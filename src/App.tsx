@@ -1048,7 +1048,7 @@ export default function App() {
       throw e;
     }
   };
-  const handleUpdateTalent = async (id: string, patch: Partial<Talent>) => {
+  const handleUpdateTalent = async (id: string, patch: Partial<Talent>): Promise<boolean> => {
     try {
       const saved = await updateTalent(id, patch);
       setTalents(prev => prev.map(t => t.id === saved.id ? saved : t));
@@ -1059,8 +1059,10 @@ export default function App() {
       if (patch.ratePerSession !== undefined || patch.ratePerHour !== undefined || patch.assistantRatePerHour !== undefined || patch.commissionRate !== undefined) {
         setTalentRateHistory(await fetchTalentRateHistory());
       }
+      return true;
     } catch (e) {
       showToast(`Không thể cập nhật Talent: ${errorMessage(e)}`);
+      return false;
     }
   };
   // Talent tự sửa hồ sơ của mình — cố ý KHÔNG bọc try/catch như handleUpdateTalent: lỗi phải

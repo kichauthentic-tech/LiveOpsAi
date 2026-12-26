@@ -4,7 +4,7 @@ import { bulkSuggestRows, type TalentBrandRole } from "../lib/roster/talentBrand
 import { platformText } from "../lib/metricGlossary";
 import React, { useMemo, useRef, useState } from "react";
 import { Talent, Brand, UserRole, LiveSession } from "../types";
-import { Users, Sparkles, Search, Plus, Edit3, Trash2, X, Phone, Loader2, AlertTriangle, KeyRound, ChevronDown } from "lucide-react";
+import { Users, Sparkles, Search, Plus, Edit3, Trash2, X, Phone, Loader2, AlertTriangle, KeyRound, ChevronDown, UserX } from "lucide-react";
 import { authedFetch } from "../lib/authedFetch";
 import { computeTalentRealTotals, computeTalentBrandPerf } from "../lib/metrics/avgGmv";
 import { REPORT_PLATFORMS, type ReportPlatform } from "../lib/reportPlatform";
@@ -19,6 +19,9 @@ import { statusLabel } from "../lib/statusLabels";
 import { METRIC, metricHint } from "../lib/metricGlossary";
 import { PageHeader } from "./common/PageHeader";
 import { talentRoleLabel } from "../lib/talentName";
+import { getTodayDate } from "../lib/dateUtils";
+import { hasLeft } from "../lib/talentStatus";
+import { effectiveSegments } from "../lib/staffSegments";
 const Dash: React.FC = () => <span className="text-[var(--text-faint)]">—</span>;
 
 // Ảnh đại diện: 0/33 hồ sơ thật có ảnh, nên trước đây cả 33 người hiện CHUNG một ảnh stock
@@ -75,7 +78,7 @@ interface TalentMatcherProps {
   talentBrandRoles?: TalentBrandRole[];
   onTalentBrandRolesChanged?: (next: TalentBrandRole[]) => void;
   onCreateTalentAccount?: (payload: NewTalentAccountPayload) => Promise<string | undefined>;
-  onUpdateTalent?: (id: string, patch: Partial<Talent>) => void;
+  onUpdateTalent?: (id: string, patch: Partial<Talent>) => void | Promise<boolean>;
   onDeleteTalent?: (id: string) => void;
 }
 
@@ -273,6 +276,25 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
     }
   };
 
+  // "Đã nghỉ" (0263): đặt ngày nghỉ = hôm nay, sửa ngày ngay ở hồ sơ. Không xoá gì, không tự gỡ khỏi ca sắp tới, chỉ báo còn bao nhiêu ca.
+  const today = getTodayDate();
+  const canSetLeft = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
+  const upcomingOf = (id: string, from: string) =>
+    sessions.filter((s) => s.status === "Upcoming" && s.date >= from && effectiveSegments(s).some((g) => g.talentId === id)).length;
+  const markLeft = async (t: Talent) => {
+    const n = upcomingOf(t.id, today);
+    const msg = `Chuyển ${t.name} sang Đã nghỉ? Từ hôm nay người này không còn hiện khi xếp ca. Ca cũ, lương và số liệu giữ nguyên.${n > 0 ? ` Còn ${n} ca sắp tới đang đứng tên người này, cần đổi người ở Điều Phối Lịch Live.` : ""}`;
+    if (!(await confirm(msg, { confirmLabel: "Đã nghỉ" }))) return;
+    if ((await onUpdateTalent?.(t.id, { leftOn: today })) === false) return;
+    setSelectedId(t.id);
+    setSelectedRoleFilter("Left");
+  };
+  const markBack = async (t: Talent) => {
+    if ((await onUpdateTalent?.(t.id, { leftOn: null })) === false) return;
+    setSelectedId(t.id);
+    setSelectedRoleFilter("All");
+  };
+
   const handleDelete = async (id: string, name: string) => {
     if (await confirm(`Bạn có chắc chắn muốn xóa Talent "${name}" khỏi hệ thống?`, { danger: true })) {
       if (onDeleteTalent) onDeleteTalent(id);
@@ -282,7 +304,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
   const handleRunMatching = async () => {
     const activeBrand = brands.find((b) => b.id === selectedBrandId) || brands[0];
     // Gửi số THẬT cộng từ ca, không phải số gõ tay trong hồ sơ (phần lớn = 0) — server chỉ giữ id/tên/ngành/GMV.
-    const rawTalents = (talents ?? []).map((t) => {
+    const rawTalents = (talents ?? []).filter((t) => !hasLeft(t, today)).map((t) => {
       const p = computeTalentRealTotals(sessions, t.id).perf[matchPlatform];
       return { id: t.id, name: t.name, niches: t.niches, avgGmvPerSession: Math.round(p.avgGmvPerSession), totalGmv: Math.round(p.gmv) };
     });
@@ -319,7 +341,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
   );
   const canEditRoles = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations" || currentRole === "trainer";
   const bulkRows = useMemo(
-    () => (onTalentBrandRolesChanged ? bulkSuggestRows(sessions, talentBrandRoles ?? [], { talentIds: new Set(talents.map((t) => t.id)), brandIds: new Set(brands.map((b) => b.id)) }) : []),
+    () => (onTalentBrandRolesChanged ? bulkSuggestRows(sessions, talentBrandRoles ?? [], { talentIds: new Set(talents.filter((t) => !hasLeft(t, getTodayDate())).map((t) => t.id)), brandIds: new Set(brands.map((b) => b.id)) }) : []),
     [sessions, talentBrandRoles, talents, brands, onTalentBrandRolesChanged]
   );
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -340,18 +362,21 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
   const query = searchTerm.trim().toLowerCase();
   const rosterRows = allRows.filter(
     ({ t }) =>
-      (selectedRoleFilter === "All" || t.role === selectedRoleFilter) &&
+      (selectedRoleFilter === "Left" ? hasLeft(t, today) : !hasLeft(t, today) && (selectedRoleFilter === "All" || t.role === selectedRoleFilter)) &&
       (!query || t.name.toLowerCase().includes(query) || (t.nickname ?? "").toLowerCase().includes(query) || (t.phone ?? "").includes(query))
   );
   const activeRows = rosterRows.filter((r) => totalCa(r) > 0);
   const idleRows = rosterRows.filter((r) => totalCa(r) === 0);
   // Dải tổng quan và số đếm trên nút lọc tính trên TOÀN BỘ talent, không đổi theo ô tìm kiếm.
+  // Người đã nghỉ đếm riêng ở nút "Đã nghỉ"; giờ đã live vẫn cộng đủ mọi người.
+  const working = allRows.filter((r) => !hasLeft(r.t, today));
   const overview = {
-    all: allRows.length,
-    active: allRows.filter((r) => totalCa(r) > 0).length,
+    all: working.length,
+    active: working.filter((r) => totalCa(r) > 0).length,
     hours: allRows.reduce((s, r) => s + r.real.hours + r.real.assistHours, 0),
-    hosts: talents.filter((t) => t.role !== "Assistant").length,
-    assistants: talents.filter((t) => t.role === "Assistant").length
+    hosts: working.filter((r) => r.t.role !== "Assistant").length,
+    assistants: working.filter((r) => r.t.role === "Assistant").length,
+    left: allRows.length - working.length
   };
   const maxCa = Math.max(1, ...allRows.map(totalCa));
 
@@ -484,11 +509,12 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                 </button>
               )}
             </div>
-            <div className="flex border border-[var(--border)] rounded-xl overflow-hidden text-xs font-bold" role="group" aria-label="Lọc theo vai trò">
+            <div className="flex border border-[var(--border)] rounded-xl overflow-hidden text-xs font-bold" role="group" aria-label="Lọc theo vai trò và trạng thái">
               {[
                 { v: "All", label: "Tất cả", n: overview.all },
                 { v: "Host", label: "Host", n: overview.hosts },
-                { v: "Assistant", label: "Trợ live", n: overview.assistants }
+                { v: "Assistant", label: "Trợ live", n: overview.assistants },
+                { v: "Left", label: "Đã nghỉ", n: overview.left }
               ].map((o) => (
                 <button
                   key={o.v}
@@ -568,6 +594,15 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
+                  {canSetLeft && !selected.t.leftOn && (
+                    <button
+                      onClick={() => markLeft(selected.t)}
+                      className="px-2 py-1.5 flex items-center gap-1 font-bold text-2xs whitespace-nowrap text-[var(--text-muted)] hover:text-amber-300 hover:bg-[var(--surface-elevated)] rounded-lg transition-all"
+                      title="Người này đã nghỉ: không còn hiện khi xếp ca"
+                    >
+                      <UserX className="w-4 h-4" /> Đã nghỉ
+                    </button>
+                  )}
                   <button
                     onClick={() => handleDelete(selected.t.id, selected.t.name)}
                     className="p-1.5 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-950/80 rounded-lg transition-all"
@@ -585,6 +620,29 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                   </button>
                 </div>
               </div>
+
+              {selected.t.leftOn && (
+                <div className="flex flex-wrap items-center gap-2 bg-[var(--surface-elevated)] border border-[var(--border)] rounded-lg px-2.5 py-2">
+                  <span className="font-bold text-[var(--text)]">{hasLeft(selected.t, today) ? "Đã nghỉ từ" : "Sẽ nghỉ từ"}</span>
+                  <input
+                    type="date"
+                    aria-label="Ngày nghỉ"
+                    disabled={!canSetLeft}
+                    value={selected.t.leftOn}
+                    onChange={(e) => e.target.value && onUpdateTalent?.(selected.t.id, { leftOn: e.target.value })}
+                    className="px-2 py-1 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-mono disabled:opacity-60"
+                  />
+                  {canSetLeft && (
+                    <button type="button" onClick={() => markBack(selected.t)} className="ml-auto px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">
+                      Đi làm lại
+                    </button>
+                  )}
+                  {(() => {
+                    const n = upcomingOf(selected.t.id, selected.t.leftOn > today ? selected.t.leftOn : today);
+                    return n > 0 ? <p className="basis-full text-2xs text-amber-300">Còn {n} ca từ ngày nghỉ đang đứng tên người này, cần đổi người ở Điều Phối Lịch Live.</p> : null;
+                  })()}
+                </div>
+              )}
 
               {roleMismatch(selected.t.role, selected.real) && (
                 <p className="flex items-start gap-1.5 text-2xs text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5">

@@ -4,6 +4,7 @@ import type { LiveSession, Talent } from "../../types";
 import { SessionActionsContext } from "../../lib/sessionActionsContext";
 import { clockAtOffset, effectiveSegments, sessionMinutes } from "../../lib/staffSegments";
 import { partLabel, passReceivers, swapPeople, swapWith, talentNameOf, type SwapCandidate, type SwapPart } from "../../lib/shiftSwap/swap";
+import { hasLeft } from "../../lib/talentStatus";
 import { SwapSendBox } from "./SwapSummary";
 import { SwapMonthStrip } from "./SwapMonthStrip";
 
@@ -82,7 +83,7 @@ export const SwapWizard: React.FC<{ session: LiveSession; allSessions: LiveSessi
     }
     const counts = new Map(swapPeople(allSessions, myTalentId, give, talents, opts).map((p) => [p.talentId, p.count]));
     return talents
-      .filter((t) => t.id !== myTalentId)
+      .filter((t) => t.id !== myTalentId && !hasLeft(t, s.date))
       .map((t) => ({ talentId: t.id, ok: (counts.get(t.id) ?? 0) > 0, note: counts.get(t.id) ? `${counts.get(t.id)} ca đổi được` : "không có ca nào đổi được" }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, mode, give?.sessionId, give?.fromMin, give?.toMin, allSessions, myTalentId, talents, opts, partValid]);

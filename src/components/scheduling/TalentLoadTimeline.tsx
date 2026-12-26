@@ -5,6 +5,7 @@ import { getBrandTheme } from "../../lib/brandTheme";
 import { profileOf } from "../../lib/platforms/profiles";
 import { effectiveSegments, segmentRange } from "../../lib/staffSegments";
 import { talentRoleLabel, talentShortName } from "../../lib/talentName";
+import { hasLeft } from "../../lib/talentStatus";
 
 // Tab "Tải Lịch Host" trả lời hai câu hỏi trong MỘT ngày: (1) ai đang bị xếp trùng giờ / quá mức giờ khuyên dùng,
 // (2) ai còn rảnh để lấp ca trống. Mỗi người một hàng trên trục giờ (cùng trục với "Phòng theo giờ") nên trùng giờ
@@ -104,7 +105,7 @@ export const TalentLoadTimeline: React.FC<Props> = ({ date, sessions, talents, t
       if (hasSessionFilter && !matched) continue;
 
       if (mine.length === 0) {
-        freeList.push(t);
+        if (!hasLeft(t, date)) freeList.push(t); // người đã nghỉ không phải "đang trống ca"
         continue;
       }
 

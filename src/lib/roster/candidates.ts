@@ -2,6 +2,7 @@ import type { LiveSession, Talent, TalentRateHistoryEntry } from "../../types";
 import { addDays, dateTimeRangesOverlap } from "../dateUtils";
 import { effectiveSegments } from "../staffSegments";
 import { findTalentRateAsOf } from "../pnl";
+import { hasLeft } from "../talentStatus";
 import { nightMinutesOfShift, nightPremium } from "../nightOt";
 import type { HostPerf } from "./monthPlanner";
 import { hardBlock, hourCapsFor, softFit, type MonthRule } from "./monthRules";
@@ -159,6 +160,7 @@ const fmtH = (h: number) => (Math.round(h * 10) / 10).toString().replace(".", ",
 
 /** Những gì sẽ xảy ra nếu xếp `talentId` vào ca: trùng (chặn), quá giờ tuần (chặn), nghỉ ngắn / chạy phòng / quá giờ ngày (cảnh báo). */
 function whatIf(shift: RosterShift, talentId: string, role: RosterRole, ctx: RankContext, an: Pick<RosterAnalysis, "entries">): { blocked?: string; issues: string[]; capIssues: number; weekHours: number } {
+  if (hasLeft(ctx.talents.find((t) => t.id === talentId), shift.date)) return { blocked: "Đã nghỉ", issues: [], capIssues: 0, weekHours: 0 };
   const violation = brandRuleViolation(ctx.brandRules, shift.brandId, talentId, role, shift.platform);
   if (violation) return { blocked: violation.text[0].toUpperCase() + violation.text.slice(1), issues: [], capIssues: 0, weekHours: 0 };
   const want = { date: shift.date, startTime: shift.startTime, endTime: shift.endTime };
@@ -236,14 +238,14 @@ export function checkPlacement(shift: RosterShift, talentId: string, role: Roste
   return whatIf(shift, talentId, role, ctx, { entries });
 }
 
-/** Xếp hạng người cho một vai của một ca. Người đang ở vai kia của ca, hoặc đang ở đúng vai này, không vào danh sách. */
+/** Xếp hạng người cho một vai của một ca. Người đang ở vai kia của ca, đang ở đúng vai này, hoặc đã nghỉ, không vào danh sách. */
 export function rankCandidates(shift: RosterShift, role: RosterRole, ctx: RankContext, an: RosterAnalysis): Candidate[] {
   const other = role === "host" ? shift.coHostId : shift.hostId;
   const current = role === "host" ? shift.hostId : shift.coHostId;
   const h = shiftHours(shift);
   const out: Candidate[] = [];
   for (const t of ctx.talents) {
-    if (t.id === other || t.id === current) continue;
+    if (t.id === other || t.id === current || hasLeft(t, shift.date)) continue;
     if (role === "host" && !canHost(t, ctx.fam) && !hostAllowedAt(ctx.brandRules, shift, t.id)) continue;
     const f = famOf(ctx.fam, t.id, shift.channelKey);
     const w = whatIf(shift, t.id, role, ctx, an);

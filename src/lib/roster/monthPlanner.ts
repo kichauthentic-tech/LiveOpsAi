@@ -6,6 +6,7 @@ import { getCampaignDayInfo } from "../campaignDays";
 import type { EngineParams } from "../scheduling/engineParams";
 import { hasStaffSegments } from "../staffSegments";
 import { canHost, famOf, hostAllowedAt, hostChannelKey, plannedCost, type FamiliarityMap, type HostChannelGmv } from "./candidates";
+import { hasLeft } from "../talentStatus";
 import { absRange, brandRuleViolation, personEntries, shiftHours, type BrandRuleIndex, type RosterRole, type RosterRules, type RosterShift } from "./rules";
 
 // Điều Phối Lịch Live — xếp CẢ THÁNG theo mục tiêu (Performance / Chi phí / Cân bằng). Hàm thuần.
@@ -557,7 +558,7 @@ export function planMonth(input: PlanInput): MonthPlan {
     if (s.coHostId) assignments.push({ shiftKey: s.key, slotId: s.slotId!, role: "co_host", talentId: s.coHostId, source: "draft" });
   }
 
-  const eligible = (t: Talent, role: RosterRole, shift: RosterShift) => (role === "host" ? canHost(t, fam) || hostAllowedAt(input.brandRules, shift, t.id) : true);
+  const eligible = (t: Talent, role: RosterRole, shift: RosterShift) => !hasLeft(t, shift.date) && (role === "host" ? canHost(t, fam) || hostAllowedAt(input.brandRules, shift, t.id) : true);
 
   // Ca ít người đăng ký xếp trước (khó nhất trước), rồi theo ngày.
   const order = [...targets].sort((a, b) => a.registrants.length - b.registrants.length || a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
@@ -735,7 +736,7 @@ export function planMonth(input: PlanInput): MonthPlan {
     l.costMissing = l.costMissing || c.missing;
   }
   // Người đã đăng ký mà chưa có giờ nào cũng phải hiện (ở vai chính, đang dưới tối thiểu).
-  for (const t of talents) if ((t.role === "Host" || t.role === "Assistant") && (registeredIn.get(t.id) ?? 0) > 0) ensure(t.id, primaryRole(t));
+  for (const t of talents) if (!hasLeft(t, `${month}-01`) && (t.role === "Host" || t.role === "Assistant") && (registeredIn.get(t.id) ?? 0) > 0) ensure(t.id, primaryRole(t));
   for (const l of load.values()) {
     l.hours = l.fixedHours + l.plannedHours;
     l.status = l.hours > l.max + 1e-6 ? "over" : l.hours < l.min - 1e-6 ? (l.registered > 0 || l.hours > 0 ? "below" : "idle") : "ok";
@@ -815,7 +816,7 @@ function rebalance(
         if (!s.registrants.includes(n.t.id) || a.talentId === n.t.id) continue;
         const cur = assigned.get(a.shiftKey)!;
         const otherRole = a.role === "host" ? cur.co_host : cur.host;
-        if (otherRole === n.t.id) continue;
+        if (otherRole === n.t.id || hasLeft(n.t, s.date)) continue;
         if (a.role === "host" && !canHost(n.t, fam) && !hostAllowedAt(input.brandRules, s, n.t.id)) continue;
         const h = shiftHours(s);
         const holderLoad = roster.hoursInMonth(a.talentId, month);

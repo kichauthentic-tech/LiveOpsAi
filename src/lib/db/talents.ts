@@ -26,6 +26,7 @@ interface DbTalent {
   phone: string;
   date_of_birth: string | null;
   profile_id: string | null;
+  left_on?: string | null; // thiếu khi DB chưa chạy 0263
 }
 
 function fromDb(row: DbTalent): Talent {
@@ -51,6 +52,7 @@ function fromDb(row: DbTalent): Talent {
     phone: row.phone,
     dateOfBirth: row.date_of_birth ?? undefined,
     profileId: row.profile_id ?? undefined,
+    leftOn: row.left_on ?? null,
     // Cả 4 cột lương cùng đi qua một điều kiện mask trong view, nên chỉ cần nhìn một cột là biết
     // người đọc có quyền xem hay không (0047…0100).
     rateHidden: row.rate_per_session === null
@@ -77,6 +79,7 @@ function toDb(t: Partial<Talent>) {
   if (t.availabilityStatus !== undefined) patch.availability_status = t.availabilityStatus;
   if (t.brandsWorkedWith !== undefined) patch.brands_worked_with = t.brandsWorkedWith ?? [];
   if (t.phone !== undefined) patch.phone = t.phone;
+  if (t.leftOn !== undefined) patch.left_on = t.leftOn || null;
   if (t.dateOfBirth !== undefined) patch.date_of_birth = t.dateOfBirth || null;
   return patch;
 }

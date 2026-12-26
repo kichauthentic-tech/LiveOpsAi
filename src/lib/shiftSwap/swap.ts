@@ -1,7 +1,9 @@
 import type { LiveSession, StaffSegment, Talent } from "../../types";
 import { findPersonClashes } from "../scheduling/conflicts";
 import { addDays } from "../dateUtils";
-import { clockAtOffset, effectiveSegments, sessionMinutes, type StaffRole } from "../staffSegments";import { talentShortName } from "../talentName";
+import { clockAtOffset, effectiveSegments, sessionMinutes, type StaffRole } from "../staffSegments";
+import { talentShortName } from "../talentName";
+import { hasLeft } from "../talentStatus";
 
 // Talent nhường ca / đổi ca cho nhau, trainer/OPs duyệt (migration 0212). File này là BẢN SAO phía client của luật DB để
 //   (1) giao diện chỉ liệt kê người/ca thật sự dùng được ("hệ thống lọc trước"), (2) gợi ý nhường MỘT đoạn khi cả ca bị vướng.
@@ -251,8 +253,9 @@ export interface ReceiverOption {
 /** Người nhận cho "Nhường ca": ok = nhận cả đoạn; còn lại kèm lý do + gợi ý đoạn nhỏ hơn nếu có. */
 export function passReceivers(sessions: LiveSession[], me: string, part: SwapPart, talents: readonly Talent[], opts: SwapCheckOptions): ReceiverOption[] {
   const out: ReceiverOption[] = [];
+  const date = sessions.find((s) => s.id === part.sessionId)?.date ?? "";
   for (const t of talents) {
-    if (t.id === me) continue;
+    if (t.id === me || hasLeft(t, date)) continue;
     const req = { kind: "pass" as const, fromTalent: me, toTalent: t.id, give: part };
     const problems = swapProblems(sessions, req, opts);
     if (problems.length === 0) {
@@ -294,8 +297,9 @@ export function swapWith(sessions: readonly LiveSession[], me: string, give: Swa
 /** Ai có ca đổi được với `give`, kèm số ca — để gợi ý "7 ca đổi được". Nhiều ca đổi được nhất lên đầu. */
 export function swapPeople(sessions: readonly LiveSession[], me: string, give: SwapPart, talents: readonly Talent[], opts: SwapCheckOptions): { talentId: string; count: number }[] {
   const out: { talentId: string; count: number }[] = [];
+  const date = sessions.find((s) => s.id === give.sessionId)?.date ?? "";
   for (const t of talents) {
-    if (t.id === me) continue;
+    if (t.id === me || hasLeft(t, date)) continue;
     const count = swapWith(sessions, me, give, t.id, opts).length;
     if (count > 0) out.push({ talentId: t.id, count });
   }
