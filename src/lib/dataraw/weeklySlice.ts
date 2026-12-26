@@ -1,3 +1,4 @@
+import { SHOP_ORDERS_COL, shopCvrPct } from "./shopAnalyticsDays";
 import { supabase } from "../supabaseClient";
 import { DataRawColumn } from "../../types";
 import { mapDataRawToImportRows, vnParts } from "./liveAnalysisRows";
@@ -121,7 +122,7 @@ export async function fetchDataRawWeekSlice(brandId: string, weekStart: string, 
       const c = {
         date: findCol(imp.columns, /^(?:Ngày|Date)$/i),
         gmv: findCol(imp.columns, /^GMV$/i),
-        orders: findCol(imp.columns, /^(?:Đơn hàng|Orders)$/i),
+        orders: findCol(imp.columns, SHOP_ORDERS_COL),
         customers: findCol(imp.columns, /^(?:Khách hàng|Customers)$/i),
         itemsSold: findCol(imp.columns, /^(?:Số món bán ra|Items sold)$/i),
         visitors: findCol(imp.columns, /^(?:Khách truy cập|Visitors)$/i),
@@ -145,9 +146,7 @@ export async function fetchDataRawWeekSlice(brandId: string, weekStart: string, 
           visitors: num(c.visitors && raw[c.visitors]),
           pageViews: num(c.pageViews && raw[c.pageViews]),
           aov: num(c.aov && raw[c.aov]),
-          // TikTok trả tỉ lệ chuyển đổi dạng phân số (0.0175) trong report này, khác các cột %
-          // khác — nhân 100 để đồng nhất đơn vị hiển thị.
-          conversionRate: num(c.cvr && raw[c.cvr]) * 100,
+          conversionRate: c.cvr ? shopCvrPct(raw[c.cvr]) : 0,
           gmvFromLive: num(c.gmvLiveSeller && raw[c.gmvLiveSeller]) + num(c.gmvLiveCreator && raw[c.gmvLiveCreator])
         });
       }

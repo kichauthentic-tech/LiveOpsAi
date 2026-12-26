@@ -28,6 +28,11 @@ function findCol(columns: DataRawColumn[], pattern: RegExp): string | undefined 
   return columns.find((c) => pattern.test(c.label.trim()))?.key;
 }
 
+/** Tên cột "số đơn" của file Shop Analytics. Từ 26/12/2026 TikTok đổi "Đơn hàng" thành "Số đơn hàng" (tên file "Shop_Performance_…"). */
+export const SHOP_ORDERS_COL = /^(?:Đơn hàng|Số đơn hàng|Orders)$/i;
+/** Tỷ lệ chuyển đổi ra điểm %: file cũ ghi phân số (0.0175), file từ 26/12/2026 ghi sẵn "1.75%". */
+export const shopCvrPct = (v: unknown): number => numRaw(v) * (String(v ?? "").includes("%") ? 1 : 100);
+
 /** 1 dòng/ngày từ shop_analytics — toàn shop, mọi kênh. */
 export interface ShopDayRow {
   date: string;
@@ -40,7 +45,7 @@ export interface ShopDayRow {
   grossRevenue: number;
   pageViews: number;
   visitors: number;
-  /** TikTok trả dạng phân số (0.0175) ở report này -> đã nhân 100 thành điểm %. */
+  /** Điểm % (xem shopCvrPct). */
   conversionRate: number;
   productImpressions: number;
   uniqueProductImpressions: number;
@@ -64,7 +69,7 @@ export function readShopDays(columns: DataRawColumn[], rows: Record<string, unkn
   const c = {
     date: findCol(columns, /^(?:Ngày|Date)$/i),
     gmv: findCol(columns, /^GMV$/i),
-    orders: findCol(columns, /^(?:Đơn hàng|Orders)$/i),
+    orders: findCol(columns, SHOP_ORDERS_COL),
     customers: findCol(columns, /^(?:Khách hàng|Customers)$/i),
     itemsSold: findCol(columns, /^(?:Số món bán ra|Items sold)$/i),
     refunds: findCol(columns, /^(?:Hoàn tiền|Refunds)$/i),
@@ -105,8 +110,7 @@ export function readShopDays(columns: DataRawColumn[], rows: Record<string, unkn
       grossRevenue: g(c.grossRevenue),
       pageViews: g(c.pageViews),
       visitors: g(c.visitors),
-      // Report này trả tỉ lệ chuyển đổi dạng phân số (0.0175), khác mọi cột % khác -> ×100.
-      conversionRate: (c.cvr ? numRaw(raw[c.cvr]) : 0) * 100,
+      conversionRate: c.cvr ? shopCvrPct(raw[c.cvr]) : 0,
       productImpressions: g(c.impressions),
       uniqueProductImpressions: g(c.uniqueImpressions),
       productClicks: g(c.clicks),

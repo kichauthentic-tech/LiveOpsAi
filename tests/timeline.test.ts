@@ -188,6 +188,13 @@ describe("Shopee", () => {
     expect(flashShare(full, SHOPEE_TIMELINE.words)).toBeNull();
     expect(flashShare(full.map((d) => ({ ...d, flash: 2e6 })), SHOPEE_TIMELINE.words)!.title).toMatch(/^Flash Sale của shop chiếm 14% doanh số/);
   });
+  it("đọc file Flash Sale xuất từ giao diện tiếng Việt", () => {
+    const head = (first: string) => [first, "Bán hàng (đặt hàng)(₫)", "Bán hàng (Đơn đặt hàng được xác nhận)(₫)", "Đơn đặt hàng (đặt hàng)", "Người mua (đặt hàng)", "Tỷ lệ click vào sản phẩm (CTR)", "Lượt xem sản phẩm", "Lượt nhấp vào sản phẩm"];
+    const row = (d: string) => [d, "1.200.000", "900.000", "4", "3", "6,25%", "208", "13"];
+    const sheets = { "Tổng quan": [head("Khung thời gian"), row("01-12-2026 - 25-12-2026")], "Chỉ Số": [head("Thời Gian"), row("01-12-2026")] };
+    expect(isShopeeFlash(sheets)).toBe(true);
+    expect(parseShopeeFlash(sheets).rows[1]).toEqual({ t: "day", date: "2026-12-01", sales: 1_200_000, confirmed: 900_000, orders: 4, buyers: 3, impressions: 208, clicks: 13 });
+  });
   it("đọc file Flash Sale, chặn file hai tháng", () => {
     const head = ["Sales (Placed Order)(₫)", "Orders (Placed Order)", "Buyers (Placed Order)", "Click-Through Rate (CTR)"];
     const file = (days: string[]) => ({ "Key Metrics": [["Date Period", ...head], ["x", "3.000.000", "6", "5", "2,77%"]], "Metrics Trends": [["Time Period", ...head], ...days.map((d) => [d, "1.500.000", "3", "3", "2,77%"])] });
