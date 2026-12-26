@@ -11,7 +11,7 @@ import { todayVn } from "../../lib/performance/brandCommitment";
 import { shiftMonth } from "../../lib/performance/teamReview";
 import { addDays } from "../../lib/dateUtils";
 import { monthEndIso } from "../../lib/refundStatus";
-import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoints, compareAround, headline, isLiveOnly, mean } from "../../lib/timeline/build";
+import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoints, compareAround, headline, isLiveOnly, markBigOrders, mean } from "../../lib/timeline/build";
 import { dm, mil, vn } from "../../lib/timeline/dates";
 import { loadTimeline, type TimelineData } from "../../lib/timeline/load";
 import type { NumLane, SourceSpec, TimelineSpec } from "../../lib/timeline/spec";
@@ -90,7 +90,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const yesterday = addDays(today, -1);
     const end = monthLast > yesterday && yesterday > start ? yesterday : monthLast;
     const live = liveDays(sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform), start, end);
-    const days: TimelineDay[] = data.days.filter((d) => d.date <= end).map((d) => {
+    const raw: TimelineDay[] = data.days.filter((d) => d.date <= end).map((d) => {
       const l = live.get(d.date);
       return { ...d, hours: l?.hours ?? 0, zeroHours: l?.zeroHours ?? 0, liveGmv: l ? l.liveGmv : null };
     });
@@ -115,10 +115,10 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     shown.push(...stock);
     const noteBars = Object.entries(notes).filter(([d]) => d >= start && d <= end).sort().map(([d, text]): TimelineBar => ({ id: `n${d}`, lane: "note", name: text, start: d, end: d, orders: null, gmv: null }));
     if (noteBars.length) { lanes.note = { empty: "" }; shown.push(...noteBars); }
-    const liveOnly = isLiveOnly(days), basis = liveOnly ? asLiveBasis(days) : days;
+    const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
     const nums = spec.numLanes;
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
+    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
   }, [data, notes, sessions, brandId, brandName, platform, spec, today, wide]);
 
   const [hover, setHover] = useState<string | null>(null);
@@ -192,6 +192,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       </div>
       <div className="tl-key">
         {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số livestream</span>}
+        {view.days.some((d) => d.bigOrders) && <span>Cột ghi số đơn: ngày có đơn rất lớn, không tính vào mức mỗi ngày của giai đoạn</span>}
         {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
       </div>
 
@@ -228,7 +229,7 @@ const DayStrip: React.FC<{ spec: TimelineSpec; nums: NumLane[]; days: TimelineDa
         <h3>{WEEKDAY[new Date(`${date}T00:00:00Z`).getUTCDay()]}, {dm(date)}</h3>
         <div className="tl-big">{d.gmv != null ? mil(d.gmv) : d.liveGmv != null ? mil(d.liveGmv) : "–"}</div>
         <div className="text-xs">
-          {d.gmv == null ? "Chỉ có số livestream" : ratio == null ? "" : ratio >= 1.15 ? <span className="text-[var(--success)]">Cao hơn 7 ngày trước {vn(ratio, 1)} lần</span> : ratio <= 0.85 ? <span className="text-[var(--danger)]">Thấp hơn 7 ngày trước {vn((1 - ratio) * 100)}%</span> : "Ngang 7 ngày trước"}
+          {d.gmv == null ? "Chỉ có số livestream" : d.bigOrders ? `Có đơn rất lớn, trung bình ${mil(d.gmv / d.orders!)} một đơn` : ratio == null ? "" : ratio >= 1.15 ? <span className="text-[var(--success)]">Cao hơn 7 ngày trước {vn(ratio, 1)} lần</span> : ratio <= 0.85 ? <span className="text-[var(--danger)]">Thấp hơn 7 ngày trước {vn((1 - ratio) * 100)}%</span> : "Ngang 7 ngày trước"}
         </div>
         {d.orders != null && <div className="text-xs text-[var(--text-muted)]">{vn(d.orders)} đơn, {vn(d.visitors ?? 0)} {spec.words.visit}</div>}
         {draft != null ? (

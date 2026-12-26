@@ -32,11 +32,11 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 
 | File | Trang | Kỳ chọn | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|---|
-| Shop Analytics (Key metrics) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
+| Shop Analytics (`Shop_Performance_…xlsx`, trước 26/12/2026 tên `Shop Analytics_Key metrics_…`) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
 | Shop Promotion List | `/compass/promotion-analytics`, Xuất | cả tháng | Dữ Liệu Gốc → Khuyến Mãi | Giảm giá, voucher, combo, quà, flash sale |
 | Product List | `/compass/product-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Sản Phẩm | Hàng bán được, để biết hàng nào hết là đáng nói |
 | Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
-| Ads theo ngày ("Campaign overview data") | TikTok Ads, GMV Max, toàn cửa hàng | cả tháng, theo ngày | Nhập Ads | Ads |
+| Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
 
 Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
@@ -50,11 +50,13 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 |---|---|---|---|
 | Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads |
 | Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
-| Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Kênh Marketing → Flash Sale của shop → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
-| Discount (`discount_…xlsx`) | Kênh Marketing → Khuyến mãi → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
-| Voucher (`voucher_…xlsx`) | Kênh Marketing → Voucher → Hiệu suất | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
+| Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
+| Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
+| Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
 
-- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó. Các trang Marketing thì không.
+- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó.
+- Chọn kỳ: ô "Khung Thời Gian" → "Theo tháng" → chọn tháng. Tháng đang chạy cũng chọn được, ra từ ngày 1 tới hôm qua.
+- **Quà tặng bị ghi giá**: mã "(Quà tặng không bán)" vẫn vào doanh số, kể cả đơn đã hủy (Franklin gặp ở T9, T11, T12). Màn Toàn Cảnh Tháng tự nêu ra khi file Shop Stats có mã đó; nhắc user khi báo cáo, đừng đọc doanh số tổng như bán thật.
 - Ads: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
 - Dán Ads là **ghi đè cả target và ghi chú** của ngày đó: ngày đã có target thì phải giữ lại trong khối dán.
 - Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
@@ -83,7 +85,8 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
    - Tồn kho: 3 SKU bất kỳ, tồn cuối khớp cột "Có sẵn" trên màn.
 6. Gửi bảng tóm tắt: file, kỳ, số dòng, một con số để user nhận ra, thiếu gì. Hỏi "lưu" hay không.
-7. User trả lời "lưu": nhập từng thứ, **chờ app báo xong rồi mới chuyển trang** (chuyển lúc còn "Đang lưu…" là mất, đã bị một lần):
+7. User trả lời "lưu": nhập từng thứ, **chờ app báo xong rồi mới chuyển trang**. Nút còn chữ "Đang lưu…" là chưa xong, file lớn mất tới 30 giây: hỏi lại trang tới khi hết chữ đó, đừng chờ theo số giây cố định. Lưu đè xoá bản cũ trước, nên chuyển trang giữa chừng là **mất cả bản cũ** (đã bị hai lần). Lỡ rồi hoặc gặp lỗi mạng: mở lại mục đó xem còn gì, nạp lại file, kiểm đủ số.
+   - Nhập Ads mở sẵn ở tháng trước: chuyển đúng tháng rồi mới thả file:
    - File TikTok: Dữ Liệu Gốc, đúng mục trong bảng trên. File Shopee: Dữ Liệu Gốc → "File cả shop", thả vào một ô, app tự nhận loại.
    - Tìm ô chọn file bằng `find` với `type="file"`, đưa file bằng `file_upload`, không bấm nút chọn file. Đọc bản xem trước (đúng brand, đúng kỳ, đúng tổng) rồi mới bấm Lưu.
    - Ads Shopee: Nhập Ads, sàn Shopee, dán khối của `shopeeAds.paste(...)`, so tổng từng tháng ở bản xem trước, bấm Lưu, chờ dòng "Đã lưu N ngày".

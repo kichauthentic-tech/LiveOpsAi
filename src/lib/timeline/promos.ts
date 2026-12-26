@@ -1,4 +1,5 @@
 import type { DataRawColumn } from "../../types";
+import { SHOP_ORDERS_COL } from "../dataraw/shopAnalyticsDays";
 import { addDays } from "../dateUtils";
 import type { LaneKey, TimelineBar } from "./types";
 
@@ -67,7 +68,7 @@ export function readPromos(columns: DataRawColumn[], rows: Record<string, unknow
     period: find(columns, /^(?:Thời gian khuyến mãi|Promotion period)$/i),
     type: find(columns, /^(?:Loại|Type|Promotion type)$/i),
     gmv: find(columns, /^GMV\s*(?:\(|$)/i),
-    orders: find(columns, /^(?:Đơn hàng|Orders)$/i),
+    orders: find(columns, SHOP_ORDERS_COL),
     discount: find(columns, /^(?:Số tiền giảm giá|Discount amount)/i)
   };
   if (!c.name || !c.period) return [];

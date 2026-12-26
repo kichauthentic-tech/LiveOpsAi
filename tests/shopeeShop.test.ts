@@ -45,6 +45,17 @@ describe("kỳ của file", () => {
 });
 
 describe("Shop Stats", () => {
+  test("hàng quà tặng bị ghi giá: cộng các kênh, bỏ khối Ads, không đụng tổng", () => {
+    const head = ["Mã sản phẩm", "Sản phẩm", "Tỷ lệ doanh số", "Doanh số (VND)", "Tổng số đơn hàng"];
+    const x = { ...sheets.shopee_shop_stats, "Theo sản phẩm (đơn đã đặt)": [
+      ["Thẻ sản phẩm", "", "", "", ""], head, ["1", "(Quà tặng không bán) Bóng", "50%", "3.000.000", "2,00"], ["2", "Áo", "10%", "500.000", "1,00"],
+      ["Live", "", "", "", ""], head, ["1", "(Quà tặng không bán) Bóng", "5%", "1.000.000", "1,00"],
+      ["Dịch vụ hiển thị Shopee", "", "", "", ""], head, ["1", "(Quà tặng không bán) Bóng", "5%", "9.000.000", "1,00"]
+    ] };
+    const r = parseShopeeShopSheets(x, "shopee_shop_stats").rows;
+    expect(r.filter((y) => y.t === "gift")).toEqual([{ t: "gift", id: "1", name: "(Quà tặng không bán) Bóng", sales: 4000000, orders: 3 }]);
+    expect(shopeeShopData(r)!.placed).toBe(1193913200);
+  });
   const p = parse("shopee_shop_stats");
   const data = shopeeShopData(p.rows)!;
   test("30 ngày, tổng đặt / xác nhận khớp file", () => {

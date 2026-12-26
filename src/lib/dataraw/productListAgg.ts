@@ -1,4 +1,5 @@
 import { DataRawColumn } from "../../types";
+import { SHOP_ORDERS_COL } from "./shopAnalyticsDays";
 
 // Tổng hợp SẴN file product_list ngay lúc upload (2026-09-25) — Report Tháng/SKU Showcase chỉ cần 4
 // cột (tên, GMV, GMV LIVE, đơn) + tổng "GMV thẻ sản phẩm", nhưng trước đây mỗi lần mở report đều tải
@@ -63,7 +64,7 @@ export function buildProductListAgg(columns: DataRawColumn[], rows: Record<strin
     name: findCol(columns, /^(?:Tên|Product Name)$/i),
     gmv: findCol(columns, /^GMV$/i),
     gmvLive: findCol(columns, /^(?:GMV LIVE của người bán|Seller LIVE GMV)$/i),
-    orders: findCol(columns, /^(?:Đơn hàng|Orders)$/i),
+    orders: findCol(columns, SHOP_ORDERS_COL),
     // Tên cột lặp lại theo từng khối (tổng / LIVE người bán / video / nhà sáng tạo / thẻ SP) — findCol lấy
     // cột ĐẦU TIÊN = khối tổng của SKU.
     skuOrders: findCol(columns, /^(?:Đơn hàng SKU|SKU orders)$/i),

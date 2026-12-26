@@ -40,6 +40,7 @@ export function shopeeDays(stats: Row[], voucher: Row[], from: string, to: strin
       else { d.live += sales; d.by.live = num(r.clicks); }
     } else if (block === "card" && CLICK_SOURCE[source]) d.by[CLICK_SOURCE[source]] = num(r.clicks);
   }
+  const cancelled = new Map(stats.filter((r) => r.t === "day" && num(r.cancelSales) > 0).map((r) => [String(r.date), num(r.cancelSales)]));
   const cost = new Map(voucher.filter((r) => r.t === "day").map((r) => [String(r.date), num(r.cost)]));
   const total = (o: Record<string, number>) => Object.values(o).reduce((a, x) => a + x, 0);
   return shop.days.filter((d) => d.date >= from && d.date <= to).map((d) => {
@@ -51,6 +52,7 @@ export function shopeeDays(stats: Row[], voucher: Row[], from: string, to: strin
       date: d.date, gmv: d.placed, card, live, kolLive, video: left, orders: d.orders, visitors: d.visits,
       clicks: d.clicks, conv: d.clicks > 0 ? (d.orders / d.clicks) * 100 : null,
       voucherPct: v != null && d.placed > 0 ? (v / d.placed) * 100 : null, adsSales: c ? total(c.ads) : null,
+      ...(cancelled.has(d.date) ? { cancelled: cancelled.get(d.date) } : {}),
       ...(c ? { stacks: { clicks: { ...c.by, rest: Math.max(0, d.clicks - total(c.by)) }, adsSales: c.ads } } : {})
     };
   });

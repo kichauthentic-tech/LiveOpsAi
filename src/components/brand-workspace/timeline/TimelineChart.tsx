@@ -218,6 +218,9 @@ const TimelineChartInner: React.FC<Props> = ({ spec, days, stages, bars, points,
                 return <rect key={`${i}-${j}`} x={i * w + 1.5} y={yy} width={Math.max(1, w - 3)} height={Math.max(0, h - (h > 4 ? 1 : 0))} rx={1.5} fill={c} opacity={op} />;
               });
             })}
+            {days.map((d, i) => d.bigOrders && (
+              <text key={`big${d.date}`} className="v" x={i * w + w / 2} y={Math.max(TOP + 32, TOP + GH - (GH * d.gmv!) / 1e6 / max - 5)} textAnchor="middle" style={{ fontSize: 11 }}>{w >= 34 ? `${vn(d.orders!)} đơn` : vn(d.orders!)}</text>
+            ))}
             {ticks(TOP + GH + 17)}
             {laneEls}
             {line(y, "lz")}

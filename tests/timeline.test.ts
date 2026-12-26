@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAdsTrackingPaste } from "../src/lib/ads/adsTracking";
 import { mergeStockHistory, parseStockHistory, readStockRows, STOCK_COLS } from "../src/lib/dataraw/stockHistory";
 import { isShopeeFlash, parseShopeeFlash } from "../src/lib/dataraw/shopeeFlash";
-import { adsSwitches, asLiveBasis, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly } from "../src/lib/timeline/build";
+import { adsSwitches, asLiveBasis, bigOrders, markBigOrders, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly } from "../src/lib/timeline/build";
 import { SHOPEE_TIMELINE } from "../src/lib/timeline/spec";
 import { cleanShopeeName, shopeeAdsDay, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
 import { cleanPromoName, pickBars, promoBars, promoBounds, promoLane, type PromoRecord } from "../src/lib/timeline/promos";
@@ -125,6 +125,24 @@ describe("giai đoạn và nhận xét", () => {
     const empty = [day("2026-12-01", null)];
     expect(headline(empty, buildStages(empty, []))).toContain("Chưa có số");
   });
+  it("vài đơn rất lớn không biến quãng thường thành mạnh nhất; ngày campaign nhiều đơn cỡ thường vẫn được tính", () => {
+    const d = month((n) => (n === 20 ? 400 : n >= 9 && n <= 11 ? 100 : 20)).map((x) => ({ ...x, orders: x.gmv === 400 ? 2 : x.gmv! / 4 }));
+    const m = markBigOrders(d);
+    expect(m.filter((x) => x.bigOrders).map((x) => x.date)).toEqual(["2026-11-20"]);
+    expect(headline(d, buildStages(d, camps))).toMatch(/^Mạnh nhất/);
+    const s = buildStages(m, camps);
+    expect(s.find((x) => x.start <= "2026-11-20" && x.end >= "2026-11-20")!.gmvPerDay).toBe(20);
+    expect(headline(m, s)).toMatch(/^Mạnh nhất 9–12\/11/);
+    expect(buildFindings(m, [], s)[0].title).toMatch(/^1 ngày có đơn rất lớn/);
+    expect(bigOrders(d, SHOPEE_TIMELINE.words)).toBeNull();
+    const g = bigOrders(m, SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "(Quà tặng không bán) Bóng", sales: 380, orders: 2 }])!;
+    expect(g.title).toMatch(/doanh số là hàng quà tặng, 31% cả kỳ$/);
+    expect(g.body).toContain("Nằm ở 1 ngày có đơn rất lớn: 20/11.");
+    expect(g.body).not.toContain("đã hủy");
+    const off = bigOrders(m.map((x) => ({ ...x, cancelled: x.bigOrders ? 390 : 0 })), SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "Bóng", sales: 380, orders: 2 }])!;
+    expect(off.body).toContain("20/11, đơn đã hủy.");
+    expect(markBigOrders(d.slice(0, 5))).toEqual(d.slice(0, 5));
+  });
   it("có đợt vọt lên mà không có quãng yếu thì không gọi là đều", () => {
     const d = month((n) => (n >= 9 && n <= 11 ? 60 : 20));
     expect(headline(d, buildStages(d, camps))).toMatch(/^Mạnh nhất/);
@@ -187,6 +205,13 @@ describe("Shopee", () => {
   it("Flash Sale dưới 5% doanh số thì không nói", () => {
     expect(flashShare(full, SHOPEE_TIMELINE.words)).toBeNull();
     expect(flashShare(full.map((d) => ({ ...d, flash: 2e6 })), SHOPEE_TIMELINE.words)!.title).toMatch(/^Flash Sale của shop chiếm 14% doanh số/);
+  });
+  it("đọc file Flash Sale xuất từ giao diện tiếng Việt", () => {
+    const head = (first: string) => [first, "Bán hàng (đặt hàng)(₫)", "Bán hàng (Đơn đặt hàng được xác nhận)(₫)", "Đơn đặt hàng (đặt hàng)", "Người mua (đặt hàng)", "Tỷ lệ click vào sản phẩm (CTR)", "Lượt xem sản phẩm", "Lượt nhấp vào sản phẩm"];
+    const row = (d: string) => [d, "1.200.000", "900.000", "4", "3", "6,25%", "208", "13"];
+    const sheets = { "Tổng quan": [head("Khung thời gian"), row("01-12-2026 - 25-12-2026")], "Chỉ Số": [head("Thời Gian"), row("01-12-2026")] };
+    expect(isShopeeFlash(sheets)).toBe(true);
+    expect(parseShopeeFlash(sheets).rows[1]).toEqual({ t: "day", date: "2026-12-01", sales: 1_200_000, confirmed: 900_000, orders: 4, buyers: 3, impressions: 208, clicks: 13 });
   });
   it("đọc file Flash Sale, chặn file hai tháng", () => {
     const head = ["Sales (Placed Order)(₫)", "Orders (Placed Order)", "Buyers (Placed Order)", "Click-Through Rate (CTR)"];
