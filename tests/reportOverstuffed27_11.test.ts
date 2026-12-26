@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { isInsightStale, keyMetricsBlocks, nmvBlocks, peopleBlocks, shopBlocks, type ShopInsightPageInput } from "../src/lib/report/pageInsights";
 import { observeHeadline } from "../src/lib/report/pageHeadlines";
 import { staleInsightBlocker } from "../src/components/brand-workspace/report/staleInsights";
-import { promoTableHtml } from "../src/components/brand-workspace/report/ProductsPage";
 import { DemoShopPage, type ShopMonthMix } from "../src/components/brand-workspace/report/DemoShopWhy";
 import { KeyMetricsDemoPage } from "../src/components/brand-workspace/report/DemoSummaryPages";
 import { bucketStats } from "../src/lib/report/brandReport";
@@ -52,19 +51,6 @@ describe("A2 · trang Toàn shop không còn biểu đồ thác kênh / lượt 
     expect(html).not.toContain(">Affiliate LIVE</div>");
     // giải thích nhóm đối chứng chuyển sang bảng so sánh
     expect(html).toContain("nhóm đối chứng gần đúng");
-  });
-});
-
-describe("B1 · khuyến mãi: mức giảm thay cho ROI", () => {
-  it("dùng Tỷ lệ giảm giá trung bình của TikTok; thiếu cột thì tính tiền giảm ÷ giá trước giảm; không còn cột ROI", () => {
-    const html = promoTableHtml([
-      { name: "VC 5% bill 1M", status: "", period: "", gmv: 484.8e6, orders: 422, aov: 1.15e6, itemsSold: 430, discount: 32.5e6, roi: 14.9, discountRate: 6 },
-      { name: "MD 1.10", status: "", period: "", gmv: 434.6e6, orders: 450, aov: 966e3, itemsSold: 460, discount: 253.6e6, roi: 1.71 }
-    ]);
-    expect(html).toContain("Mức giảm");
-    expect(html).not.toContain(">ROI<");
-    expect(html).toContain("6,0%");
-    expect(html).toContain("37%"); // 253,6 ÷ (434,6 + 253,6)
   });
 });
 

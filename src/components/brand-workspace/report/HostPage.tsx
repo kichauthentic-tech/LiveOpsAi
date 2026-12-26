@@ -339,7 +339,8 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
         </div>
       )}
       <div className="stk">
-        {d.spread && (
+        {/* User 27/12: bỏ hình này ở report TikTok (không rút ra kết luận); trung vị vẫn ở ô chỉ số đầu trang. */}
+        {shopee && d.spread && (
           <div className="pn">
             <div className="pnh">{tr(`Phân bố ${METRIC.gmvPerHour} của ${d.spread.count} phiên`, `${METRIC.gmvPerHour} distribution across ${d.spread.count} sessions`)}</div>
             <div className="pns">{tr("Bỏ phiên dưới 6 phút. Vạch dọc = trung vị.", "Sessions under 6 minutes excluded. Vertical line = median.")}</div>

@@ -46,7 +46,9 @@ const REPORT_TABS: { id: DataRawReportType; label: string; hint: string }[] = [
   { id: "affiliate_live_analysis", label: "Live Analysis — Affiliate", hint: 'Export "Live Analysis" từ TikTok Shop Seller Center ở chế độ xem creator affiliate (cùng định dạng, mỗi dòng là một phiên live của một creator affiliate) — nguồn cho trang Affiliate và mục Affiliate của Chốt tháng.' },
   { id: "shop_analytics", label: "Shop Analytics", hint: 'Export "Shop Analytics — Key metrics" từ TikTok Shop Seller Center.' },
   { id: "live_performance_core_stats", label: "Live Performance", hint: 'Export "Live Performance Core Stats" từ TikTok Shop Seller Center — GMV LIVE theo ngày. Report Tháng KHÔNG dùng (từ 2026-09-29): file này cộng cả live của creator affiliate nên không phải số agency; chỉ lưu để tra cứu.' },
-  { id: "tiktok_stock_history", label: "Tồn kho", hint: "File \"ton-kho_TikTok_….csv\" do Claude lấy từ Quản lý hàng có sẵn khi bạn nhắn \"cập nhật số liệu\". TikTok chỉ giữ lịch sử kho 1 tháng." }
+  { id: "tiktok_stock_history", label: "Tồn kho", hint: "File \"ton-kho_TikTok_….csv\" do Claude lấy từ Quản lý hàng có sẵn khi bạn nhắn \"cập nhật số liệu\". TikTok chỉ giữ lịch sử kho 1 tháng." },
+  { id: "tiktok_orders", label: "Đơn hàng", hint: 'Đơn hàng → Quản lý đơn hàng → Bộ lọc "Thời gian đã tạo" đúng một tháng → Xuất (file "Tất cả đơn hàng-….csv"). App đếm ngay trên máy bạn, chỉ lưu số đếm, không lưu tên, số điện thoại, địa chỉ khách.' },
+  { id: "tiktok_settlement", label: "Phí sàn", hint: 'Tài chính → Giao dịch → Đã quyết toán, chọn đúng một tháng → Xuất (file "income_….xlsx"). Chỉ lưu tổng từng loại phí, dùng ở Analytics.' }
 ];
 
 // 4 file Shopee Seller Centre (Shopee Live) — nguồn của Report Tháng Shopee và của đối soát ca Shopee (0139).

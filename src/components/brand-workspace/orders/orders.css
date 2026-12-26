@@ -1,0 +1,6 @@
+/* Màu kênh của phần đơn hàng. Report: đúng màu kênh ở theme.ts CHANNELS. Analytics: đúng màu cột doanh số trên biểu đồ. */
+.rt{--od-live:#3987e5;--od-afflive:#d95926;--od-card:#c98500;--od-video:#199e70;--od-affvideo:#9a6fd8}
+.tl .rt{--od-live:var(--accent);--od-afflive:var(--tl-combo);--od-card:var(--tl-card);--od-video:var(--tl-gift);--od-affvideo:var(--tl-flash);background:none;padding:0}
+.rt td small{color:var(--muted);font-weight:500}
+.rt #odWeek th,.rt #odWeek td{text-align:center;padding:6px 4px;min-width:40px}
+.rt #odWeek td:first-child{text-align:left;padding-right:10px}

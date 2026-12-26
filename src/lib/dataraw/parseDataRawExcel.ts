@@ -6,6 +6,7 @@ import { detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type Sh
 import { parseStockHistory } from "./stockHistory";
 import { translateShopeeSheets } from "./shopeeEnglish";
 import { isShopeeFlash, parseShopeeFlash } from "./shopeeFlash";
+import { isShopeeOrderFile, parseShopeeOrders, parseTikTokOrders, parseTikTokSettlement } from "../orders/orderFile";
 import { detectShopeeAdsKind, parseShopeeAdsRows, parseShopeeProductAdsRows, parseShopeeShopAdsRows, type ShopeeAdsKind } from "./shopeeAds";
 
 // Parser cho module Dataraw Brand Workspace (migration 0052) — 4 report Excel export tay từ
@@ -298,6 +299,9 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "creator_live_performance": return parseCreatorLivePerformance(rows);
     case "ads_campaign_overview": return parseAdsCampaignOverview(rows);
     case "tiktok_stock_history": return parseStockHistory(rows);
+    case "tiktok_orders": return parseTikTokOrders(rows);
+    case "tiktok_settlement": return parseTikTokSettlement(rows);
+    case "shopee_orders": return parseShopeeOrders(await readAllSheets(buf), file.name);
   }
 }
 
@@ -328,14 +332,15 @@ export async function parseShopeeAdsAuto(file: File): Promise<{ kind: ShopeeAdsK
   return { kind, parsed };
 }
 
-export type ShopeeUploadKind = ShopeeShopKind | "shopee_flash_sale";
+export type ShopeeUploadKind = ShopeeShopKind | "shopee_flash_sale" | "shopee_orders";
 /** File cả shop Shopee: tự nhận loại theo tên sheet / cột rồi đọc — thả mọi file vào một ô. */
 export async function parseShopeeShopAuto(file: File): Promise<{ kind: ShopeeUploadKind; parsed: ParsedDataRawImport }> {
   if (/\.csv$/i.test(file.name)) throw new Error(`"${file.name}" là file .csv — file cả shop đều là .xlsx.`);
   const raw = await readAllSheets(await file.arrayBuffer());
   if (isShopeeFlash(raw)) return { kind: "shopee_flash_sale", parsed: parseShopeeFlash(raw) };
+  if (isShopeeOrderFile(raw)) return { kind: "shopee_orders", parsed: parseShopeeOrders(raw, file.name) };
   const sheets = translateShopeeSheets(raw);
   const kind = detectShopeeShopKind(sheets);
-  if (!kind) throw new Error(`"${file.name}" không phải 1 trong ${SHOPEE_SHOP_KINDS.length} file cả shop Shopee (Shop Stats, Voucher, Discount, Sales Composition, Sản phẩm cả shop) hay file Flash Sale của shop. File phải xuất từ Seller Centre (giao diện tiếng Việt hoặc tiếng Anh).`);
+  if (!kind) throw new Error(`"${file.name}" không phải 1 trong ${SHOPEE_SHOP_KINDS.length} file cả shop Shopee (Shop Stats, Voucher, Discount, Sales Composition, Sản phẩm cả shop), file Flash Sale của shop hay file đơn hàng Order.all. File phải xuất từ Seller Centre (giao diện tiếng Việt hoặc tiếng Anh).`);
   return { kind, parsed: parseShopeeShopSheets(sheets, kind, file.name) };
 }

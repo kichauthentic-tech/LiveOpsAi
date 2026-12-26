@@ -4,7 +4,7 @@ import { shopeeShopData } from "../dataraw/shopeeShop";
 import { mergeSameName, monthLast, type PromoResult } from "./promos";
 import type { LaneKey, TimelineBar, TimelineDay } from "./types";
 
-// File cả shop của Shopee (lib/dataraw/shopeeShop.ts) → ngày và thanh chương trình của Toàn Cảnh Tháng.
+// File cả shop của Shopee (lib/dataraw/shopeeShop.ts) → ngày và thanh chương trình của Analytics.
 // Khác TikTok: đơn trong file Voucher / Discount là đơn CỦA KỲ XUẤT, không phải luỹ kế ⇒ cộng các tháng, không lấy hiệu.
 
 type Row = Record<string, unknown>;
@@ -41,6 +41,7 @@ export function shopeeDays(stats: Row[], voucher: Row[], from: string, to: strin
     } else if (block === "card" && CLICK_SOURCE[source]) d.by[CLICK_SOURCE[source]] = num(r.clicks);
   }
   const cancelled = new Map(stats.filter((r) => r.t === "day" && num(r.cancelSales) > 0).map((r) => [String(r.date), num(r.cancelSales)]));
+  const refunded = new Map(stats.filter((r) => r.t === "day" && num(r.refundSales) > 0).map((r) => [String(r.date), num(r.refundSales)]));
   const cost = new Map(voucher.filter((r) => r.t === "day").map((r) => [String(r.date), num(r.cost)]));
   const total = (o: Record<string, number>) => Object.values(o).reduce((a, x) => a + x, 0);
   return shop.days.filter((d) => d.date >= from && d.date <= to).map((d) => {
@@ -53,6 +54,7 @@ export function shopeeDays(stats: Row[], voucher: Row[], from: string, to: strin
       clicks: d.clicks, conv: d.clicks > 0 ? (d.orders / d.clicks) * 100 : null,
       voucherPct: v != null && d.placed > 0 ? (v / d.placed) * 100 : null, adsSales: c ? total(c.ads) : null,
       ...(cancelled.has(d.date) ? { cancelled: cancelled.get(d.date) } : {}),
+      ...(refunded.has(d.date) ? { refunded: refunded.get(d.date) } : {}),
       ...(c ? { stacks: { clicks: { ...c.by, rest: Math.max(0, d.clicks - total(c.by)) }, adsSales: c.ads } } : {})
     };
   });

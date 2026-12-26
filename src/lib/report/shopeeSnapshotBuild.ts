@@ -10,6 +10,12 @@ import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type Shop
 import { fetchMonthPlan } from "../db/monthPlans";
 import { effectiveCamp } from "../campaignDays";
 import { normalizeCutoff, withinCutoff } from "./reportCutoff";
+import { PLATFORM_PROFILES } from "../platforms/profiles";
+import { platformOf } from "../reportPlatform";
+import { loadTimeline } from "../timeline/load";
+import { liveDays } from "../timeline/sessions";
+import { buildReportChanges, cutChanges } from "./monthChanges";
+import { loadOrderBook } from "../orders/load";
 
 // Phần có I/O của bản chụp Report Shopee: đọc 4 loại file Shopee trong kho Dữ Liệu Gốc của tháng + bản chụp Shopee
 // tháng trước (để so cùng kỳ), rồi giao cho hàm thuần buildShopeeSnapshot (lib/report/shopeeSnapshot.ts).
@@ -130,5 +136,11 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     stamps: shopeeStampsFor(imports, month),
     historyStamps: shopeeHistoryStampsFor(imports, month, HISTORY_MONTHS)
   });
-  return { ...snap, cutoff };
+  const mine = sessions.filter((x) => x.brandId === brandId && platformOf(x) === PLATFORM_PROFILES.Shopee.id);
+  const changes = shop ? cutChanges({
+    ...buildReportChanges(await loadTimeline("shopee", brandId, [month]), month, mine[0]?.brandName ?? ""),
+    live: [...liveDays(mine, `${month}-01`, `${month}-31`)].map(([d, x]): [string, number, number] => [d, x.hours, x.liveGmv])
+  }, cutoff) : null;
+  const [cur, last] = await Promise.all([loadOrderBook("shopee", brandId, month, mine), loadOrderBook("shopee", brandId, prevMonth, mine)]);
+  return { ...snap, cutoff, changes, orders: { cur, prev: last } };
 }

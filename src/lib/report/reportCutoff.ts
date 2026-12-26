@@ -36,7 +36,8 @@ export const cutoffLabel = (cutoff: string) => dm(cutoff);
 const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "product_list", label: "Sản Phẩm (Product List)" },
-    { type: "shop_promotion", label: "Khuyến Mãi" }
+    { type: "shop_promotion", label: "Khuyến Mãi" },
+    { type: "tiktok_orders", label: "Đơn hàng" }
   ],
   Shopee: [
     { type: "shopee_product_list", label: "Sản phẩm (Shopee)" },
@@ -48,7 +49,8 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
     { type: "shopee_voucher", label: "Voucher" },
     { type: "shopee_discount", label: "Discount" },
     { type: "shopee_composition", label: "Sales Composition" },
-    { type: "shopee_shop_products", label: "Sản phẩm cả shop" }
+    { type: "shopee_shop_products", label: "Sản phẩm cả shop" },
+    { type: "shopee_orders", label: "Đơn hàng" }
   ]
 };
 /** File theo ngày/phiên ⇒ report tự cắt; chỉ cần phủ TỚI mốc. */

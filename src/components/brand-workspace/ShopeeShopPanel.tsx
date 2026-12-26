@@ -5,6 +5,7 @@ import { parseShopeeShopAuto, preloadSpreadsheetReader, type ParsedDataRawImport
 import {
   SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData
 } from "../../lib/dataraw/shopeeShop";
+import { SHOPEE_ORDERS_HINT, SHOPEE_ORDERS_LABEL } from "../../lib/orders/orderFile";
 import { SHOPEE_FLASH_HINT, SHOPEE_FLASH_LABEL } from "../../lib/dataraw/shopeeFlash";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
@@ -20,10 +21,10 @@ import { StatTile } from "../common/StatTile";
 // loại theo tên sheet / cột. Mỗi loại 1 file / brand / tháng (tải lại thì thay). Report Shopee đọc lại qua bản chụp. Brand chỉ dùng dịch vụ
 // LIVE không cần nhóm này.
 
-// Flash Sale chỉ màn Toàn Cảnh Tháng dùng: nhận ở cùng ô, không tính là file report còn thiếu.
-const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale"];
-const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL };
-const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT };
+// Flash Sale và đơn hàng: nhận ở cùng ô, không tính là file report còn thiếu.
+const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale", "shopee_orders"];
+const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL, shopee_orders: SHOPEE_ORDERS_LABEL };
+const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT, shopee_orders: SHOPEE_ORDERS_HINT };
 
 interface Props {
   brandId: string;
@@ -76,6 +77,10 @@ function summaryOf(kind: ShopeeUploadKind, rows: Rows): string | null {
   if (kind === "shopee_flash_sale") {
     const d = rows.filter((r) => r.t === "day");
     return `${d.length} ngày · doanh số ${fmtVndShort(d.reduce((a, r) => a + num(r.sales), 0))}`;
+  }
+  if (kind === "shopee_orders") {
+    const o = rows.find((r) => r.t === "total");
+    return `${num(o?.orders)} đơn · ${num(o?.cancelled)} đơn hủy`;
   }
   return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
 }
@@ -185,7 +190,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
             Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy. Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy và <b>Đơn hàng</b> (Order.all, app chỉ lưu số đếm, không lưu thông tin khách). Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />

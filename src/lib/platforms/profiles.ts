@@ -157,7 +157,7 @@ export interface PlatformProfile {
   reconciliationFile: string;
   /** Loại Dữ Liệu Gốc tải ở màn Dữ Liệu Gốc (không gồm file Ads). */
   dataRawTypes: DataRawReportType[];
-  /** Toàn Cảnh Tháng của sàn: nguồn, làn số, tên gọi (lib/timeline/spec.ts). */
+  /** Analytics của sàn: nguồn, làn số, tên gọi (lib/timeline/spec.ts). */
   monthTimeline: TimelineSpec;
   /** Đuôi file nhận ở Dữ Liệu Gốc + nhãn. */
   dataRawAccept: string;
@@ -212,7 +212,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     liveUnitWord: "room",
     showsTikTokCounters: true,
     reconciliationFile: "Creator-Live-Performance",
-    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history"],
+    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history", "tiktok_orders", "tiktok_settlement"],
     monthTimeline: TIKTOK_TIMELINE,
     dataRawAccept: ".xlsx,.xls,.csv",
     dataRawAcceptLabel: "Excel / CSV",
