@@ -19,11 +19,6 @@
 .tl-pg{cursor:pointer}.tl-pg:focus{outline:none}.tl-pg:focus-visible .f,.tl-pg:hover .f{stroke:var(--text);stroke-width:1.2}
 .tl-key{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted)}.tl-key i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .tl h2{font-size:18px;font-weight:800;line-height:1.3}
-.tl-tb{border-collapse:collapse;width:100%;font-size:13px}.tl-tb th{font-weight:400;color:var(--text-muted);text-align:left;padding:0 10px 8px 0;vertical-align:bottom;line-height:1.3}.tl-tb td{border-top:1px solid var(--border);padding:8px 10px 8px 0;font-variant-numeric:tabular-nums}
-.tl-tb td:first-child,.tl-tb th:first-child{padding-left:12px}.tl-tb tr.high td:first-child{box-shadow:inset 3px 0 var(--accent)}.tl-tb tr.low td:first-child{box-shadow:inset 3px 0 var(--danger)}.tl-tb tbody tr[role=button]{cursor:pointer}.tl-tb tbody tr[role=button]:hover td{background:var(--surface-elevated)}
-.tl-dot{display:inline-block;width:11px;height:11px;border-radius:50%}
-.tl-bar{display:grid;grid-template-columns:110px 56px;gap:8px;align-items:center}.tl-bar u{display:block;height:14px;border-radius:0 4px 4px 0}
-.tl-out{background:color-mix(in srgb,var(--danger) 16%,transparent)}
 .tl-rd{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}.tl-rd button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border-top:2px solid var(--accent);padding-top:10px}.tl-rd h3{font-size:15px;font-weight:700;line-height:1.35;margin-bottom:4px}.tl-rd p{font-size:13.5px;line-height:1.5;color:var(--text-muted)}.tl-rd button:hover h3{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1280px){.tl-strip>div.wide{grid-template-columns:170px minmax(0,1fr) minmax(0,1fr) 220px}.tl-kvs.two{columns:1}.tl-strip>div.wide .tl-kv{font-size:12px;line-height:1.3}}
 @media(max-width:900px){.tl-strip>div,.tl-strip>div.wide{grid-template-columns:140px minmax(0,1fr);height:auto;max-height:212px;gap:8px 14px;padding:10px 12px}.tl-strip>div>div:nth-child(n+3){display:none}.tl-strip>div.sel{grid-template-columns:1fr}.tl-big{font-size:24px}.tl-rd{grid-template-columns:1fr}.tl-lab{width:88px}.tl-lab>div{left:8px;font-size:12px}.tl-lab small{font-size:11px}}

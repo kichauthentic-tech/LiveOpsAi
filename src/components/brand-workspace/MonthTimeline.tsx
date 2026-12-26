@@ -11,9 +11,9 @@ import { todayVn } from "../../lib/performance/brandCommitment";
 import { shiftMonth } from "../../lib/performance/teamReview";
 import { addDays } from "../../lib/dateUtils";
 import { monthEndIso } from "../../lib/refundStatus";
-import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoints, compareAround, headline, isLiveOnly, mean, productTable, runsThrough } from "../../lib/timeline/build";
-import { dm, mil, span, vn } from "../../lib/timeline/dates";
-import { loadTimeline, type SourceInfo, type TimelineData } from "../../lib/timeline/load";
+import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoints, compareAround, headline, isLiveOnly, mean } from "../../lib/timeline/build";
+import { dm, mil, vn } from "../../lib/timeline/dates";
+import { loadTimeline, type TimelineData } from "../../lib/timeline/load";
 import type { NumLane, SourceSpec, TimelineSpec } from "../../lib/timeline/spec";
 import { pickBars } from "../../lib/timeline/promos";
 import { liveDays } from "../../lib/timeline/sessions";
@@ -35,7 +35,6 @@ interface Props {
 
 const MAX_BARS: Partial<Record<LaneKey, number>> = { price: 5, voucher: 5, combo: 3, gift: 5, flash: 2 };
 const WEEKDAY = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
-const TABLE_LANES = LANES.filter((l) => l.key === "price" || l.key === "voucher" || l.key === "combo" || l.key === "gift");
 const numText = (l: NumLane, v: number): string => (l.unit === "pct" ? `${vn(v, v < 1 ? 2 : v < 10 ? 1 : 0)}%` : l.unit === "count" ? vn(v) : mil(v));
 
 const gone = (s: SourceSpec, month: string, today: string): boolean => !!s.keepDays && monthEndIso(month) < addDays(today, -s.keepDays);
@@ -43,6 +42,7 @@ const gone = (s: SourceSpec, month: string, today: string): boolean => !!s.keepD
 function missingText(spec: TimelineSpec, data: TimelineData, today: string): string {
   const by = new Map<string, string[]>();
   for (const s of spec.sources) {
+    if (data.sources[s.key]?.error) continue;
     const ms = (data.sources[s.key]?.months ?? []).filter((m) => !m.until && !gone(s, m.month, today)).map((m) => +m.month.slice(5));
     if (ms.length) by.set(ms.join(", "), [...(by.get(ms.join(", ")) ?? []), s.short]);
   }
@@ -118,7 +118,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const liveOnly = isLiveOnly(days), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
     const nums = spec.numLanes;
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), table: productTable(products, stages), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today) };
+    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words), missing: missingText(spec, data, today), unread: spec.sources.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ") };
   }, [data, notes, sessions, brandId, brandName, platform, spec, today, wide]);
 
   const [hover, setHover] = useState<string | null>(null);
@@ -176,19 +176,12 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   if (ready.error || !view || !data) return box(ready.error ?? "Không có số liệu.");
 
   const shownDay = hover ?? pinned ?? best ?? view.days[view.days.length - 1].date;
-  // Cột chưa có số ở giai đoạn nào thì không vẽ.
-  const cols = {
-    orders: view.stages.some((s) => s.ordersPerDay != null),
-    nums: view.nums.filter((l) => !l.noTable && view.stages.some((s) => s.nums[l.key] != null)),
-    lanes: TABLE_LANES.filter((l) => view.bars.some((b) => b.lane === l.key && view.stages.some((s) => runsThrough(b, s)))),
-    short: view.bars.some((b) => b.lane === "stock" && b.tone === "bad")
-  };
-  const top = Math.max(...view.stages.map((s) => s.gmvPerDay ?? 0), 1);
   return (
     <div className="space-y-4 tl">
       {header}
       <div>
         <p className="tl-head">{view.title}</p>
+        {view.unread && <p className="tl-miss text-[var(--danger)]">Không đọc được: {view.unread}. Tải lại trang để thử lại.</p>}
         {view.missing && <p className="tl-miss"><span>Chưa có: {view.missing}. Nhắn “cập nhật số liệu {brandName} {platform}” để điền.</span><button className="tl-btn" onClick={onOpenDataRaw}>Mở Dữ Liệu Gốc</button></p>}
       </div>
       <div ref={chartRef}>
@@ -210,67 +203,8 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
           </div>
         </section>
       )}
-
-      <section className="space-y-3 pt-5">
-        <h2>Từng giai đoạn có gì, bán ra sao</h2>
-        <div className="overflow-x-auto">
-          <table className="tl-tb" style={{ minWidth: 760 }}>
-            <thead><tr><th>Giai đoạn</th><th>{view.liveOnly ? spec.words.live : spec.words.gmv}<br />mỗi ngày</th>{cols.orders && <th>Đơn<br />mỗi ngày</th>}<th>Giờ live<br />mỗi ngày</th><th>{spec.words.live}<br />mỗi giờ</th>{cols.nums.map((l) => <th key={l.key}>{l.short}{l.unit !== "pct" && <><br />mỗi ngày</>}</th>)}{cols.lanes.map((l) => <th key={l.key}>{spec.laneLabels?.[l.key] ?? l.label}</th>)}{cols.short && <th>Hàng thiếu</th>}</tr></thead>
-            <tbody>
-              {view.stages.map((s) => {
-                const out = view.bars.filter((b) => b.lane === "stock" && b.tone === "bad" && runsThrough(b, s));
-                const dash = <span className="text-[var(--text-faint)]">–</span>;
-                return (
-                  <tr key={s.start} className={s.tone} role="button" tabIndex={0} onClick={() => focus(s.label, s.start, s.end)} onKeyDown={(e) => { if (e.key === "Enter") focus(s.label, s.start, s.end); }}>
-                    <td><b>{span(s.start, s.end)}</b><div className="text-xs text-[var(--text-muted)]">{s.label}</div></td>
-                    <td>{s.gmvPerDay == null ? dash : <div className="tl-bar"><u style={{ width: `${(s.gmvPerDay / top) * 100}%`, background: s.tone === "high" ? "var(--accent)" : s.tone === "low" ? "var(--danger)" : "var(--tl-rest)" }} /><b>{mil(s.gmvPerDay)}</b></div>}</td>
-                    {cols.orders && <td>{s.ordersPerDay == null ? dash : vn(s.ordersPerDay, s.ordersPerDay < 100 ? 1 : 0)}</td>}
-                    <td>{vn(s.hoursPerDay, 1)}</td>
-                    <td>{s.liveGmvPerHour == null ? dash : mil(s.liveGmvPerHour)}</td>
-                    {cols.nums.map((l) => { const v = s.nums[l.key]; return <td key={l.key}>{v == null ? dash : numText(l, v)}</td>; })}
-                    {cols.lanes.map((l) => <td key={l.key}>{view.bars.some((b) => b.lane === l.key && runsThrough(b, s)) ? <i className="tl-dot" role="img" aria-label="Có" style={{ background: l.color }} /> : dash}</td>)}
-                    {cols.short && <td>{out.length ? <span className="text-[var(--danger)]" title={out.map((b) => b.name).join("; ")}>{out[0].item}{out.length > 1 ? ` và ${out.length - 1} hàng khác` : ""}</span> : dash}</td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {view.table.length > 0 && (
-        <section className="space-y-3 pt-5">
-          <h2>Hàng bán được bao nhiêu cái mỗi giai đoạn</h2>
-          <div className="tl-key"><span><i className="tl-out" />Hết hàng hơn nửa giai đoạn</span></div>
-          <div className="overflow-x-auto">
-            <table className="tl-tb">
-              <thead><tr><th>Sản phẩm</th>{view.stages.map((s) => <th key={s.start}>{span(s.start, s.end)}</th>)}<th>Còn lại</th></tr></thead>
-              <tbody>{view.table.map((r) => <tr key={r.product}><td>{r.product}</td>{r.stageSold.map((v, i) => <td key={i} className={r.stageOut[i] ? "tl-out" : ""}>{v == null ? "–" : vn(v)}</td>)}<td><b>{vn(r.stockEnd)}</b></td></tr>)}</tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      <section className="space-y-3 pt-5">
-        <h2>Số lấy từ đâu</h2>
-        <div className="overflow-x-auto">
-          <table className="tl-tb">
-            <thead><tr><th>Dòng trên biểu đồ</th><th>Nguồn trên Seller Center</th><th>Có số tới ngày</th></tr></thead>
-            <tbody>
-              {spec.sources.map((s) => { const info = data.sources[s.key]; return <tr key={s.key}><td><b>{s.label}</b></td><td>{s.from}</td><td>{info && <Coverage info={info} gone={(m) => gone(s, m, today)} />}</td></tr>; })}
-              <tr><td><b>Giờ live, doanh số phiên</b></td><td>Sổ Ca trong app</td><td>Tự cập nhật</td></tr>
-              <tr><td><b>Chiến dịch</b></td><td>Kế Hoạch Tháng trong app</td><td>Tự cập nhật</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
   );
-};
-
-const Coverage: React.FC<{ info: SourceInfo; gone: (month: string) => boolean }> = ({ info, gone: lost }) => {
-  if (info.error) return <span className="text-[var(--danger)]">Không đọc được</span>;
-  return <>{info.months.map((m) => <span key={m.month} className="inline-block mr-4">{m.until ? dm(m.until) : lost(m.month) ? `Tháng ${+m.month.slice(5)} sàn không còn giữ` : <span className="text-[var(--danger)]">Tháng {+m.month.slice(5)} chưa có</span>}</span>)}</>;
 };
 
 /** Dải trên biểu đồ khi rê / ghim một ngày. */

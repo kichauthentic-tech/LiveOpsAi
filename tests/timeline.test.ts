@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAdsTrackingPaste } from "../src/lib/ads/adsTracking";
 import { mergeStockHistory, parseStockHistory, readStockRows, STOCK_COLS } from "../src/lib/dataraw/stockHistory";
 import { isShopeeFlash, parseShopeeFlash } from "../src/lib/dataraw/shopeeFlash";
-import { adsSwitches, asLiveBasis, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly, productTable } from "../src/lib/timeline/build";
+import { adsSwitches, asLiveBasis, flashShare, moneyDrop, buildFindings, buildStages, changePoints, headline, isLiveOnly } from "../src/lib/timeline/build";
 import { SHOPEE_TIMELINE } from "../src/lib/timeline/spec";
 import { cleanShopeeName, shopeeAdsDay, shopeeBounds, shopeeDays, shopeeLane, shopeePromoBars } from "../src/lib/timeline/shopee";
 import { cleanPromoName, pickBars, promoBars, promoBounds, promoLane, type PromoRecord } from "../src/lib/timeline/promos";
@@ -89,11 +89,6 @@ describe("tồn kho", () => {
     expect(bars.find((b) => b.tone === "bad")).toMatchObject({ name: "Hết Áo A", start: "2026-11-05", end: "2026-11-19" });
     expect(bars.find((b) => b.tone === "ok")).toMatchObject({ start: "2026-11-20" });
     expect(bars.find((b) => b.tone === "bad")!.detail).toBe("Còn 50 cái hôm trước");
-  });
-  it("bảng hàng theo giai đoạn đánh dấu lúc hết", () => {
-    const days = month(() => 10);
-    const stages = buildStages(days, [bar({ lane: "camp", name: "11.11", start: "2026-11-09", end: "2026-11-11" })]);
-    expect(productTable(products, stages)[0]).toMatchObject({ sold: 70, stockEnd: 180, stageSold: [50, 0, 20], stageOut: [false, true, false] });
   });
   it("mỗi màu một listing thì tên rút gọn kèm màu", () => {
     const f = parseStockHistory(csv([["2026-11-01", "a", "Áo X | Đỏ/Đen", "M", 5, 0, 0, 0], ["2026-11-01", "b", "Áo X | Xanh/Đen", "M", 5, 0, 0, 0]]));

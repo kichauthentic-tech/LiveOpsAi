@@ -1,12 +1,19 @@
 ---
 name: cap-nhat-so-lieu-thang
-description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu của một brand (Shop Analytics, khuyến mãi, sản phẩm, live, Ads, lịch sử tồn kho), đối chiếu rồi tải lên Dữ Liệu Gốc để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "chưa có file". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
+description: Tự vào TikTok Shop Seller Center hoặc Shopee Seller Centre lấy đủ số liệu một tháng của một brand, đối chiếu rồi nhập vào app để màn Toàn Cảnh Tháng và Report Tháng có số. Dùng khi user nhắn "cập nhật số liệu <brand>", "nhập data <brand>", "đã đăng nhập <brand>" sau khi hẹn lấy số, "lấy số tháng này", "tồn kho tháng", hoặc khi Toàn Cảnh Tháng báo "Chưa có". TikTok: VERA, CROCS, FUJIWA, FRANKLIN. Shopee: VERA, FRANKLIN.
 ---
 
 # Cập nhật số liệu tháng
 
 User chỉ làm ba việc: đăng nhập đúng shop trên Chrome, xem bảng tóm tắt, trả lời "lưu". Mọi việc còn lại Claude làm.
 Trả lời tiếng Việt, câu ngắn.
+
+## Chạy ở đâu
+Ô nhận file Tồn kho và Flash Sale chỉ có trong bản app chứa màn Toàn Cảnh Tháng. Bản đó chưa lên production (`git merge-base --is-ancestor origin/feat/toan-canh-thang origin/main` lỗi) thì mở app bằng `preview_start` từ worktree của nhánh `feat/toan-canh-thang`; đã lên rồi thì chạy từ `main`. Cả hai ghi vào cùng một DB công ty.
+Nhập bằng đúng màn của app, không ghi thẳng DB.
+
+## Sáu lượt đăng nhập
+Mỗi shop một tài khoản, làm xong shop này mới xin shop kế: TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee VERA, FRANKLIN. User đã đăng nhập shop nào thì làm shop đó trước. Đừng bắt user đăng nhập khi tháng đó đã đủ file.
 
 ## Khi nào chạy
 Ngày 1 (tháng vừa xong) và ngày 15 (nửa tháng đang chạy). **Tồn kho chỉ giữ 1 tháng trên TikTok**: trễ quá là mất, không lấy lại được.
@@ -55,8 +62,15 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 - "Lượt truy cập" của Shopee gồm cả người xem live, đừng chia đơn cho số này. Chuyển đổi = đơn ÷ lượt nhấp vào sản phẩm.
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
+### Report Tháng cần thêm
+Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sales Composition, Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
+
 ## Các bước
-1. Mở Dữ Liệu Gốc hoặc cuối màn Toàn Cảnh Tháng ("Số lấy từ đâu") của brand: tháng nào thiếu file nào. Chỉ lấy cái thiếu hoặc cũ.
+1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):
+   - Dòng "Chưa có…" dưới tiêu đề Toàn Cảnh Tháng: nguồn chưa có gì.
+   - Dữ Liệu Gốc, "Lịch Sử Import" của từng mục: kỳ dừng trước ngày cuối tháng là file cũ, phải lấy lại. Nhập Ads: "Thực tế tới dd/mm".
+   - Ads dừng sớm chưa chắc là thiếu: ngày sau đó có thể không chạy. Mở trang Ads xem trước khi kết luận.
+   Chỉ lấy cái thiếu hoặc cũ. Báo user cần đăng nhập shop nào.
 2. Mở Seller Center bằng Claude in Chrome, tab mới. Kiểm tên shop.
 3. Xuất từng file cho đúng một tháng, từ ngày 1. File nằm trong thư mục Downloads.
 4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
@@ -69,7 +83,11 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
    - Tồn kho: 3 SKU bất kỳ, tồn cuối khớp cột "Có sẵn" trên màn.
 6. Gửi bảng tóm tắt: file, kỳ, số dòng, một con số để user nhận ra, thiếu gì. Hỏi "lưu" hay không.
-7. User trả lời "lưu": tải từng file lên đúng mục, đọc lại màn để chắc đã nhận đúng tháng.
+7. User trả lời "lưu": nhập từng thứ, **chờ app báo xong rồi mới chuyển trang** (chuyển lúc còn "Đang lưu…" là mất, đã bị một lần):
+   - File TikTok: Dữ Liệu Gốc, đúng mục trong bảng trên. File Shopee: Dữ Liệu Gốc → "File cả shop", thả vào một ô, app tự nhận loại.
+   - Tìm ô chọn file bằng `find` với `type="file"`, đưa file bằng `file_upload`, không bấm nút chọn file. Đọc bản xem trước (đúng brand, đúng kỳ, đúng tổng) rồi mới bấm Lưu.
+   - Ads Shopee: Nhập Ads, sàn Shopee, dán khối của `shopeeAds.paste(...)`, so tổng từng tháng ở bản xem trước, bấm Lưu, chờ dòng "Đã lưu N ngày".
+   - Mở lại đúng mục đó, thấy file và kỳ mới thì mới tính là đã lưu.
 8. Mở Toàn Cảnh Tháng của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
    Trả lời của user lưu bằng nút "Ghi chú ngày này" trên màn (không tạo ô nhập khác).
 9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.

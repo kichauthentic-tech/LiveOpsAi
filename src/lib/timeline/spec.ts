@@ -10,7 +10,7 @@ export interface NumLane {
   key: NumKey;
   label: string;
   sub: string;
-  /** Tên trong bảng giai đoạn và dải ngày. */
+  /** Tên trong dải ngày và nhận xét. */
   short: string;
   unit: "pct" | "money" | "count";
   color: string;
@@ -20,15 +20,11 @@ export interface NumLane {
   top?: boolean;
   /** Tụt bao nhiêu (so với doanh số ngày) mới đáng một nhận xét. Mặc định 15%. */
   alert?: number;
-  /** Không lên bảng giai đoạn. */
-  noTable?: boolean;
 }
 export interface SourceSpec {
   key: SourceKey;
   /** Tên ngắn, dùng ở dòng "còn thiếu". */
   short: string;
-  label: string;
-  from: string;
   /** Sàn chỉ giữ chừng này ngày: tháng cũ hơn không lấy lại được nữa. */
   keepDays?: number;
 }
@@ -59,10 +55,10 @@ export const TIKTOK_TIMELINE: TimelineSpec = {
     { key: "ads", label: "Ads", sub: "triệu mỗi ngày", short: "Ads", unit: "money", color: "var(--tl-price)" }
   ],
   sources: [
-    { key: "shop", short: "Total GMV", label: "GMV, đơn, khách, voucher sàn", from: "Số liệu phân tích, file Shop Analytics" },
-    { key: "promo", short: "khuyến mãi", label: "Giảm giá, voucher shop, combo, quà", from: "Khuyến mãi, file Shop Promotion List" },
-    { key: "ads", short: "Ads", label: "Ads", from: "TikTok Ads theo ngày, hoặc Nhập Ads" },
-    { key: "stock", short: "tồn kho", label: "Hàng", from: "Quản lý hàng có sẵn, mục Lịch sử", keepDays: 30 }
+    { key: "shop", short: "Total GMV" },
+    { key: "promo", short: "khuyến mãi" },
+    { key: "ads", short: "Ads" },
+    { key: "stock", short: "tồn kho", keepDays: 30 }
   ]
 };
 
@@ -99,14 +95,14 @@ export const SHOPEE_TIMELINE: TimelineSpec = {
     { key: "ads", label: "Chi Ads", sub: "triệu mỗi ngày", short: "Chi Ads", unit: "money", color: "var(--tl-note)", top: true, alert: 0.03, parts: ADS_PARTS },
     { key: "adsSales", label: "Bán qua Ads", sub: "triệu mỗi ngày", short: "Bán qua Ads", unit: "money", color: "var(--tl-note)", top: true, alert: 1, parts: ADS_PARTS },
     { key: "flash", label: "Flash Sale", sub: "triệu mỗi ngày", short: "Flash Sale", unit: "money", color: "var(--tl-flash)", top: true, alert: 1 },
-    { key: "voucherPct", label: "Tiền voucher", sub: "% doanh số", short: "Tiền voucher", unit: "pct", color: "var(--tl-voucher)", noTable: true }
+    { key: "voucherPct", label: "Tiền voucher", sub: "% doanh số", short: "Tiền voucher", unit: "pct", color: "var(--tl-voucher)" }
   ],
   laneLabels: { voucher: "Voucher", combo: "Combo", gift: "Quà mua kèm" },
   sources: [
-    { key: "shop", short: "doanh số", label: "Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads", from: "Phân tích bán hàng, file Shop Stats" },
-    { key: "ads", short: "Ads", label: "Chi Ads", from: "Dịch vụ Hiển thị, đọc từng ngày trên biểu đồ" },
-    { key: "flash", short: "Flash Sale", label: "Flash Sale của shop", from: "Kênh Marketing, Flash Sale của shop" },
-    { key: "promo", short: "giảm giá, combo, quà", label: "Giảm giá, combo, quà", from: "Kênh Marketing, file Discount" },
-    { key: "voucher", short: "voucher", label: "Voucher, tiền voucher", from: "Kênh Marketing, file Voucher" }
+    { key: "shop", short: "doanh số" },
+    { key: "ads", short: "Ads" },
+    { key: "flash", short: "Flash Sale" },
+    { key: "promo", short: "giảm giá, combo, quà" },
+    { key: "voucher", short: "voucher" }
   ]
 };

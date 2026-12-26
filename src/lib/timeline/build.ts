@@ -1,12 +1,10 @@
 import { addDays } from "../dateUtils";
 import { getCampaignDayInfo, resolveCampBucketType, type CampOverrides } from "../campaignDays";
 import { daysBetween, dm, mil, span, vn } from "./dates";
-import type { ProductStock } from "./stock";
 import type { NumLane, TimelineSpec, Words } from "./spec";
-import type { ChangePoint, Finding, NumKey, ProductRow, Stage, TimelineBar, TimelineDay } from "./types";
+import type { ChangePoint, Finding, Stage, TimelineBar, TimelineDay } from "./types";
 
 const TIKTOK_WORDS: Words = { gmv: "GMV", live: "LIVE GMV", visit: "khách vào shop" };
-const NUM_KEYS: NumKey[] = ["platformPct", "ads", "voucherPct", "adsSales", "clicks", "flash"];
 
 const avg = (v: number[]): number | null => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const nums = (days: TimelineDay[], k: keyof TimelineDay): number[] => days.map((d) => d[k]).filter((x): x is number => typeof x === "number");
@@ -96,14 +94,9 @@ export function buildStages(days: TimelineDay[], camps: TimelineBar[]): Stage[] 
 
 function stageOf(ds: TimelineDay[], label: string): Stage {
   const n = ds.length;
-  const sum = (k: keyof TimelineDay) => nums(ds, k).reduce((a, b) => a + b, 0);
-  const hours = sum("hours");
   return {
     start: ds[0].date, end: ds[n - 1].date, label, days: n,
-    gmvPerDay: mean(ds, "gmv"), ordersPerDay: mean(ds, "orders"),
-    hoursPerDay: hours / n,
-    liveGmvPerHour: hours > 0 && nums(ds, "liveGmv").length ? sum("liveGmv") / hours : null,
-    nums: { ...Object.fromEntries(NUM_KEYS.map((k) => [k, mean(ds, k)])), conv: conversion(ds) }, tone: "normal"
+    gmvPerDay: mean(ds, "gmv"), hoursPerDay: nums(ds, "hours").reduce((a, b) => a + b, 0) / n, tone: "normal"
   };
 }
 /** Chuyển đổi của một quãng = tổng đơn ÷ tổng lượt nhấp, không lấy trung bình các tỷ lệ ngày. */
@@ -114,7 +107,7 @@ function conversion(ds: TimelineDay[]): number | null {
 
 export const overlaps = (b: TimelineBar, a: string, z: string): boolean => b.start <= z && b.end >= a;
 /** Chương trình "có chạy" trong giai đoạn: phủ từ nửa số ngày, và có ra đơn (hoặc lớp không đếm đơn). */
-export const runsThrough = (b: TimelineBar, s: Pick<Stage, "start" | "end">): boolean =>
+const runsThrough = (b: TimelineBar, s: Pick<Stage, "start" | "end">): boolean =>
   b.orders !== 0 && daysBetween(b.start > s.start ? b.start : s.start, b.end < s.end ? b.end : s.end).length * 2 >= daysBetween(s.start, s.end).length;
 
 const VERB = (b: TimelineBar): string => (b.lane === "camp" ? `Mở ${b.name}` : b.lane === "stock" ? b.name : `Bật ${b.name}`);
@@ -181,23 +174,6 @@ export function compareAround(days: TimelineDay[], bars: TimelineBar[], a: strin
   const w = (s: string, e: string) => between(days, s, e);
   const pick = (s: string, e: string) => ({ gmv: mean(w(s, e), "gmv"), hours: mean(w(s, e), "hours") });
   return { before: pick(addDays(a, -7), addDays(a, -1)), during: pick(a, b), after: pick(addDays(b, 1), addDays(b, 7)), near };
-}
-
-/** Bảng sản phẩm × giai đoạn: bán bao nhiêu cái, giai đoạn nào hết hàng. null = giai đoạn chưa có file tồn kho. */
-export function productTable(products: ProductStock[], stages: Stage[], max = 8): ProductRow[] {
-  const cov = products[0] ? [...products[0].stock.keys()] : [];
-  if (!cov.length) return [];
-  const a = cov[0], z = cov[cov.length - 1];
-  return products.filter((p) => p.totalSold > 0).slice(0, max).map((p) => ({
-    product: p.short,
-    sold: p.totalSold,
-    stockEnd: p.stock.get(z) ?? 0,
-    stageSold: stages.map((s) => (s.start > z || s.end < a ? null : daysBetween(s.start, s.end).reduce((t, d) => t + Math.max(0, p.sold.get(d) ?? 0), 0))),
-    stageOut: stages.map((s) => {
-      const ds = daysBetween(s.start, s.end).filter((d) => d >= a && d <= z);
-      return ds.length > 0 && ds.filter((d) => (p.stock.get(d) ?? 0) <= 2).length * 2 > ds.length;
-    })
-  }));
 }
 
 const list = (xs: string[], n = 2): string => xs.slice(0, n).join(", ") + (xs.length > n ? ` và ${xs.length - n} thứ khác` : "");

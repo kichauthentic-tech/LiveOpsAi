@@ -68,14 +68,9 @@ export interface Stage {
   days: number;
   /** null = không ngày nào có số cả shop. */
   gmvPerDay: number | null;
-  ordersPerDay: number | null;
   hoursPerDay: number;
-  liveGmvPerHour: number | null;
-  /** Trung bình của các làn số (Ads, voucher sàn…) theo khoá trong TimelineDay. */
-  nums: Partial<Record<NumKey, number | null>>;
   tone: "high" | "low" | "normal";
 }
 
 export interface ChangePoint { date: string; text: string; items: string[] }
 export interface Finding { title: string; body: string; start: string; end: string }
-export interface ProductRow { product: string; stageSold: (number | null)[]; stageOut: boolean[]; sold: number; stockEnd: number }
