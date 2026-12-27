@@ -38,6 +38,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
+| Nguồn khách của Thẻ sản phẩm | `/compass/product-card-analytics`, chạy `scripts/traffic_sources.js` (nút Xuất không có nguồn) | cả tháng, trang chỉ giữ khoảng 3 tháng | Dữ Liệu Gốc → Nguồn khách | Tab Nguồn khách |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
 
@@ -50,7 +51,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 
 | Số | Trang | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|
-| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads |
+| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads, tab Nguồn khách |
 | Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
 | Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
@@ -83,6 +84,7 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút). Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
    - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
+   - Nguồn khách: chọn kỳ (ô lịch → Tháng), dán `scripts/traffic_sources.js`, `trafficSources.read()` phải ra `ok: true` (tổng lượt xem và GMV khớp trang) rồi mới `save()`.
 5. Đối chiếu trước khi tải lên:
    - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.

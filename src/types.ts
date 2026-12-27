@@ -458,11 +458,11 @@ export type DataRawReportType =
   // migration 0265 (2026-12-26) — đơn hàng của hai sàn và phí quyết toán TikTok, đã đếm gọn, không thông tin khách (lib/orders/orderFile.ts).
   | "tiktok_orders"
   | "tiktok_settlement"
-  | "shopee_orders";
+  | "shopee_orders"
+  // migration 0064, gỡ 22/09 rồi dùng lại 2026-12-27 với file khác: nguồn khách của Thẻ sản phẩm TikTok, mỗi nguồn một dòng cho cả tháng
+  // (lib/traffic/trafficBook.ts). Nguồn tab Nguồn khách của Analytics.
+  | "product_card_traffic_stats";
 // Đã gỡ 2026-09-22 (quyết định của user):
-//   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
-//     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +
-//     product_list — xem fetchShopDaysMonthSlice()/fetchCardGmvMonthSlice() ở lib/dataraw/monthlyProductSlice.ts.
 //   - "transaction_analysis_creator_list" (migration 0074): agency chỉ theo dõi creator CÓ LIVE,
 //     mảng affiliate video/thẻ sản phẩm không quan tâm. Số liệu duy nhất chỉ loại này có là hoa
 //     hồng ước tính (~1% GMV) — user chốt không cần.
