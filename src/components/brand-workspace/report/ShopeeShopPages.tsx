@@ -437,11 +437,12 @@ export const ShopeeShopAdsPanel: React.FC<{ shop: ShopeeShopSnapshot | null }> =
   if (!shop?.channels || shop.channels.ads <= 0) return null;
   const ads = shop.sources.filter((s) => s.block === "ads");
   const cost = ads.reduce((a, s) => a + s.cost, 0);
+  const giftUnchecked = !!shop.gift && shop.gift.ads == null;
   return (
     <DemoPanel title={`${SS.shopeeAds} ${tr("trong", "in")} ${SS.totalSales.toLowerCase()}`} sub={tr(`Doanh số Shopee quy cho quảng cáo, nằm trong ${SS.totalSales.toLowerCase()}, không cộng thêm.`, `Sales Shopee attributes to ads, included in ${SS.totalSales.toLowerCase()}, not added on top.`)}>
       <p className="pns">
-        {tr("Doanh số qua", "Sales via")} {SS.shopeeAds} {fmtM(shop.channels.ads)}{/* Số Ads có thể còn lẫn quà tặng ⇒ không chia cho tổng đã trừ. */}{shop.gift ? "" : `, ${pc(ratio(shop.channels.ads, shop.placed), 0)} ${SS.totalSales.toLowerCase()}`}; {SS.cost.toLowerCase()} {fmtM(cost)}, {tr("ROAS chung", "overall ROAS")} {cost > 0 ? fmtFixed(shop.channels.ads / cost, 1) : "—"}.
-        {shop.gift && ` ${tr("Shopee có thể tính cả hàng quà tặng vào số này, nên ROAS thực tế có thể thấp hơn.", "Shopee may count gift items here, so actual ROAS may be lower.")}`}
+        {tr("Doanh số qua", "Sales via")} {SS.shopeeAds} {fmtM(shop.channels.ads)}{/* Chưa kiểm được Ads có lẫn quà tặng ⇒ không chia cho tổng đã trừ. */}{giftUnchecked ? "" : `, ${pc(ratio(shop.channels.ads, shop.placed), 0)} ${SS.totalSales.toLowerCase()}`}; {SS.cost.toLowerCase()} {fmtM(cost)}, {tr("ROAS chung", "overall ROAS")} {cost > 0 ? fmtFixed(shop.channels.ads / cost, 1) : "—"}.
+        {giftUnchecked && ` ${tr("Shopee có thể tính cả hàng quà tặng vào số này, nên ROAS thực tế có thể thấp hơn.", "Shopee may count gift items here, so actual ROAS may be lower.")}`}
       </p>
     </DemoPanel>
   );

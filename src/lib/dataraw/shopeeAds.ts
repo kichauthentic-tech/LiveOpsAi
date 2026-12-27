@@ -98,6 +98,8 @@ export interface ShopeeAdsSuite {
   live: ShopeeAdsStats | null;
   shop: ShopeeAdsGroup<ShopeeSearchAd> | null;
   product: ShopeeAdsGroup<ShopeeProductAd> | null;
+  /** Hàng quà tặng đã trừ khỏi doanh số Ads (withoutGiftAds). */
+  giftSales?: number;
 }
 
 export interface ShopeeAdsTotals {

@@ -3,7 +3,7 @@ import { fetchOverlappingBatchRows } from "../dataraw/monthlyProductSlice";
 import { readShopeeDays, readShopeeOverview, readShopeeProducts, readShopeeStreams } from "../dataraw/shopeeFiles";
 import { shopeeAdsStats, shopeeProductAdsGroup, shopeeSearchAdsGroup } from "../dataraw/shopeeAds";
 import { SHOPEE_SHOP_KINDS, reconcileShopLive, type ShopeeShopKind } from "../dataraw/shopeeShop";
-import { buildShopeeShopSnapshot, shopeeShopMonthOf, withoutGiftSales } from "./shopeeShopReport";
+import { buildShopeeShopSnapshot, shopeeShopMonthOf, withoutGiftAds, withoutGiftSales } from "./shopeeShopReport";
 import { fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchMonthlyReportSnapshot } from "../db/monthlyReportSnapshots";
 import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
@@ -116,11 +116,11 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     files: { live: live.hasAnyBatch, daily: daily.hasAnyBatch, products: products.hasAnyBatch, overview: overview.hasAnyBatch },
     prev,
     ads: ads.hasAnyBatch ? shopeeAdsStats(ads.rows) : null,
-    adsSuite: {
+    adsSuite: withoutGiftAds({
       live: ads.hasAnyBatch ? shopeeAdsStats(ads.rows) : null,
       shop: shopAds.hasAnyBatch ? shopeeSearchAdsGroup(shopAds.rows) : null,
       product: productAds.hasAnyBatch ? shopeeProductAdsGroup(productAds.rows) : null
-    },
+    }, shopRows.shopee_shop_stats ?? []),
     shop,
     shopPrev: shopPrev ?? null,
     overviewPrev: (prevStored?.snapshot as unknown as ShopeeReportSnapshot | undefined)?.overview ?? null,

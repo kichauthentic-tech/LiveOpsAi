@@ -152,7 +152,7 @@ describe("quà tặng Shopee ghi giá", () => {
     expect(gift).toBeGreaterThan(0);
     expect(cut.placed).toBeCloseTo(full.placed - gift, 0);
     expect(cut.confirmed).toBeLessThan(full.confirmed);
-    expect(cut.gift).toEqual({ sales: gift });
+    expect(cut.gift).toMatchObject({ sales: gift });
     const a = R.shopeeShopSourcesThrough(full, 31), b = R.shopeeShopSourcesThrough(cut, 31);
     expect(b.card).toBeCloseTo(a.card - gift, 0);
     expect([b.live, b.video, b.affiliate]).toEqual([a.live, a.video, a.affiliate]);
@@ -163,10 +163,36 @@ describe("quà tặng Shopee ghi giá", () => {
     const html = render(snap(cut));
     expect(html).toMatch(/đã trừ [\d,]+[MB] quà tặng/);
     expect(html).toContain("hàng quà tặng khỏi Thẻ sản phẩm");
-    expect(html).toContain("ROAS thực tế có thể thấp hơn");
+    // Chỉ nhắc ROAS có thể thấp hơn khi file không có doanh số Ads theo ngày để kiểm.
+    expect(html).not.toContain("ROAS thực tế có thể thấp hơn");
+    expect(render(snap({ ...cut, gift: { sales: gift } }))).toContain("ROAS thực tế có thể thấp hơn");
     expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
     const once = R.withoutGiftSales(raw);
     expect(R.withoutGiftSales(once)).toBe(once);
+  });
+  test("ngày Ads ghi nhiều hơn doanh số thật của shop: trừ quà tặng khỏi Ads, đúng loại Ads và đúng dòng sản phẩm", () => {
+    const day = (d: string, placed: number, cancelSales: number, ads: number) => [
+      { t: "day", date: d, placed, confirmed: placed, cancelSales },
+      { t: "channelDay", block: "card", source: "Thẻ sản phẩm", date: d, sales: placed },
+      { t: "channelDay", block: "ads", source: "Quảng cáo GMV tối đa tự động", date: d, sales: ads },
+      { t: "channelDay", block: "ads", source: "Quảng cáo cửa hàng", date: d, sales: 5 }
+    ];
+    const rows = [
+      { t: "total", placed: 420 }, { t: "gift", sales: 200 }, { t: "channelTotal", basis: "placed", card: 420, total: 420, ads: 160 },
+      { t: "source", basis: "placed", block: "ads", source: "Quảng cáo GMV tối đa tự động", sales: 150, cost: 10, roas: 15 },
+      ...day("2026-06-01", 120, 100, 104), ...day("2026-06-02", 300, 100, 46)
+    ];
+    const out = R.withoutGiftSales(rows);
+    expect(out.filter((r) => r.t === "channelDay" && r.block === "ads").map((r) => r.sales)).toEqual([4, 5, 46, 5]);
+    expect(out.find((r) => r.t === "source")).toMatchObject({ sales: 50, roas: 5 });
+    expect(out.find((r) => r.t === "channelTotal")).toMatchObject({ ads: 60, total: 220 });
+    const ad = (gmv: number, gmvDirect: number) => ({ gmv, gmvDirect, expense: 5 });
+    const group = (xs: ReturnType<typeof ad>[]) => ({ rows: xs, gmv: xs.reduce((a, x) => a + x.gmv, 0), gmvDirect: 0, expense: 10, conversions: 0, views: 0, clicks: 0 });
+    const suite = { live: null, shop: group([ad(10, 0)]), product: group([ad(40, 30), ad(110, 2)]) } as unknown as Parameters<typeof R.withoutGiftAds>[0];
+    const ads = R.withoutGiftAds(suite, out);
+    expect(ads.product!.rows.map((r) => r.gmv)).toEqual([40, 10]);
+    expect([ads.product!.gmv, ads.shop!.gmv, ads.giftSales]).toEqual([50, 10, 100]);
+    expect(R.withoutGiftAds(suite, rows)).toBe(suite);
   });
   test("gán vào ngày hủy nhiều nhất; không đủ doanh số hủy thì giữ nguyên", () => {
     const day = (d: string, placed: number, cancelSales: number) => [{ t: "day", date: d, placed, confirmed: placed, cancelSales }, { t: "channelDay", block: "card", source: "Thẻ sản phẩm", date: d, sales: placed }];
