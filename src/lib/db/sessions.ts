@@ -4,6 +4,7 @@ import { fetchAllPages } from "./fetchAllPages";
 import { EarlyLeaveReason, LiveSession, LiveSessionReport, StaffCheckpoint, StaffSegment, UserRole } from "../../types";
 import { schedulePlatformOf } from "../reportPlatform";
 import { featureOffError } from "../featureOff";
+import { readSessionDisk, writeSessionDisk } from "./sessionDisk";
 
 // brands/studios/talents are all real Supabase tables now (Phases 1/3) and every
 // UI form selects these IDs from the real lists — no more free-text fallback, so
@@ -552,13 +553,97 @@ export function parseStamp(raw: string | null): ParsedStamp | null {
   return { raw, sCount, sMax, rCount, rMax, seg: p[2], cp: p[3], pub: p[4], snap: p[5] };
 }
 
-interface SessionStore { stamp: ParsedStamp; rows: DbLiveSession[]; reports: DbSessionReport[]; segments: DbStaffSegment[]; checkpoints: DbCheckpoint[]; deltaOk: boolean; unapplied: boolean; scope: SessionScope | null }
+interface SessionStore { stamp: ParsedStamp; rows: DbLiveSession[]; reports: DbSessionReport[]; segments: DbStaffSegment[]; checkpoints: DbCheckpoint[]; deltaOk: boolean; unapplied: boolean; scope: SessionScope | null; fullAt: number }
 let store: SessionStore | null = null;
 /** Test + đăng xuất/đổi người dùng: bỏ kho để lượt sau tải trọn. */
 export function __resetSessionStore(): void {
   store = null;
   stampRpcMissing = false;
   sessionScope = null;
+  viewer = null;
+  opening = null;
+  if (persistTimer !== null) clearTimeout(persistTimer);
+  persistTimer = null;
+  persistedAt = 0;
+}
+
+/** Ai đang xem — hook đặt lúc biết hồ sơ. `month_published` / `live_evidence` của view chỉ có nghĩa với role brand (nhân viên và
+ *  talent luôn thấy đủ, code cũng chỉ đọc hai cột này khi `monthPublished === false`) ⇒ phần `pub` / `snap` của dấu đổi thì người
+ *  khác brand không phải tải lại cả bảng. Role brand không lưu danh sách trên máy. */
+export interface SessionViewer { userId: string; role: UserRole }
+let viewer: SessionViewer | null = null;
+export function setSessionViewer(v: SessionViewer): void {
+  viewer = v;
+}
+const seesAll = () => !!viewer && viewer.role !== "brand";
+
+// ── Bản trên máy (27/12, sessionDisk.ts) ───────────────────────────────────────────────────────────────────────────
+const DISK_VERSION = 1; // tăng khi đổi nghĩa/hình của dữ liệu lưu mà bộ cột không đổi
+/** Quá hạn thì tải trọn dù dấu khớp: chặn trên cho thay đổi không đẩy `updated_at` (cột thêm bằng migration, sửa tay tắt trigger). */
+export const SESSION_DISK_MAX_AGE_MS = 7 * 86_400_000;
+const PERSIST_DELAY_MS = 1_500;
+const PERSIST_EVERY_MS = 10 * 60_000; // máy để mở cả ngày: phần đổi ghi xuống máy tối đa 10 phút một lần
+interface DiskData { stamp: string; from: string | null; rows: DbLiveSession[]; reports: DbSessionReport[]; segments: DbStaffSegment[]; checkpoints: DbCheckpoint[] }
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let persistedAt = 0;
+const diskKey = (v: SessionViewer, sc: SessionScope | null) => [DISK_VERSION, v.role, sc ? `talent:${sc.talentId}` : "all", SESSION_READ_COLUMNS].join("|");
+
+/** Đặt kho mới — chỉ khi vẫn là người và phạm vi lúc bắt đầu tải (đổi tài khoản giữa chừng ⇒ bỏ). */
+function commit(next: SessionStore | null, v: SessionViewer | null, sc: SessionScope | null): boolean {
+  if (viewer !== v || sessionScope !== sc) return false;
+  store = next;
+  if (next) schedulePersist();
+  return true;
+}
+function schedulePersist(): void {
+  if (!seesAll() || persistTimer !== null) return;
+  const v = viewer!;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    const s = store;
+    // Số dòng lệch dấu (deltaOk = false) hoặc DB thiếu cột ⇒ không có gì để tải theo phần đổi, không lưu.
+    if (viewer !== v || !s || !s.deltaOk || readColumns !== SESSION_READ_COLUMNS) return;
+    persistedAt = Date.now();
+    const data: DiskData = { stamp: s.stamp.raw, from: s.scope?.from ?? null, rows: s.rows, reports: s.reports, segments: s.segments, checkpoints: s.checkpoints };
+    void writeSessionDisk<DiskData>({ owner: v.userId, key: diskKey(v, s.scope), fullAt: s.fullAt, data });
+  }, Math.max(PERSIST_DELAY_MS, persistedAt + PERSIST_EVERY_MS - Date.now()));
+}
+
+/** Dựng kho từ bản trên máy. null = không có / không dùng được ⇒ tải trọn. */
+async function storeFromDisk(v: SessionViewer, sc: SessionScope | null): Promise<SessionStore | null> {
+  const rec = await readSessionDisk<DiskData>(v.userId, diskKey(v, sc));
+  const d = rec?.data, stamp = parseStamp(d?.stamp ?? null);
+  if (!rec || !d || !stamp) return null;
+  const age = Date.now() - rec.fullAt;
+  if (!(age >= 0 && age < SESSION_DISK_MAX_AGE_MS)) return null;
+  let { rows, reports } = d;
+  if (sc) {
+    // Cửa sổ của talent trượt theo ngày: bản cũ phủ từ ngày sớm hơn ⇒ chỉ cần bỏ ca người khác đã ra khỏi cửa sổ.
+    if (d.from === null || d.from > sc.from) return null;
+    const segOwned = segOwnedIds(sc, d.segments);
+    rows = rows.filter((r) => r.date >= sc.from || isOwnRow(sc, r, segOwned));
+    const ids = new Set(rows.map((r) => r.id));
+    reports = reports.filter((r) => ids.has(r.session_id));
+  } else if (rows.length !== stamp.sCount || reports.length !== stamp.rCount) return null;
+  return { stamp, rows, reports, segments: d.segments, checkpoints: d.checkpoints, deltaOk: true, unapplied: false, scope: sc, fullAt: rec.fullAt };
+}
+
+let opening: Promise<LiveSession[]> | null = null;
+/** Nạp lúc MỞ APP: có bản trên máy ⇒ hỏi dấu rồi chỉ tải phần đã đổi; không có / lệch ⇒ tải trọn. */
+export function openSessions(): Promise<LiveSession[]> {
+  const p: Promise<LiveSession[]> = openNow().finally(() => {
+    if (opening === p) opening = null;
+  });
+  opening = p;
+  return p;
+}
+async function openNow(): Promise<LiveSession[]> {
+  const v = viewer, sc = sessionScope;
+  if (!v || !seesAll()) return loadSessionsFull();
+  const kept = await storeFromDisk(v, sc).catch(() => null);
+  if (!kept || viewer !== v || sessionScope !== sc) return loadSessionsFull();
+  store = kept;
+  return listNow();
 }
 
 // ── Phạm vi danh sách ca của app talent (egress 22/11) ─────────────────────────────────────────────────────────────
@@ -640,33 +725,36 @@ const bySessionOrder = (a: DbLiveSession, b: DbLiveSession) =>
 /** Nạp trọn (lúc mở app / khi không làm mới theo phần được). Dấu lấy TRƯỚC dữ liệu: có ghi chen giữa thì lượt sau tải thừa, không sót. */
 export async function loadSessionsFull(stampRaw?: string | null): Promise<LiveSession[]> {
   const stampP = stampRaw !== undefined ? Promise.resolve(stampRaw) : fetchSessionsChangeStamp().catch(() => null);
-  const sc = sessionScope;
+  const sc = sessionScope, v = viewer, fullAt = Date.now();
   if (sc) {
     // Phạm vi talent: đoạn giờ về trước (cần để biết ca cũ nào "của mình"), rồi ca, rồi report của đúng các ca đó.
     const [st, segments, checkpoints] = await Promise.all([stampP, fetchAllSegments(), fetchAllCheckpoints()]);
     const rows = await fetchScopedSessionRows(sc, segments);
     const reports = await fetchReportsFor(rows.map((r) => r.id));
     const stamp = parseStamp(st);
-    store = stamp && sessionScope === sc ? { stamp, rows, reports, segments, checkpoints, deltaOk: true, unapplied: false, scope: sc } : null;
+    commit(stamp ? { stamp, rows, reports, segments, checkpoints, deltaOk: true, unapplied: false, scope: sc, fullAt } : null, v, sc);
     return assembleSessions(rows, reports, segments, checkpoints);
   }
   const [st, rows, reports, segments, checkpoints] = await Promise.all([stampP, fetchAllSessionRows(), fetchAllReports(), fetchAllSegments(), fetchAllCheckpoints()]);
   const stamp = parseStamp(st);
-  store = stamp
-    ? { stamp, rows, reports, segments, checkpoints, deltaOk: rows.length === stamp.sCount && reports.length === stamp.rCount, unapplied: false, scope: null }
-    : null;
+  commit(
+    stamp ? { stamp, rows, reports, segments, checkpoints, deltaOk: rows.length === stamp.sCount && reports.length === stamp.rCount, unapplied: false, scope: null, fullAt } : null,
+    v, sc
+  );
   return assembleSessions(rows, reports, segments, checkpoints);
 }
 
 /**
  * Làm mới theo phần đổi cho danh sách THEO PHẠM VI (talent). Dấu 0214 đếm cả bảng nên không so được số dòng của danh sách thiếu —
- * thay bằng: ca đổi trong phạm vi (cửa sổ OR của mình) + đếm số ca trong CỬA SỔ (HEAD, cùng mốc ngày) so với kho. Lệch ⇒ tải trọn.
- * Không bắt được (chấp nhận, lượt mở app sau tự đúng): xoá ca cũ của mình ngoài cửa sổ; xoá report.
+ * thay bằng: ca đổi trong phạm vi (cửa sổ OR của mình) + đếm số ca trong PHẠM VI (HEAD, cùng bộ lọc) so với kho. Lệch ⇒ tải trọn
+ * (27/12: đếm cả ca cũ của mình — kho nay sống qua nhiều ngày trên máy, ca cũ bị xoá hoặc chuyển sang người khác phải lộ ra).
+ * Không bắt được (chấp nhận, tối đa SESSION_DISK_MAX_AGE_MS): xoá report.
  */
 async function applyScopedDelta(cur: SessionStore, next: ParsedStamp, sc: SessionScope): Promise<boolean> {
-  if (next.pub !== cur.stamp.pub) return false;
+  const v = viewer;
+  if (next.pub !== cur.stamp.pub && !seesAll()) return false;
   const sessionsChanged = next.sCount !== cur.stamp.sCount || next.sMax !== cur.stamp.sMax;
-  if (next.snap !== cur.stamp.snap && !sessionsChanged) return false;
+  if (next.snap !== cur.stamp.snap && !sessionsChanged && !seesAll()) return false;
   let rows = cur.rows, reports = cur.reports, segments = cur.segments, checkpoints = cur.checkpoints;
   if (next.seg !== cur.stamp.seg) segments = await fetchAllSegments();
   if (next.cp !== cur.stamp.cp) checkpoints = await fetchAllCheckpoints();
@@ -676,9 +764,10 @@ async function applyScopedDelta(cur: SessionStore, next: ParsedStamp, sc: Sessio
     if (!since) return false;
     const inScope = sc.talentId ? `date.gte.${sc.from},${ownOr(sc)}` : null;
     const changedQ = supabase.from(READ_VIEW).select(readColumns).gt("updated_at", since);
+    const countQ = supabase.from(READ_VIEW).select("id", { count: "exact", head: true });
     const [{ data, error }, head] = await Promise.all([
       (inScope ? changedQ.or(inScope) : changedQ.gte("date", sc.from)).limit(PAGE),
-      supabase.from(READ_VIEW).select("id", { count: "exact", head: true }).gte("date", sc.from)
+      inScope ? countQ.or(inScope) : countQ.gte("date", sc.from)
     ]);
     if (error || head.error || head.count === null) return false;
     const changed = (data as unknown as DbLiveSession[]) ?? [];
@@ -688,9 +777,20 @@ async function applyScopedDelta(cur: SessionStore, next: ParsedStamp, sc: Sessio
     // Ca người khác dời ra ngoài cửa sổ ⇒ bỏ khỏi kho (ca của mình giữ cả lịch sử).
     const segOwned = segOwnedIds(sc, segments);
     for (const [id, r] of byId) if (r.date < sc.from && !isOwnRow(sc, r, segOwned)) byId.delete(id);
-    const inWindow = [...byId.values()].filter((r) => r.date >= sc.from).length;
-    if (inWindow !== head.count) return false;
+    // Ca chỉ có tên mình trong đoạn giờ không nằm trong bộ lọc đếm ⇒ không tính.
+    const mine = new Set<string>();
+    const counted = [...byId.values()].filter((r) => r.date >= sc.from || isOwnRow(sc, r, mine)).length;
+    if (counted !== head.count) return false;
     rows = [...byId.values()].sort(bySessionOrder);
+  }
+  if (segments !== cur.segments) {
+    // Vừa được xếp vào đoạn giờ của một ca cũ: bản thân ca có thể không đổi ⇒ lấy riêng ca đó. Bị rút khỏi đoạn thì bỏ ca.
+    const segOwned = segOwnedIds(sc, segments);
+    rows = rows.filter((r) => r.date >= sc.from || isOwnRow(sc, r, segOwned));
+    const have = new Set(rows.map((r) => r.id));
+    const missing = [...segOwned].filter((id) => !have.has(id));
+    for (let i = 0; i < missing.length; i += ID_CHUNK) rows = [...rows, ...(await fetchAllSessionRows({ ids: missing.slice(i, i + ID_CHUNK) }))];
+    if (missing.length > 0) rows.sort(bySessionOrder);
   }
   const ids = new Set(rows.map((r) => r.id));
   if (next.rCount !== cur.stamp.rCount || next.rMax !== cur.stamp.rMax) {
@@ -700,7 +800,7 @@ async function applyScopedDelta(cur: SessionStore, next: ParsedStamp, sc: Sessio
       const { data, error } = await supabase.from("live_session_reports").select("*").gt("updated_at", since).limit(PAGE);
       if (error) return false;
       const changed = (data as DbSessionReport[]) ?? [];
-      if (changed.length >= PAGE) return false;
+      if (changed.length >= PAGE || !sameShape(changed[0], reports[0])) return false;
       const byId = new Map(reports.map((r) => [r.session_id, r]));
       for (const r of changed) if (ids.has(r.session_id)) byId.set(r.session_id, r);
       reports = [...byId.values()];
@@ -712,15 +812,22 @@ async function applyScopedDelta(cur: SessionStore, next: ParsedStamp, sc: Sessio
     const have = new Set(reports.map((r) => r.session_id));
     reports = [...reports.filter((r) => ids.has(r.session_id)), ...(await fetchReportsFor(added)).filter((r) => !have.has(r.session_id))];
   } else reports = reports.filter((r) => ids.has(r.session_id));
-  store = { stamp: next, rows, reports, segments, checkpoints, deltaOk: true, unapplied: cur.unapplied, scope: sc };
-  return true;
+  return commit({ ...cur, stamp: next, rows, reports, segments, checkpoints, deltaOk: true }, v, sc);
+}
+
+/** Bảng report đọc `*`: migration thêm cột không đẩy `updated_at` ⇒ dòng cũ trong kho thiếu cột đó. Hình khác nhau ⇒ tải trọn. */
+function sameShape(a: object | undefined, b: object | undefined): boolean {
+  if (!a || !b) return true;
+  const ka = Object.keys(a), kb = new Set(Object.keys(b));
+  return ka.length === kb.size && ka.every((k) => kb.has(k));
 }
 
 async function applyDelta(cur: SessionStore, next: ParsedStamp): Promise<boolean> {
-  // month_published (phát hành/thu hồi report) và live_evidence đổi mà dòng ca không đổi ⇒ không dò được theo updated_at.
-  if (next.pub !== cur.stamp.pub) return false;
+  const v = viewer;
+  // month_published (phát hành/thu hồi report) và live_evidence đổi mà dòng ca không đổi ⇒ không dò được theo updated_at. Chỉ role brand cần.
+  if (next.pub !== cur.stamp.pub && !seesAll()) return false;
   const sessionsChanged = next.sCount !== cur.stamp.sCount || next.sMax !== cur.stamp.sMax;
-  if (next.snap !== cur.stamp.snap && !sessionsChanged) return false;
+  if (next.snap !== cur.stamp.snap && !sessionsChanged && !seesAll()) return false;
   let rows = cur.rows, reports = cur.reports, segments = cur.segments, checkpoints = cur.checkpoints;
 
   if (sessionsChanged) {
@@ -744,7 +851,7 @@ async function applyDelta(cur: SessionStore, next: ParsedStamp): Promise<boolean
       const { data, error } = await supabase.from("live_session_reports").select("*").gt("updated_at", since).limit(PAGE);
       if (error) return false;
       const changed = (data as DbSessionReport[]) ?? [];
-      if (changed.length >= PAGE) return false;
+      if (changed.length >= PAGE || !sameShape(changed[0], cur.reports[0])) return false;
       const byId = new Map(cur.reports.map((r) => [r.session_id, r]));
       for (const r of changed) byId.set(r.session_id, r);
       reports = [...byId.values()];
@@ -753,20 +860,31 @@ async function applyDelta(cur: SessionStore, next: ParsedStamp): Promise<boolean
   }
   if (next.seg !== cur.stamp.seg) segments = await fetchAllSegments();
   if (next.cp !== cur.stamp.cp) checkpoints = await fetchAllCheckpoints();
-  store = { stamp: next, rows, reports, segments, checkpoints, deltaOk: true, unapplied: cur.unapplied, scope: null };
-  return true;
+  return commit({ ...cur, stamp: next, rows, reports, segments, checkpoints, deltaOk: true }, v, null);
 }
 
 /** Danh sách ca mới nhất (đường "tải lại sau khi ghi" của App). Đã có kho ⇒ chỉ tải phần đã đổi; chưa có ⇒ nạp trọn. */
 export async function fetchSessions(): Promise<LiveSession[]> {
-  const fresh = await refreshSessions();
+  await waitOpening();
+  return listNow();
+}
+async function listNow(): Promise<LiveSession[]> {
+  const fresh = await refreshNow();
   if (fresh) return fresh;
-  const s = store!; // refreshSessions trả null chỉ khi có kho và dấu không đổi
+  const s = store!; // refreshNow trả null chỉ khi có kho và dấu không đổi
   return assembleSessions(s.rows, s.reports, s.segments, s.checkpoints);
 }
 
 /** Lượt làm mới nền. null = không gì đổi kể từ lượt nạp trước (không tải gì). */
 export async function refreshSessions(): Promise<LiveSession[] | null> {
+  await waitOpening();
+  return refreshNow();
+}
+/** Đang mở app dở thì chờ: nạp chồng lên nhau là tải trọn hai lần. */
+const waitOpening = async () => {
+  if (opening) await opening.catch(() => {});
+};
+async function refreshNow(): Promise<LiveSession[] | null> {
   const raw = await fetchSessionsChangeStamp().catch(() => null);
   const next = parseStamp(raw);
   const cur = store;

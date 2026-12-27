@@ -28,7 +28,7 @@ import {
 import { fetchTalents } from "../lib/db/talents";
 import { fetchStudios } from "../lib/db/studios";
 import { fetchEquipments } from "../lib/db/equipments";
-import { completePastSessions, fetchBrandMonthSessions, loadSessionsFull, markSessionsUnapplied, refreshSessions, setSessionScope, talentSessionWindowStart, __resetSessionStore } from "../lib/db/sessions";
+import { completePastSessions, fetchBrandMonthSessions, markSessionsUnapplied, openSessions, refreshSessions, setSessionScope, setSessionViewer, talentSessionWindowStart, __resetSessionStore } from "../lib/db/sessions";
 import { fetchBrands } from "../lib/db/brands";
 import { fetchUsers } from "../lib/db/users";
 import { fetchAuditLogs } from "../lib/db/auditLogs";
@@ -354,9 +354,11 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
 
   // Phạm vi danh sách ca (egress 22/11): chờ hồ sơ — talent = mọi ca từ hôm nay − 7 ngày + mọi ca của mình (sessions.ts
   // setSessionScope); role khác = mọi ca. Khoá theo chuỗi để effect chỉ chạy lại khi phạm vi thật sự đổi.
+  // `currentRole` là "talent" tạm khi chưa có hồ sơ ⇒ chỉ lấy khi đã có, để effect dưới không chạy hai lần lúc mở app.
+  const viewerRole = registrationScope === null ? null : currentRole;
   const sessionScopeKey = registrationScope === null ? null : registrationScope === "all" ? "all" : `talent:${registrationScope}`;
   useEffect(() => {
-    if (!authUserId || sessionScopeKey === null) return;
+    if (!authUserId || sessionScopeKey === null || viewerRole === null) return;
     let cancelled = false;
     fetchAllMonthlyReports()
       .then((m) => { if (!cancelled) setMonthlyReports(m); })
@@ -367,12 +369,13 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
     // suy "Đã xong" theo giờ. RPC có đóng ca nào (n > 0) thì nạp lại để khớp DB. `seq` chặn lượt nạp
     // cũ về sau ghi đè lượt mới.
     let latestApplied = 0;
-    // `full` = nạp trọn (mở app); còn lại = làm mới theo phần đã đổi (0214, xem refreshSessions) — null là không gì đổi.
+    // `full` = mở app (bản trên máy + phần đã đổi, không có thì tải trọn — openSessions); còn lại = làm mới theo phần đã đổi (0214, xem refreshSessions) — null là không gì đổi.
     __resetSessionStore(); // người dùng khác đăng nhập ⇒ kho thô của người trước không dùng lại
     setSessionScope(sessionScopeKey === "all" ? null : { talentId: sessionScopeKey.slice("talent:".length), from: talentSessionWindowStart(getTodayDate()) });
+    setSessionViewer({ userId: authUserId, role: viewerRole });
     const load = (seq: number, full = false) => {
       const startedAt = Date.now();
-      return (full ? loadSessionsFull() : refreshSessions()).then((s) => {
+      return (full ? openSessions() : refreshSessions()).then((s) => {
         if (s === null) return;
         if (cancelled || seq < latestApplied) return;
         // Một màn vừa ghi ca SAU lúc lượt nạp này bắt đầu ⇒ bản trong tay mới hơn, bỏ lượt này (lượt sau sẽ khớp).
@@ -420,7 +423,7 @@ export function useWorkspaceData({ session, currentRole, isOpsRole, activeTab, r
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [authUserId, sessionScopeKey]);
+  }, [authUserId, sessionScopeKey, viewerRole]);
 
   useEffect(() => {
     if (!authUserId) return;

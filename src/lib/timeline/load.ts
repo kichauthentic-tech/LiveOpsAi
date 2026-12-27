@@ -1,6 +1,6 @@
 import { effectiveCamp, type CampOverrides } from "../campaignDays";
 import { fetchAdsDaily } from "../db/adsDaily";
-import { fetchMonthPlan } from "../db/monthPlans";
+import { fetchMonthCampRanges } from "../db/monthPlans";
 import { sideTotal } from "../ads/adsTracking";
 import { readAdsDays } from "../dataraw/adsCampaignOverview";
 import { lastDataDay } from "../dataraw/filePeriod";
@@ -147,11 +147,11 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
   const [, oldPromo, oldVoucher, oldShop, oldMix, orders, ordersBefore] = await Promise.all([
     Promise.all(months.map(async (m) => {
-      const [shop, promo, voucher, flash, campaign, mix, plan, daily] = await Promise.all([
+      const [shop, promo, voucher, flash, campaign, mix, campRanges, daily] = await Promise.all([
         batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m), batch("campaign", "shopee_campaigns", m),
-        batch("mix", "shopee_composition", m), fetchMonthPlan(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
+        batch("mix", "shopee_composition", m), fetchMonthCampRanges(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
       ]);
-      camps[m] = effectiveCamp(plan?.plan.campRanges);
+      camps[m] = effectiveCamp(campRanges);
       if (shop) shopeeDays(shop.rows, voucher?.rows ?? [], `${m}-01`, monthEnd(m)).forEach(({ date, ...d }) => book.put(date, d));
       const t = shop && bookFromShopee(shop.rows, m, shop.periodEnd), k = shop && customersFromShopee(shop.rows, mix?.rows ?? [], m, shop.periodEnd);
       if (t) traffic.push(t);
@@ -191,11 +191,11 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
 
   const [orders] = await Promise.all([loadOrders(batch, put, "tiktok", months), ...months.map(async (m) => {
     const a = `${m}-01`, z = monthEnd(m);
-    const [shop, promo, ads, st, campaign, src, who, plan] = await Promise.all([
+    const [shop, promo, ads, st, campaign, src, who, campRanges] = await Promise.all([
       batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m), batch("campaign", "tiktok_campaigns", m), batch("traffic", "product_card_traffic_stats", m), batch("customers", "tiktok_customers", m),
-      fetchMonthPlan(brandId, m, "TikTok").catch(() => null)
+      fetchMonthCampRanges(brandId, m, "TikTok").catch(() => null)
     ]);
-    camps[m] = effectiveCamp(plan?.plan.campRanges);
+    camps[m] = effectiveCamp(campRanges);
     if (shop) {
       for (const d of readShopDays(shop.columns, shop.rows, a, z)) {
         const card = d.productCard ?? 0;
