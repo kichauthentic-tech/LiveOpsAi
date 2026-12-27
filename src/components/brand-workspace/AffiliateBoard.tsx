@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { byChannel, byDay, byProduct, byStatus, clicksNoOrder, comparable, AFF_CHANNELS, type AffBook, type AffCreator } from "../../lib/affiliate/affiliateBook";
+import { byChannel, byContent, byDay, byProduct, byStatus, clicksNoOrder, comparable, AFF_CHANNELS, type AffBook, type AffContent, type AffCreator } from "../../lib/affiliate/affiliateBook";
 import type { AffChannel, AffStatus } from "../../lib/dataraw/affiliateOrders";
 import { loadAffBook } from "../../lib/affiliate/load";
 import { eachDay } from "../../lib/dateUtils";
@@ -13,7 +13,7 @@ import { StatTile } from "../common/StatTile";
 // Ba phần số liệu của màn Affiliate (27/12/2026): Tổng quan, Creator, Đơn và hoa hồng. Số từ file của sàn (lib/affiliate/affiliateBook.ts), ở đây chỉ vẽ.
 // Shopee mới có file KOL (tổng tháng): không có ngày, kênh, trạng thái đơn ⇒ các phần cần thứ đó không hiện, không vẽ số 0.
 
-export type AffiliateDataTab = "overview" | "creators" | "orders";
+export type AffiliateDataTab = "overview" | "creators" | "content" | "orders";
 
 const CH_NAME: Record<AffChannel, string> = { video: "Video", live: "LIVE", card: "Trang trưng bày", external: "Quảng cáo ngoài TikTok", other: "Khác" };
 const CH_COLOR: Record<AffChannel, string> = { video: "#199e70", live: "#3987e5", card: "#c98500", external: "#9a6fd8", other: "#8d93a3" };
@@ -171,6 +171,40 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   );
 };
 
+const VideoLink: React.FC<{ c: AffContent }> = ({ c }) => (
+  <a href={`https://www.tiktok.com/@${encodeURIComponent(c.who)}/video/${encodeURIComponent(c.cid)}`} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--accent-text)] hover:underline">{c.who}</a>
+);
+
+/** Video, buổi live nào ra đơn. Số từ file đơn, nên chỉ có nội dung đã bán được; số đã đăng lấy từ file creator. */
+const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string }> = ({ book, prev, prevLabel }) => {
+  const posted = (k: "videos" | "lives") => (book.trafficTo ? book.creators.reduce((a, c) => a + (c[k] ?? 0), 0) : null);
+  const parts = (["video", "live"] as const).map((ch) => ({ ch, list: byContent(book.lines!, ch), old: new Map((prev ? byContent(prev.lines ?? [], ch) : []).map((c) => [c.cid, c.s.gmv])), posted: posted(ch === "video" ? "videos" : "lives") }));
+  const unit = { video: "video", live: "buổi live" }, sum = (l: AffContent[]) => l.reduce((a, c) => a + c.s.gmv, 0);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {parts.flatMap(({ ch, list, posted: n }) => [
+          <StatTile key={ch} frame="card" label={ch === "video" ? "Video ra đơn" : "Buổi live ra đơn"} value={fmtNum(list.length, 0)} hint={n === null ? undefined : `Đăng trong tháng: ${fmtNum(n, 0)}`} title={n === null || ch === "live" ? undefined : "Video ra đơn có thể đã đăng từ tháng trước"} />,
+          <StatTile key={`${ch}-gmv`} frame="card" label={`GMV từ ${unit[ch]}`} value={fmtVndShort(sum(list))} hint={`${pct(sum(list), book.sum.gmv)} GMV affiliate`} />
+        ])}
+      </div>
+      {parts.map(({ ch, list, old }) => ({ ch, list, old, both: list.some((c) => old.has(c.cid)) })).map(({ ch, list, old, both }) => list.length > 0 && (
+        <Card key={ch} title={ch === "video" ? "Từng video" : "Từng buổi live"} note={ch === "video" ? "Bấm tên để mở video trên TikTok." : undefined}>
+          <Table cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: "Ngày có đơn" }, { h: "GMV" }, ...(both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+            rows={list.slice(0, 50).map((c) => ({ key: c.cid, cells: [
+              ch === "video" ? <VideoLink c={c} /> : <b>{c.who}</b>,
+              <>{c.products[0]}{c.products.length > 1 && <span className="text-[var(--text-muted)]"> và {c.products.length - 1} sản phẩm khác</span>}</>,
+              c.first === c.last ? dm(c.first) : `${dm(c.first)} – ${dm(c.last)}`,
+              fmtVndShort(c.s.gmv), ...(both ? [old.has(c.cid) ? fmtVndShort(old.get(c.cid)!) : "—"] : []), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
+            ] }))} />
+          {list.length > 50 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 50 trong {fmtNum(list.length, 0)} {unit[ch]}.</p>}
+        </Card>
+      ))}
+      {parts.every((p) => !p.list.length) && <p className="text-sm text-[var(--text-muted)]">Tháng này chưa có đơn từ video hay buổi live.</p>}
+    </div>
+  );
+};
+
 const Orders: React.FC<{ book: AffBook }> = ({ book }) => {
   const [st, setSt] = useState<AffStatus | null>(null);
   const lines = book.lines!, stats = byStatus(lines);
@@ -223,6 +257,7 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
       {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? " Chưa so được với tháng trước vì tháng này chưa hết." : ""}</p>}
       {tab === "overview" && <Overview book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
       {tab === "creators" && <Creators book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
+      {tab === "content" && book.lines && <Contents book={book} prev={prev} prevLabel={prevLabel} />}
       {tab === "orders" && book.lines && <Orders book={book} />}
     </div>
   );

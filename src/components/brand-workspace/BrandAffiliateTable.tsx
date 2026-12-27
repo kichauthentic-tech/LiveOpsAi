@@ -163,10 +163,10 @@ function byLiveDate(a: Row, b: Row): number {
 // Dòng đã có kế hoạch = có khung giờ/target/ngân sách kế hoạch (dòng cũ trước 0155 chỉ có target gõ tay cũng tính).
 const hasPlan = (e: AffiliateActualEntry) => !!(e.planTimelineLabel || e.targetGmv != null || e.planBudgetAds != null);
 
-/** Các phần của màn Affiliate. Ba phần đầu là số từ file của sàn, chỉ nội bộ xem; Kế hoạch / Theo dõi như trước 27/12. */
+/** Các phần của màn Affiliate. Bốn phần đầu là số từ file của sàn, chỉ nội bộ xem; Kế hoạch / Theo dõi như trước 27/12. */
 type AffiliateView = AffiliateDataTab | "plan" | "track";
 const VIEWS: { id: AffiliateView; label: string }[] = [
-  { id: "overview", label: "Tổng quan" }, { id: "creators", label: "Creator" }, { id: "orders", label: "Đơn và hoa hồng" }, { id: "plan", label: "Kế hoạch" }, { id: "track", label: "Theo dõi" }
+  { id: "overview", label: "Tổng quan" }, { id: "creators", label: "Creator" }, { id: "content", label: "Video và live" }, { id: "orders", label: "Đơn và hoa hồng" }, { id: "plan", label: "Kế hoạch" }, { id: "track", label: "Theo dõi" }
 ];
 
 export function BrandAffiliate(props: BrandAffiliateTableProps) {
@@ -174,7 +174,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
   const canManage = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
   const aff = profileOf(platform).affiliate;
   // File KOL Shopee chỉ có tổng tháng, không có từng đơn.
-  const views = VIEWS.filter((v) => (v.id === "plan" || v.id === "track" ? aff.plan : canManage && (v.id !== "orders" || aff.source === "tiktok_affiliate_orders")));
+  const views = VIEWS.filter((v) => (v.id === "plan" || v.id === "track" ? aff.plan : canManage && ((v.id !== "orders" && v.id !== "content") || aff.source === "tiktok_affiliate_orders")));
   const [picked, setPicked] = useState<AffiliateView>("overview");
   const view = views.some((v) => v.id === picked) ? picked : views[0]?.id;
   const [month, setMonth] = useState(() => (Number(todayVn().slice(8)) <= 10 ? addMonths(thisMonth(), -1) : thisMonth()));
