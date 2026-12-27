@@ -52,6 +52,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết (`https://affiliate.tiktok.com/product/order?shop_region=VN`), Xuất đơn hàng, chọn kỳ **trong hộp xuất** (mở sẵn 3 tháng), theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
 
 - Hai file Live Analysis cùng tên, cùng cột: xuất xong ghi lại ngay file nào của tab nào. Mở file xem tài khoản: chỉ có tài khoản shop là Live Analysis, có creator ngoài là Live Analysis — Affiliate. Thả nhầm mục thì số affiliate lẫn vào số shop.
+- Creator Live Performance: **user tự tải**, trang này cần đăng nhập bằng tài khoản TikTok live. Đừng mở trang, đừng xin đăng nhập: xem Downloads có file đúng tháng chưa, có thì đối chiếu như file khác, chưa có thì ghi "chờ user tải" trong bảng tóm tắt.
 - Creator Live Performance: file theo tháng hay rụng ngày đầu tháng, nên so phiên đầu tiên trong file với ca ngày 1 trong app. Không để hai file phủ cùng một tháng, report đọc cả hai là đếm đôi.
 - Mục "Live Performance" (`Live Performance Core Stats_…xlsx`, `/compass/live-analysis`) **không cần lấy**: không màn nào dùng.
 
