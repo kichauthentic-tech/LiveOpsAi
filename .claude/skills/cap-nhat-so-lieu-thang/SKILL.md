@@ -133,8 +133,9 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
 2. Mở Seller Center bằng Claude in Chrome, tab mới. Kiểm tên shop.
 3. Xuất từng file cho đúng một tháng, từ ngày 1. File nằm trong thư mục Downloads.
 4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
-   - Shop ≤ 200 SKU: để trống `only`. Shop nhiều SKU: truyền tên 15–20 sản phẩm bán nhiều nhất của tháng (từ Product List).
-   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút, để ở tab nền thì 30 phút trở lên). Chạy mục này trước tiên, đừng đóng hay chuyển trang tab đó, làm mục khác ở tab khác. Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
+   - **Chỉ đọc top 20 sản phẩm** theo GMV của tháng (từ Product List), áp dụng cho mọi shop: truyền 20 tên vào `only`, đừng để trống. Thêm sản phẩm nằm trong top 20 tháng trước mà tháng này rơi khỏi top: rơi có khi vì hết hàng.
+   - `capped: true` là còn SKU của top 20 chưa đọc vì đụng trần 400 SKU: gọi `start` lại với `maxSku` lớn hơn.
+   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU, để ở tab nền thì chậm gấp ba. Chạy mục này trước tiên, đừng đóng hay chuyển trang tab đó, làm mục khác ở tab khác. Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
    - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
    - Nguồn khách: chọn kỳ (ô lịch → Tháng), dán `scripts/traffic_sources.js`, `trafficSources.read()` phải ra `ok: true` (tổng lượt xem và GMV khớp trang) rồi mới `save()`.

@@ -1,6 +1,6 @@
 // Đọc lịch sử tồn kho TikTok thành CSV cho Analytics. CHỈ XEM: không gõ vào ô tồn, không bấm "Về lại hàng".
 // Chạy trong trang seller-vn.tiktok.com/product/stock (dán cả file vào javascript_tool), rồi:
-//   stockHistory.start({ only: ["Túi", "Áo thể thao"], maxSku: 200 })   // only: chuỗi có trong tên; bỏ trống = mọi hàng
+//   stockHistory.start({ only: [20 tên sản phẩm bán chạy nhất] })      // only: chuỗi có trong tên; bỏ trống = mọi hàng
 //   stockHistory.status()                                               // hỏi lại mỗi 20–30 giây tới khi state = "done"
 //   stockHistory.save()                                                 // tải mỗi tháng một file ton-kho_TikTok_<tháng>.csv
 // TikTok giữ lịch sử 1 tháng và không có nút xuất ⇒ mở ngăn "Lịch sử" của từng SKU (2–6 giây mỗi SKU, SKU không có biến động thì nhanh hơn).
@@ -73,9 +73,9 @@
     return until(() => buttons()[0] && rowOf(buttons()[0]).id !== first, 9000);
   };
 
-  async function start({ only = [], maxSku = 200 } = {}) {
+  async function start({ only = [], maxSku = 400 } = {}) {
     if (st.state === "run") return "đang chạy";
-    Object.assign(st, { state: "run", error: null, skipped: [], failed: [] });
+    Object.assign(st, { state: "run", error: null, skipped: [], failed: [], capped: false });
     const match = (name) => !only.length || only.some((x) => name.toLowerCase().includes(x.toLowerCase()));
     try {
       await close();
@@ -89,14 +89,15 @@
           const b = buttons().find((x) => rowOf(x).id === id);
           if (!b) { st.failed.push(id); continue; }
           const row = rowOf(b);
+          if (match(row.product) && st.done >= maxSku) st.capped = true; // còn SKU cần đọc mà đã đủ maxSku: chạy lại với maxSku lớn hơn
           if (!match(row.product) || st.done >= maxSku || !Number.isFinite(row.stock)) { st.skipped.push(id); continue; }
           // Ngăn cũ có lúc không đóng được ⇒ chỉ đọc khi tên và phân loại trên ngăn đúng là của SKU này (26/12: từng đọc nhầm 15 SKU).
           let ok = false;
           for (let k = 0; k < 3 && !ok; k++) { if (k) await close(); b.click(); ok = await until(() => isFor(row), 3000); }
           if (!ok) { st.failed.push(id); continue; }
           await wait(400);
-          const edits = await readTab(EDIT, false);
-          const buys = await readTab(BUY, true);
+          let edits, buys;
+          try { edits = await readTab(EDIT, false); buys = await readTab(BUY, true); } catch { st.failed.push(id); continue; } // ngăn tự đóng giữa chừng: bỏ SKU này, đọc tiếp
           if (!isFor(row)) { st.failed.push(id); continue; }
           st.sku[id] = { ...row, edits, buys };
           st.done++;
@@ -142,6 +143,6 @@
   }
   // Tồn đầu kỳ âm quá 3 cái = đọc thiếu hoặc nhầm. SKU nằm trong đây phải mở tay đối chiếu, không tải lên.
   const suspect = () => Object.entries(st.sku).filter(([, s]) => s.stock - [...s.edits, ...s.buys].reduce((a, e) => a + e.q, 0) < -3).map(([id]) => id);
-  const status = () => ({ state: st.state, page: `${st.page}/${st.pages}`, done: st.done, skipped: st.skipped.length, failed: st.failed, suspect: suspect(), error: st.error });
+  const status = () => ({ state: st.state, page: `${st.page}/${st.pages}`, done: st.done, skipped: st.skipped.length, failed: st.failed, suspect: suspect(), capped: !!st.capped, error: st.error });
   window.stockHistory = { start: (o) => { void start(o); return "đã chạy"; }, stop: () => { st.state = "stop"; }, status, rows, csv, save, data: st.sku };
 })();
