@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 import { planCampAllocation, skuRankMoves, type SkuMove } from "../src/lib/report/monthlyReportInsights";
 import { cancelledPlan } from "../src/lib/performance/planRunRate";
 import { peopleBlocks, productsBlocks, whyBlocks, whyHeadline } from "../src/lib/report/pageInsights";
