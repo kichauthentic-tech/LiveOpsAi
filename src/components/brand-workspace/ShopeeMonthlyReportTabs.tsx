@@ -478,7 +478,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const secNo = (id: ShopeePageId) => String(ids.indexOf(id) + 1);
   const secTitle = (id: ShopeePageId) => PAGES.find((p) => p.id === id)!.title;
   const rail = visible.map((p) => ({ id: p.id as ReportSectionId, label: p.label }));
-  const fileHint = (what: string) => (canManage ? `Chưa có file ${what} của tháng này — tải lên ở Dữ Liệu Gốc.` : tr("Chưa có số liệu cho phần này trong tháng.", "No data for this section this month yet."));
+  const fileHint = (what: string) => (canManage ? `Chưa có file ${what} của tháng này — tải lên ở ${what.startsWith("Live List") ? "Chốt số ca" : "Dữ Liệu Gốc"}.` : tr("Chưa có số liệu cho phần này trong tháng.", "No data for this section this month yet."));
   const warnBox = (children: React.ReactNode) => (
     <div className="rounded-xl px-3 py-2 text-[12px]" style={{ background: `${alpha(PAL.gold, 8)}`, color: PAL.gold, border: `1px solid ${alpha(PAL.gold, 27)}` }} data-export-hide>
       {children}
@@ -990,7 +990,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
                 {warnBox(
                   <>
                     {hostQuality.total} phiên Shopee: {hostQuality.reconciled} đã đối soát bằng Live List
-                    {hostQuality.manual > 0 ? `, ${hostQuality.manual} số tạm tính` : ""}. Đối soát ở &quot;Vận Hành Live → Đối Soát Số Liệu&quot; trước khi phát hành report.
+                    {hostQuality.manual > 0 ? `, ${hostQuality.manual} số tạm tính` : ""}. Đối soát ở Chốt số ca trước khi phát hành report.
                   </>
                 )}
               </div>

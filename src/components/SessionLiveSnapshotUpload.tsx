@@ -335,7 +335,7 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
       {dataSourceTier(session) === "reconciled" && (
         <p className="text-2xs text-sky-300 flex items-start gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" />
-          Ca đã đối soát bằng file sàn: tải lên hay xoá file ở đây không đổi số của ca, chỉ dùng làm mốc khi bấm Áp dụng lại ở Đối soát.
+          Ca đã đối soát bằng file sàn: tải lên hay xoá file ở đây không đổi số của ca, chỉ dùng làm mốc khi Ghi lại ở Chốt số ca.
         </p>
       )}
 

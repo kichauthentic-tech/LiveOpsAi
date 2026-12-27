@@ -45,7 +45,7 @@ export interface CloseColumn {
 export const CLOSE_COLUMNS: Record<ReportPlatform, CloseColumn[]> = {
   TikTok: [
     { key: "sessions", label: "Ca có số liệu", tab: "brand_sessions" },
-    { key: "reconcile", label: "Đối soát", tab: "brand_dataraw" },
+    { key: "reconcile", label: "Đối soát", tab: "finalize" },
     { key: "shop", label: "Shop Analytics", tab: "brand_dataraw", fileType: "shop_analytics" },
     { key: "products", label: "Sản phẩm", tab: "brand_dataraw", fileType: "product_list" },
     { key: "promo", label: "Khuyến mãi", tab: "brand_dataraw", fileType: "shop_promotion" },
@@ -56,8 +56,8 @@ export const CLOSE_COLUMNS: Record<ReportPlatform, CloseColumn[]> = {
   ],
   Shopee: [
     { key: "sessions", label: "Ca có số liệu", tab: "brand_sessions" },
-    { key: "reconcile", label: "Đối soát", tab: "brand_dataraw" },
-    { key: "shopeeLive", label: "Live List", tab: "brand_dataraw", fileType: "shopee_live_list" },
+    { key: "reconcile", label: "Đối soát", tab: "finalize" },
+    { key: "shopeeLive", label: "Live List", tab: "finalize", fileType: "shopee_live_list" },
     { key: "shopeeDaily", label: "Theo ngày", tab: "brand_dataraw", fileType: "shopee_daily" },
     { key: "shopeeOverview", label: "Overview", tab: "brand_dataraw", fileType: "shopee_overview" },
     { key: "shopeeProducts", label: "Product List", tab: "brand_dataraw", fileType: "shopee_product_list" },

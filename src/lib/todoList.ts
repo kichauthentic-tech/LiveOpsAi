@@ -1,9 +1,9 @@
 import { BoostSlot, Brand, BrandChannel, BrandMonthPlan, BrandMonthPlanSlot, BrandMonthlyCommitment, BrandMonthlyReport, BrandPlatformRate, LiveSession, ShiftSlot, Talent } from "../types";
 import { isUnconfirmedPast } from "./sessionStatus";
 import { isCountable } from "./performance/hostPerformance";
-import { dataSourceTier } from "./dataSource";
+import { dueByChannel, FINAL_AGE_DAYS } from "./reconciliation/finalize";
 import { fmtDateVn, fmtMonth } from "./format";
-import { platformOf, brandMonthKey, brandPlatformKey, platformIdSuffix, sessionBrandMonthKey } from "./reportPlatform";
+import { platformOf, brandMonthKey, brandPlatformKey, platformIdSuffix, sessionBrandMonthKey, type ReportPlatform } from "./reportPlatform";
 import { profileOf } from "./platforms/profiles";
 import { platformsOfBrand } from "./channels";
 import { brandPriceSet } from "./brandPricing";
@@ -40,6 +40,8 @@ export interface Todo {
   rememberPlatform?: "TikTok" | "Shopee";
   /** Bảng Vận Hành mở sẵn bộ lọc này (ca chưa có số, chưa nhận lịch, một ngày). */
   view?: BoardView;
+  /** Chốt số ca mở sẵn dòng của kênh này ở tháng này. */
+  finalizeFocus?: { brandId: string; platform: ReportPlatform; month: string; backfill?: boolean };
   action: string;
 }
 
@@ -148,27 +150,11 @@ export function buildTodos(input: TodoInput): Todo[] {
           level: gap > 3 ? "high" : "medium",
           title: `Số liệu ${name} mới tới ${fmtDateVn(last, false)} (${gap} ngày trước)`,
           detail: profileOf(p).staleDataHint,
-          tab: "brand_dataraw",
-          brandId: b.id,
+          tab: "finalize",
+          finalizeFocus: { brandId: b.id, platform: p, month: addDays(last, 1).slice(0, 7) },
           action: "Tải lên file"
         });
       }
-      // 1b. CHƯA ĐỐI SOÁT tháng trước (15/11): tháng đã đóng mà ca vẫn mang số lúc giao ca / số tự khai thì report,
-      // lương và P&L đang đọc số chưa chốt. Chỉ nhắc kênh có ca đã chạy tháng đó — kênh nghỉ thì không có gì để đối soát.
-      const prevDone = ownP.filter((s) => s.date.startsWith(prevMonth) && s.status === "Completed" && !s.isBackfill);
-      const prevUnrec = prevDone.filter((s) => dataSourceTier(s) !== "reconciled").length;
-      if (prevDone.length > 0 && prevUnrec > 0) {
-        out.push({
-          id: `recon-${b.id}${sfx}`,
-          level: prevUnrec === prevDone.length ? "high" : "medium",
-          title: `${name}: ${prevUnrec}/${prevDone.length} ca tháng ${fmtMonth(prevMonth)} chưa đối soát`,
-          detail: "Số của các ca này chưa khớp file sàn.",
-          tab: "brand_dataraw",
-          brandId: b.id,
-          action: "Mở đối soát"
-        });
-      }
-
       // 2–3. Kế hoạch tháng này.
       const cur = input.plansThisMonth.get(brandPlatformKey(b.id, p));
       if (cur?.status === "draft") {
@@ -264,6 +250,22 @@ export function buildTodos(input: TodoInput): Todo[] {
     }
   }
 
+  // 1b. CHỐT SỐ CA, nhắc theo tuần (27/12): kênh có ca quá 7 ngày chưa chốt mà 7 ngày qua chưa ghi file nào. Tháng này + tháng trước; tháng đã
+  // phát hành report thì sổ đã đóng. Trước đó chỉ nhắc khi sang tháng mới ⇒ cả tháng Dashboard, lương và P&L đọc số lúc giao ca.
+  const closed = new Set([...input.monthlyReports].filter(([, r]) => r.status === "published").map(([k]) => k));
+  const due = dueByChannel(sessions.filter((s) => active.has(s.brandId)), [month, prevMonth], input.nowMs ?? Date.now(), closed);
+  for (const c of due) {
+    out.push({
+      id: `recon-${c.brandId}${platformIdSuffix(c.platform)}-${c.month}`,
+      level: "medium",
+      title: `${c.brandName} ${c.platform}: ${c.counts.due} ca tháng ${fmtMonth(c.month)} quá ${FINAL_AGE_DAYS} ngày chưa chốt số`,
+      detail: c.lastWriteMs ? `Lần ghi gần nhất ${fmtDateVn(new Date(c.lastWriteMs + 7 * 3_600_000).toISOString().slice(0, 10), false)}.` : "Kênh chưa ghi số file sàn lần nào.",
+      tab: "finalize",
+      finalizeFocus: { brandId: c.brandId, platform: c.platform, month: c.month },
+      action: "Mở Chốt số ca"
+    });
+  }
+
   // 7. Ca đã chạy chưa gán host, ở tháng CHƯA phát hành report — không vào xếp hạng host, và phát hành report thiếu
   // host là gửi brand bảng Host thiếu người. Trước 05/10 lọc 90 ngày ⇒ 2 ca T6 của CROCS (report chưa phát hành,
   // user đang gán host để phát hành T6–T9) không bao giờ hiện ở đây. Tháng đã phát hành = đã đóng sổ, không nhắc.
@@ -276,15 +278,17 @@ export function buildTodos(input: TodoInput): Todo[] {
   );
   if (noHost.length > 0) {
     const allBackfill = noHost.every((s) => s.isBackfill);
-    const brandOf = noHost[0].brandId;
-    const oneBrand = noHost.every((s) => s.brandId === brandOf);
+    const first = noHost[0];
+    const p = platformOf(first);
+    const oneChannel = noHost.every((s) => s.brandId === first.brandId && platformOf(s) === p);
+    const inFinalize = allBackfill && oneChannel;
     out.push({
       id: "no-host",
       level: "medium",
       title: `${noHost.length} ca đã live chưa gán host`,
-      detail: allBackfill ? "Ca nhập từ file — vào Dữ Liệu Gốc, chọn loại Creator Live Performance, gán host ở lưới nhập bổ sung." : "Mở Sổ Ca, bấm vào ca để gán host.",
-      tab: allBackfill && oneBrand ? "brand_dataraw" : "sessions",
-      brandId: allBackfill && oneBrand ? brandOf : undefined,
+      detail: inFinalize ? "Ca nhập từ file, gán host ở khối Nhập bổ sung ca." : "Mở Sổ Ca, bấm vào ca để gán host.",
+      tab: inFinalize ? "finalize" : "sessions",
+      finalizeFocus: inFinalize ? { brandId: first.brandId, platform: p, month: first.date.slice(0, 7), backfill: true } : undefined,
       action: "Gán host"
     });
   }
@@ -411,6 +415,7 @@ const MONTH_GROUPS: { key: string; label: string; match: (id: string) => boolean
   { key: "plan-next", label: "Kế hoạch tháng sau chưa chốt", match: (id) => id.startsWith("plan-next-") },
   { key: "plan-now", label: "Kế hoạch tháng này còn nháp / chưa có", match: (id) => id.startsWith("plan-draft-") || id.startsWith("plan-none-") },
   { key: "plan-fix", label: "Ca chưa có target (ngoài kế hoạch / tăng cường)", match: (id) => id.startsWith("plan-outside-") || id.startsWith("plan-boost-") },
+  { key: "finalize", label: "Tới lúc chốt số ca", match: (id) => id.startsWith("recon-") },
   { key: "report", label: "Report tháng trước chưa phát hành", match: (id) => id.startsWith("report-") },
   { key: "price", label: "Chưa có giá ở CRM", match: (id) => id.startsWith("rate-") },
   { key: "commit", label: "Chưa có cam kết giờ", match: (id) => id.startsWith("commit-") },

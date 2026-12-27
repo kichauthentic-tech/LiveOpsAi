@@ -10,6 +10,7 @@ const ca = (id: string, date: string, over: Partial<LiveSession> = {}): LiveSess
 
 const base = (over: Partial<TodoInput> = {}): TodoInput => ({
   today: "2026-10-04",
+  nowMs: Date.parse("2026-10-04T12:00:00+07:00"),
   brands: [brand("crocs", "CROCS"), brand("franklin", "Franklin")],
   channels: [{ id: "c1", brandId: "crocs", platform: "TikTok", shopName: "", shopRef: "", status: "active", note: "" } as BrandChannel],
   // ca02: ca đã chạy sau ngày có số cuối mà chưa có số (đúng hiện trạng 04/10) ⇒ việc "Số liệu … mới tới 22/09".
@@ -46,10 +47,18 @@ describe("buildTodos", () => {
   test("kênh tạm nghỉ (không ca nào sau ngày có số cuối) thì không nhắc số liệu cũ", () => {
     expect(ids(base({ sessions: [ca("a", "2026-09-22"), ca("b", "2026-09-21", { hostId: "" })] }))).not.toContain("stale-crocs");
   });
-  test("ca nạp bù chưa gán host của một brand ⇒ mở lưới nạp bù của brand đó", () => {
+  test("ca nạp bù chưa gán host của một brand ⇒ mở Chốt số ca ở đúng kênh, đúng tháng, khối nhập bổ sung ca mở sẵn", () => {
     const t = buildTodos(base()).find((x) => x.id === "no-host")!;
-    expect(t.tab).toBe("brand_dataraw");
-    expect(t.brandId).toBe("crocs");
+    expect(t.tab).toBe("finalize");
+    expect(t.brandId, "bảng của agency, không vào Brand Workspace").toBeUndefined();
+    expect(t.finalizeFocus).toEqual({ brandId: "crocs", platform: "TikTok", month: "2026-09", backfill: true });
+  });
+  test("ca quá 7 ngày chưa chốt số ⇒ một việc mỗi kênh mỗi tháng, mở bảng Chốt số ca; tháng đã phát hành thì thôi", () => {
+    const sessions = [ca("n1", "2026-09-20", { isBackfill: false, dataSource: "live_snapshot" }), ca("n2", "2026-09-21", { isBackfill: false, dataSource: "live_snapshot" })];
+    const t = buildTodos(base({ sessions })).filter((x) => x.id.startsWith("recon-"));
+    expect(t.map((x) => [x.id, x.tab])).toEqual([["recon-crocs-2026-09", "finalize"]]);
+    expect(t[0].title).toContain("2 ca");
+    expect(ids(base({ sessions, monthlyReports: new Map([["crocs|2026-09", { status: "published" } as BrandMonthlyReport]]) }))).not.toContain("recon-crocs-2026-09");
   });
   test("kế hoạch tháng sau chỉ nhắc từ ngày 15", () => {
     expect(ids(base())).not.toContain("plan-next-crocs");

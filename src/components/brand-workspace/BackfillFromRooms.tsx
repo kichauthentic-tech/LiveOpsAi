@@ -20,7 +20,7 @@ import { useConfirm, usePrompt } from "../../hooks/useConfirm";
 import { fmtVndFull } from "../../lib/format";
 
 // Nhập bổ sung ca từ file số liệu theo ca của sàn — TikTok: Creator-Live-Performance (migration 0086), Shopee: Live List (0156, 08/10).
-// 2 bước, nằm ngay trên ô import của tab file đó trong Dữ Liệu Gốc:
+// 2 bước, nằm trong dòng của kênh ở bảng Chốt số ca (27/12, trước đó ở Dữ Liệu Gốc):
 //   1. "Sinh ca từ file": mỗi room → 1 ca Completed đã đối soát, host trống. Trước khi sinh, Ops phân loại từng room:
 //      "agency" (mặc định, sẽ thành ca) hay "inhouse" (brand tự live — chỉ ghi nhãn vào brand_inhouse_rooms, 0157, không thành ca).
 //   2. Lưới ngày × Ca 1..N để gán host/trợ live hàng loạt — công cụ điền theo thứ / sao chép
@@ -31,9 +31,11 @@ interface Props {
   platform: ReportPlatform;
   brandId: string;
   brandName: string;
-  months: string[]; // "YYYY-MM" các tháng đã có batch file số liệu theo ca của sàn, mới nhất trước
+  month: string; // "YYYY-MM", tháng đang mở ở bảng Chốt số ca
   sessions: LiveSession[];
   talents: Talent[];
+  /** Mở sẵn khối (đi từ việc "gán host cho ca nhập từ file"). */
+  startOpen?: boolean;
   onSessionsChanged: () => Promise<void>;
 }
 
@@ -46,19 +48,12 @@ function monthBounds(m: string): [string, string] {
   return [`${m}-01`, `${m}-${String(last).padStart(2, "0")}`];
 }
 
-// Ẩn/hiện khối này — nhớ theo trình duyệt (chỉ là tiện lợi cho người xem, không ảnh hưởng dữ liệu).
-const HIDE_KEY = "liveops.backfillFromRooms.hidden";
-function readHidden(): boolean {
-  try { return localStorage.getItem(HIDE_KEY) === "1"; } catch { return false; }
-}
-
-export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandName, months, sessions, talents, onSessionsChanged }) => {
+export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandName, month, sessions, talents, startOpen = false, onSessionsChanged }) => {
   const prof = profileOf(platform);
   const { showToast } = useToast();
   const confirm = useConfirm();
   const prompt = usePrompt();
-  const [month, setMonth] = useState<string>(months[0] ?? "");
-  const [hidden, setHidden] = useState<boolean>(readHidden);
+  const [hidden, setHidden] = useState(!startOpen);
   const [rows, setRows] = useState<(BackfillRoomPayload | null)[]>([]);
   const [loadingRows, setLoadingRows] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -77,10 +72,6 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
   const [toolHost, setToolHost] = useState("");
   const [toolCoHost, setToolCoHost] = useState("");
   const [toolOnlyEmpty, setToolOnlyEmpty] = useState(true);
-
-  useEffect(() => {
-    if (!month && months[0]) setMonth(months[0]);
-  }, [months, month]);
 
   useEffect(() => {
     if (!month) return;
@@ -244,19 +235,18 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
     }
   };
 
-  if (months.length === 0) return null;
+  // Khối chỉ có việc khi file có phiên chưa có ca, hoặc ca nhập từ file chưa có host (27/12). Không thì ẩn hẳn: trước đó khối luôn mở và
+  // mở cả tháng chưa tới, trùng việc gán host của Điều Phối Lịch Live. Vừa làm xong thì còn hiện kết quả.
+  const todo = plan.toCreate.length + monthSessions.filter((s) => s.isBackfill && !currentAssignment(s).hostId).length;
+  if (todo === 0 && hidden && !message && !error) return null;
 
-  const toggleHidden = () => {
-    const next = !hidden;
-    setHidden(next);
-    try { localStorage.setItem(HIDE_KEY, next ? "1" : "0"); } catch { /* trình duyệt chặn lưu — bỏ qua */ }
-  };
+  const toggleHidden = () => setHidden(!hidden);
 
   if (hidden) {
     return (
       <div className="bg-[var(--surface)] px-4 py-2.5 rounded-2xl border border-[var(--border)] flex items-center justify-between gap-2">
         <span className="font-bold text-[var(--text-muted)] text-xs flex items-center gap-2">
-          <Layers className="w-4 h-4" /> Nhập bổ sung ca từ file {platform} — {brandName}
+          <Layers className="w-4 h-4" /> Nhập bổ sung ca từ file{todo > 0 ? ` · ${monthLabel(month)} còn ${todo} phiên chưa có ca hoặc chưa có host` : ""}
         </span>
         <button type="button" onClick={toggleHidden} className="text-2xs font-bold text-[var(--accent-text)] flex items-center gap-1">
           Hiện <ChevronDown className="w-3.5 h-3.5" />
@@ -274,9 +264,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
           <Layers className="w-4 h-4 text-[var(--accent-text)]" /> Nhập bổ sung ca từ file {platform} — {brandName}
         </h4>
         <div className="flex items-center gap-2">
-          <select value={month} onChange={(e) => setMonth(e.target.value)} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs text-[var(--text)]">
-            {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-          </select>
+          <span className="text-xs text-[var(--text-muted)]">{monthLabel(month)}</span>
           <button type="button" onClick={toggleHidden} className="text-2xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] flex items-center gap-1">
             Ẩn <ChevronUp className="w-3.5 h-3.5" />
           </button>
@@ -302,7 +290,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
                   <> → ca agency <b className="text-[var(--text)]">{agencyCount}</b>{draftInhouse.length > 0 && <>, inhouse <b className="text-sky-500">{draftInhouse.length}</b></>}</>
                 )}
                 {plan.overlapping > 0 && (
-                  <> · <span className="text-amber-600">{plan.overlapping} {prof.liveUnitWord} chồng giờ ca đã có trong lịch</span> — không sinh thêm, dùng Đối soát số liệu ở trên để chia số vào ca đó</>
+                  <> · <span className="text-amber-600">{plan.overlapping} {prof.liveUnitWord} chồng giờ ca đã có trong lịch</span> — không sinh thêm, số của chúng đã chia vào ca đó</>
                 )}
                 {plan.invalid > 0 && <> · {plan.invalid} dòng thiếu giờ (bỏ qua)</>}
                 {plan.longRooms.length > 0 && (
@@ -503,7 +491,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
                                 <span className="font-sans ml-1.5 text-[var(--text-faint)]">{fmtMoney(s.actualGmv)}</span>
                               </span>
                               {s.isBackfill && isLong && hasOverlappingSession(s, windows) && (
-                                <span className="text-[var(--text-faint)] font-sans" title="Đã có ca khác chồng giờ ca này — tách sẽ tạo ca thừa. Dùng Đối soát số liệu để chia số vào các ca có sẵn.">đã có ca chồng giờ</span>
+                                <span className="text-[var(--text-faint)] font-sans" title="Đã có ca khác chồng giờ ca này — tách sẽ tạo ca thừa. Số của phiên đã chia vào các ca có sẵn.">đã có ca chồng giờ</span>
                               )}
                               {s.isBackfill && (
                                 <button
