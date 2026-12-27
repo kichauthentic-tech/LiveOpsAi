@@ -143,3 +143,37 @@ describe("report Shopee có phần cả shop", () => {
     expect(html).not.toContain("chưa có file cả shop nên chưa so");
   });
 });
+
+describe("quà tặng Shopee ghi giá", () => {
+  const raw = rowsOf()["shopee_shop_stats"];
+  const gift = raw.filter((r) => r.t === "gift").reduce((a, r) => a + Number(r.sales), 0);
+  const cut = R.buildShopeeShopSnapshot({ ...rowsOf(), shopee_shop_stats: R.withoutGiftSales(raw) }, PERIOD)!;
+  test("trừ đúng số khỏi tổng, theo ngày và Thẻ sản phẩm; kênh khác giữ nguyên", () => {
+    expect(gift).toBeGreaterThan(0);
+    expect(cut.placed).toBeCloseTo(full.placed - gift, 0);
+    expect(cut.confirmed).toBeLessThan(full.confirmed);
+    expect(cut.gift).toEqual({ sales: gift });
+    const a = R.shopeeShopSourcesThrough(full, 31), b = R.shopeeShopSourcesThrough(cut, 31);
+    expect(b.card).toBeCloseTo(a.card - gift, 0);
+    expect([b.live, b.video, b.affiliate]).toEqual([a.live, a.video, a.affiliate]);
+    expect(cut.channels!.total).toBeCloseTo(full.channels!.total - gift, 0);
+    expect(cut.days.every((d) => d.placed >= 0 && d.card >= 0)).toBe(true);
+  });
+  test("report nói đã trừ bao nhiêu ở Tổng quan và Kênh bán, không trừ hai lần", () => {
+    const html = render(snap(cut));
+    expect(html).toMatch(/đã trừ [\d,]+[MB] quà tặng/);
+    expect(html).toContain("hàng quà tặng khỏi Thẻ sản phẩm");
+    expect(html).toContain("ROAS thực tế có thể thấp hơn");
+    expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
+    const once = R.withoutGiftSales(raw);
+    expect(R.withoutGiftSales(once)).toBe(once);
+  });
+  test("gán vào ngày hủy nhiều nhất; không đủ doanh số hủy thì giữ nguyên", () => {
+    const day = (d: string, placed: number, cancelSales: number) => [{ t: "day", date: d, placed, confirmed: placed, cancelSales }, { t: "channelDay", block: "card", source: "Thẻ sản phẩm", date: d, sales: placed }];
+    const rows = [{ t: "total", placed: 260 }, { t: "gift", sales: 100 }, ...day("2026-06-01", 60, 20), ...day("2026-06-02", 200, 105)];
+    expect(R.withoutGiftSales(rows).filter((r) => r.t === "day").map((r) => r.placed)).toEqual([60, 100]);
+    const few = [{ t: "total", placed: 260 }, { t: "gift", sales: 100 }, ...day("2026-06-01", 260, 20)];
+    expect(R.withoutGiftSales(few)).toBe(few);
+    expect(R.withoutGiftSales(raw.filter((r) => r.t !== "gift")).find((r) => r.t === "total")!.giftSales).toBeUndefined();
+  });
+});

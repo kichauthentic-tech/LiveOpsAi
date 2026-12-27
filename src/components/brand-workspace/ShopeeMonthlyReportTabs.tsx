@@ -14,7 +14,7 @@ import { hasShopeeAds } from "../../lib/dataraw/shopeeAds";
 import { SHOPEE_SHOP } from "../../lib/metricGlossary";
 import { SummaryDemoPage } from "./report/DemoSummaryPages";
 import { ShopeeChannelsPage, ShopeeGrowthPage, ShopeePromoPage, ShopeeShopAdsPanel, ShopeeShopProductsPanel, ShopeeShopTrendPanel, shopeeShopHeadlines } from "./report/ShopeeShopPages";
-import { shopeeShopSplitThrough, shopeeShopTrend } from "../../lib/report/shopeeShopReport";
+import { shopeeShopSourcesThrough, shopeeShopSplitThrough, shopeeShopTrend } from "../../lib/report/shopeeShopReport";
 import { ProductsPageBody, productsKpis, type ProductsPageData } from "./report/ProductsPage";
 import { HostPageBody, hostKpis, type HostPageData, MIN_RANK_SESSIONS } from "./report/HostPage";
 import { NextLivePlanPanel, LIVE_TARGET_MANUAL_KEY, decodeLiveTarget, encodeLiveTarget } from "./report/NextMonthPanels";
@@ -755,7 +755,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
             gmvLabel={gmvLabel}
             channelTable={!(shown.channels && shop?.channels)}
             channelNames={{ total: SHOPEE_SHOP.totalSales, live: "Livestream", sellerLive: SHOPEE_SHOP.sellerLive, affiliateLive: SHOPEE_SHOP.affiliateLive, video: tr("Video (người bán + Affiliate Video)", "Video (seller + Affiliate Video)"), card: SHOPEE_SHOP.productCard }}
-            channels={shop?.channels ? { throughDay: shop.throughDay, cur: shopeeShopSplitThrough(shop, shop.throughDay), prev: shopPrev ? shopeeShopSplitThrough(shopPrev, Math.min(shop.throughDay, shopPrev.throughDay)) : null } : undefined}
+            channels={shop?.channels ? { throughDay: shop.throughDay, giftCut: shop.gift?.sales, cur: shopeeShopSplitThrough(shop, shop.throughDay), prev: shopPrev ? shopeeShopSplitThrough(shopPrev, Math.min(shop.throughDay, shopPrev.throughDay)) : null } : undefined}
             insight={insight("summary")}
           />
           <ShopeeShopTrendPanel trend={trend} />
@@ -1005,7 +1005,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         {/* ===== Affiliate (KOL) ===== */}
         {shown.affiliate && (
           <section id="mr-affiliate" className="scroll-mt-16" style={secStyle("affiliate")}>
-            <AffiliateSalesPage no={secNo("affiliate")} title={secTitle("affiliate")} platform="Shopee" m={s.affiliate?.cur ?? null} prev={s.affiliate?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} />
+            <AffiliateSalesPage no={secNo("affiliate")} title={secTitle("affiliate")} platform="Shopee" m={s.affiliate?.cur ?? null} prev={s.affiliate?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} channelSales={shown.channels && shop?.channels ? shopeeShopSourcesThrough(shop, shop.throughDay).affiliate : null} />
           </section>
         )}
 

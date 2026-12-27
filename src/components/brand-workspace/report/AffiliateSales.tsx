@@ -102,9 +102,10 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
 };
 
 /** Trang Affiliate khi sàn không có phần phiên live của creator. */
-export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean }> = ({ no, title, platform, m, prev, camps, canManage }) => (
+export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean; /** Dòng Tiếp thị liên kết ở trang Kênh bán, để nói vì sao hai số khác nhau. */ channelSales?: number | null }> = ({ no, title, platform, m, prev, camps, canManage, channelSales }) => (
   <DemoPage>
     <DemoHead no={no} title={title} headline={m ? affHeadline(m, platform) : t("Chưa có số liệu affiliate", "No affiliate data yet")} />
+    {m && channelSales != null && affTotals(m).gmv > channelSales && <p className="pns">{t(`Gồm cả đơn khách mua từ link KOL chia sẻ. Trang Kênh bán ghi ${fmtM(channelSales)} vì chỉ tính đơn từ video và livestream của KOL.`, `Includes orders from links shared by KOLs. The sales channel page shows ${fmtM(channelSales)} because it counts only orders from KOL videos and livestreams.`)}</p>}
     {m ? <AffiliateSales m={m} prev={prev} platform={platform} camps={camps} /> : canManage && <MissingAffFile platform={platform} />}
   </DemoPage>
 );

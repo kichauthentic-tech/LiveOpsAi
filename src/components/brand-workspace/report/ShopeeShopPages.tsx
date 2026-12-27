@@ -353,6 +353,8 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
           : tr(`Đơn đã đặt, tới ngày ${shop.throughDay}. % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders through day ${shop.throughDay}. % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)}
       >
         <DemoTable html={chanHtml} />
+        {shop.gift && <p className="pns">{tr(`Đã trừ ${fmtM(shop.gift.sales)} hàng quà tặng khỏi ${SS.productCard}.`, `${fmtM(shop.gift.sales)} of gift items was removed from ${SS.productCard}.`)}</p>}
+        <p className="pns">{tr(`${SS.affiliate} ở bảng này chỉ gồm đơn từ video và livestream của KOL.`, `${SS.affiliate} here covers only orders from KOL videos and livestreams.`)}</p>
         {!prevS && <p className="pns">{tr(`${p.prevLabel} chưa có file cả shop nên chưa so được.`, `${p.prevLabel} has no whole-shop file, so no comparison yet.`)}</p>}
       </DemoPanel>
       <TrendChannelsPanel trend={p.trend} />
@@ -438,7 +440,8 @@ export const ShopeeShopAdsPanel: React.FC<{ shop: ShopeeShopSnapshot | null }> =
   return (
     <DemoPanel title={`${SS.shopeeAds} ${tr("trong", "in")} ${SS.totalSales.toLowerCase()}`} sub={tr(`Doanh số Shopee quy cho quảng cáo, nằm trong ${SS.totalSales.toLowerCase()}, không cộng thêm.`, `Sales Shopee attributes to ads, included in ${SS.totalSales.toLowerCase()}, not added on top.`)}>
       <p className="pns">
-        {tr("Doanh số qua", "Sales via")} {SS.shopeeAds} {fmtM(shop.channels.ads)}, {pc(ratio(shop.channels.ads, shop.placed), 0)} {SS.totalSales.toLowerCase()}; {SS.cost.toLowerCase()} {fmtM(cost)}, {tr("ROAS chung", "overall ROAS")} {cost > 0 ? fmtFixed(shop.channels.ads / cost, 1) : "—"}.
+        {tr("Doanh số qua", "Sales via")} {SS.shopeeAds} {fmtM(shop.channels.ads)}{/* Số Ads có thể còn lẫn quà tặng ⇒ không chia cho tổng đã trừ. */}{shop.gift ? "" : `, ${pc(ratio(shop.channels.ads, shop.placed), 0)} ${SS.totalSales.toLowerCase()}`}; {SS.cost.toLowerCase()} {fmtM(cost)}, {tr("ROAS chung", "overall ROAS")} {cost > 0 ? fmtFixed(shop.channels.ads / cost, 1) : "—"}.
+        {shop.gift && ` ${tr("Shopee có thể tính cả hàng quà tặng vào số này, nên ROAS thực tế có thể thấp hơn.", "Shopee may count gift items here, so actual ROAS may be lower.")}`}
       </p>
     </DemoPanel>
   );
