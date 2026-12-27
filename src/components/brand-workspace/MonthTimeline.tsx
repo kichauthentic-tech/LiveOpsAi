@@ -26,12 +26,15 @@ import { bookOf } from "../../lib/orders/load";
 import { mergeBooks } from "../../lib/orders/orderView";
 import { ANALYTICS_TABS, parseAnalyticsTab, withAnalyticsTab, type AnalyticsTab } from "../../lib/routes";
 import { orderHeadline, orderKpis, OrderPanels, orderSpan } from "./orders/OrderPanels";
+import { mergeTraffic } from "../../lib/traffic/trafficBook";
+import { trafficHeadline, trafficKpis, TrafficPanels, trafficSpan } from "./traffic/TrafficPanels";
 import { DemoKpis } from "./report/DemoBlocks";
 import "./report/demo.css";
 import "./timeline/timeline.css";
 
 // Analytics (tên cũ Toàn Cảnh Tháng, 26/12/2026): GMV và mọi thứ thay đổi trên cùng một trục ngày, để đọc "cái gì đổi thì GMV đổi ra sao".
-// Hai tab (27/12): Toàn cảnh = biểu đồ theo ngày; Đơn hàng = khách đặt giờ nào, trả bao nhiêu, vì sao hủy. Nạp một lần cho cả hai.
+// Ba tab (27/12): Toàn cảnh = biểu đồ theo ngày; Đơn hàng = khách đặt giờ nào, trả bao nhiêu, vì sao hủy; Nguồn khách = khách vào
+// thẻ sản phẩm từ đâu. Nạp một lần cho cả ba.
 // Chỉ ceo/admin/operations (có Ads, tồn kho, ghi chú nội bộ). Dữ liệu do skill cap-nhat-so-lieu-thang tải lên Dữ Liệu Gốc.
 
 interface Props {
@@ -46,8 +49,9 @@ const MAX_BARS: Partial<Record<LaneKey, number>> = { price: 5, voucher: 5, combo
 const WEEKDAY = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const numText = (l: NumLane, v: number): string => (l.unit === "pct" ? `${vn(v, v < 1 ? 2 : v < 10 ? 1 : 0)}%` : l.unit === "count" ? vn(v) : mil(v));
 
-/** File chỉ dùng ở tab Đơn hàng: thiếu thì báo ở tab đó. */
-const tabOf = (s: SourceSpec): AnalyticsTab => (s.key === "orders" || s.key === "fees" ? "orders" : "overview");
+/** File thiếu thì báo ở đúng tab dùng nó. */
+const feeds = (s: SourceSpec, tab: AnalyticsTab): boolean =>
+  tab === "traffic" ? !!s.traffic : tab === "orders" ? s.key === "orders" || s.key === "fees" : s.key !== "orders" && s.key !== "fees" && s.key !== "traffic";
 const gone = (s: SourceSpec, month: string, today: string): boolean => !!s.keepDays && monthEndIso(month) < addDays(today, -s.keepDays);
 /** "Total GMV, khuyến mãi (tháng 12)": nguồn nào chưa có file ở tháng nào. */
 function missingText(sources: SourceSpec[], data: TimelineData, today: string): string {
@@ -149,6 +153,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const cur = mergeBooks(data.orders.map((f) => bookOf(f, mine)));
     return cur && { cur, prev: data.ordersBefore && bookOf(data.ordersBefore, mine) };
   }, [data, sessions, brandId, platform]);
+  const traffic = useMemo(() => { const cur = data && mergeTraffic(data.traffic); return cur && { cur, prev: data.trafficBefore }; }, [data]);
   const isCamp = useCallback((d: string) => isCampDay(d, data?.camps[d.slice(0, 7)] ?? null), [data]);
 
   const [hover, setHover] = useState<string | null>(null);
@@ -191,7 +196,8 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       icon={ChartNoAxesCombined}
       title={`Analytics — ${brandName}`}
       description={tab === "orders"
-        ? "Khách đặt hàng giờ nào, trả bao nhiêu, vì sao hủy và phí sàn giữ lại. Số đếm từ file đơn hàng của sàn."
+        ? "Khách đặt giờ nào, trả bao nhiêu, vì sao hủy."
+        : tab === "traffic" ? "Khách vào thẻ sản phẩm từ đâu, nguồn nào ra đơn."
         : `${spec.words.gmv} mỗi ngày và mọi thứ thay đổi trong tháng trên cùng một trục. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
       tabs={(
         <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Phần phân tích">
@@ -212,7 +218,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   if (!ready) return box("Đang tải số liệu…");
   if (ready.error || !view || !data) return box(ready.error ?? "Không có số liệu.");
 
-  const mine = spec.sources.filter((s) => tabOf(s) === tab);
+  const mine = spec.sources.filter((s) => feeds(s, tab));
   const unread = mine.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ");
   const missing = missingText(mine, data, today);
   const status = (
@@ -230,6 +236,19 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
         {status}
       </div>
       {orders && <div className="rt"><DemoKpis items={orderKpis(orders.cur, orders.prev)} /><OrderPanels b={orders.cur} prev={orders.prev} isCamp={isCamp} internal /></div>}
+    </div>
+  );
+
+  if (tab === "traffic") return (
+    <div className="space-y-4 tl">
+      {header}
+      <div>
+        <p className="tl-head">{traffic ? trafficHeadline(traffic.cur, spec.words.gmv) : "Chưa có số liệu nguồn khách"}</p>
+        {traffic && <p className="text-xs text-[var(--text-muted)]">{trafficSpan(traffic.cur)}</p>}
+        {!!traffic?.cur.gifts && <p className="text-xs text-[var(--text-muted)]">Có lẫn {mil(traffic.cur.gifts)} quà tặng bị ghi giá.</p>}
+        {status}
+      </div>
+      {traffic && <div className="rt"><DemoKpis items={trafficKpis(traffic.cur, traffic.prev, spec.words.gmv)} /><TrafficPanels b={traffic.cur} prev={traffic.prev} word={spec.words.gmv} /></div>}
     </div>
   );
 
@@ -253,12 +272,13 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
         {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
       </div>
 
-      {(view.findings.length > 0 || orders) && (
+      {(view.findings.length > 0 || orders || traffic) && (
         <section className="space-y-3 pt-5">
           <h2>Đọc được gì</h2>
           <div className="tl-rd">
             {view.findings.map((f) => <button key={f.title} onClick={() => focus(f.title, f.start, f.end)}><h3>{f.title}</h3><p>{f.body}</p></button>)}
-            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Mở tab Đơn hàng để xem theo giờ, theo kênh và lý do hủy.</p></button>}
+            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Xem theo giờ, theo kênh và lý do hủy.</p></button>}
+            {traffic && <button onClick={() => { setTab("traffic"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{trafficHeadline(traffic.cur, spec.words.gmv)}</h3><p>Xem khách đến từ đâu.</p></button>}
           </div>
         </section>
       )}

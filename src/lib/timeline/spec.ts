@@ -3,7 +3,7 @@ import type { LaneKey, NumKey, SegKey } from "./types";
 // Mỗi sàn có gì để vẽ lên Analytics: cột chia theo kênh nào, làn số nào, nguồn nào, gọi tên ra sao. Màn và biểu đồ chỉ đọc bản
 // khai này (hồ sơ sàn `profileOf(...).monthTimeline`), không tự hỏi đang ở sàn nào. Hai sàn KHÔNG dùng chung khung: khai theo đúng số sàn đó có.
 
-export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees";
+export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees" | "traffic";
 
 export interface Part { key: string; label: string; color: string }
 export interface NumLane {
@@ -29,6 +29,8 @@ export interface SourceSpec {
   short: string;
   /** Sàn chỉ giữ chừng này ngày: tháng cũ hơn không lấy lại được nữa. */
   keepDays?: number;
+  /** Tab Nguồn khách cũng đọc file này (Shopee để nguồn khách trong Shop Stats). */
+  traffic?: boolean;
 }
 /** Tên chỉ số theo sàn (lib/metricGlossary.ts): Shopee không gọi là GMV. */
 export interface Words { gmv: string; live: string; visit: string }
@@ -70,7 +72,8 @@ export const TIKTOK_TIMELINE: TimelineSpec = {
     { key: "stock", short: "tồn kho", keepDays: 30 },
     { key: "campaign", short: "campaign sàn" },
     { key: "orders", short: "đơn hàng" },
-    { key: "fees", short: "phí sàn" }
+    { key: "fees", short: "phí sàn" },
+    { key: "traffic", short: "nguồn khách", keepDays: 60, traffic: true }
   ]
 };
 
@@ -112,7 +115,7 @@ export const SHOPEE_TIMELINE: TimelineSpec = {
   ],
   laneLabels: { voucher: "Voucher", combo: "Combo", gift: "Quà mua kèm", flash: "Khung Flash" },
   sources: [
-    { key: "shop", short: "doanh số" },
+    { key: "shop", short: "doanh số", traffic: true },
     { key: "ads", short: "Ads" },
     { key: "flash", short: "Flash Sale" },
     { key: "promo", short: "giảm giá, combo, quà" },

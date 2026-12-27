@@ -51,6 +51,7 @@ const REPORT_TABS: { id: DataRawReportType; label: string; hint: string }[] = [
   { id: "tiktok_stock_history", label: "Tồn kho", hint: "File \"ton-kho_TikTok_….csv\" do Claude lấy từ Quản lý hàng có sẵn khi bạn nhắn \"cập nhật số liệu\". TikTok chỉ giữ lịch sử kho 1 tháng." },
   { id: "tiktok_orders", label: "Đơn hàng", hint: 'Đơn hàng → Quản lý đơn hàng → Bộ lọc "Thời gian đã tạo" đúng một tháng → Xuất (file "Tất cả đơn hàng-….csv"). App đếm ngay trên máy bạn, chỉ lưu số đếm, không lưu tên, số điện thoại, địa chỉ khách.' },
   { id: "tiktok_settlement", label: "Phí sàn", hint: 'Tài chính → Giao dịch → Đã quyết toán, chọn đúng một tháng → Xuất (file "income_….xlsx"). Chỉ lưu tổng từng loại phí, dùng ở Analytics.' },
+  { id: "product_card_traffic_stats", label: "Nguồn khách", hint: 'File "nguon-khach_TikTok_….csv" do Claude lấy khi bạn nhắn "cập nhật số liệu".' },
   { id: "tiktok_affiliate_orders", label: "Đơn affiliate", hint: AFF_ORDERS_HINT },
   { id: "transaction_analysis_creator_list", label: "Creator affiliate", hint: 'Số liệu phân tích → Liên kết → Hiệu suất, bảng Chi tiết, tab Nhà sáng tạo → chọn kỳ từ ngày 1 của tháng → Xuất (file "Transaction_Analysis_Creator_List_….xlsx"). Giữ nguyên tên file, kỳ được đọc từ tên file.' },
   { id: "tiktok_campaigns", label: CAMPAIGN_LABEL, hint: CAMPAIGN_HINT }

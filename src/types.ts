@@ -467,11 +467,11 @@ export type DataRawReportType =
   | "shopee_kol"
   // migration 0267 (2026-12-27) — campaign shop đăng ký với sàn, đơn của voucher sàn, khung Flash Sale (lib/dataraw/platformCampaigns.ts).
   | "tiktok_campaigns"
-  | "shopee_campaigns";
+  | "shopee_campaigns"
+  // migration 0064, gỡ 22/09 rồi dùng lại 2026-12-27 với file khác: nguồn khách của Thẻ sản phẩm TikTok, mỗi nguồn một dòng cho cả tháng
+  // (lib/traffic/trafficBook.ts). Nguồn tab Nguồn khách của Analytics.
+  | "product_card_traffic_stats";
 // Đã gỡ 2026-09-22 (quyết định của user):
-//   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
-//     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +
-//     product_list — xem fetchShopDaysMonthSlice()/fetchCardGmvMonthSlice() ở lib/dataraw/monthlyProductSlice.ts.
 //   - "transaction_analysis_creator_list" (migration 0074): gỡ vì hồi đó chỉ theo dõi creator có live. ĐƯA LẠI 27/12/2026 cho màn Affiliate.
 
 export interface DataRawColumn {
