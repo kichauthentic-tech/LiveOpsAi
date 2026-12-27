@@ -7,7 +7,7 @@ import type { LiveSession } from "../../types";
 import { dataSourceTier } from "../dataSource";
 import { isScheduleOnly, platformOf, sessionBrandMonthKey, type ReportPlatform } from "../reportPlatform";
 import { sessionWindowMs } from "../sessionStatus";
-import type { ReconciliationRow } from "../db/liveReconciliation";
+import type { ReconciliationRow, ReconShare } from "../db/liveReconciliation";
 import type { CheckIssue, ReconCheck } from "./groupCheck";
 import { classifyOutsideRow } from "./outsideRows";
 
@@ -132,6 +132,13 @@ export function askItems(check: ReconCheck, rows: ReconciliationRow[], sessions:
     near_shift: { kind: "near_shift", title: "Phiên sát giờ ca nhưng không thuộc ca nào", hint: "Có thể ca bị lệch giờ hoặc thiếu ca trên lịch.", lines: near }
   };
   return ASK_ORDER.map((k) => items[k]).filter((i) => i.lines.length > 0);
+}
+
+/** Phiên chỉ khớp một ca thì ca đó nhận trọn số file, không có gì để ước tính. DB vẫn trả nhãn "time" khi file giao ca chụp lúc GMV còn 0
+ *  (27/12: 3 ca FUJIWA T12 bị ghi "ước tính theo giờ"). Chỉ sửa nhãn, không đụng số. */
+export function fixShareLabels(shares: ReconShare[], rows: ReconciliationRow[]): ReconShare[] {
+  const single = new Set(rows.filter((r) => new Set(r.matchedSessionIds).size === 1).map((r) => r.id));
+  return shares.map((s) => (s.method === "time" && single.has(s.rowId) ? { ...s, method: "whole" } : s));
 }
 
 /** Chỉ trường hợp này không được ghi: ghi vào là ghi sai tiền. */

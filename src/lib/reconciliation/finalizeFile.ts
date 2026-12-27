@@ -13,7 +13,7 @@ import { parseDataRawExcel, type ParsedDataRawImport } from "../dataraw/parseDat
 import { liveListNeedsMerge, mergeShopeeLiveList } from "../dataraw/shopeeFiles";
 import { SNAPSHOT_FILE_TYPE, snapshotRowsFromParsed } from "../liveSnapshot/extractRooms";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
-import { askItems, blocksWrite, OFF_HOURS_MIN, olderThanWritten, pickChannel, type AskItem } from "./finalize";
+import { askItems, blocksWrite, fixShareLabels, OFF_HOURS_MIN, olderThanWritten, pickChannel, type AskItem } from "./finalize";
 import { checkReconGroups } from "./groupCheck";
 
 export interface ReadFile {
@@ -80,7 +80,8 @@ export interface BatchView {
 
 /** Đọc một lần tải: phiên, cách chia, và những chỗ cần hỏi. `sessions` có thể là ca của mọi kênh. */
 export async function loadBatchView(batch: ReconciliationBatch, sessions: LiveSession[], gmvLabel?: string): Promise<BatchView> {
-  const [rows, shares] = await Promise.all([fetchReconciliationRows(batch.id), fetchReconciliationPreview(batch.id)]);
+  const [rows, preview] = await Promise.all([fetchReconciliationRows(batch.id), fetchReconciliationPreview(batch.id)]);
+  const shares = preview && fixShareLabels(preview, rows);
   const own = sessions.filter((s) => s.brandId === batch.brandId && platformOf(s) === batch.platform);
   let map: Map<string, ReconShare[]> | null = null;
   if (shares) {
