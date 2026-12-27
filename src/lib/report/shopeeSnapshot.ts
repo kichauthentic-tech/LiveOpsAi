@@ -40,7 +40,8 @@ const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 // Bản 6 (29/10 tối): `prevProducts` = Product List tháng trước (hạng + Sales) cho cột hạng của bảng Top sản phẩm như TikTok.
 // Bản 8 (27/12): `changes` = trang "Thay đổi trong tháng" (chương trình bật tắt, doanh số trừ quà tặng và đơn hủy); `orders` = trang "Đơn hàng".
 // Bản 9 (27/12): `traffic` = trang "Nguồn khách", `affiliate` = trang Affiliate (KOL), `changes` thêm campaign sàn và Flash Sale.
-export const SHOPEE_SNAPSHOT_VERSION = 9;
+// Bản 10 (27/12): phần cả shop tự trừ hàng quà tặng bị Shopee ghi giá (withoutGiftSales).
+export const SHOPEE_SNAPSHOT_VERSION = 10;
 
 export interface ShopeeHeadline {
   gmv: number; // doanh số đặt

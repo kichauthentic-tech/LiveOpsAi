@@ -71,6 +71,32 @@ function promoRow(r: Record<string, unknown>): ShopeeShopPromoRow {
   return { name: str(r.name), type: str(r.type), status: str(r.status), period: str(r.period), sales: num(r.sales), orders: num(r.orders), buyers: num(r.buyers), cost: num(r.cost) };
 }
 
+/** Shopee ghi giá hàng "(Quà tặng không bán)" vào doanh số dù đơn nào cũng bị hủy ⇒ trừ khỏi tổng, theo ngày và Thẻ sản phẩm trước khi dựng report.
+ *  Shop Stats chỉ cho tổng tiền quà tặng của cả kỳ, không cho ngày ⇒ gán vào các ngày có doanh số hủy lớn nhất (đối chiếu file đơn T12/2026: đúng ngày, lệch dưới 1%).
+ *  File đã trừ tay (`giftSales`), không có quà tặng, hoặc doanh số hủy không đủ để gán thì giữ nguyên. */
+export function withoutGiftSales(rows: Rows): Rows {
+  const total = rows.find((r) => r.t === "total");
+  const gift = sum(rows.filter((r) => r.t === "gift"), (r) => num(r.sales));
+  if (!total || !(gift > 0) || num(total.giftSales) > 0) return rows;
+  const isCard = (r: Record<string, unknown>) => r.block === "card" && str(r.source).normalize("NFC").toLowerCase() === "thẻ sản phẩm";
+  const cardOf = new Map(rows.filter((r) => r.t === "channelDay" && isCard(r)).map((r) => [r.date, num(r.sales)]));
+  const room = rows.filter((r) => r.t === "day").map((r) => ({ date: r.date, v: Math.min(num(r.cancelSales), num(r.placed), cardOf.get(r.date) ?? 0) })).sort((a, b) => b.v - a.v);
+  if (sum(room, (x) => x.v) < gift) return rows;
+  const cut = new Map<unknown, number>();
+  let left = gift;
+  for (const x of room) { const v = Math.min(left, x.v); if (v <= 0) break; cut.set(x.date, v); left -= v; }
+  const less = (v: unknown, by: number) => Math.max(0, num(v) - by);
+  return rows.map((r) => {
+    const day = cut.get(r.date) ?? 0;
+    if (r.t === "total") return { ...r, placed: less(r.placed, gift), giftSales: gift };
+    if (r.t === "day" && day) return { ...r, placed: less(r.placed, day), confirmed: less(r.confirmed, day) };
+    if (r.t === "channelDay" && day && isCard(r)) return { ...r, sales: less(r.sales, day) };
+    if (r.t === "channelTotal") return { ...r, card: less(r.card, gift), total: less(r.total, gift) };
+    if (r.t === "source" && isCard(r)) return { ...r, sales: less(r.sales, gift) };
+    return r;
+  });
+}
+
 /** Dựng phần cả shop từ dòng đã lưu của 5 loại file. Chưa có Shop Stats ⇒ null (report không có phần cả shop). */
 export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Rows>>, period: { start: string; end: string } | null, extraWarnings: string[] = []): ShopeeShopSnapshot | null {
   let warnings = extraWarnings;

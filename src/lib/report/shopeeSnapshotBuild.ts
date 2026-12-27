@@ -3,7 +3,7 @@ import { fetchOverlappingBatchRows } from "../dataraw/monthlyProductSlice";
 import { readShopeeDays, readShopeeOverview, readShopeeProducts, readShopeeStreams } from "../dataraw/shopeeFiles";
 import { shopeeAdsStats, shopeeProductAdsGroup, shopeeSearchAdsGroup } from "../dataraw/shopeeAds";
 import { SHOPEE_SHOP_KINDS, reconcileShopLive, type ShopeeShopKind } from "../dataraw/shopeeShop";
-import { buildShopeeShopSnapshot, shopeeShopMonthOf } from "./shopeeShopReport";
+import { buildShopeeShopSnapshot, shopeeShopMonthOf, withoutGiftSales } from "./shopeeShopReport";
 import { fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchMonthlyReportSnapshot } from "../db/monthlyReportSnapshots";
 import { buildShopeeSnapshot, shopeeHistoryStampsFor, shopeeStampsFor, type ShopeeHeadline, type ShopeeReportSnapshot } from "./shopeeSnapshot";
@@ -41,7 +41,7 @@ async function shopFromFiles(brandId: string, month: string, imports: { reportTy
   const files = await Promise.all(SHOPEE_SHOP_KINDS.map((k) => (has(k) ? fetchOverlappingBatchRows(brandId, k, start, end).catch(() => null) : null)));
   const rows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
   SHOPEE_SHOP_KINDS.forEach((k, i) => {
-    if (files[i]?.hasAnyBatch) rows[k] = files[i]!.rows;
+    if (files[i]?.hasAnyBatch) rows[k] = k === "shopee_shop_stats" ? withoutGiftSales(files[i]!.rows) : files[i]!.rows;
   });
   const stats = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
   return buildShopeeShopSnapshot(rows, stats ? { start: stats.periodStart!, end: stats.periodEnd! } : null, []);
@@ -96,7 +96,7 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
   ]);
   const shopRows: Partial<Record<ShopeeShopKind, Record<string, unknown>[]>> = {};
   SHOPEE_SHOP_KINDS.forEach((k, i) => {
-    if (shopFiles[i]?.hasAnyBatch) shopRows[k] = shopFiles[i]!.rows;
+    if (shopFiles[i]?.hasAnyBatch) shopRows[k] = k === "shopee_shop_stats" ? withoutGiftSales(shopFiles[i]!.rows) : shopFiles[i]!.rows;
   });
   const statsImport = imports.find((i) => i.reportType === "shopee_shop_stats" && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start);
   const dailyDays = readShopeeDays(daily.rows).filter((d) => d.date.startsWith(month) && inCut(d.date));

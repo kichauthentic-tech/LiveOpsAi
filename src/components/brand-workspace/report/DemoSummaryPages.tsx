@@ -70,7 +70,7 @@ export interface SummaryDemoProps {
   /** Sàn của số — quyết định tên doanh số (TikTok GMV / Shopee Sales). Vắng = TikTok. */
   platform?: "Shopee";
   /** Có thì trang dựng theo kiểu "Tổng quan cả shop" (4 ô + GMV theo kênh + target theo loại ngày); vắng (Shopee) thì giữ bố cục cũ. */
-  channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; prev2?: { label: string; mix: ChannelSplit | null } };
+  channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; /** Tiền quà tặng đã trừ khỏi tổng (Shopee). */ giftCut?: number; prev2?: { label: string; mix: ChannelSplit | null } };
   /** Tên kênh theo sàn (Shopee dùng đúng chữ Seller Centre); vắng = tên TikTok. */
   channelNames?: ChannelNames;
   /** false = bỏ khối "theo kênh" (giữ 4 ô + target theo loại ngày). Shopee: trang Kênh bán ngay sau có cùng bảng theo 4 nguồn
@@ -262,6 +262,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
               ? <><span className={`pc ${pcTone((p.shop.actual / shopToDate) * 100)}`}>{pct1((p.shop.actual / shopToDate) * 100)} {t("KPI tới nay", "of KPI to date")}</span>{`${t("KPI tháng", "monthly KPI")} ${amt(p.shop.target)}${p.shop.projected != null ? ` · ${t("dự báo", "projected")} ${amt(p.shop.projected)}` : ""} · `}</>
               : <><span className={`pc ${pcTone((p.shop.actual / p.shop.target) * 100)}`}>{pct1((p.shop.actual / p.shop.target) * 100)} KPI {amt(p.shop.target)}</span>{p.shop.projected != null ? `${t("dự báo", "projected")} ${amt(p.shop.projected)} · ` : ""}</>)}
             {growth(prev?.shopGmv, cur.shopGmv) != null && <>{chg(growth(prev?.shopGmv, cur.shopGmv))} {vs}</>}
+            {!!p.channels.giftCut && <> · {t(`đã trừ ${amt(p.channels.giftCut)} quà tặng`, `${amt(p.channels.giftCut)} of gifts removed`)}</>}
           </>
         )
       },
