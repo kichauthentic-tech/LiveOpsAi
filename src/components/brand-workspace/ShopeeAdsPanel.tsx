@@ -7,7 +7,7 @@ import {
   type ShopeeAdsKind, type ShopeeAdsSuite
 } from "../../lib/dataraw/shopeeAds";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
-import { createOrReplaceDataRawImport, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
+import { createOrReplaceDataRawImport, deleteDataRawImport, fetchDataRawImports, resolveReplaceTarget } from "../../lib/db/brandDataRaw";
 import { useConfirm } from "../../hooks/useConfirm";
 import { errorMessage } from "../../lib/errorMessage";
 import { fmtFixed, fmtMonth, fmtVndFull, fmtVndShort } from "../../lib/format";
@@ -32,7 +32,6 @@ interface Pending {
   kind: ShopeeAdsKind;
   parsed: ParsedDataRawImport;
   fileName: string;
-  replace?: BrandDataRawImport;
 }
 
 const monthEnd = (month: string) => {
@@ -56,8 +55,12 @@ function summaryOf(kind: ShopeeAdsKind, s: ShopeeAdsSuite): { count: string; exp
 
 export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublished, onMonthChange }: Props) {
   const confirm = useConfirm();
-  const [imports, setImports] = useState<Record<ShopeeAdsKind, BrandDataRawImport[]>>({ shopee_ads: [], shopee_shop_ads: [], shopee_product_ads: [] });
+  // Danh sách kèm khoá (brand|lần ghi): khoá khác hiện tại ⇒ chưa về, chưa được lưu. `byKind: null` = tải lỗi.
+  const [importList, setImportList] = useState<{ key: string; byKind: Record<ShopeeAdsKind, BrandDataRawImport[]> | null } | null>(null);
   const [version, setVersion] = useState(0);
+  const listKey = `${brandId}|${version}`;
+  const imports = importList?.key === listKey ? importList.byKind : null;
+  const listFailed = importList?.key === listKey && importList.byKind === null;
   const [loaded, setLoaded] = useState<{ key: string; suite: ShopeeAdsSuite } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
@@ -69,12 +72,16 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
   useEffect(() => {
     let alive = true;
     Promise.all(SHOPEE_ADS_KINDS.map((k) => fetchDataRawImports(brandId, k)))
-      .then((ls) => alive && setImports({ shopee_ads: ls[0], shopee_shop_ads: ls[1], shopee_product_ads: ls[2] }))
-      .catch((e) => alive && setError(errorMessage(e, "Không tải được danh sách file Ads Shopee")));
+      .then((ls) => alive && setImportList({ key: listKey, byKind: Object.fromEntries(SHOPEE_ADS_KINDS.map((k, i) => [k, ls[i]])) as Record<ShopeeAdsKind, BrandDataRawImport[]> }))
+      .catch((e) => {
+        if (!alive) return;
+        setImportList({ key: listKey, byKind: null });
+        setError(errorMessage(e, "Không tải được danh sách file Ads Shopee"));
+      });
     return () => {
       alive = false;
     };
-  }, [brandId, version]);
+  }, [brandId, listKey]);
   useEffect(() => {
     let alive = true;
     Promise.all(SHOPEE_ADS_KINDS.map((k) => fetchOverlappingBatchRows(brandId, k, start, end)))
@@ -89,10 +96,13 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
     };
   }, [brandId, start, end, key]);
 
-  const loading = loaded?.key !== key;
+  const loading = loaded?.key !== key || (!imports && !listFailed);
   const suite = loading ? null : loaded!.suite;
   const totals = useMemo(() => (suite && hasShopeeAds(suite) ? shopeeAdsTotals(suite) : null), [suite]);
-  const importOf = (k: ShopeeAdsKind) => findExistingImportForMonth(imports[k], start);
+  const importOf = (k: ShopeeAdsKind) => resolveReplaceTarget(imports?.[k], { brandId, reportType: k }, start).target;
+
+  // Bản bị thay tính lúc hiển thị / lúc lưu, theo danh sách mới nhất (lưu lỗi giữa chừng rồi bấm lại vẫn đúng).
+  const replaceOf = (p: Pending) => resolveReplaceTarget(imports?.[p.kind], { brandId, reportType: p.kind }, p.parsed.periodStart).target;
 
   const onFiles = async (files: File[]) => {
     setError(null);
@@ -103,7 +113,7 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
       try {
         const { kind, parsed } = await parseShopeeAdsAuto(file);
         if (out.some((p) => p.kind === kind)) throw new Error(`Có 2 file ${SHOPEE_ADS_KIND_LABEL[kind]} — mỗi loại chỉ một file cho một tháng.`);
-        out.push({ kind, parsed, fileName: file.name, replace: findExistingImportForMonth(imports[kind], parsed.periodStart) });
+        out.push({ kind, parsed, fileName: file.name });
       } catch (e) {
         errs.push(errorMessage(e, `Không đọc được ${file.name}.`));
       }
@@ -114,11 +124,11 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
     if (errs.length) setError(errs.join(" "));
   };
   const onSave = async () => {
-    if (!pending.length) return;
+    if (!pending.length || !imports) return;
     setSaving(true);
     setError(null);
     try {
-      for (const p of pending) await createOrReplaceDataRawImport(brandId, p.kind, p.fileName, p.parsed, p.replace?.id);
+      for (const p of pending) await createOrReplaceDataRawImport(brandId, p.kind, p.fileName, p.parsed, replaceOf(p)?.id);
       const fileMonth = pending[0].parsed.periodStart?.slice(0, 7);
       setPending([]);
       if (fileMonth && fileMonth !== month) onMonthChange(fileMonth);
@@ -184,6 +194,7 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
         <div className="space-y-3 border border-[var(--border)] rounded-xl p-3 bg-[var(--surface-elevated)]/40">
           {pending.map((p) => {
             const sm = summaryOf(p.kind, previewSuite);
+            const replaced = replaceOf(p);
             return (
               <div key={p.kind} className="text-xs text-[var(--text-muted)]">
                 <p className="font-semibold text-[var(--text)] flex items-center gap-2">
@@ -195,7 +206,7 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
                     <b className="text-[var(--text)]">{fmtVndFull(sm.gmv)}</b> · {METRIC.roas} {sm.expense > 0 ? `${fmtFixed(sm.gmv / sm.expense, 2)}x` : "—"}
                   </p>
                 )}
-                {p.replace && <p className="text-2xs text-amber-300">Đã có file {SHOPEE_ADS_KIND_LABEL[p.kind]} tháng này (tải {new Date(p.replace.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.</p>}
+                {replaced && <p className="text-2xs text-amber-300">Đã có file {SHOPEE_ADS_KIND_LABEL[p.kind]} tháng này (tải {new Date(replaced.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.</p>}
               </div>
             );
           })}
@@ -205,8 +216,13 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
           {isPublished && pending[0].parsed.periodStart?.startsWith(month) && (
             <p className="text-2xs text-[var(--text-muted)]">Report Shopee tháng {fmtMonth(month)} đã phát hành: brand vẫn thấy số cũ tới khi thu hồi report và bấm Cập nhật số liệu.</p>
           )}
+          {!imports && (
+            <p className="text-2xs text-[var(--text-muted)]">
+              {listFailed ? <>Chưa tải được danh sách. <button onClick={() => { setError(null); setVersion((v) => v + 1); }} className="font-bold text-[var(--accent-text)] hover:underline">Thử lại</button></> : "Đang tải danh sách file..."}
+            </p>
+          )}
           <div className="flex gap-2">
-            <button onClick={onSave} disabled={saving} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
+            <button onClick={onSave} disabled={saving || !imports} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
               {saving ? "Đang lưu..." : `Lưu ${pending.length} file Ads Shopee`}
             </button>
             <button onClick={() => setPending([])} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
