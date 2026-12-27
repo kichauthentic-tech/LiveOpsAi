@@ -4,6 +4,8 @@ import { affChannel, affPeriodEnd, affStatus, parseAffiliateOrders } from "../sr
 import { bookFromKol, bookFromOrders, byContent, byStatus, clicksNoOrder, comparable, readAffLines, withTraffic } from "../src/lib/affiliate/affiliateBook";
 import { parseCreatorList, readCreatorList } from "../src/lib/dataraw/creatorList";
 import { isShopeeKol, kolPeriodEnd, parseShopeeKol } from "../src/lib/dataraw/shopeeKol";
+import { parseAffiliateContent, readContentStats } from "../src/lib/dataraw/affiliateContent";
+import { contentView, liveByCreator } from "../src/lib/affiliate/contentStats";
 import { hiddenTabsFor, PLATFORM_PROFILES } from "../src/lib/platforms/profiles";
 
 const VI = ["ID đơn hàng", "ID sản phẩm", "Tên sản phẩm", "Số tiền thanh toán", "Đơn vị tiền tệ", "Số lượng", "Trạng thái đơn hàng", "Tên người dùng nhà sáng tạo", "Loại nội dung", "Id nội dung",
@@ -121,5 +123,37 @@ describe("file creator affiliate TikTok (lượt xem, lượt nhấp)", () => {
     expect(b.sum).toEqual(book.sum);
     expect(b.creators.find((c) => c.who === "lech")).toMatchObject({ orders: 0, gmv: 0, unmatched: { orders: 2, gmv: 700_000 } });
     expect(clicksNoOrder(b).map((c) => c.who)).toEqual(["dung"]);
+  });
+});
+
+describe("file Video và Buổi LIVE affiliate TikTok", () => {
+  const V = ["Tiêu đề video", "ID video", "Ngày đăng", "Tên nhà sáng tạo", "GMV đến từ video liên kết", "Đơn hàng nhờ video", "Lượt hiển thị sản phẩm trong video", "Lượt nhấp vào sản phẩm trong video", "Lượt xem video"];
+  const VR = [["Thử vợt A", "v1", "10/14/2026 17:00", "An.Creator", "1.200.000₫", "1", "500", "80", "6000"], ["Đánh thử", "v2", "11/20/2026 07:05", "dung", "0₫", "0", "900", "120", "9000"], ["Ít", "v3", "11/21/2026 08:00", "dung", "0₫", "0", "9", "3", "50"], ["Lạ", "v4", "11/22/2026 08:00", "em", "300.000₫", "1", "90", "70", "80"]];
+  const L = ["Tiêu đề buổi LIVE", "ID buổi LIVE", "Thời gian bắt đầu LIVE", "Thời gian kết thúc LIVE", "Tên nhà sáng tạo", "GMV nhờ buổi LIVE của nhà sáng tạo", "Đơn hàng nhờ buổi LIVE", "Lượt hiển thị sản phẩm trong LIVE", "Lượt nhấp vào sản phẩm", "Lượt hiển thị"];
+  const LR = [["Tối", "l1", "11/05/2026 20:00", "11/05/2026 21:30", "binh", "1.000.000₫", "1", "40", "30", "7000"], ["Khuya", "l2", "11/30/2026 23:00", "12/01/2026 00:30", "chi", "0₫", "0", "4", "0", "900"]];
+  const FILE = "Transaction_Analysis_Video_List_20261101-20261130.xlsx";
+  const video = (h = V, r = VR, f = FILE) => parseAffiliateContent([h, h.map((_, i) => (i > 3 ? "giải thích" : "")), ...r], f, "video"), live = () => parseAffiliateContent([L, ...LR], FILE, "live");
+  test("ngày kiểu tháng trước, live qua đêm cuối tháng vẫn tính đủ phút", () => {
+    expect([video().periodStart, video().periodEnd, video().rows.length]).toEqual(["2026-11-01", "2026-11-30", 4]);
+    expect(video().rows[0]).toMatchObject({ id: "v1", at: "2026-10-14 17:00", gmv: 1_200_000, clicks: 80, seen: 6000 });
+    expect(live().rows.map((r) => r.minutes)).toEqual([90, 90]);
+  });
+  test("chặn nhầm loại file, thiếu cột, ngày đổi kiểu, kỳ không từ ngày 1", () => {
+    expect(() => parseAffiliateContent([L, ...LR], FILE, "video")).toThrow(/tab Video/);
+    expect(() => video(V.filter((c) => c !== "Lượt xem video"))).toThrow(/thiếu cột Lượt xem video/);
+    expect(() => video(V, [["x", "v9", "20/11/2026 07:05", "dung", "0₫", "0", "0", "0", "0"]])).toThrow(/Không đọc được ngày/);
+    expect(() => video(V, VR, "Transaction_Analysis_Video_List_20261119-20261125.xlsx")).toThrow(/từ ngày 1/);
+  });
+  test("video đã xóa (tên và ngày là --) vẫn nhận, không tính là đăng trong tháng", () => {
+    const s = readContentStats(video(V, [["--", "v7", "--", "em", "0₫", "0", "9", "5", "11"]]).rows);
+    expect(s[0]).toMatchObject({ id: "v7", title: "", at: "", seen: 11 });
+    expect(contentView([], s, "2026-11").posted).toBe(0);
+  });
+  test("ghép theo mã: GMV của file đơn, video cũ, chưa ra đơn, đơn chỉ có ở file này", () => {
+    const l = readAffLines(parse().rows), v = contentView(byContent(l, "video"), readContentStats(video().rows), "2026-11");
+    expect(v.sold.map((c) => [c.cid, c.s.gmv, c.stat?.title])).toEqual([["v1", 1_200_000, "Thử vợt A"]]);
+    expect([v.posted, v.oldGmv, v.idle.map((c) => c.id), v.unmatched.map((c) => c.id)]).toEqual([3, 1_200_000, ["v2"], ["v4"]]);
+    const s = readContentStats(live().rows);
+    expect(liveByCreator(contentView(byContent(l, "live"), s, "2026-11"), s).map((c) => [c.who, c.lives, c.sold, c.gmv])).toEqual([["binh", 1, 1, 1_000_000], ["chi", 1, 0, 0]]);
   });
 });

@@ -464,6 +464,9 @@ export type DataRawReportType =
   | "tiktok_affiliate_orders"
   // migration 0074, dùng lại từ 27/12/2026 — mỗi creator affiliate một dòng, tổng cả tháng (lib/dataraw/creatorList.ts): lượt xem, lượt nhấp của màn Affiliate.
   | "transaction_analysis_creator_list"
+  // migration 0268 (2026-12-27) — từng video, từng buổi live của creator affiliate (lib/dataraw/affiliateContent.ts), cho tab Video và live.
+  | "tiktok_affiliate_videos"
+  | "tiktok_affiliate_lives"
   | "shopee_kol"
   // migration 0267 (2026-12-27) — campaign shop đăng ký với sàn, đơn của voucher sàn, khung Flash Sale (lib/dataraw/platformCampaigns.ts).
   | "tiktok_campaigns"

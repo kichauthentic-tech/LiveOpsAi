@@ -8,6 +8,7 @@ import { isCampaignFile, parseCampaigns } from "./platformCampaigns";
 import { translateShopeeSheets } from "./shopeeEnglish";
 import { parseAffiliateOrders } from "./affiliateOrders";
 import { parseCreatorList } from "./creatorList";
+import { parseAffiliateContent } from "./affiliateContent";
 import { isShopeeKol, parseShopeeKol } from "./shopeeKol";
 import { todayVn } from "../performance/brandCommitment";
 import { isShopeeFlash, parseShopeeFlash } from "./shopeeFlash";
@@ -313,6 +314,8 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "shopee_orders": return parseShopeeOrders(await readAllSheets(buf), file.name);
     case "tiktok_affiliate_orders": return parseAffiliateOrders(rows, todayVn());
     case "transaction_analysis_creator_list": return parseCreatorList(rows, file.name);
+    case "tiktok_affiliate_videos": return parseAffiliateContent(rows, file.name, "video");
+    case "tiktok_affiliate_lives": return parseAffiliateContent(rows, file.name, "live");
     case "shopee_kol": throw new Error("File KOL Shopee thả ở mục File cả shop.");
   }
 }
