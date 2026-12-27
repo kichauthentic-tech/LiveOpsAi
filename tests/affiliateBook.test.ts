@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { affChannel, affPeriodEnd, affStatus, parseAffiliateOrders } from "../src/lib/dataraw/affiliateOrders";
 import { bookFromKol, bookFromOrders, byStatus, clicksNoOrder, comparable, readAffLines, withTraffic } from "../src/lib/affiliate/affiliateBook";
 import { parseCreatorList, readCreatorList } from "../src/lib/dataraw/creatorList";
-import { isShopeeKol, parseShopeeKol } from "../src/lib/dataraw/shopeeKol";
+import { isShopeeKol, kolPeriodEnd, parseShopeeKol } from "../src/lib/dataraw/shopeeKol";
 import { hiddenTabsFor, PLATFORM_PROFILES } from "../src/lib/platforms/profiles";
 
 const VI = ["ID đơn hàng", "ID sản phẩm", "Tên sản phẩm", "Số tiền thanh toán", "Đơn vị tiền tệ", "Số lượng", "Trạng thái đơn hàng", "Tên người dùng nhà sáng tạo", "Loại nội dung", "Id nội dung",
@@ -68,6 +68,12 @@ describe("file KOL Shopee", () => {
     expect((p.summary as { warnings: string[] }).warnings[0]).toContain("11/2026");
     expect(() => parseShopeeKol([HEAD, ...DATA], "2027-02", TODAY)).toThrow(/chưa tới/);
   });
+  test("ngày cuối: Shopee chậm hai ngày, tính từ lúc tải trong tên file, không có thì từ hôm nay", () => {
+    expect(kolPeriodEnd("2026-12", "2026-12-27")).toBe("2026-12-25");
+    expect(kolPeriodEnd("2026-11", "2026-12-27", "AMSAffiliatePerformance_202611201258.csv")).toBe("2026-11-18");
+    expect(kolPeriodEnd("2026-11", "2026-12-01")).toBe("2026-11-29");
+    expect(kolPeriodEnd("2026-12", "2026-12-01")).toBe("2026-12-01");
+  });
   test("cộng đúng, không có dòng đơn; tháng chưa hết thì không so với tổng cả tháng trước", () => {
     const b = bookFromKol(parseShopeeKol([HEAD, ...DATA], "2026-11", TODAY).rows, "2026-11-01", "2026-11-30");
     expect(b.lines).toBeNull();
@@ -102,6 +108,13 @@ describe("file creator affiliate TikTok (lượt xem, lượt nhấp)", () => {
     const b = withTraffic(book, readCreatorList(read().rows, new Set(["shop.official"])), "2026-11-30");
     expect(b.sum).toEqual(book.sum);
     expect(b.creators.map((c) => [c.who, c.orders, c.clicks, c.views])).toEqual([["binh", 2, undefined, undefined], ["an.creator", 1, 195, 6000], ["chi", 1, undefined, undefined], ["dung", 0, 200, 9000], ["it", 0, 10, 50]]);
+    expect(clicksNoOrder(b).map((c) => c.who)).toEqual(["dung"]);
+  });
+  test("có đơn ở file creator mà file đơn không có: nêu ra, không cộng GMV, không coi là chưa ra đơn", () => {
+    const book = bookFromOrders(readAffLines(parse().rows), "2026-11-01", "2026-11-30"), sold = row("lech", "700.000₫", "2", "0", "10%", "3000", "0"); sold[6] = "2";
+    const b = withTraffic(book, readCreatorList(parseCreatorList([HEAD, ...LIST, sold], FILE).rows, new Set(["shop.official"])), "2026-11-30");
+    expect(b.sum).toEqual(book.sum);
+    expect(b.creators.find((c) => c.who === "lech")).toMatchObject({ orders: 0, gmv: 0, unmatched: { orders: 2, gmv: 700_000 } });
     expect(clicksNoOrder(b).map((c) => c.who)).toEqual(["dung"]);
   });
 });

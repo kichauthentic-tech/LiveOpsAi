@@ -1,5 +1,6 @@
 import type { ParsedDataRawImport } from "./parseDataRawExcel";
-import { affPeriodEnd } from "./affiliateOrders";
+import { addDays } from "../dateUtils";
+import { monthEndIso } from "../refundStatus";
 
 // File KOL Shopee "AMSAffiliatePerformance_<lúc tải>.csv" (27/12/2026): Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL → Xuất. Một dòng mỗi KOL, tổng cả kỳ.
 // File KHÔNG ghi kỳ, tên file chỉ có giờ tải ⇒ tháng lấy từ bộ chọn tháng người dùng đang đứng, và luôn hiện lại để kiểm trước khi lưu.
@@ -23,13 +24,20 @@ export const readShopeeKol = (rows: Record<string, unknown>[]): KolRow[] => rows
 
 export const isShopeeKol = (rows: unknown[][]): boolean => s(rows[0]?.[0]) === "Affiliate ID" && (rows[0] ?? []).some((c) => /hoa hồng|commission/i.test(s(c)));
 
-export function parseShopeeKol(rows: unknown[][], month: string, today: string): ParsedDataRawImport {
+/** Shopee cập nhật buổi tối cho ngày hôm trước (27/12/2026 lúc 13h mới chọn được tới 25/12) ⇒ chắc chắn có số tới hai ngày trước lúc tải.
+ *  Lúc tải lấy từ tên file Shopee đặt; file đã đổi tên thì lấy hôm nay. */
+export function kolPeriodEnd(month: string, today: string, fileName = ""): string {
+  const p = fileName.match(/_(\d{4})(\d{2})(\d{2})\d{4}\b/), last = addDays(p ? `${p[1]}-${p[2]}-${p[3]}` : today, -2), full = monthEndIso(month), first = `${month}-01`;
+  return last >= full ? full : last < first ? first : last;
+}
+
+export function parseShopeeKol(rows: unknown[][], month: string, today: string, fileName = ""): ParsedDataRawImport {
   if (month > today.slice(0, 7)) throw new Error("Tháng đang chọn chưa tới. Chọn đúng tháng của file rồi thả lại.");
   const head = (rows[0] ?? []).map(s), missing = NEED.filter((c) => !head.includes(c));
   if (missing.length) throw new Error(`File KOL thiếu cột ${missing.join(", ")}. Để Seller Centre ở tiếng Việt rồi xuất lại.`);
   const columns = head.filter(Boolean).map((c) => ({ key: c, label: c }));
   const data = rows.slice(1).filter((r) => s(r?.[0])).map((r) => Object.fromEntries(columns.map((c) => [c.key, s(r[head.indexOf(c.key)])])));
   if (!data.length) throw new Error("File KOL không có dòng nào. Kiểm lại kỳ đã chọn trên Shopee.");
-  const start = `${month}-01`, end = affPeriodEnd(month, today);
+  const start = `${month}-01`, end = kolPeriodEnd(month, today, fileName);
   return { periodLabel: `${start} ~ ${end}`, periodStart: start, periodEnd: end, columns, rows: data, summary: { warnings: [`File không ghi kỳ. Kiểm lại file này đúng là của tháng ${+month.slice(5)}/${month.slice(0, 4)}.`] } };
 }

@@ -40,7 +40,7 @@ export function parseCreatorList(sheet: unknown[][], fileName: string): ParsedDa
 
 export interface Creator {
   name: string;
-  gmv: number; lives: number; videos: number; views: number; impressions: number;
+  gmv: number; orders: number; lives: number; videos: number; views: number; impressions: number;
   /** File chỉ có CTR ⇒ lượt nhấp = hiển thị × CTR. Đã đối chiếu: đơn ÷ số này đúng bằng CTOR trong file. */
   clicks: number;
 }
@@ -50,6 +50,6 @@ export interface Creator {
 export function readCreatorList(rows: Record<string, unknown>[], own: Set<string>): Creator[] {
   const n = (r: Record<string, unknown>, k: Field) => int(r[COL[k]]);
   return rows.filter((r) => text(r[COL.name])).map((r): Creator => ({
-    name: text(r[COL.name]), gmv: n(r, "gmv"), lives: n(r, "lives"), videos: n(r, "videos"), views: n(r, "views"), impressions: n(r, "impressions"), clicks: Math.round((n(r, "impressions") * pct(r[COL.ctr])) / 100)
+    name: text(r[COL.name]), gmv: n(r, "gmv"), orders: n(r, "orders"), lives: n(r, "lives"), videos: n(r, "videos"), views: n(r, "views"), impressions: n(r, "impressions"), clicks: Math.round((n(r, "impressions") * pct(r[COL.ctr])) / 100)
   })).filter((c) => c.gmv > 0 || !own.has(cleanHandle(c.name)));
 }

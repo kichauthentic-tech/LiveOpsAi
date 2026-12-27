@@ -25,12 +25,18 @@ const pct = (a: number, b: number, d = 0) => (b > 0 ? `${fmtFixed((a / b) * 100,
 const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
 const dm = (d: string) => fmtDateVn(d, false);
 
+/** File Đơn hàng để nhận ra tài khoản của shop. Tài khoản không đổi theo tháng ⇒ tháng này chưa có file thì mượn file trong 3 tháng trước hoặc sau. */
+async function ordersForOwn(brandId: string, month: string): Promise<Record<string, unknown>[]> {
+  const near = async (a: number, b: number) => (await fetchOverlappingBatchRows(brandId, "tiktok_orders", `${shiftMonth(month, a)}-01`, monthEndIso(shiftMonth(month, b)))).rows;
+  try { const now = await near(0, 0); return now.length ? now : await near(-3, 3); } catch { return []; }
+}
+
 /** Lượt xem, lượt nhấp của kỳ đang xem. Tài khoản shop nhận theo cùng luật với tab Đơn hàng của Analytics. */
 async function addTraffic(book: AffBook, brandId: string, type: "transaction_analysis_creator_list", handles: string[]): Promise<AffBook> {
   const from = book.from, last = monthEndIso(from.slice(0, 7));
-  const [r, orders] = await Promise.all([fetchOverlappingBatchRows(brandId, type, from, last), fetchOverlappingBatchRows(brandId, "tiktok_orders", from, last).catch(() => null)]);
+  const [r, orders] = await Promise.all([fetchOverlappingBatchRows(brandId, type, from, last), ordersForOwn(brandId, from.slice(0, 7))]);
   if (!r.hasAnyBatch || !r.rows.length) return book;
-  const own = new Set([...handles, ...ownHandles(orders?.rows ?? [], handles)].map(cleanHandle));
+  const own = new Set([...handles, ...ownHandles(orders, handles)].map(cleanHandle));
   return withTraffic(book, readCreatorList(r.rows, own), r.periodEnd && r.periodEnd < last ? r.periodEnd : last);
 }
 
@@ -150,7 +156,7 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   const orders = !!book.lines, traffic = !orders || !!book.trafficTo, find = q.trim().toLowerCase();
   // File creator có cả trăm người chưa bán được gì: chỉ hiện khi tìm đúng tên, người đáng chú ý nằm ở bảng nhấp mà chưa ra đơn.
   const list = book.creators.filter((c) => (find ? `${c.who} ${c.account ?? ""}`.toLowerCase().includes(find) : !book.trafficTo || c.orders > 0 || c.gmv > 0));
-  const idle = orders ? clicksNoOrder(book) : [];
+  const idle = orders ? clicksNoOrder(book) : [], extra = book.creators.filter((c) => (c.unmatched?.gmv ?? 0) > 0);
   const gone = prev ? prev.creators.filter((c) => c.gmv > 0 && !book.creators.some((x) => id(x) === id(c) && x.gmv > 0)) : [];
   const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Hủy, trả" }] : []), ...(book.trafficTo ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(orders ? [] : [{ h: "Khách mới" }]), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
   return (
@@ -158,6 +164,7 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       <Card title={`${fmtNum(book.creators.length, 0)} ${noun}, ${fmtNum(book.creators.filter((c) => c.orders > 0).length, 0)} có đơn`}>
         {orders && !book.trafficTo && <p className="text-xs text-[var(--text-muted)]">Chưa có file Creator affiliate nên thiếu lượt xem, lượt nhấp.</p>}
         {book.trafficTo && book.trafficTo !== book.to && <p className="text-xs text-[var(--text-muted)]">Lượt xem, lượt nhấp tính đến {dm(book.trafficTo)}.</p>}
+        {extra.length > 0 && <p className="text-xs text-[var(--text-muted)]">File Creator có thêm {extra.map((c) => `${c.who} ${fmtVndShort(c.unmatched!.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Tìm ${noun}`} aria-label={`Tìm ${noun}`} className="w-full sm:w-64 min-h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-sm text-[var(--text)]" />
         <Table cols={cols} rows={list.map((c) => ({
           key: id(c), cells: [

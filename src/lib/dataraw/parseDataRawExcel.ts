@@ -347,7 +347,7 @@ export type ShopeeUploadKind = ShopeeShopKind | "shopee_flash_sale" | "shopee_or
 export async function parseShopeeShopAuto(file: File, month: string): Promise<{ kind: ShopeeUploadKind; parsed: ParsedDataRawImport }> {
   if (/\.csv$/i.test(file.name)) {
     const rows = parseCsvRows(new TextDecoder("utf-8").decode(await file.arrayBuffer()));
-    if (isShopeeKol(rows)) return { kind: "shopee_kol", parsed: parseShopeeKol(rows, month, todayVn()) };
+    if (isShopeeKol(rows)) return { kind: "shopee_kol", parsed: parseShopeeKol(rows, month, todayVn(), file.name) };
     if (isCampaignFile(rows)) return { kind: "shopee_campaigns", parsed: parseCampaigns(rows) };
     throw new Error(`"${file.name}" là file .csv — file cả shop là .xlsx, chỉ file KOL và file campaign sàn là .csv.`);
   }
