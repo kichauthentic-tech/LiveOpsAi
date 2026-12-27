@@ -42,7 +42,8 @@ const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 // Bản 9 (27/12): `traffic` = trang "Nguồn khách", `affiliate` = trang Affiliate (KOL), `changes` thêm campaign sàn và Flash Sale.
 // Bản 10 (27/12): phần cả shop tự trừ hàng quà tặng bị Shopee ghi giá (withoutGiftSales).
 // Bản 11 (27/12): doanh số và ROAS Ads cũng trừ quà tặng (withoutGiftAds).
-export const SHOPEE_SNAPSHOT_VERSION = 11;
+// Bản 12 (27/12): tháng có quà tặng hiện lại bảng khoảng giá khi file Thành phần doanh số đã loại quà.
+export const SHOPEE_SNAPSHOT_VERSION = 12;
 
 export interface ShopeeHeadline {
   gmv: number; // doanh số đặt
@@ -582,7 +583,8 @@ export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { 
         ? !same(snapshot.historyStamps, live.historyStamps)
         : live.historyStamps.some((x) => x.slice(x.indexOf("@") + 1) > snapshot.computedAt);
   const filesChanged = !same(snapshot.stamps, live.stamps) || historyChanged;
-  const formulaChanged = snapshot.version !== SHOPEE_SNAPSHOT_VERSION;
+  // Bản 12 chỉ khác bản 11 ở tháng có quà tặng ⇒ tháng khác không phải cập nhật lại.
+  const formulaChanged = snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift);
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
 }
 

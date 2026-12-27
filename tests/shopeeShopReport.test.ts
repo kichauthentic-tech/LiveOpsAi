@@ -194,6 +194,18 @@ describe("quà tặng Shopee ghi giá", () => {
     expect([ads.product!.gmv, ads.shop!.gmv, ads.giftSales]).toEqual([50, 10, 100]);
     expect(R.withoutGiftAds(suite, rows)).toBe(suite);
   });
+  test("bảng khoảng giá: file còn lẫn quà thì ẩn và nói đúng lý do, file đã loại quà thì hiện", () => {
+    const comp = rowsOf(["shopee_composition"]).shopee_composition as { t: string; basis: string; sales: number }[];
+    const stats = R.withoutGiftSales(raw);
+    const mixed = R.buildShopeeShopSnapshot({ shopee_shop_stats: stats, shopee_composition: comp }, PERIOD)!;
+    expect(mixed.buyerMix!.prices).toEqual([]);
+    expect(render(snap(mixed))).not.toContain("Chưa có file Thành phần doanh số");
+    const last = comp.filter((r) => r.t === "price" && r.basis === "placed").at(-1)!;
+    const clean = comp.map((r) => (r === last ? { ...r, sales: r.sales - gift } : r));
+    const cleaned = R.buildShopeeShopSnapshot({ shopee_shop_stats: stats, shopee_composition: clean }, PERIOD)!;
+    expect(cleaned.buyerMix!.prices).toHaveLength(4);
+    expect(cleaned.buyerMix!.groups).toEqual([]);
+  });
   test("gán vào ngày hủy nhiều nhất; không đủ doanh số hủy thì giữ nguyên", () => {
     const day = (d: string, placed: number, cancelSales: number) => [{ t: "day", date: d, placed, confirmed: placed, cancelSales }, { t: "channelDay", block: "card", source: "Thẻ sản phẩm", date: d, sales: placed }];
     const rows = [{ t: "total", placed: 260 }, { t: "gift", sales: 100 }, ...day("2026-06-01", 60, 20), ...day("2026-06-02", 200, 105)];
