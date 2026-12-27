@@ -20,16 +20,22 @@ const int = (v: unknown): number => (typeof v === "number" ? v : Number(text(v).
 /** "3.9%" → 3.9: ở đây dấu chấm là phần thập phân. */
 const pct = (v: unknown): number => (typeof v === "number" ? v : parseFloat(text(v).replace(",", ".")) || 0);
 
+/** Kỳ của các file "Transaction_Analysis_…_<từ>-<đến>.xlsx", chỉ nằm ở tên file. */
+export function filePeriod(fileName: string): { start: string; end: string } {
+  const p = fileName.match(/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/);
+  if (!p) throw new Error('Tên file không có kỳ. Giữ nguyên tên file TikTok đặt.');
+  const start = `${p[1]}-${p[2]}-${p[3]}`, end = `${p[4]}-${p[5]}-${p[6]}`;
+  if (!start.endsWith("-01") || start.slice(0, 7) !== end.slice(0, 7)) throw new Error(`File tính từ ${start} đến ${end}. Mỗi tháng một file, chọn kỳ từ ngày 1 rồi xuất lại.`);
+  return { start, end };
+}
+
 export function parseCreatorList(sheet: unknown[][], fileName: string): ParsedDataRawImport {
   const hi = sheet.findIndex((r) => text(r?.[0]) === COL.name);
   if (hi < 0) throw new Error(`Không tìm thấy cột "${COL.name}". Để Seller Center tiếng Việt rồi xuất lại.`);
   const head = sheet[hi].map(text);
   const missing = Object.values(COL).filter((c) => !head.includes(c));
   if (missing.length) throw new Error(`File creator thiếu cột ${missing.join(", ")}. Chọn đủ số liệu rồi xuất lại.`);
-  const p = fileName.match(/(\d{4})(\d{2})(\d{2})-(\d{4})(\d{2})(\d{2})/);
-  if (!p) throw new Error('Tên file không có kỳ. Giữ nguyên tên file TikTok đặt.');
-  const start = `${p[1]}-${p[2]}-${p[3]}`, end = `${p[4]}-${p[5]}-${p[6]}`;
-  if (!start.endsWith("-01") || start.slice(0, 7) !== end.slice(0, 7)) throw new Error(`File tính từ ${start} đến ${end}. Mỗi tháng một file, chọn kỳ từ ngày 1 rồi xuất lại.`);
+  const { start, end } = filePeriod(fileName);
   const columns: DataRawColumn[] = head.filter(Boolean).map((c) => ({ key: c, label: c }));
   const rows = sheet.slice(hi + 1)
     // Dòng ngay dưới tiêu đề là lời giải thích cột, ô tên để trống.

@@ -1,7 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { byChannel, byContent, byDay, byProduct, byStatus, clicksNoOrder, comparable, AFF_CHANNELS, type AffBook, type AffContent, type AffCreator } from "../../lib/affiliate/affiliateBook";
+import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
+import { byChannel, byContent, byDay, byProduct, byStatus, clicksNoOrder, comparable, MIN_CLICKS, AFF_CHANNELS, type AffBook, type AffContent, type AffCreator } from "../../lib/affiliate/affiliateBook";
 import type { AffChannel, AffStatus } from "../../lib/dataraw/affiliateOrders";
+import { readContentStats, type ContentStat } from "../../lib/dataraw/affiliateContent";
+import { contentView, liveByCreator } from "../../lib/affiliate/contentStats";
 import { loadAffBook } from "../../lib/affiliate/load";
+import type { DataRawReportType } from "../../types";
 import { eachDay } from "../../lib/dateUtils";
 import { errorMessage } from "../../lib/errorMessage";
 import { fmtDateVn, fmtFixed, fmtMonth, fmtNum, fmtVndFull, fmtVndShort } from "../../lib/format";
@@ -171,36 +175,94 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   );
 };
 
-const VideoLink: React.FC<{ c: AffContent }> = ({ c }) => (
-  <a href={`https://www.tiktok.com/@${encodeURIComponent(c.who)}/video/${encodeURIComponent(c.cid)}`} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--accent-text)] hover:underline">{c.who}</a>
+const VideoLink: React.FC<{ who: string; id: string; children: React.ReactNode }> = ({ who, id, children }) => (
+  <a href={`https://www.tiktok.com/@${encodeURIComponent(who)}/video/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--accent-text)] hover:underline">{children}</a>
 );
+/** Tên video và creator. Chưa có file Video thì chỉ có tên creator. */
+const VideoName: React.FC<{ who: string; id: string; title?: string }> = ({ who, id, title }) => (title
+  ? <><VideoLink who={who} id={id}><span className="line-clamp-1 max-w-72">{title}</span></VideoLink><span className="text-[var(--text-muted)]">{who}</span></>
+  : <VideoLink who={who} id={id}>{who}</VideoLink>);
+const hours = (min: number) => (min < 60 ? `${min} phút` : `${fmtNum(min / 60, 1)} giờ`);
 
-/** Video, buổi live nào ra đơn. Số từ file đơn, nên chỉ có nội dung đã bán được; số đã đăng lấy từ file creator. */
-const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string }> = ({ book, prev, prevLabel }) => {
-  const posted = (k: "videos" | "lives") => (book.trafficTo ? book.creators.reduce((a, c) => a + (c[k] ?? 0), 0) : null);
-  const parts = (["video", "live"] as const).map((ch) => ({ ch, list: byContent(book.lines!, ch), old: new Map((prev ? byContent(prev.lines ?? [], ch) : []).map((c) => [c.cid, c.s.gmv])), posted: posted(ch === "video" ? "videos" : "lives") }));
-  const unit = { video: "video", live: "buổi live" }, sum = (l: AffContent[]) => l.reduce((a, c) => a + c.s.gmv, 0);
+type ContentFile = { list: ContentStat[]; to: string } | null;
+async function loadContents(brandId: string, type: DataRawReportType, month: string): Promise<ContentFile> {
+  const last = monthEndIso(month), r = await fetchOverlappingBatchRows(brandId, type, `${month}-01`, last);
+  return r.hasAnyBatch && r.rows.length ? { list: readContentStats(r.rows), to: r.periodEnd && r.periodEnd < last ? r.periodEnd : last } : null;
+}
+
+/** Video, buổi live nào ra đơn (file đơn), và nội dung nào có người xem, nhấp mà chưa ra đơn (file Video, Live affiliate). */
+const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; brandId: string; types: { video: DataRawReportType; live: DataRawReportType } }> = ({ book, prev, prevLabel, brandId, types }) => {
+  const month = book.from.slice(0, 7), key = `${brandId}|${month}`;
+  const [loaded, setLoaded] = useState<{ key: string; video: ContentFile; live: ContentFile; error: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    Promise.all([loadContents(brandId, types.video, month), loadContents(brandId, types.live, month)])
+      .then(([video, live]) => alive && setLoaded({ key, video, live, error: null }))
+      .catch((e) => alive && setLoaded({ key, video: null, live: null, error: errorMessage(e, "Không đọc được file Video, Live affiliate") }));
+    return () => { alive = false; };
+  }, [brandId, month, key, types]);
+  if (loaded?.key !== key) return <p className="text-sm text-[var(--text-muted)]">Đang tải số liệu…</p>;
+
+  const side = (ch: "video" | "live") => {
+    const file = loaded[ch], view = contentView(byContent(book.lines!, ch), file?.list ?? [], month), old = new Map((prev ? byContent(prev.lines ?? [], ch) : []).map((c) => [c.cid, c.s.gmv]));
+    const made = file ? view.posted : book.trafficTo ? book.creators.reduce((a, c) => a + (c[ch === "video" ? "videos" : "lives"] ?? 0), 0) : null;
+    return { file, view, old, both: view.sold.some((c) => old.has(c.cid)), made, gmv: view.sold.reduce((a, c) => a + c.s.gmv, 0) };
+  };
+  const video = side("video"), live = side("live");
+  const was = (s: typeof video, id: string) => (s.both ? [s.old.has(id) ? fmtVndShort(s.old.get(id)!) : "—"] : []);
+  const products = (c: AffContent) => <>{c.products[0]}{c.products.length > 1 && <span className="text-[var(--text-muted)]"> và {c.products.length - 1} sản phẩm khác</span>}</>;
+  const days = (c: AffContent) => (c.first === c.last ? dm(c.first) : `${dm(c.first)} – ${dm(c.last)}`);
+  const day = (s?: ContentStat) => (s?.at ? dm(s.at.slice(0, 10)) : "—");
+  const stat = (f: ContentFile, s: ContentStat | undefined) => (f ? [s ? fmtNum(s.seen, 0) : "—", s ? fmtNum(s.clicks, 0) : "—"] : []);
+  const note = (s: typeof video, name: string) => (
+    <>
+      {!s.file && <p className="text-xs text-[var(--text-muted)]">Chưa có file {name} nên thiếu lượt xem, lượt nhấp.</p>}
+      {s.file && s.file.to !== book.to && <p className="text-xs text-[var(--text-muted)]">Lượt xem, lượt nhấp tính đến {dm(s.file.to)}.</p>}
+      {s.view.unmatched.length > 0 && <p className="text-xs text-[var(--text-muted)]">File {name} có thêm {s.view.unmatched.map((c) => `${c.who} ${fmtVndShort(c.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
+    </>
+  );
+  const more = (n: number, unit: string) => n > 50 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 50 trong {fmtNum(n, 0)} {unit}.</p>;
+  const lives = live.file ? liveByCreator(live.view, live.file.list) : [];
   return (
     <div className="space-y-4">
+      {loaded.error && <p className="text-sm text-[var(--danger)]">{loaded.error}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {parts.flatMap(({ ch, list, posted: n }) => [
-          <StatTile key={ch} frame="card" label={ch === "video" ? "Video ra đơn" : "Buổi live ra đơn"} value={fmtNum(list.length, 0)} hint={n === null ? undefined : `Đăng trong tháng: ${fmtNum(n, 0)}`} title={n === null || ch === "live" ? undefined : "Video ra đơn có thể đã đăng từ tháng trước"} />,
-          <StatTile key={`${ch}-gmv`} frame="card" label={`GMV từ ${unit[ch]}`} value={fmtVndShort(sum(list))} hint={`${pct(sum(list), book.sum.gmv)} GMV affiliate`} />
-        ])}
+        <StatTile frame="card" label="Video ra đơn" value={fmtNum(video.view.sold.length, 0)} hint={video.made === null ? undefined : `Đăng trong tháng: ${fmtNum(video.made, 0)}`} title="Video ra đơn có thể đã đăng từ tháng trước" />
+        <StatTile frame="card" label="GMV từ video" value={fmtVndShort(video.gmv)} hint={video.file && video.gmv > 0 ? `${pct(video.view.oldGmv, video.gmv)} từ video đăng trước tháng ${+month.slice(5)}` : `${pct(video.gmv, book.sum.gmv)} GMV affiliate`} title={`${pct(video.gmv, book.sum.gmv)} GMV affiliate`} />
+        <StatTile frame="card" label="Buổi live ra đơn" value={fmtNum(live.view.sold.length, 0)} hint={live.made === null ? undefined : `Đã live: ${fmtNum(live.made, 0)} buổi`} />
+        <StatTile frame="card" label="GMV từ buổi live" value={fmtVndShort(live.gmv)} hint={`${pct(live.gmv, book.sum.gmv)} GMV affiliate`} />
       </div>
-      {parts.map(({ ch, list, old }) => ({ ch, list, old, both: list.some((c) => old.has(c.cid)) })).map(({ ch, list, old, both }) => list.length > 0 && (
-        <Card key={ch} title={ch === "video" ? "Từng video" : "Từng buổi live"} note={ch === "video" ? "Bấm tên để mở video trên TikTok." : undefined}>
-          <Table cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: "Ngày có đơn" }, { h: "GMV" }, ...(both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
-            rows={list.slice(0, 50).map((c) => ({ key: c.cid, cells: [
-              ch === "video" ? <VideoLink c={c} /> : <b>{c.who}</b>,
-              <>{c.products[0]}{c.products.length > 1 && <span className="text-[var(--text-muted)]"> và {c.products.length - 1} sản phẩm khác</span>}</>,
-              c.first === c.last ? dm(c.first) : `${dm(c.first)} – ${dm(c.last)}`,
-              fmtVndShort(c.s.gmv), ...(both ? [old.has(c.cid) ? fmtVndShort(old.get(c.cid)!) : "—"] : []), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
-            ] }))} />
-          {list.length > 50 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 50 trong {fmtNum(list.length, 0)} {unit[ch]}.</p>}
+      <Card title="Video ra đơn" note="Bấm tên để mở video trên TikTok.">
+        {note(video, "Video affiliate")}
+        {video.view.sold.length > 0 && <Table cols={[{ h: video.file ? "Video" : "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: video.file ? "Ngày đăng" : "Ngày có đơn" }, ...(video.file ? [{ h: "Lượt xem" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(video.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+          rows={video.view.sold.slice(0, 50).map((c) => ({ key: c.cid, cells: [
+            <VideoName who={c.who} id={c.cid} title={c.stat?.title} />, products(c), video.file ? (day(c.stat)) : days(c), ...stat(video.file, c.stat),
+            fmtVndShort(c.s.gmv), ...was(video, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
+          ] }))} />}
+        {video.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ video.</p>}
+        {more(video.view.sold.length, "video")}
+      </Card>
+      {video.view.idle.length > 0 && (
+        <Card title={`${fmtNum(video.view.idle.length, 0)} video có khách nhấp mà chưa ra đơn`} note={`Từ ${MIN_CLICKS} lượt nhấp trở lên.`}>
+          <Table cols={[{ h: "Video", left: true }, { h: "Ngày đăng" }, { h: "Lượt xem" }, { h: "Lượt nhấp" }]} rows={video.view.idle.slice(0, 10).map((c) => ({ key: c.id, cells: [<VideoName who={c.who} id={c.id} title={c.title} />, day(c), fmtNum(c.seen, 0), fmtNum(c.clicks, 0)] }))} />
         </Card>
-      ))}
-      {parts.every((p) => !p.list.length) && <p className="text-sm text-[var(--text-muted)]">Tháng này chưa có đơn từ video hay buổi live.</p>}
+      )}
+      <Card title="Buổi live ra đơn">
+        {note(live, "Live affiliate")}
+        {live.view.sold.length > 0 && <Table cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: live.file ? "Bắt đầu" : "Ngày có đơn" }, ...(live.file ? [{ h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(live.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+          rows={live.view.sold.slice(0, 50).map((c) => ({ key: c.cid, cells: [
+            <b>{c.who}</b>, products(c), live.file ? (c.stat ? `${dm(c.stat.at.slice(0, 10))} ${c.stat.at.slice(11)}` : "—") : days(c), ...(live.file ? [c.stat ? hours(c.stat.minutes) : "—"] : []), ...stat(live.file, c.stat),
+            fmtVndShort(c.s.gmv), ...was(live, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
+          ] }))} />}
+        {live.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ buổi live.</p>}
+        {more(live.view.sold.length, "buổi live")}
+      </Card>
+      {lives.length > 0 && (
+        <Card title="Creator nào live, ra được gì">
+          <Table cols={[{ h: "Creator", left: true }, { h: "Buổi live" }, { h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }, { h: "Buổi ra đơn" }, { h: "GMV" }]}
+            rows={lives.slice(0, 20).map((c) => ({ key: c.who, cells: [<b>{c.who}</b>, fmtNum(c.lives, 0), hours(c.minutes), fmtNum(c.seen, 0), fmtNum(c.clicks, 0), fmtNum(c.sold, 0), fmtVndShort(c.gmv)] }))} />
+        </Card>
+      )}
     </div>
   );
 };
@@ -228,7 +290,7 @@ const Orders: React.FC<{ book: AffBook }> = ({ book }) => {
 };
 
 export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportPlatform; brandId: string; month: string; handles: string[]; onOpenDataRaw?: () => void }> = ({ tab, platform, brandId, month, handles, onOpenDataRaw }) => {
-  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint } = profileOf(platform).affiliate;
+  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint, contents } = profileOf(platform).affiliate;
   const own = [...new Set(handles)].sort().join("|");
   const [loaded, setLoaded] = useState<{ key: string; book: AffBook | null; prev: AffBook | null; error: string | null } | null>(null);
   useEffect(() => {
@@ -257,7 +319,7 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
       {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? " Chưa so được với tháng trước vì tháng này chưa hết." : ""}</p>}
       {tab === "overview" && <Overview book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
       {tab === "creators" && <Creators book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
-      {tab === "content" && book.lines && <Contents book={book} prev={prev} prevLabel={prevLabel} />}
+      {tab === "content" && book.lines && contents && <Contents book={book} prev={prev} prevLabel={prevLabel} brandId={brandId} types={contents} />}
       {tab === "orders" && book.lines && <Orders book={book} />}
     </div>
   );
