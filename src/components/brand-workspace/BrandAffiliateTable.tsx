@@ -175,8 +175,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
   const { platform, brandId, brandName, currentRole, onOpenDataRaw } = props;
   const canManage = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
   const aff = profileOf(platform).affiliate;
-  // File KOL Shopee chỉ có tổng tháng, không có từng đơn.
-  const views = VIEWS.filter((v) => (v.id === "plan" || v.id === "track" ? aff.plan : canManage && ((v.id !== "orders" && v.id !== "content") || aff.source === "tiktok_affiliate_orders")));
+  const views = VIEWS.filter((v) => (v.id === "plan" || v.id === "track" ? aff.plan : canManage && (v.id !== "content" || !!aff.contents)));
   const [picked, setPicked] = useState<AffiliateView>("overview");
   const view = views.some((v) => v.id === picked) ? picked : views[0]?.id;
   const [month, setMonth] = useState(() => (Number(todayVn().slice(8)) <= 10 ? addMonths(thisMonth(), -1) : thisMonth()));

@@ -5,9 +5,10 @@ import { parseShopeeShopAuto, preloadSpreadsheetReader, type ParsedDataRawImport
 import {
   SHOPEE_SHOP_KINDS, SHOPEE_SHOP_KIND_HINT, SHOPEE_SHOP_KIND_LABEL, reconcileShopLive, shopeeShopData
 } from "../../lib/dataraw/shopeeShop";
-import { bookFromKol } from "../../lib/affiliate/affiliateBook";
+import { bookFromKol, bookFromOrders, readAffLines } from "../../lib/affiliate/affiliateBook";
 import { SHOPEE_ORDERS_HINT, SHOPEE_ORDERS_LABEL } from "../../lib/orders/orderFile";
 import { SHOPEE_KOL_HINT, SHOPEE_KOL_LABEL } from "../../lib/dataraw/shopeeKol";
+import { SHOPEE_AFF_HINT, SHOPEE_AFF_LABEL } from "../../lib/dataraw/shopeeAffiliateOrders";
 import { CAMPAIGN_HINT, CAMPAIGN_LABEL } from "../../lib/dataraw/platformCampaigns";
 import { SHOPEE_FLASH_HINT, SHOPEE_FLASH_LABEL } from "../../lib/dataraw/shopeeFlash";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
@@ -24,10 +25,10 @@ import { StatTile } from "../common/StatTile";
 // loại theo tên sheet / cột. Mỗi loại 1 file / brand / tháng (tải lại thì thay). Report Shopee đọc lại qua bản chụp. Brand chỉ dùng dịch vụ
 // LIVE không cần nhóm này.
 
-// Flash Sale, đơn hàng, KOL, campaign sàn: nhận ở cùng ô, không tính là file report còn thiếu.
-const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale", "shopee_orders", "shopee_kol", "shopee_campaigns"];
-const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL, shopee_orders: SHOPEE_ORDERS_LABEL, shopee_kol: SHOPEE_KOL_LABEL, shopee_campaigns: CAMPAIGN_LABEL };
-const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT, shopee_orders: SHOPEE_ORDERS_HINT, shopee_kol: SHOPEE_KOL_HINT, shopee_campaigns: CAMPAIGN_HINT };
+// Flash Sale, đơn hàng, đơn affiliate, KOL, campaign sàn: nhận ở cùng ô, không tính là file report còn thiếu.
+const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale", "shopee_orders", "shopee_affiliate_orders", "shopee_kol", "shopee_campaigns"];
+const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL, shopee_orders: SHOPEE_ORDERS_LABEL, shopee_affiliate_orders: SHOPEE_AFF_LABEL, shopee_kol: SHOPEE_KOL_LABEL, shopee_campaigns: CAMPAIGN_LABEL };
+const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT, shopee_orders: SHOPEE_ORDERS_HINT, shopee_affiliate_orders: SHOPEE_AFF_HINT, shopee_kol: SHOPEE_KOL_HINT, shopee_campaigns: CAMPAIGN_HINT };
 
 interface Props {
   brandId: string;
@@ -84,6 +85,10 @@ function summaryOf(kind: ShopeeUploadKind, rows: Rows): string | null {
   if (kind === "shopee_orders") {
     const o = rows.find((r) => r.t === "total");
     return `${num(o?.orders)} đơn · ${num(o?.cancelled)} đơn hủy`;
+  }
+  if (kind === "shopee_affiliate_orders") {
+    const { sum } = bookFromOrders(readAffLines(rows), "", "");
+    return `${sum.orders} đơn · ${sum.voidOrders} đơn hủy · GMV ${fmtVndShort(sum.gmv)}, hủy ${pct(sum.void, sum.gmv)}`;
   }
   if (kind === "shopee_kol") {
     const b = bookFromKol(rows, "", "");
@@ -198,7 +203,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
             Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy và <b>Đơn hàng</b> (Order.all, app chỉ lưu số đếm, không lưu thông tin khách), <b>KOL</b> cho màn Affiliate (file không ghi kỳ, app lấy theo tháng đang chọn). Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy và <b>Đơn hàng</b> (Order.all, app chỉ lưu số đếm, không lưu thông tin khách), <b>Đơn affiliate</b> và <b>KOL</b> cho màn Affiliate (file KOL không ghi kỳ, app lấy theo tháng đang chọn). Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />

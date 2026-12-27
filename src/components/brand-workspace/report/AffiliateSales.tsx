@@ -16,11 +16,11 @@ type Platform = "TikTok" | "Shopee";
 /** Chỗ hai sàn khác nhau: tên doanh số, gọi người bán là gì, thiếu file nào. */
 const COPY: Record<Platform, { sales: () => string; noun: string; file: string }> = {
   TikTok: { sales: () => METRIC.gmv, noun: "creator", file: "Đơn affiliate" },
-  Shopee: { sales: () => t("Doanh số", "Sales"), noun: "KOL", file: "KOL (tiếp thị liên kết)" }
+  Shopee: { sales: () => t("Doanh số", "Sales"), noun: "KOL", file: "Đơn affiliate" }
 };
 const nf = (v: number, d = 0) => v.toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const pc = (a: number, b: number) => (b > 0 ? fmtP((a / b) * 100, 0, false) : "—");
-const chName = (c: AffChannel): string => ({ video: CHANNEL.affiliateVideo, live: CHANNEL.affiliateLive, card: t("Trang trưng bày", "Creator showcase"), external: t("Quảng cáo ngoài TikTok", "Off-TikTok ads"), other: t("Kênh khác", "Other") })[c];
+const chName = (c: AffChannel): string => ({ video: CHANNEL.affiliateVideo, live: CHANNEL.affiliateLive, card: t("Trang trưng bày", "Creator showcase"), external: t("Quảng cáo ngoài TikTok", "Off-TikTok ads"), facebook: "Facebook", social: "Zalo, Instagram, TikTok, YouTube", web: t("Website, app hoàn tiền", "Websites, cashback apps"), other: t("Kênh khác", "Other") })[c];
 const plural = (noun: string, n: number) => t(noun, n === 1 ? noun : `${noun}s`);
 
 export function affHeadline(m: ReportAffMonth, platform: Platform): string {

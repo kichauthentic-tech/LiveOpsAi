@@ -10,9 +10,10 @@ import { monthEndIso } from "../refundStatus";
 // "Không đủ điều kiện" = đơn hủy hoặc trả hàng (106/106 đơn khớp trạng thái trong file đơn của shop).
 
 type Row = Record<string, unknown>;
-export type AffChannel = "video" | "live" | "card" | "external" | "other";
-/** settled = đã trả hoa hồng; pending = chờ trả; unpaid = khách chưa thanh toán (COD); void = hủy hoặc trả hàng. */
-export type AffStatus = "settled" | "pending" | "unpaid" | "void" | "other";
+/** card, external chỉ TikTok có; facebook, social, web chỉ Shopee có (link KOL chia sẻ ngoài sàn). */
+export type AffChannel = "video" | "live" | "card" | "external" | "facebook" | "social" | "web" | "other";
+/** settled = đã trả hoa hồng; pending = chờ trả; unpaid = khách chưa thanh toán (COD); void = hủy hoặc trả hàng; invalid = Shopee không công nhận là đơn affiliate. */
+export type AffStatus = "settled" | "pending" | "unpaid" | "void" | "invalid" | "other";
 
 const COLS = {
   id: ["ID đơn hàng", "Order ID"], pid: ["ID sản phẩm", "Product ID"], product: ["Tên sản phẩm", "Product Name"], pay: ["Số tiền thanh toán", "Payment Amount"],

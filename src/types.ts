@@ -462,6 +462,8 @@ export type DataRawReportType =
   // migration 0266 (2026-12-27) — nguồn của màn Affiliate: đơn affiliate TikTok, đã gộp, không mã đơn (lib/dataraw/affiliateOrders.ts);
   // file KOL Shopee, tổng tháng theo KOL (lib/dataraw/shopeeKol.ts, loại đã mở từ 0263).
   | "tiktok_affiliate_orders"
+  // migration 0266, có bộ đọc từ 27/12/2026 — đơn affiliate Shopee, cùng khuôn dòng (lib/dataraw/shopeeAffiliateOrders.ts).
+  | "shopee_affiliate_orders"
   // migration 0074, dùng lại từ 27/12/2026 — mỗi creator affiliate một dòng, tổng cả tháng (lib/dataraw/creatorList.ts): lượt xem, lượt nhấp của màn Affiliate.
   | "transaction_analysis_creator_list"
   // migration 0268 (2026-12-27) — từng video, từng buổi live của creator affiliate (lib/dataraw/affiliateContent.ts), cho tab Video và live.
