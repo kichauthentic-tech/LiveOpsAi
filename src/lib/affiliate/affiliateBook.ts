@@ -67,6 +67,8 @@ export interface AffCreator extends AffSum {
   newBuyers?: number;
   /** Chỉ TikTok, từ file creator. */
   views?: number; impressions?: number; videos?: number; lives?: number;
+  /** File creator ghi người này có đơn mà file đơn không có dòng nào (Franklin T10: 3 đơn từ LIVE). Chưa rõ vì sao TikTok lệch ⇒ không cộng vào GMV, chỉ nêu ra. */
+  unmatched?: { orders: number; gmv: number };
 }
 export interface AffBook {
   from: string; to: string;
@@ -98,13 +100,13 @@ export function withTraffic(book: AffBook, list: Creator[], trafficTo: string): 
   const by = new Map(list.map((c) => [cleanHandle(c.name), c])), seen = new Set(book.creators.map((c) => cleanHandle(c.who)));
   const of = ({ views, impressions, clicks, videos, lives }: Creator) => ({ views, impressions, clicks, videos, lives });
   const sold = book.creators.map((c): AffCreator => { const t = by.get(cleanHandle(c.who)); return t ? { ...c, ...of(t) } : c; });
-  const rest = list.filter((c) => !seen.has(cleanHandle(c.name))).map((c): AffCreator => ({ ...zero(), who: c.name, ...of(c) })).sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0));
+  const rest = list.filter((c) => !seen.has(cleanHandle(c.name))).map((c): AffCreator => ({ ...zero(), who: c.name, ...of(c), ...(c.orders > 0 || c.gmv > 0 ? { unmatched: { orders: c.orders, gmv: c.gmv } } : {}) })).sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0));
   return { ...book, creators: [...sold, ...rest], trafficTo };
 }
 /** Dưới chừng này lượt nhấp thì chưa có đơn là bình thường. */
 export const MIN_CLICKS = 50;
-/** Khách có nhấp vào hàng mà chưa ai mua. */
-export const clicksNoOrder = (b: AffBook): AffCreator[] => b.creators.filter((c) => c.orders === 0 && (c.clicks ?? 0) >= MIN_CLICKS).sort((x, y) => (y.clicks ?? 0) - (x.clicks ?? 0));
+/** Khách có nhấp vào hàng mà chưa ai mua. Có đơn ở một trong hai file là đã ra đơn. */
+export const clicksNoOrder = (b: AffBook): AffCreator[] => b.creators.filter((c) => c.orders === 0 && !c.unmatched && (c.clicks ?? 0) >= MIN_CLICKS).sort((x, y) => (y.clicks ?? 0) - (x.clicks ?? 0));
 
 const dayNo = (d: string): number => Number(d.slice(8));
 /** Tháng trước để so. Tháng đang chạy thì cắt tháng trước ở cùng ngày; file tổng tháng không cắt được ⇒ null. */

@@ -150,7 +150,7 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   const orders = !!book.lines, traffic = !orders || !!book.trafficTo, find = q.trim().toLowerCase();
   // File creator có cả trăm người chưa bán được gì: chỉ hiện khi tìm đúng tên, người đáng chú ý nằm ở bảng nhấp mà chưa ra đơn.
   const list = book.creators.filter((c) => (find ? `${c.who} ${c.account ?? ""}`.toLowerCase().includes(find) : !book.trafficTo || c.orders > 0 || c.gmv > 0));
-  const idle = orders ? clicksNoOrder(book) : [];
+  const idle = orders ? clicksNoOrder(book) : [], extra = book.creators.filter((c) => (c.unmatched?.gmv ?? 0) > 0);
   const gone = prev ? prev.creators.filter((c) => c.gmv > 0 && !book.creators.some((x) => id(x) === id(c) && x.gmv > 0)) : [];
   const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Hủy, trả" }] : []), ...(book.trafficTo ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(orders ? [] : [{ h: "Khách mới" }]), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
   return (
@@ -158,6 +158,7 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       <Card title={`${fmtNum(book.creators.length, 0)} ${noun}, ${fmtNum(book.creators.filter((c) => c.orders > 0).length, 0)} có đơn`}>
         {orders && !book.trafficTo && <p className="text-xs text-[var(--text-muted)]">Chưa có file Creator affiliate nên thiếu lượt xem, lượt nhấp.</p>}
         {book.trafficTo && book.trafficTo !== book.to && <p className="text-xs text-[var(--text-muted)]">Lượt xem, lượt nhấp tính đến {dm(book.trafficTo)}.</p>}
+        {extra.length > 0 && <p className="text-xs text-[var(--text-muted)]">File Creator có thêm {extra.map((c) => `${c.who} ${fmtVndShort(c.unmatched!.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Tìm ${noun}`} aria-label={`Tìm ${noun}`} className="w-full sm:w-64 min-h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-sm text-[var(--text)]" />
         <Table cols={cols} rows={list.map((c) => ({
           key: id(c), cells: [
