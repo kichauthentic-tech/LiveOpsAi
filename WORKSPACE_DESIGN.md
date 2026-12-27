@@ -12,6 +12,7 @@
 ---
 
 ## 1. Giai đoạn hiện tại (cập nhật 2026-10-31; mục KH Tháng bản gọn 27/10)
+- **27/12: DANH SÁCH CA LƯU TRÊN MÁY + ANALYTICS CHỈ ĐỌC NGÀY CAMPAIGN (nhánh `feat/giam-egress`; KHÔNG migration; tsc + lint + test + build xanh; đã so trên DB thật và thử trên app thật bằng role admin; user duyệt mở PR 27/12, chưa merge)** — quy ước ở §5.3 "Egress đợt 4". Chưa thử bằng tài khoản talent / brand thật.
 - **27/12: ĐỐI SOÁT THÀNH BẢNG "CHỐT SỐ CA" (nhánh `feat/chot-so-ca`, vào main 27/12; migration `0271` ĐÃ CHẠY 27/12, kiểm trên DB thật: sổ lần ghi có, số cũ bị khoá đọc, nhận đúng cả 6 kênh; tsc + lint + test + build xanh; đã chạy thử ghi, gõ số, trả về trên DB cục bộ với file giả; đã xem trên app thật T11 + T12, chỉ đọc; file thật đầu tiên là FUJIWA T12 ngày 27/12: tổng 59 ca khớp file, không ca nào lệch)** — user duyệt cả hai đợt.
   - Menu Vận hành hằng ngày → **Chốt số ca** (`FinalizeBoard.tsx`, slug `chot-so-ca`, chỉ ceo/admin/operations): một bảng mọi kênh, thả nhiều file một lần, tự nhận kênh, lưu Dữ Liệu Gốc rồi tự ghi vào ca. `ReconciliationPanel` đã gỡ; **Chỉ một chỗ tải (user chốt 27/12):** Creator-Live-Performance và Live List chỉ tải ở bảng này; Dữ Liệu Gốc chỉ xem lại hoặc xoá bản đã lưu, có nút mở bảng đúng kênh. Khối "Nhập bổ sung ca" (sinh ca, gán host) nằm trong dòng của kênh; kênh có file mà chưa có ca vẫn có dòng. Việc cần làm mở đúng kênh, đúng tháng (`Todo.finalizeFocus`).
   - Luật ở `lib/reconciliation/finalize.ts` (hàm thuần), đường đọc/lưu/ghi ở `finalizeFile.ts`, chỉ bảng này gọi. Đã chốt = số lấy từ file tải sau khi ca kết thúc ≥ 7 ngày, hoặc tháng đã phát hành.
@@ -888,6 +889,20 @@ Chữ brand thấy trong Report Tháng (component `report/*`, `*MonthlyReportTab
     ghi thử lên DB công ty), role brand/talent (nhánh "số dòng lệch ⇒ tải trọn" chỉ có unit test).
   - **Không làm (có chủ ý):** chỉ đọc cột `raw->…` theo lát cắt (Report/Dashboard brand không đọc dòng thô lúc mở — report đọc bản chụp; lợi ích
     nhỏ, rủi ro report ra 0 âm thầm); thu hẹp ca talent đọc (user chốt 05/11). (Cache IndexedDB cho DÒNG THÔ: làm 02/12, xem dưới.)
+- **Egress đợt 4 (27/12; 0,41 GB trong ngày đầu chu kỳ 27/12).** Đo JSON một lần mở app: admin 7,5 MB (22/11: 5,2), riêng danh sách ca 4,7 MB (2.977 ca);
+  talent trung vị 1,6 MB. Màn mới (Analytics, Affiliate, đơn, khách, campaign) nhẹ: lần đầu 0,1–0,8 MB, mở lại < 0,1 MB.
+  - **Danh sách ca lưu trên máy** ([sessionDisk.ts](src/lib/db/sessionDisk.ts), IndexedDB `liveops-sessions`, một bản): hook mở app bằng `openSessions()` =
+    đọc bản trên máy → hỏi dấu 0214 → chỉ tải phần đã đổi (dùng chung `applyDelta` / `applyScopedDelta`). KHÔNG hiện bản trên máy khi chưa hỏi được dấu; lệch số dòng,
+    quá 7 ngày, khác tài khoản / vai trò / bộ cột ⇒ tải trọn. Đăng xuất hoặc đổi người ⇒ xoá (`setSessionDiskOwner`). Role brand không lưu.
+  - Người khác brand không tải trọn khi report tháng / số file giao ca đổi (`pub`, `snap` của dấu): `month_published`, `live_evidence` chỉ có nghĩa với brand.
+    **Luật:** màn cho nhân viên hoặc talent mà cần hai cột này thì phải bỏ lối tắt `seesAll()`.
+  - Talent: đếm HEAD nay gồm cả ca cũ của mình (ca cũ bị xoá / chuyển người phải lộ ra vì kho sống nhiều ngày); đoạn giờ đổi ⇒ lấy thêm / bỏ ca cũ tương ứng.
+  - **Luật:** sửa tay `live_sessions` / `live_session_reports` mà tắt trigger `updated_at` thì máy đang có bản lưu không thấy tới 7 ngày ⇒ tăng `DISK_VERSION`. Đổi nghĩa dữ
+    liệu lưu mà bộ cột không đổi cũng vậy. Tắt trên một máy: `?luu-ca=tat` (bật lại `?luu-ca=bat`); tắt mọi máy: `SESSION_DISK_ENABLED = false`.
+  - Kiểm DB thật: bản cũ 1 / 3 / 6 ngày ⇒ 302 / 394 / 563 KB thay vì 4.743 KB, khớp từng trường 2.977 ca; ba talent 2 ngày ⇒ ~200 KB thay vì 886–1.432 KB, khớp.
+    App thật (admin): mở lại không đổi 0 KB; bản từ đầu ngày 231 KB; khớp cả hai cột của view. Test `tests/sessionsDisk.test.ts`.
+  - **Ngày campaign:** `fetchMonthCampRanges` (monthPlans.ts) thay `fetchMonthPlan` trong `lib/timeline/load.ts` (Analytics và phần thay đổi của Report Tháng). So cách cũ với
+    cách mới: 4 brand × 15 tháng × 2 sàn, 3.640 ngày khớp hết. Test `tests/monthCampRanges.test.ts`.
 - **Egress đợt 3 (02/12; 0,77/5 GB sau 6 ngày chu kỳ 27/11).** Biểu đồ Supabase: PostgREST 99,9% (backup pg_dump không hiện). Egress/ngày bám
   lượt admin mở Report Tháng + Dữ Liệu Gốc (`ui_tab_views`): 27/11 ~180 MB (111 lượt), 28/11 ~30 MB (1 lượt, 225 lượt talent), 01/12 ~205 MB.
   Dòng thô T11: CROCS 6,6 MB JSON (product_list 6,5), VERA 3,1. Cache bộ nhớ mất khi F5 ⇒ mỗi lần tải lại trang kéo lại trọn.

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabaseClient";
 import { setRawRowsOwner } from "../lib/dataraw/rawRowsStore";
+import { setSessionDiskOwner } from "../lib/db/sessionDisk";
 import { UserRole } from "../types";
 
 export interface Profile {
@@ -73,7 +74,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profileNonce, setProfileNonce] = useState(0);
   const authUserId = session?.user?.id ?? null;
   // Dòng thô lưu trên máy (rawRowsStore) gắn với người đang đăng nhập: đăng xuất ⇒ xoá sạch, đổi người ⇒ xoá bản người trước.
-  useEffect(() => setRawRowsOwner(authUserId), [authUserId]);
+  // Danh sách ca lưu trên máy (sessionDisk) theo cùng luật.
+  useEffect(() => {
+    setRawRowsOwner(authUserId);
+    setSessionDiskOwner(authUserId);
+  }, [authUserId]);
   useEffect(() => {
     if (!authUserId) return;
     void loadProfile(authUserId);
