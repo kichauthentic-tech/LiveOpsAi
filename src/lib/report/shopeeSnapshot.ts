@@ -41,7 +41,8 @@ const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 // Bản 8 (27/12): `changes` = trang "Thay đổi trong tháng" (chương trình bật tắt, doanh số trừ quà tặng và đơn hủy); `orders` = trang "Đơn hàng".
 // Bản 9 (27/12): `traffic` = trang "Nguồn khách", `affiliate` = trang Affiliate (KOL), `changes` thêm campaign sàn và Flash Sale.
 // Bản 10 (27/12): phần cả shop tự trừ hàng quà tặng bị Shopee ghi giá (withoutGiftSales).
-export const SHOPEE_SNAPSHOT_VERSION = 10;
+// Bản 11 (27/12): doanh số và ROAS Ads cũng trừ quà tặng (withoutGiftAds).
+export const SHOPEE_SNAPSHOT_VERSION = 11;
 
 export interface ShopeeHeadline {
   gmv: number; // doanh số đặt

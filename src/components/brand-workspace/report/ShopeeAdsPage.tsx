@@ -30,7 +30,7 @@ export function shopeeAdsMetrics(a: ShopeeAdsSuite, prev?: { suite: ShopeeAdsSui
   const money = sameTypes && !!prev?.comparable;
   return [
     { label: METRIC.expense, value: fmtVndShort(t.expense), note: `${z.types.length} ${tr("loại Ads", "Ads types")}: ${z.types.map((x) => x.label).join(", ")}${money ? vs(rel(p!.totals.expense, t.expense)) : ""}` },
-    { label: tr("Doanh số từ Ads", "Sales from Ads"), value: fmtVndShort(t.gmv), change: money ? rel(p!.totals.gmv, t.gmv) : null, note: `${METRIC.roas} ${x1(t.roas)}${sameTypes ? vs(rel(p!.totals.roas, t.roas)) : ""} · ${tr("đơn trực tiếp", "direct orders")} ${fmtVndShort(t.gmvDirect)} (${x1(t.roasDirect)})` },
+    { label: tr("Doanh số từ Ads", "Sales from Ads"), value: fmtVndShort(t.gmv), change: money ? rel(p!.totals.gmv, t.gmv) : null, note: `${METRIC.roas} ${x1(t.roas)}${sameTypes ? vs(rel(p!.totals.roas, t.roas)) : ""} · ${tr("đơn trực tiếp", "direct orders")} ${fmtVndShort(t.gmvDirect)} (${x1(t.roasDirect)})${a.giftSales ? ` · ${tr("đã trừ", "excludes")} ${fmtVndShort(a.giftSales)} ${tr("quà tặng", "of gift items")}` : ""}` },
     { label: METRIC.acos, value: pc(t.acos), note: `${tr("Expense ÷ doanh số từ Ads", "Expense ÷ sales from Ads")}${sameTypes ? vs(rel(p!.totals.acos, t.acos)) : ""}` },
     { label: `${METRIC.expense} / ${tr("lượt chuyển đổi", "conversion")}`, value: t.costPerConversion != null ? fmtVndShort(t.costPerConversion) : "—", note: `${fmtInt(t.conversions)} ${tr("lượt chuyển đổi", "conversions")}${sameTypes ? vs(rel(p!.totals.costPerConversion, t.costPerConversion)) : ""}` }
   ];

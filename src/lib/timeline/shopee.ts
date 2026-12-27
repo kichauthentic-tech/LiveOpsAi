@@ -14,7 +14,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 const HEAD: Record<string, string> = { card: "thẻ sản phẩm", live: "live" };
 const CLICK_SOURCE: Record<string, string> = { "tìm kiếm": "search", "đề xuất": "recommend", "cửa hàng": "shop" };
 /** "Quảng cáo cửa hàng" = Shop+; "Dịch Vụ Hiển Thị Live" = livestream; mọi loại GMV Max còn lại (cả "GMV Max-Shop") là Ads sản phẩm. */
-const adsKind = (source: string): string => (/^(quảng cáo cửa hàng|shop\+)/.test(source) ? "shop" : /\blive\b/.test(source) ? "live" : "product");
+export const adsKind = (source: string): string => (/^(quảng cáo cửa hàng|shop\+)/.test(source) ? "shop" : /\blive\b/.test(source) ? "live" : "product");
 
 /**
  * Doanh số Shopee = doanh số ĐẶT. Product card / livestream của shop / livestream của KOL / video loại trừ nhau; Ads và Flash Sale là lát

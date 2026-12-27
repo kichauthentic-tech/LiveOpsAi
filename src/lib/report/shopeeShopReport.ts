@@ -1,4 +1,6 @@
 import { SHOPEE_SHOP_KINDS, shopeeShopData, type ShopeeShopChannels, type ShopeeShopKind } from "../dataraw/shopeeShop";
+import type { ShopeeAdsGroup, ShopeeAdsSuite } from "../dataraw/shopeeAds";
+import { adsKind } from "../timeline/shopee";
 
 // Phần "cả shop" của bản chụp Report Tháng Shopee (bản 7, 31/10/2026) — dựng từ 5 file cả shop trong Dữ Liệu Gốc (0193).
 // Hàm thuần, không đụng DB. Chỉ giữ số report cần (vài chục KB), không giữ dòng gốc. GMV = Sales(Placed Order).
@@ -60,7 +62,11 @@ export interface ShopeeShopSnapshot {
   productCount: number;
   /** Doanh số hàng quà tặng không bán đã trừ khỏi file (ops trừ tay vì Shopee ghi cả vào doanh số). Có giá trị ⇒ các mục KHÔNG tách được theo SKU
    *  (khuyến mãi, voucher, nhóm người mua mới/cũ, nguồn lưu lượng con của Thẻ sản phẩm) bị giữ lại, không hiện số còn lẫn quà tặng. */
-  gift?: { sales: number } | null;
+  gift?: {
+    sales: number;
+    /** Phần quà tặng đã trừ khỏi doanh số Ads (0 = đã kiểm theo ngày, Ads không lẫn). Thiếu = file không có doanh số Ads theo ngày nên chưa kiểm được. */
+    ads?: number;
+  } | null;
   warnings: string[];
   files: Record<ShopeeShopKind, boolean>;
 }
@@ -73,6 +79,7 @@ function promoRow(r: Record<string, unknown>): ShopeeShopPromoRow {
 
 /** Shopee ghi giá hàng "(Quà tặng không bán)" vào doanh số dù đơn nào cũng bị hủy ⇒ trừ khỏi tổng, theo ngày và Thẻ sản phẩm trước khi dựng report.
  *  Shop Stats chỉ cho tổng tiền quà tặng của cả kỳ, không cho ngày ⇒ gán vào các ngày có doanh số hủy lớn nhất (đối chiếu file đơn T12/2026: đúng ngày, lệch dưới 1%).
+ *  Ads là lát cắt chồng lên doanh số shop ⇒ ngày nào một loại Ads ghi nhiều hơn doanh số shop còn lại sau khi trừ thì phần quà tặng của ngày đó nằm trong Ads: trừ theo.
  *  File đã trừ tay (`giftSales`), không có quà tặng, hoặc doanh số hủy không đủ để gán thì giữ nguyên. */
 export function withoutGiftSales(rows: Rows): Rows {
   const total = rows.find((r) => r.t === "total");
@@ -86,15 +93,53 @@ export function withoutGiftSales(rows: Rows): Rows {
   let left = gift;
   for (const x of room) { const v = Math.min(left, x.v); if (v <= 0) break; cut.set(x.date, v); left -= v; }
   const less = (v: unknown, by: number) => Math.max(0, num(v) - by);
+  const placedOf = new Map(rows.filter((r) => r.t === "day").map((r) => [r.date, num(r.placed)]));
+  const kindOf = (r: Record<string, unknown>) => adsKind(str(r.source).normalize("NFC").toLowerCase());
+  const adsDays = rows.filter((r) => r.t === "channelDay" && r.block === "ads");
+  const adsCut = new Map(
+    adsDays
+      .filter((r) => kindOf(r) !== "live" && cut.has(r.date) && num(r.sales) > (placedOf.get(r.date) ?? 0) - cut.get(r.date)!)
+      .map((r) => [r, Math.min(num(r.sales), cut.get(r.date)!)] as const)
+  );
+  const giftAds = [...adsCut].map(([r, sales]) => ({ kind: kindOf(r), source: r.source, sales }));
+  const adsTotal = sum(giftAds, (x) => x.sales);
   return rows.map((r) => {
     const day = cut.get(r.date) ?? 0;
-    if (r.t === "total") return { ...r, placed: less(r.placed, gift), giftSales: gift };
+    if (r.t === "total") return { ...r, placed: less(r.placed, gift), giftSales: gift, ...(adsDays.length ? { giftAds } : {}) };
     if (r.t === "day" && day) return { ...r, placed: less(r.placed, day), confirmed: less(r.confirmed, day) };
     if (r.t === "channelDay" && day && isCard(r)) return { ...r, sales: less(r.sales, day) };
-    if (r.t === "channelTotal") return { ...r, card: less(r.card, gift), total: less(r.total, gift) };
+    if (adsCut.has(r)) return { ...r, sales: less(r.sales, adsCut.get(r)!) };
+    if (r.t === "channelTotal") return { ...r, card: less(r.card, gift), total: less(r.total, gift), ads: less(r.ads, adsTotal) };
+    if (r.t === "source" && r.block === "ads") {
+      const by = sum(giftAds.filter((x) => x.source === r.source), (x) => x.sales);
+      const sales = less(r.sales, by);
+      return by > 0 ? { ...r, sales, roas: num(r.cost) > 0 ? sales / num(r.cost) : 0 } : r;
+    }
     if (r.t === "source" && isCard(r)) return { ...r, sales: less(r.sales, gift) };
     return r;
   });
+}
+
+/** Trừ khỏi file Ads đúng phần quà tặng mà `withoutGiftSales` tìm ra. Quà tặng không chạy quảng cáo nên luôn là đơn gián tiếp ⇒ trừ ở dòng có doanh số
+ *  gián tiếp lớn nhất; doanh số trực tiếp giữ nguyên. */
+export function withoutGiftAds(suite: ShopeeAdsSuite, statsRows: Rows): ShopeeAdsSuite {
+  const gifts = (statsRows.find((r) => r.t === "total")?.giftAds ?? []) as { kind: string; sales: number }[];
+  const trim = <T extends { gmv: number; gmvDirect: number }>(g: ShopeeAdsGroup<T> | null, kind: string): ShopeeAdsGroup<T> | null => {
+    if (!g) return g;
+    const rows = [...g.rows];
+    let cut = 0;
+    for (const gift of gifts.filter((x) => x.kind === kind).sort((a, b) => b.sales - a.sales)) {
+      const i = rows.reduce((best, r, k) => (r.gmv - r.gmvDirect > rows[best].gmv - rows[best].gmvDirect ? k : best), 0);
+      const by = rows[i] ? Math.min(gift.sales, Math.max(0, rows[i].gmv - rows[i].gmvDirect)) : 0;
+      if (by <= 0) break;
+      rows[i] = { ...rows[i], gmv: rows[i].gmv - by };
+      cut += by;
+    }
+    return cut > 0 ? { ...g, rows, gmv: g.gmv - cut } : g;
+  };
+  const shop = trim(suite.shop, "shop"), product = trim(suite.product, "product");
+  const giftSales = (suite.shop?.gmv ?? 0) - (shop?.gmv ?? 0) + (suite.product?.gmv ?? 0) - (product?.gmv ?? 0);
+  return giftSales > 0 ? { ...suite, shop, product, giftSales } : suite;
 }
 
 /** Dựng phần cả shop từ dòng đã lưu của 5 loại file. Chưa có Shop Stats ⇒ null (report không có phần cả shop). */
@@ -129,8 +174,10 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
   const products = prod ? prod.filter((r) => r.basis === "placed").sort((a, b) => num(b.sales) - num(a.sales)).slice(0, 25).map((r) => ({ id: str(r.id), name: str(r.name), sales: num(r.sales), share: num(r.share), impressions: num(r.impressions), clicks: num(r.clicks), orders: num(r.orders), conversion: num(r.conversion), buyers: num(r.buyers), gift: isGift(str(r.name)) })) : null;
   const total = vou?.find((r) => r.t === "total");
   // Ops đã trừ hàng quà tặng khỏi số tổng (dòng Shop Stats ghi `giftSales`): chỉ những mục tách được theo SKU/ngày mới còn đúng.
-  const giftSales = num(statsRows.find((r) => r.t === "total")?.giftSales);
-  const gift = giftSales > 0 ? { sales: giftSales } : null;
+  const totalRow = statsRows.find((r) => r.t === "total");
+  const giftSales = num(totalRow?.giftSales);
+  const giftAds = totalRow?.giftAds as { sales: number }[] | undefined;
+  const gift = giftSales > 0 ? { sales: giftSales, ...(giftAds ? { ads: sum(giftAds, (x) => x.sales) } : {}) } : null;
   const top = (rows: Rows, t: string, n: number) => rows.filter((r) => r.t === t).sort((a, b) => num(b.sales) - num(a.sales)).slice(0, n).map(promoRow);
   return {
     period,
