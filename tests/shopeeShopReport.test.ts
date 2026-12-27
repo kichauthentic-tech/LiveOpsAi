@@ -38,9 +38,11 @@ const snap = (shop: ShopeeShopSnapshot | null, shopPrev: ShopeeShopSnapshot | nu
     brandId: "franklin", month: "2026-10", sessions: [], streams: [], days: [], products: [], overview: null,
     files: { live: false, daily: false, products: false, overview: false }, prev: null, stamps: [], shop, shopPrev
   });
-const render = (s: ReturnType<typeof snap>, canManage = true) =>
+/** Report phát hành trước flow 7 trang: vẫn mở bằng bố cục cũ. */
+const OLD = { status: "published", publishedAt: "2026-12-01T00:00:00Z" };
+const render = (s: ReturnType<typeof snap>, canManage = true, report: typeof OLD | null = null) =>
   renderToStaticMarkup(
-    React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: s, report: null, canManage, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false }, showAll: true } as never))
+    React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: s, report, canManage, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false }, showAll: true } as never))
   );
 
 describe("phần cả shop của bản chụp", () => {
@@ -101,9 +103,13 @@ describe("so sánh 3 tháng gần nhất", () => {
     const html = render(snap(full));
     expect(html).not.toContain("Tăng trưởng 3 tháng gần nhất");
     const withHist = buildShopeeSnapshot({ brandId: "franklin", month: "2026-10", sessions: [], streams: [], days: [], products: [], overview: null, files: { live: false, daily: false, products: false, overview: false }, prev: null, stamps: [], shop: full, shopPrev: null, shopHistory: [m8, m9] });
-    const h2 = renderToStaticMarkup(React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: withHist, report: null, canManage: true, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false }, showAll: true } as never)));
+    const h2 = renderToStaticMarkup(React.createElement(ToastProvider, null, React.createElement(ShopeeMonthlyReportTabs, { brandId: "franklin", brandName: "Franklin", month: "2026-10", snapshot: withHist, report: OLD, canManage: true, onReportChange: () => {}, liveSessions: [], scope: { ads: true, affiliate: false, inhouseLive: false }, showAll: true } as never)));
     for (const t of ["Tăng trưởng 3 tháng gần nhất", "Khách hàng 3 tháng", "Cơ cấu nguồn doanh số 3 tháng", "Khuyến mãi và Voucher 3 tháng"]) expect(h2).toContain(t);
     expect(h2).not.toMatch(/NaN|undefined|Infinity|\[object/);
+    // Flow mới: doanh số 3 tháng chỉ còn ở bảng kênh của trang Kết quả.
+    const h3 = render(withHist);
+    for (const t of ["Tăng trưởng 3 tháng gần nhất", "Cơ cấu nguồn doanh số 3 tháng", "Tổng doanh số mỗi ngày"]) expect(h3).not.toContain(t);
+    for (const t of ["Khách hàng 3 tháng", "Khuyến mãi và Voucher 3 tháng", "theo nguồn doanh số"]) expect(h3).toContain(t);
   });
 });
 
@@ -111,8 +117,7 @@ describe("report Shopee có phần cả shop", () => {
   test("đủ 5 file: 3 trang mới có số, hàng quà tặng được tách riêng", () => {
     const html = render(snap(full));
     expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
-    expect(html).toContain("Tăng trưởng &amp; khách hàng");
-    expect(html).toContain("Kênh bán");
+    expect(html).toContain("Khách mua");
     expect(html).toContain("Khuyến mãi &amp; voucher");
     expect(html).toContain("1,19B");
     expect(html).toContain("Bối cảnh cả shop");
@@ -122,14 +127,24 @@ describe("report Shopee có phần cả shop", () => {
     expect(html).toContain("Tổng doanh số");
     expect(html).not.toMatch(/Total GMV|Seller LIVE|Product card|1~2\.997e/);
   });
-  test("thứ tự trang: Tổng quan, Tăng trưởng, Kênh bán trước Key Metrics", () => {
-    const html = render(snap(full));
+  test("report phát hành trước 28/12 giữ bố cục cũ: Tổng quan, Tăng trưởng, Kênh bán trước Key Metrics", () => {
+    const html = render(snap(full), true, OLD);
     const at = (id: string) => html.indexOf(`id="mr-${id}"`);
     expect(at("summary")).toBeLessThan(at("growth"));
     expect(at("growth")).toBeLessThan(at("channels"));
     expect(at("channels")).toBeLessThan(at("keymetrics"));
     expect(at("promo")).toBeLessThan(at("products"));
     expect(at("products")).toBeLessThan(at("ads"));
+    expect(html).toContain("Tăng trưởng &amp; khách hàng");
+  });
+  test("flow mới: 7 trang và phụ lục, mỗi trang đúng một đầu trang; bản nháp và report phát hành sau đều dùng", () => {
+    for (const r of [null, { status: "published", publishedAt: "2026-12-30T00:00:00Z" }, { status: "draft", publishedAt: "2026-12-01T00:00:00Z" }]) {
+      const html = render(snap(full), true, r as never);
+      const pages = html.split("<section ").slice(1);
+      expect(pages.map((x) => /id="mr-(\w+)"/.exec(x)![1])).toEqual(["summary", "changes", "why", "people", "products", "ads", "next", "keymetrics"]);
+      for (const x of pages) expect(x.match(/class="pt"/g)).toHaveLength(1);
+      expect(pages[7]).toContain("Phụ lục · Key Metrics");
+    }
   });
   test("chưa có file cả shop: vẫn đủ trang, ops thấy cần tải file nào, brand không thấy lời nhắc", () => {
     const ops = render(snap(null));

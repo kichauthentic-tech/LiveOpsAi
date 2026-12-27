@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { ResponsiveContainer, ComposedChart, Bar, Line, ReferenceLine, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { Megaphone, AlertTriangle } from "lucide-react";
 import { LiveSession, BrandMonthlyReport as BrandMonthlyReportType, BrandPlatformRate, ShiftSlot } from "../../types";
 import { planTargetOf } from "../../lib/performance/targetAllocation";
@@ -22,7 +22,7 @@ import { controlGroup, liveGmvByDate, controlLabel, controlLine, controlVerdict,
 import { CreatorLivePerfRow, vnDateOf } from "../../lib/dataraw/creatorLivePerfSlice";
 import { fetchMonthPlan } from "../../lib/db/monthPlans";
 import type { BrandMonthPlan, BrandMonthPlanSlot } from "../../types";
-import { fetchMonthlyReport, saveMonthlyReportSectionNote } from "../../lib/db/monthlyReports";
+import { fetchMonthlyReport, saveMonthlyReportActionPlan, saveMonthlyReportSectionNote } from "../../lib/db/monthlyReports";
 import { adsTypeRows } from "../../lib/report/adsSlide";
 import { BookingPlanPanel, LIVE_TARGET_MANUAL_KEY, NextLivePlanPanel, decodeLiveTarget, encodeLiveTarget } from "./report/NextMonthPanels";
 import { REFUND_FINAL_KEY, applyFinalRate, bookingTotals, decodeRefundFinal, encodeRefundFinal, planGaps, planSums, refundTrackRows } from "../../lib/report/nextMonthPlan";
@@ -42,9 +42,11 @@ import { dropHeadline, keyMetricsHeadline, observeHeadline, summaryHeadline } fr
 import { bridgePoints, cancelledPlanTarget, planHourRows, skuImageKey, targetBridge, type ScatterPoint } from "../../lib/report/reportVisuals";
 import { OrdersPage } from "./report/OrdersPage";
 import { TrafficPage } from "./report/TrafficPage";
-import { trafficSheets } from "./traffic/TrafficPanels";
+import { trafficHeadline, trafficSheets } from "./traffic/TrafficPanels";
 import { affHeadline, AffiliateSales, affSalesSheets, MissingAffFile } from "./report/AffiliateSales";
-import { orderSheets } from "./orders/OrderPanels";
+import { orderHeadline, orderSheets, type OrderPart } from "./orders/OrderPanels";
+import { flowNav, FlowPage, flowPageOf, FlowPart, isClassicReport, leanBlocks, type FlowPageId } from "./report/flow";
+import { NextActions } from "./report/NextActions";
 import "./report/demo.css";
 import { PLATFORM_PROFILES } from "../../lib/platforms/profiles";
 import { DEFAULT_REPORT_SCOPE, outOfScopeLabel, type ReportScope } from "../../lib/report/reportScope";
@@ -52,11 +54,11 @@ import { platformOf } from "../../lib/reportPlatform";
 import type { AffiliateActualEntry, AffiliatePlanMonth } from "../../types";
 import { fetchAffiliateActuals } from "../../lib/db/affiliateActuals";
 import { fetchAffiliatePlanMonth } from "../../lib/db/affiliatePlanMonths";
-import { creatorRates, keyMetricsTable, bucketStats, campSpanLabels, changeTone, creatorPlanRows, creatorSessionRows, creatorTotals, dayTypeFactorRows, scoreRows, type KeyMetricsMonth, type KeyMetricsTab } from "../../lib/report/brandReport";
+import { creatorRates, keyMetricsTable, bucketStats, campSpanLabels, changeTone, creatorPlanRows, creatorSessionRows, creatorTotals, dailyPeakRows, dayTypeFactorRows, scoreRows, type KeyMetricsMonth, type KeyMetricsTab } from "../../lib/report/brandReport";
 import { AdsPlanPanel } from "./report/AdsPlanPanel";
 import { LiveGmvMaxPanel } from "./report/LiveGmvMaxPanel";
 import { adsShopShare, liveAdsCoverage, liveGmvMaxMonth } from "../../lib/report/liveGmvMax";
-import { ProductsPageBody, productsKpis, type ProductsPageData } from "./report/ProductsPage";
+import { ProductsPageBody, productsKpis, skuExtras, type ProductsPageData } from "./report/ProductsPage";
 import { HostPageBody, hostKpis, type HostPageData, MIN_RANK_SESSIONS } from "./report/HostPage";
 import { DemoInsight, DemoShopPage, DemoWhyPage } from "./report/DemoShopWhy";
 import { attributionByType, attributionMonth } from "../../lib/report/liveAttribution";
@@ -99,13 +101,15 @@ interface MonthlyReportTabsProps {
   showAll?: boolean;
   /** Phạm vi dịch vụ brand × sàn (0190, CRM → Hợp đồng & giá). Vắng = đủ Ads + Affiliate, không tự live. */
   scope?: ReportScope;
+  /** Dòng report đang mở: report phát hành trước flow 7 trang giữ bố cục cũ. */
+  report?: BrandMonthlyReportType | null;
 }
 
 // Tên SKU trong Insight = đúng tên ở bảng Top 10 (ProductsPage `disp`): bỏ mã cuối, " - " thành khoảng trắng (audit 29/11:
 // Insight "Baya Platform - Barely Pink" cạnh bảng/chart "Baya Platform Barely Pink").
 const skuDisp = (n: string) => shortSku(n).replace(/ - /g, " ");
 
-export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, brandName, month, snapshot, liveSessions, shiftSlots = [], canManage, forBrand = false, showAll = false, scope = DEFAULT_REPORT_SCOPE }) => {
+export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, brandName, month, snapshot, liveSessions, shiftSlots = [], canManage, forBrand = false, showAll = false, scope = DEFAULT_REPORT_SCOPE, report = null }) => {
   const P = usePal();
 
   // Brand KHÔNG được thấy số của tháng chưa phát hành (quyết định 2026-09-22, 0107) — kể cả qua cột
@@ -130,6 +134,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Dòng brand_monthly_reports của tháng: tóm tắt/việc tháng sau/Insight đã sửa. Khung camp + target lấy từ Kế Hoạch
   // Tháng (gộp cấu hình 06/10 — trước đó tháng không có kế hoạch đọc khung/target khung nhập ở Nhập Ads).
   const [monthlyReportRow, setMonthlyReportRow] = useState<BrandMonthlyReportType | null>(null);
+  const classic = isClassicReport(report);
   useEffect(() => {
     let cancelled = false;
     fetchMonthlyReport(brandId, `${month}-01`)
@@ -654,6 +659,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   });
   const nextTotal = { key: "all", name: t("Cả tháng", "Whole month"), achieved: liveCurStats.gmvPerHour, sessionsCur: liveCurStats.sessions };
   const dayTypeRows = useMemo(() => dayTypeFactorRows(campDetailRows), [campDetailRows]);
+  const peakRows = useMemo(
+    () => dailyPeakRows({ rows: liveCurrent?.rows ?? [], start: cmp.curStart, end: cmp.curEnd, overrides: campOverrides }, { rows: livePrev?.rows ?? [], start: cmp.prevStart, end: cmp.prevEnd, overrides: prevCampOverrides }),
+    [liveCurrent, livePrev, cmp, campOverrides, prevCampOverrides]
+  );
   // Trang 10 — Key Metrics 3 tháng, chỉ đọc số PHIÊN ⇒ chỉ cắt cùng số ngày khi số phiên của tháng report còn dở (cmp.partial),
   // không cắt theo file shop như Xu hướng/cơ cấu kênh (CROCS T9: phiên đủ 30/09, file shop tới 22/09).
   const keyCutEnd = (m: string) => {
@@ -1031,7 +1040,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   })();
   // Quan sát không nhắc lại câu đã làm tiêu đề trang (tiêu đề của các trang này = câu đầu Quan sát).
   // Trang 5 (Nguyên nhân) và 7 (Host) giữ nguyên bản cũ theo user 30/10.
-  const insightAuto = (page: InsightPage) => (page === "summary" || page === "keymetrics" || page === "shop" || page === "why" || page === "people" ? pageAuto[page] : dropHeadline(pageAuto[page], head(page).headline));
+  // Không có Target Ads thì câu tự sinh chỉ nói "chưa có Target": bỏ, để đội tự viết nếu cần.
+  const insightAuto = (page: InsightPage) => (!classic && page === "ads" && !adsPlan ? { observe: "", cause: "", impact: "", advise: "" } : page === "summary" || page === "keymetrics" || page === "shop" || page === "why" || page === "people" ? pageAuto[page] : dropHeadline(pageAuto[page], head(page).headline));
   const pageInsight = (page: InsightPage) => (
     <PageInsight
       auto={insightAuto(page)}
@@ -1250,23 +1260,27 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Tháng trước chưa phát hành thì brand không thấy số của nó, kể cả trong ô so sánh.
   const shownPrev = <T,>(x: T | null): T | null => (hiddenMonths.has(prevMonth) ? null : x);
   const visibleSections = SECTIONS.filter((s) => sectionShown[s.id]);
-  const secNo = (id: ReportSectionId) => String(visibleSections.findIndex((s) => s.id === id) + 1);
-  const secTitle = (id: ReportSectionId) => SECTIONS.find((s) => s.id === id)!.title;
-  /** Vị trí của trang trong SECTIONS — gán cho CSS `order` của <section> để đổi thứ tự hiển thị mà không phải dời khối JSX. */
-  const secOrder = (id: ReportSectionId) => SECTIONS.findIndex((x) => x.id === id) + 1;
+  const nav = flowNav(
+    { summary: true, changes: sectionShown.changes, why: true, people: true, products: sectionShown.products || sectionShown.orders || sectionShown.traffic, ads: sectionShown.ads || sectionShown.affiliate, next: true, keymetrics: true },
+    { ads: sectionShown.ads, affiliate: sectionShown.affiliate }
+  );
+  const secNo = (id: ReportSectionId) => (classic ? String(visibleSections.findIndex((s) => s.id === id) + 1) : nav.no(id));
+  const secTitle = (id: ReportSectionId) => (classic ? SECTIONS.find((s) => s.id === id)!.title : nav.title(id));
 
   // Mỗi trang một màn (28/10): chỉ trang đang chọn hiện, nhớ qua hash `#mr-<id>` (replaceState — giữ nguyên state của router).
   // showAll (xuất file gửi brand): hiện đủ trang, mục lục là nút cuộn (script của exportStandaloneHtml.ts).
-  const sectionIds = visibleSections.map((x) => x.id);
+  const pages: { id: ReportSectionId; label: string }[] = classic ? visibleSections : nav.pages;
+  const sectionIds = pages.map((x) => x.id);
   const hashPage = () => {
     const m = /^#mr-(\w+)/.exec(window.location.hash);
-    return m && (sectionIds as string[]).includes(m[1]) ? (m[1] as ReportSectionId) : null;
+    const id = m && (classic ? m[1] : flowPageOf(m[1]));
+    return id && (sectionIds as string[]).includes(id) ? (id as ReportSectionId) : null;
   };
   const [pageState, setPageState] = useState<ReportSectionId>(() => (showAll ? SECTIONS[0].id : hashPage() ?? SECTIONS[0].id));
   const curPage: ReportSectionId = sectionIds.includes(pageState) ? pageState : sectionIds[0];
   const curIdx = sectionIds.indexOf(curPage);
   const pageShown = (id: ReportSectionId) => showAll || id === curPage;
-  const secStyle = (id: ReportSectionId): React.CSSProperties => ({ order: secOrder(id), display: pageShown(id) ? undefined : "none" });
+  const secStyle = (id: ReportSectionId): React.CSSProperties => ({ display: pageShown(id) ? undefined : "none" });
   const reportTopRef = useRef<HTMLDivElement>(null);
   const goPage = (id: ReportSectionId) => {
     setPageState(id);
@@ -1283,7 +1297,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   });
-  const railItems = visibleSections.map((x) => ({ id: x.id, label: x.label }));
+  const railItems = pages.map((x) => ({ id: x.id, label: x.label }));
   const liveByDate = useMemo(() => liveDays(sessions, start, end), [sessions, start, end]);
   const railRef = useRef<HTMLElement>(null);
   // Hàng tab ngang (điện thoại) chỉ thấy ~2 mục — kéo trang đang chọn vào tầm nhìn bằng scrollLeft của chính thanh (scrollIntoView kéo luôn cả trang).
@@ -1307,7 +1321,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             ...summaryLines.map((l) => ({ "Phần": "Kết luận", "Nội dung": l })),
             ...nextLines.map((l) => ({ "Phần": "Việc tháng sau", "Nội dung": l })),
             ...INSIGHT_PAGES.flatMap(([page, label]) => {
-              const sb = shownBlocks(pageAuto[page], decodeEdits(monthlyReportRow?.sectionNotes?.[pageNoteKey(page)]?.text));
+              const sb = shownBlocks(classic ? pageAuto[page] : leanBlocks(pageAuto[page]), decodeEdits(monthlyReportRow?.sectionNotes?.[pageNoteKey(page)]?.text));
               return ([...BLOCK_KEYS, "own"] as const).filter((k) => sb[k]).map((k) => ({ "Phần": `Insight · ${label} · ${BLOCK_LABEL[k]}`, "Nội dung": sb[k] }));
             })
           ]
@@ -1530,27 +1544,15 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     </div>
   );
 
-  return (
-    // KHÔNG overflow-hidden ở khung ngoài: nó biến khung thành vùng cuộn riêng nên mục lục `sticky` trôi mất theo trang
-    // (đo 2026-09-29: cuộn 4.000px thì mục lục ở y=−3.691). Bo góc trên giao cho chính mục lục. `-top-3 sm:-top-6` = trừ
-    // đúng padding của <main> (p-3 sm:p-6) để mục lục dính sát mép, không chừa khe cho nội dung lọt qua phía trên.
-    // Không viền khung ngoài (18/10 đợt 2): nền đen của report đã là "trang giấy"; viền thêm làm mọi Panel/ô bên trong thành
-    // hộp lồng hộp (đo trước: 44/47 hộp nằm trong hộp, sâu 4 tầng).
-    <div className="rt rounded-2xl" style={{ background: PAL.bg }} ref={reportTopRef}>
-      <div>
-        <PageRail ref={railRef} items={railItems} current={curPage} onSelect={goPage} onExcel={handleExportAll} />
-        <div className="min-w-0">
-      <div className="p-5 flex flex-col gap-8">
-        {shopPiecesMissing && canManage && warnBox(<>Số liệu này chốt trước khi report có phần Shop Analytics — bấm "Cập nhật số liệu" ở trên để có đủ 7 phần.</>)}
-        {canManage && outOfScopeLabel(scope) && (
-          <p data-export-hide className="text-2xs" style={{ color: PAL.muted }}>
-            Phạm vi dịch vụ (CRM → Hợp đồng & giá): {outOfScopeLabel(scope)}.
-          </p>
-        )}
-        {giftsMissing && !shopPiecesMissing && warnBox(<>Số liệu này chốt trước khi report tách quà tặng khỏi UPT — bấm "Cập nhật số liệu" ở trên để có dòng quà tặng.</>)}
-
-        {/* ===== 1. Kết luận ===== */}
-        <section id="mr-summary" className="space-y-4 scroll-mt-16" style={secStyle("summary")}>
+  const extras = skuExtras(skuMoveData, view.orders.cur, view.changes);
+  const orderPart = (p: OrderPart) => !classic && <OrdersPage no="" title="" platform="TikTok" book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} parts={[p]} />;
+  const adsHeadline = !classic && !adsPlan && adsCur && adsShare
+    ? `${t(`Ads ${fmtVndShort(adsCur.cost)}, bằng ${fmtFixed(adsShare.costPct, 1)}% Total GMV`, `Ads ${fmtVndShort(adsCur.cost)}, ${fmtFixed(adsShare.costPct, 1)}% of Total GMV`)}${adsCur.zeroOrderDays.length ? t(`. ${adsCur.zeroOrderDays.length} ngày có chi mà không ra đơn`, `. ${adsCur.zeroOrderDays.length} days with spend but no orders`) : ""}`
+    : null;
+  // Từng phần của report. Bố cục cũ: mỗi phần một trang. Flow 7 trang: ghép lại ở `flowBody` bên dưới.
+  const node: Record<ReportSectionId, () => React.ReactNode> = {
+    summary: () => (
+      <>
           <SummaryDemoPage
             no={secNo("summary")}
             title={secTitle("summary")}
@@ -1585,11 +1587,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             channels={channelMixes[channelMixes.length - 1] ? { throughDay: shopCur?.through ? Number(shopCur.through.slice(8, 10)) : Number(cmp.curEnd.slice(8)), cur: channelMixes[channelMixes.length - 1]!, prev: channelMixes[channelMixes.length - 2] ?? null, prev2: { label: monthShort(last4Months[last4Months.length - 3]), mix: channelMixes[channelMixes.length - 3] ?? null } } : undefined}
             insight={demoInsight("summary")}
           />
-        </section>
-
-        {/* ===== 2. Thị trường hay vận hành ===== */}
-        {sectionShown.shop && (
-        <section id="mr-shop" className="pg on scroll-mt-16" style={secStyle("shop")}>
+      </>
+    ),
+    shop: () => (
+      <>
           <DemoShopPage
             no={secNo("shop")}
             title={secTitle("shop")}
@@ -1606,11 +1607,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             fallbackHeadline={head("shop").headline}
             insight={demoInsight("shop")}
           />
-        </section>
-        )}
-
-        {/* ===== 3. Vì sao ===== */}
-        <section id="mr-why" className="pg on scroll-mt-16" style={secStyle("why")}>
+      </>
+    ),
+    why: () => (
+      <>
           <DemoWhyPage
             no={secNo("why")}
             title={secTitle("why")}
@@ -1625,30 +1625,29 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             driverLabels={{ from: waterfallData[0]?.label ?? "", to: waterfallData[waterfallData.length - 1]?.label ?? "" }}
             funnel={funnel && funnel.length === 5 ? { impressions: funnel[0], views: funnel[1], productImpressions: funnel[2], productClicks: funnel[3], orders: funnel[4] } : null}
             dayRows={dayTypeRows}
+            peakRows={classic ? [] : peakRows}
+            extra={!classic && part("shop", null)}
             insight={demoInsight("why")}
           />
-        </section>
-
-        {/* ===== Thay đổi trong tháng: chương trình bật tắt, hàng hết / về (27/12) ===== */}
-        {sectionShown.orders && (
-        <section id="mr-orders" className="scroll-mt-16" style={secStyle("orders")}>
-          <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="TikTok" book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} />
-        </section>
-        )}
-        {sectionShown.traffic && (
-        <section id="mr-traffic" className="scroll-mt-16" style={secStyle("traffic")}>
+      </>
+    ),
+    orders: () => (
+      <>
+          <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="TikTok" book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} {...(classic ? {} : { parts: view.affiliate.cur ? ["pay"] : ["pay", "creators"], hideItems: !!extras.cancel })} />
+      </>
+    ),
+    traffic: () => (
+      <>
           <TrafficPage no={secNo("traffic")} title={secTitle("traffic")} platform="TikTok" book={view.traffic.cur} prev={shownPrev(view.traffic.prev)} canManage={canManage} />
-        </section>
-        )}
-        {sectionShown.changes && (
-        <section id="mr-changes" className="scroll-mt-16" style={secStyle("changes")}>
-          <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="TikTok" changes={view.changes} live={liveByDate} canManage={canManage} />
-        </section>
-        )}
-
-        {/* ===== 4. Sản phẩm ===== */}
-        {sectionShown.products && (
-        <section id="mr-products" className="space-y-4 scroll-mt-16" style={secStyle("products")}>
+      </>
+    ),
+    changes: () => (
+      <>
+          <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="TikTok" changes={view.changes} live={liveByDate} canManage={canManage}>{orderPart("camp")}</MonthChangesPage>
+      </>
+    ),
+    products: () => (
+      <>
           <PageHead {...head("products")} metrics={productsKpis(productsData)} no={secNo("products")} title={secTitle("products")} />
           <ProductsPageBody
             data={productsData}
@@ -1657,20 +1656,19 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             onSaveImage={saveSkuImage}
             curDaysLabel={skuMoveData?.curDays ? ` (${skuMoveData.curDays} ${t("ngày", "days")})` : ""}
             prevMonthLabel={prevMonth.slice(5)}
+            extras={classic ? undefined : extras}
             empty={
               <p className="text-sm text-center py-6" style={{ color: PAL.muted }}>
                 {canManage ? "Chưa có file \"Product List\" nào được import trong Dữ Liệu Gốc cho tháng này." : t("Chưa có số liệu sản phẩm tháng này.", "No product data for this month yet.")}
               </p>
             }
           />
-          {pageInsight("products")}
-        </section>
-        )}
-
-        {/* ===== Quảng cáo ===== */}
-        {sectionShown.ads && (
-        <section id="mr-ads" className="space-y-4 scroll-mt-16" style={secStyle("ads")}>
-          <PageHead {...head("ads")} no={secNo("ads")} title={secTitle("ads")} sub={t("Ads cost toàn cửa hàng (LIVE GMV Max + Product GMV Max) · ROI theo loại ngày · ngày có chi phí nhưng 0 đơn", "Shop-wide Ads cost (LIVE GMV Max + Product GMV Max) · ROI by day type · days with spend but 0 orders")} />
+          {classic && pageInsight("products")}
+      </>
+    ),
+    ads: () => (
+      <>
+          <PageHead {...head("ads")} {...(adsHeadline ? { headline: adsHeadline, metrics: [] } : {})} no={secNo("ads")} title={secTitle("ads")} sub={t("Ads cost toàn cửa hàng (LIVE GMV Max + Product GMV Max) · ROI theo loại ngày · ngày có chi phí nhưng 0 đơn", "Shop-wide Ads cost (LIVE GMV Max + Product GMV Max) · ROI by day type · days with spend but 0 orders")} />
             {adsPlan && adsPlanRows && <AdsPlanPanel rows={adsPlanRows.rows} s={adsPlan} month={month} bucketOf={bucketCur} hasCampaignFile={!!adsCur} liveGmvByDate={agencyLiveByDate.cur} />}
             {adsPlan ? null : adsCur ? (() => {
               const prevLabel = adsCur.lastDate && adsCur.lastDate < end ? `1–${Number(adsCur.lastDate.slice(8))}/${prevMonth.slice(5)}` : monthLong(prevMonth);
@@ -1682,14 +1680,19 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               const buckets = CAMP_DAY_BUCKET_ORDER.filter((b) => (adsCur.byBucket?.[b].days ?? 0) > 0);
               const ranked = buckets.filter((b) => adsCur.byBucket![b].roi != null).sort((a, b) => adsCur.byBucket![b].roi! - adsCur.byBucket![a].roi!);
               const roiX = (v: number | null | undefined) => (v != null ? `${fmtFixed(v, 1)}x` : "—");
+              // GMV Max ghi gần hết đơn của shop ⇒ ROI chỉ là GMV cả shop chia tiền Ads: nói bằng % Total GMV.
+              const most = !classic && adsShare?.verdict === "most";
+              const daily = !classic && planCur && planCur.plan.adsBudget > 0 ? planCur.plan.adsBudget / Number(monthRangeLocal(month).end.slice(8)) : null;
               const notes: string[] = [];
               if (adsShare) {
                 const sh = adsShare;
-                notes.push(sh.verdict === "most"
+                notes.push(most
+                  ? t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)}, bằng ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày, tức gần như mọi đơn của shop, cả đơn không đến từ quảng cáo. Vì vậy không dùng ROI để đánh giá Ads.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)}, ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days: almost every shop order, including those not from ads. ROI is therefore not used to judge Ads.`)
+                  : sh.verdict === "most"
                   ? t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày — gần như mọi đơn của shop, cả đơn không đến từ quảng cáo. ROI ở đây là doanh thu shop ÷ chi phí Ads, không phải doanh thu Ads mang thêm; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days — almost every shop order, including ones not driven by ads. ROI here is shop revenue ÷ Ads cost, not extra revenue from Ads; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`)
                   : t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`));
               }
-              if (ranked.length >= 2) {
+              if (classic && ranked.length >= 2) {
                 const hi = ranked[0];
                 const lo = ranked[ranked.length - 1];
                 notes.push(t(`ROI cao nhất ở ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), thấp nhất ở ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`, `Highest ROI on ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), lowest on ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`));
@@ -1697,24 +1700,24 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               if (adsCur.zeroOrderDays.length) {
                 notes.push(`${adsCur.zeroOrderDays.length} ${t("ngày có chi phí Ads nhưng không phát sinh đơn", "day(s) with Ads spend but no orders")} (${adsCur.zeroOrderDays.map((d) => fmtDateVn(d.date, false)).join(", ")}) — ${fmtVndFull(adsCur.zeroOrderDays.reduce((a, d) => a + d.cost, 0))}.`);
               }
-              if (adsCur.lowRoiDays.length) {
+              if (!most && adsCur.lowRoiDays.length) {
                 notes.push(`${t("Ngày ROI thấp nhất trong các ngày chi đáng kể", "Lowest-ROI days among significant spend days")}: ${adsCur.lowRoiDays.map((d) => `${fmtDateVn(d.date, false)} (${roiX(d.roi)}, ${t("chi", "spent")} ${fmtVndShort(d.cost)})`).join("; ")}.`);
               }
-              notes.push(t("Doanh thu gộp TikTok tính theo đơn gốc trước hủy/hoàn nên có thể lớn hơn GMV của shop; ROI sau hủy/hoàn sẽ thấp hơn.", "TikTok gross revenue counts original orders before cancellations/returns, so it can exceed shop GMV; ROI after cancellations/returns will be lower."));
+              if (!most) notes.push(t("Doanh thu gộp TikTok tính theo đơn gốc trước hủy/hoàn nên có thể lớn hơn GMV của shop; ROI sau hủy/hoàn sẽ thấp hơn.", "TikTok gross revenue counts original orders before cancellations/returns, so it can exceed shop GMV; ROI after cancellations/returns will be lower."));
               const chartData = adsCur.days.map((d) => ({ day: Number(d.date.slice(8)), cost: d.cost, roi: d.cost > 0 ? d.revenue / d.cost : null }));
               return (
                 <Panel
                   title={t("Ads toàn cửa hàng (TikTok Ads)", "Shop-wide Ads (TikTok Ads)")}
                   icon={<Megaphone className="w-4 h-4" />}
-                  sub={t(`TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · gồm LIVE GMV Max và Product GMV Max · ROI = doanh thu gộp ÷ chi phí · so ${prevLabel}`, `TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · LIVE GMV Max and Product GMV Max · ROI = gross revenue ÷ cost · vs ${prevLabel}`)}
+                  sub={t(`TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · gồm LIVE GMV Max và Product GMV Max · ${most ? "" : "ROI = doanh thu gộp ÷ chi phí · "}so ${prevLabel}`, `TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · LIVE GMV Max and Product GMV Max · ${most ? "" : "ROI = gross revenue ÷ cost · "}vs ${prevLabel}`)}
                 >
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mb-4">
                     <KpiTile frame="plain" label={METRIC.adsCost} value={fmtVndShort(adsCur.cost)} note={planCur && planCur.plan.adsBudget > 0 ? `${fmtPct((adsCur.cost / planCur.plan.adsBudget) * 100)} ${t("ngân sách", "of budget")} ${fmtVndShort(planCur.plan.adsBudget)}${adsPrev ? ` · ${vsPrev(adsCur.cost, adsPrev.cost, fmtVndShort)}` : ""}` : vsPrev(adsCur.cost, adsPrev?.cost, fmtVndShort)} />
-                    <KpiTile frame="plain" label="ROI" value={roiX(adsCur.roi)} change={pctChange(adsPrev?.roi, adsCur.roi)} note={adsPrev ? `${prevLabel}: ${roiX(adsPrev.roi)}` : undefined} />
+                    {most ? <KpiTile frame="plain" label={t("Ads trên Total GMV", "Ads as % of Total GMV")} value={`${fmtFixed(adsShare!.costPct, 1)}%`} note={t(`${adsShare!.days} ngày có cả hai số`, `${adsShare!.days} days with both figures`)} /> : <KpiTile frame="plain" label="ROI" value={roiX(adsCur.roi)} change={pctChange(adsPrev?.roi, adsCur.roi)} note={adsPrev ? `${prevLabel}: ${roiX(adsPrev.roi)}` : undefined} />}
                     <KpiTile frame="plain" label={t("Chi phí / đơn SKU", "Cost / SKU order")} value={adsCur.costPerOrder != null ? fmtVndFull(adsCur.costPerOrder) : "—"} note={`${fmtVndFull(adsCur.orders)} ${t("đơn", "orders")}${adsPrev?.costPerOrder != null ? ` · ${prevLabel}: ${fmtVndFull(adsPrev.costPerOrder)}` : ""}`} />
                     <KpiTile frame="plain" label={t("Doanh thu gộp TikTok ghi cho Ads", "Gross revenue TikTok credits to Ads")} value={fmtVndShort(adsCur.revenue)} change={pctChange(adsPrev?.revenue, adsCur.revenue)} note={adsShare ? t(`${fmtFixed(adsShare.revenuePct, 0)}% Total GMV · ${adsShare.days} ngày có cả hai số`, `${fmtFixed(adsShare.revenuePct, 0)}% of Total GMV · ${adsShare.days} days with both figures`) : undefined} />
                   </div>
-                  <ReportTable head={[t("Loại ngày", "Day type"), t("Số ngày", "Days"), t("Chi phí", "Cost"), t("Doanh thu gộp", "Gross revenue"), "ROI", `ROI ${prevLabel}`, t("Đơn SKU", "SKU orders")]}>
+                  {classic && <ReportTable head={[t("Loại ngày", "Day type"), t("Số ngày", "Days"), t("Chi phí", "Cost"), t("Doanh thu gộp", "Gross revenue"), "ROI", `ROI ${prevLabel}`, t("Đơn SKU", "SKU orders")]}>
                     {buckets.map((b, idx) => {
                       const r = adsCur.byBucket![b];
                       const p = adsPrev?.byBucket?.[b];
@@ -1730,25 +1733,26 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                         </tr>
                       );
                     })}
-                  </ReportTable>
+                  </ReportTable>}
                   <div style={{ height: 220 }} className="mt-4">
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart data={chartData} margin={{ left: 4, right: 4 }}>
                         <CartesianGrid stroke={P.line} strokeOpacity={0.4} vertical={false} />
                         <XAxis dataKey="day" stroke={P.muted} fontSize={11} />
                         <YAxis yAxisId="cost" stroke={P.muted} fontSize={11} tickFormatter={(v) => fmtVndShort(v)} width={52} />
-                        <YAxis yAxisId="roi" orientation="right" stroke={P.muted} fontSize={11} tickFormatter={(v) => `${v}x`} width={40} />
+                        {!most && <YAxis yAxisId="roi" orientation="right" stroke={P.muted} fontSize={11} tickFormatter={(v) => `${v}x`} width={40} />}
                         <Tooltip
                           contentStyle={chartTooltipStyle}
                           labelFormatter={(d) => `${t("Ngày", "Day")} ${d}/${month.slice(5)}`}
                           formatter={(v, name) => (name === "ROI" ? `${fmtFixed(chartNum(v), 1)}x` : fmtVndFull(chartNum(v)))}
                         />
                         <Bar yAxisId="cost" dataKey="cost" name={t("Chi phí", "Cost")} fill={P.blue} radius={[3, 3, 0, 0]} />
-                        <Line yAxisId="roi" dataKey="roi" name="ROI" stroke={P.gold} dot={false} strokeWidth={2} connectNulls={false} />
+                        {daily != null && <ReferenceLine yAxisId="cost" y={daily} stroke={P.gold} strokeDasharray="4 4" />}
+                        {!most && <Line yAxisId="roi" dataKey="roi" name="ROI" stroke={P.gold} dot={false} strokeWidth={2} connectNulls={false} />}
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
-                  <ChartLegend items={[[t("Chi phí Ads theo ngày", "Daily Ads cost"), PAL.blue], [t("ROI theo ngày (trục phải)", "Daily ROI (right axis)"), PAL.gold]]} />
+                  <ChartLegend items={[[t("Chi phí Ads theo ngày", "Daily Ads cost"), PAL.blue], ...(most ? [] : [[t("ROI theo ngày (trục phải)", "Daily ROI (right axis)"), PAL.gold] as [string, string]]), ...(daily != null ? [[t(`Ngân sách chia đều ${fmtVndShort(daily)} mỗi ngày`, `Budget spread evenly, ${fmtVndShort(daily)} a day`), PAL.gold] as [string, string]] : [])]} />
                   <ul className="mt-3 space-y-1 text-2xs list-disc pl-4" style={{ color: PAL.muted }}>
                     {notes.map((t) => <li key={t}>{t}</li>)}
                   </ul>
@@ -1768,12 +1772,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               />
             )}
           {pageInsight("ads")}
-        </section>
-        )}
-
-        {/* ===== Hủy, hoàn & NMV ===== */}
-        {sectionShown.nmv && (
-        <section id="mr-nmv" className="space-y-4 scroll-mt-16" style={secStyle("nmv")}>
+      </>
+    ),
+    nmv: () => (
+      <>
           <NmvDemoPage
             no={secNo("nmv")}
             title={secTitle("nmv")}
@@ -1799,13 +1801,12 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             }}
             insight={demoInsight("nmv")}
           />
-        </section>
-        )}
-
-        {/* ===== 5. Host ===== */}
-        <section id="mr-people" className="space-y-4 scroll-mt-16" style={secStyle("people")}>
+      </>
+    ),
+    people: () => (
+      <>
           <PageHead {...head("people")} metrics={hostKpis(hostData)} no={secNo("people")} title={secTitle("people")} />
-          <HostPageBody data={hostData}>
+          <HostPageBody data={hostData} mid={classic ? undefined : orderPart("hours")}>
             {canManage && hostOpsNote && warnBox(<>Chỉ OPS thấy (không vào bản gửi brand): {hostOpsNote}</>)}
             {canManage && hostQuality.reconciled < hostQuality.total && (
               <div className="mb-3">
@@ -1832,11 +1833,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             )}
           </HostPageBody>
           {pageInsight("people")}
-        </section>
-
-        {/* ===== Affiliate ===== */}
-        {sectionShown.affiliate && (
-        <section id="mr-affiliate" className="space-y-4 scroll-mt-16" style={secStyle("affiliate")}>
+      </>
+    ),
+    affiliate: () => (
+      <>
           <PageHead {...head("affiliate")} {...(creatorRows.length === 0 && view.affiliate.cur ? { headline: affHeadline(view.affiliate.cur, "TikTok") } : {})} no={secNo("affiliate")} title={secTitle("affiliate")} sub={t("Phiên livestream của creator trong tháng · số liệu thực tế từ tab Affiliate", "Creator livestream sessions this month · actuals from the Affiliate tab")} />
           {creatorRows.length > 0 ? (
             <AffiliateTrackPanel cols={trackCols} monthLabel={month.slice(5)} compare={trackSumPrev && trackSum.sessions > 0 ? { prevLabel: monthShort(prevMonth), prevPeriod: cmp.partial ? `1–${Number(cmp.prevEnd.slice(8))}/${prevMonth.slice(5)}` : monthShort(prevMonth), cur: trackSum, prev: trackSumPrev } : undefined} />
@@ -1847,12 +1847,11 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             {view.affiliate.cur ? <AffiliateSales m={view.affiliate.cur} prev={shownPrev(view.affiliate.prev)} platform="TikTok" camps={view.changes?.camps ?? null} /> : canManage && <MissingAffFile platform="TikTok" />}
           </div>
           {pageInsight("affiliate")}
-        </section>
-        )}
-
-        {/* ===== 7. Tháng sau ===== */}
-        <section id="mr-next" className="space-y-4 scroll-mt-16" style={secStyle("next")}>
-          <PageHead {...head("next")} no={secNo("next")} title={secTitle("next")} sub={t(`Hành động tháng ${Number(nextMonth.slice(5))} + kế hoạch từ Kế Hoạch Tháng${scope.affiliate ? " và tab Affiliate" : ""}`, `${monthLong(nextMonth)} actions + plan from the month plan${scope.affiliate ? " and Affiliate tab" : ""}`)} />
+      </>
+    ),
+    next: () => (
+      <>
+          <PageHead {...head("next")} {...(classic || creatorPlan.length > 0 ? {} : { metrics: head("next").metrics.slice(0, 1) })} no={secNo("next")} title={secTitle("next")} sub={t(`Hành động tháng ${Number(nextMonth.slice(5))} + kế hoạch từ Kế Hoạch Tháng${scope.affiliate ? " và tab Affiliate" : ""}`, `${monthLong(nextMonth)} actions + plan from the month plan${scope.affiliate ? " and Affiliate tab" : ""}`)} />
           <NextLivePlanPanel
             nextMonth={nextMonth}
             curLabel={String(Number(month.slice(5)))}
@@ -1864,7 +1863,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             canEdit={canManage}
             onSave={async (m) => setMonthlyReportRow(await saveMonthlyReportSectionNote(brandId, `${month}-01`, LIVE_TARGET_MANUAL_KEY, encodeLiveTarget(m)))}
           />
-          {scope.affiliate && <BookingPlanPanel
+          {!classic && <NextActions items={monthlyReportRow?.actionPlan?.items ?? []} canManage={canManage} onSave={async (items) => setMonthlyReportRow(await saveMonthlyReportActionPlan(brandId, `${month}-01`, items))} />}
+          {scope.affiliate && (classic || creatorPlan.length > 0) && <BookingPlanPanel
             nextMonth={nextMonth}
             curLabel={String(Number(month.slice(5)))}
             nextLabel={String(Number(nextMonth.slice(5)))}
@@ -1875,10 +1875,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             draftNote={canManage && creatorPlan.length > 0 && !affiliate.nextMeta?.publishedAt ? "Kế hoạch Affiliate tháng sau còn là nháp — brand chỉ thấy bảng này sau khi Chốt ở tab Affiliate." : undefined}
           />}
           {pageInsight("next")}
-        </section>
-
-        {/* ===== Key Metrics ===== */}
-        <section id="mr-keymetrics" className="space-y-4 scroll-mt-16" style={secStyle("keymetrics")}>
+      </>
+    ),
+    keymetrics: () => (
+      <>
           <KeyMetricsDemoPage
             no={secNo("keymetrics")}
             title={secTitle("keymetrics")}
@@ -1890,7 +1890,58 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             windowNote={cmp.partial ? `1–${Number(cmp.curEnd.slice(8))}` : undefined}
             insight={demoInsight("keymetrics")}
           />
-        </section>
+      </>
+    )
+  };
+  const bodyClass = (id: ReportSectionId) => (id === "shop" || id === "why" ? "pg on" : id === "orders" || id === "traffic" || id === "changes" ? "" : "space-y-4");
+  /** Một phần dẫn đầu trang, hoặc phần con với tiêu đề riêng (null = không có tiêu đề). */
+  const lead = (id: ReportSectionId) => <div className={bodyClass(id)}>{node[id]()}</div>;
+  const part = (id: ReportSectionId, title: string | null, opts: { kpis?: boolean; insight?: boolean } = {}) => sectionShown[id] && <FlowPart title={title} {...opts}>{lead(id)}</FlowPart>;
+  const flowBody: Record<FlowPageId, () => React.ReactNode> = {
+    summary: () => lead("summary"),
+    changes: () => lead("changes"),
+    why: () => lead("why"),
+    people: () => lead("people"),
+    products: () => (
+      <>
+        {sectionShown.products ? lead("products") : <PageHead no={secNo("products")} title={secTitle("products")} headline={view.orders.cur ? orderHeadline(view.orders.cur, "pay") : view.traffic.cur ? trafficHeadline(view.traffic.cur, METRIC.gmv) : undefined} />}
+        {part("orders", t("Khách trả và hủy", "What customers pay and cancel"), { kpis: true })}
+        {part("traffic", t("Khách đến từ đâu", "Where customers come from"))}
+        {sectionShown.products && pageInsight("products")}
+      </>
+    ),
+    ads: () => (sectionShown.ads ? <>{lead("ads")}{part("affiliate", "Affiliate", { kpis: true, insight: true })}</> : lead("affiliate")),
+    next: () => lead("next"),
+    keymetrics: () => lead("keymetrics")
+  };
+
+
+  return (
+    // KHÔNG overflow-hidden ở khung ngoài: nó biến khung thành vùng cuộn riêng nên mục lục `sticky` trôi mất theo trang
+    // (đo 2026-09-29: cuộn 4.000px thì mục lục ở y=−3.691). Bo góc trên giao cho chính mục lục. `-top-3 sm:-top-6` = trừ
+    // đúng padding của <main> (p-3 sm:p-6) để mục lục dính sát mép, không chừa khe cho nội dung lọt qua phía trên.
+    // Không viền khung ngoài (18/10 đợt 2): nền đen của report đã là "trang giấy"; viền thêm làm mọi Panel/ô bên trong thành
+    // hộp lồng hộp (đo trước: 44/47 hộp nằm trong hộp, sâu 4 tầng).
+    <div className="rt rounded-2xl" style={{ background: PAL.bg }} ref={reportTopRef}>
+      <div>
+        <PageRail ref={railRef} items={railItems} current={curPage} onSelect={goPage} onExcel={handleExportAll} />
+        <div className="min-w-0">
+      <div className="p-5 flex flex-col gap-8">
+        {shopPiecesMissing && canManage && warnBox(<>Số liệu này chốt trước khi report có phần Shop Analytics — bấm "Cập nhật số liệu" ở trên để có đủ 7 phần.</>)}
+        {canManage && outOfScopeLabel(scope) && (
+          <p data-export-hide className="text-2xs" style={{ color: PAL.muted }}>
+            Phạm vi dịch vụ (CRM → Hợp đồng & giá): {outOfScopeLabel(scope)}.
+          </p>
+        )}
+        {giftsMissing && !shopPiecesMissing && warnBox(<>Số liệu này chốt trước khi report tách quà tặng khỏi UPT — bấm "Cập nhật số liệu" ở trên để có dòng quà tặng.</>)}
+
+        {classic
+          ? visibleSections.map((x) => (
+              <section key={x.id} id={`mr-${x.id}`} className={`${bodyClass(x.id)} scroll-mt-16`} style={secStyle(x.id)}>{node[x.id]()}</section>
+            ))
+          : nav.pages.map((x) => (
+              <section key={x.id} id={`mr-${x.id}`} className="scroll-mt-16" style={secStyle(x.id)}><FlowPage>{flowBody[x.id]()}</FlowPage></section>
+            ))}
 
         {/* Chỉ là chỉ đường cho ops — report gửi brand là 7 phần ở trên (Phân tích sâu đã gộp vào, 2026-09-27). */}
         {canManage && (

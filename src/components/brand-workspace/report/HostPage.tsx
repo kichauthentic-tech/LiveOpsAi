@@ -10,6 +10,7 @@ import { fmtHours, fmtInt, fmtPct, fmtSessionStart } from "./format";
 import { ch, columns, scatter, tbl, type Cell } from "./demoCharts";
 import type { PageMetric } from "./ui";
 import { numLocale, t as tr } from "../../../lib/displayLang";
+import { useFlow } from "./flow";
 
 // Trang 6 "Host & khung giờ" dựng theo demo (scratchpad/build/template.html, #p6): KPI → hồ sơ host (4 cặp chỉ số) + GMV/giờ theo khung giờ
 // → Host PFM cả tháng → Host PFM theo loại ngày (tab) → phân bố GMV/giờ → Top phiên (bảng khung giờ bỏ 29/11, số nằm ở biểu đồ). Markup/class lấy nguyên từ demo.
@@ -267,8 +268,9 @@ function spreadHtml(s: SessionSpread): string {
   );
 }
 
-export const HostPageBody: React.FC<{ data: HostPageData; children?: React.ReactNode }> = ({ data: d, children }) => {
+export const HostPageBody: React.FC<{ data: HostPageData; children?: React.ReactNode; /** Khối giờ khách đặt, đứng giữa khung giờ và bảng host. */ mid?: React.ReactNode }> = ({ data: d, children, mid }) => {
   const METRIC = metricOf(d);
+  const { lean } = useFlow();
   const [pair, setPair] = useState<PairKey>("a");
   const [dayTab, setDayTab] = useState<CampDayBucket | null>(null);
   const hs = hostsAll(d.rows);
@@ -281,7 +283,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
   // Shopee không có Product clicks ⇒ chỉ 2 cặp không cần CTOR / LIVE CTR.
   const PAIR_KEYS: PairKey[] = shopee ? ["b", "d"] : ["a", "b", "c", "d"];
   const curPair = PAIR_KEYS.includes(pair) ? pair : PAIR_KEYS[0];
-  const P = hs.length >= 3 ? pairHtml(curPair, hs, team, d.shortName, viewsLabel, METRIC) : null;
+  const P = !lean && hs.length >= 3 ? pairHtml(curPair, hs, team, d.shortName, viewsLabel, METRIC) : null;
   const pairNames = PAIR_KEYS.map((k) => ({ k, name: hs.length >= 3 ? pairHtml(k, hs, team, d.shortName, viewsLabel, METRIC).name : "" }));
   const slotMax = Math.max(5, Math.ceil((Math.max(...d.slots.flatMap((s) => [s.prev ?? 0, s.cur ?? 0])) / 1e6) * 1.25 / 5) * 5);
   const slotChart = columns(
@@ -319,6 +321,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
           </div>
         )}
       </div>
+      {mid}
       {hs.length > 0 && (
         <div className="pn">
           <div className="pnh">Host PFM · {tr("cả tháng", "full month")}</div>
@@ -326,7 +329,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
           <div className="tw"><table dangerouslySetInnerHTML={{ __html: hostTableHtml(d, hs) }} /></div>
         </div>
       )}
-      {activeDay && (
+      {!lean && activeDay && (
         <div className="pn">
           <div className="pnh">Host PFM · {tr("theo loại ngày", "by day type")}</div>
           <div className="tabs">
@@ -338,6 +341,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
           <div className="legend"><span>{tr(`▲ ▼ = cao hơn / thấp hơn trung bình team từ ${DAY_TYPE_DIFF_THRESHOLD}% trở lên trong loại ngày đó (chỉ host từ ${MIN_RANK_SESSIONS} phiên; tên kèm số = số phiên khi chưa đủ). Chưa loại trừ biến động ngẫu nhiên.`, `▲ ▼ = ${DAY_TYPE_DIFF_THRESHOLD}% or more above / below the team average for that day type (only hosts with ${MIN_RANK_SESSIONS}+ sessions; a number after the name = sessions when fewer). Random variation is not ruled out.`)}</span></div>
         </div>
       )}
+      {!lean && <>
       <div className="stk">
         {/* User 27/12: bỏ hình này ở report TikTok (không rút ra kết luận); trung vị vẫn ở ô chỉ số đầu trang. */}
         {shopee && d.spread && (
@@ -362,6 +366,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
           />
         </div>
       </div>
+      </>}
     </>
   );
 };

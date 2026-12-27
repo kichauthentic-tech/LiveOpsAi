@@ -3,7 +3,7 @@ import { numLocale, t } from "../../../lib/displayLang";
 import { CHANNEL } from "../../../lib/metricGlossary";
 import { dm } from "../../../lib/timeline/dates";
 import {
-  allHours, campSplit, cancelByPart, cancelView, daysOf, FEW_ORDERS, hoursByChannel, liveByHour, liveEffect, ordersPerLiveHour, priceAll, priceByChannel, sizeSplit, weekGrid,
+  allHours, campSplit, cancelByPart, cancelView, daysOf, FEW_ORDERS, hoursByChannel, liveByHour, liveEffect, ordersPerLiveHour, priceAll, priceByChannel, sizeSplit, spikeDays, weekGrid,
   type OrderBook, type OrderChannel, type Peak, type PriceView
 } from "../../../lib/orders/orderView";
 import type { CancelLag, CancelWhy } from "../../../lib/orders/orderFile";
@@ -82,7 +82,7 @@ function hoursRead(b: OrderBook): string {
 
 // ---------- 2. thứ × giờ ----------
 
-const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({ b, isCamp }) => {
+const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes: string[] }> = ({ b, isCamp, spikes }) => {
   const tabs = useMemo(() => [null, ...hoursByChannel(b).filter((c) => c.ch !== "all" && c.n >= FEW_ORDERS).map((c) => c.ch)], [b]);
   const [tab, setTab] = useState(0);
   const ch = tabs[tab] ?? null;
@@ -96,11 +96,12 @@ const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({
     { t: `<b>${g.count[d] ? nf(g.perDay[d], 1) : "—"}</b>`, s: heat(g.perDay[d], dmax * 2, color) }
   ]);
   const few = g.n < FEW_ORDERS, short = Math.min(...g.count) < 3;
+  const without = spikes.length ? t(`không tính ngày campaign và ${spikeText(spikes)}`, `excluding campaign days and ${spikeText(spikes)}`) : t("không tính ngày campaign", "campaign days excluded");
   return (
     <DemoPanel
       title={t("Ngày nào trong tuần, giờ nào", "Which weekday, which hour")}
-      sub={few ? t("Số đơn trung bình mỗi ngày, không tính ngày campaign. Ít đơn, chỉ để tham khảo.", "Average orders a day, campaign days excluded. Few orders, for reference only.")
-        : t(`Số đơn trung bình mỗi ngày, không tính ngày campaign. ${DAYS()[bestDay]} nhiều đơn nhất, ${nf(g.perDay[bestDay], 1)} đơn mỗi ngày. Ô đông nhất: ${DAYS()[cells.d]}, ${hh(cells.h * 2)} đến ${hh(cells.h * 2 + 2)}.${short ? " Có thứ mới được 2 ngày thường trở xuống, đọc để tham khảo." : ""}`, `Average orders a day, campaign days excluded. ${DAYS()[bestDay]} is the busiest at ${nf(g.perDay[bestDay], 1)} orders a day. Busiest slot: ${DAYS()[cells.d]} ${hh(cells.h * 2)} to ${hh(cells.h * 2 + 2)}.${short ? " Some weekdays have two regular days or fewer, for reference only." : ""}`)}
+      sub={few ? t(`Số đơn trung bình mỗi ngày, ${without}. Ít đơn, chỉ để tham khảo.`, `Average orders a day, ${without}. Few orders, for reference only.`)
+        : t(`Số đơn trung bình mỗi ngày, ${without}. ${DAYS()[bestDay]} nhiều đơn nhất, ${nf(g.perDay[bestDay], 1)} đơn mỗi ngày. Ô đông nhất: ${DAYS()[cells.d]}, ${hh(cells.h * 2)} đến ${hh(cells.h * 2 + 2)}.${short ? " Có thứ mới được 2 ngày thường trở xuống, đọc để tham khảo." : ""}`, `Average orders a day, ${without}. ${DAYS()[bestDay]} is the busiest at ${nf(g.perDay[bestDay], 1)} orders a day. Busiest slot: ${DAYS()[cells.d]} ${hh(cells.h * 2)} to ${hh(cells.h * 2 + 2)}.${short ? " Some weekdays have two regular days or fewer, for reference only." : ""}`)}
     >
       {tabs.length > 2 && (
         <div className="tabs" role="tablist" aria-label={t("Kênh", "Channel")}>
@@ -114,8 +115,9 @@ const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({
 
 // ---------- 3. ngày campaign, có live hay không ----------
 
-const CampPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({ b, isCamp }) => {
-  const c = campSplit(b, isCamp);
+const spikeText = (s: string[]) => t(`${s.length > 1 ? `${s.length} ngày` : "ngày"} đơn tăng vọt (${s.map(dm).join(", ")})`, `the order spike${s.length > 1 ? "s" : ""} on ${s.map(dm).join(", ")}`);
+const CampPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes: string[] }> = ({ b, isCamp, spikes }) => {
+  const c = campSplit(b, isCamp, spikes);
   if (!c) return null;
   const thin = (r: { normal: number; camp: number }) => r.normal * c.normalDays + r.camp * c.campDays < FEW_ORDERS;
   const total = c.rows.reduce((a, r) => ({ normal: a.normal + r.normal, camp: a.camp + r.camp }), { normal: 0, camp: 0 });
@@ -124,7 +126,7 @@ const CampPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({
   return (
     <DemoPanel
       title={t("Ngày campaign so với ngày thường", "Campaign days versus regular days")}
-      sub={`${t(`Đơn mỗi ngày, ${c.campDays} ngày campaign và ${c.normalDays} ngày thường.`, `Orders a day, ${c.campDays} campaign days and ${c.normalDays} regular days.`)}${c.campPeak && c.normalPeak ? ` ${moved ? t(`Ngày campaign khách đặt nhiều nhất ${peakText(c.campPeak)}, ngày thường ${peakText(c.normalPeak)}.`, `Campaign days peak ${peakText(c.campPeak)}, regular days ${peakText(c.normalPeak)}.`) : t(`Cả hai loại ngày đều đông nhất quanh ${peakText(c.campPeak)}.`, `Both peak around ${peakText(c.campPeak)}.`)}` : ""}`}
+      sub={`${t(`Đơn mỗi ngày, ${c.campDays} ngày campaign và ${c.normalDays} ngày thường${spikes.length ? `, không tính ${spikeText(spikes)}` : ""}.`, `Orders a day, ${c.campDays} campaign days and ${c.normalDays} regular days${spikes.length ? `, excluding ${spikeText(spikes)}` : ""}.`)}${c.campPeak && c.normalPeak ? ` ${moved ? t(`Ngày campaign khách đặt nhiều nhất ${peakText(c.campPeak)}, ngày thường ${peakText(c.normalPeak)}.`, `Campaign days peak ${peakText(c.campPeak)}, regular days ${peakText(c.normalPeak)}.`) : t(`Cả hai loại ngày đều đông nhất quanh ${peakText(c.campPeak)}.`, `Both peak around ${peakText(c.campPeak)}.`)}` : ""}`}
     >
       <DemoTable html={tbl([t("Kênh", "Channel"), t("Ngày thường", "Regular"), t("Ngày campaign", "Campaign"), t("Gấp", "Multiple")], [...c.rows.map((r) => line(chName(r.ch), r)), ...(c.rows.length > 1 ? [{ hl: true, c: line(t("Tất cả đơn", "All orders"), total) }] : [])])} />
     </DemoPanel>
@@ -189,12 +191,12 @@ const PricePanels: React.FC<{ b: OrderBook; prev: OrderBook | null }> = ({ b, pr
 
 // ---------- 5. đơn hủy ----------
 
-const CancelPanels: React.FC<{ b: OrderBook }> = ({ b }) => {
+const CancelPanels: React.FC<{ b: OrderBook; hideItems?: boolean }> = ({ b, hideItems }) => {
   const c = cancelView(b);
   if (!c || !c.n) return null;
   const chs = hoursByChannel(b), parts = cancelByPart(b).filter((p) => p.n > 0), top = c.reasons[0];
   const rateRow = (name: string, n: number, x: number): Cell[] => [name, nf(n), nf(x), { t: pc(n ? (x / n) * 100 : 0), c: n >= FEW_ORDERS && (x / n) * 100 >= c.rate + 5 ? "dn" : n >= FEW_ORDERS && (x / n) * 100 <= c.rate - 5 ? "up" : "nt" }];
-  const items = b.items.filter((i) => i.x >= 2).sort((a, d) => d.x - a.x).slice(0, 6);
+  const items = hideItems ? [] : b.items.filter((i) => i.x >= 2).sort((a, d) => d.x - a.x).slice(0, 6);
   const early = c.lags ? c.lags.find((l) => l.lag === "1h")!.n : 0;
   const hrs = b.cancelHours;
   const hourSvg = () => {
@@ -260,30 +262,46 @@ export function orderKpis(b: OrderBook, prev: OrderBook | null): DemoKpi[] {
     { lab: t("Giờ đặt nhiều nhất", "Busiest hours"), val: all.peak ? peakText(all.peak) : "—", note: all.peak ? t(`${pc(all.peak.share)} số đơn`, `${pc(all.peak.share)} of orders`) : t("ít đơn, chưa rõ", "too few orders") }
   ];
 }
-export function orderHeadline(b: OrderBook): string {
+/** `pay` = chỉ phần khách trả và hủy (trang Hàng và khách; giờ đặt đã ở trang Host). */
+export function orderHeadline(b: OrderBook, only?: "pay"): string {
   const all = allHours(b), c = cancelView(b), p = priceAll(b);
-  return [
-    all.peak && t(`Khách đặt nhiều nhất ${peakText(all.peak)}`, `Customers order most ${peakText(all.peak)}`),
+  const s = [
+    !only && all.peak && t(`Khách đặt nhiều nhất ${peakText(all.peak)}`, `Customers order most ${peakText(all.peak)}`),
     p && t(`thực trả ${priceText(p.paid)} một đơn`, `pay ${priceText(p.paid)} per order`),
     c && t(`${pc(c.rate)} đơn bị hủy`, `${pc(c.rate)} of orders are cancelled`)
   ].filter(Boolean).join(", ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export const orderSpan = (b: OrderBook): string => t(`Đơn đặt từ ${dm(b.from)} đến ${dm(b.to)}`, `Orders placed ${dm(b.from)} to ${dm(b.to)}`);
 
-export const OrderPanels: React.FC<{ b: OrderBook; prev: OrderBook | null; isCamp: (d: string) => boolean; internal?: boolean }> = ({ b, prev, isCamp, internal }) => {
-  const creators = b.creators.slice(0, 6);
+export type OrderPart = "hours" | "camp" | "pay" | "creators";
+export const OrderPanels: React.FC<{
+  b: OrderBook; prev: OrderBook | null; isCamp: (d: string) => boolean; internal?: boolean;
+  /** Chỉ vẽ các phần này (Report Tháng rải chúng ra nhiều trang). Bỏ trống = vẽ hết. */
+  parts?: OrderPart[];
+  /** Tỷ lệ hủy từng sản phẩm đã nằm ở bảng Top SKU. */
+  hideItems?: boolean;
+}> = ({ b, prev, isCamp, internal, parts, hideItems }) => {
+  const has = (p: OrderPart) => !parts || parts.includes(p);
+  const spikes = useMemo(() => spikeDays(b, isCamp), [b, isCamp]);
+  const odd = useMemo(() => { const s = new Set(spikes); return (d: string) => isCamp(d) || s.has(d); }, [spikes, isCamp]);
+  const creators = has("creators") ? b.creators.slice(0, 6) : [];
   const noChannel = hoursByChannel(b).every((c) => c.ch === "all");
   return (
     <>
-      <DemoPanel title={t("Khách đặt hàng vào giờ nào", "What time customers order")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ""}`}>
-        <Html html={hoursSvg(b)} />
-        <DemoLegend><span>{t("Cột đậm: ba giờ liền nhiều đơn nhất", "Solid bars: the three busiest hours in a row")}</span></DemoLegend>
-      </DemoPanel>
-      <WeekPanel b={b} isCamp={isCamp} />
-      <div className="g2"><CampPanel b={b} isCamp={isCamp} /><LivePanel b={b} isCamp={isCamp} /></div>
-      <PricePanels b={b} prev={prev} />
-      <CancelPanels b={b} />
-      {(creators.length > 0 || internal) && (
+      {has("hours") && (
+        <DemoPanel title={t("Khách đặt hàng vào giờ nào", "What time customers order")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ""}`}>
+          <Html html={hoursSvg(b)} />
+          <DemoLegend><span>{t("Cột đậm: ba giờ liền nhiều đơn nhất", "Solid bars: the three busiest hours in a row")}</span></DemoLegend>
+        </DemoPanel>
+      )}
+      {has("hours") && <WeekPanel b={b} isCamp={odd} spikes={spikes} />}
+      {!parts && <div className="g2"><CampPanel b={b} isCamp={isCamp} spikes={spikes} /><LivePanel b={b} isCamp={odd} /></div>}
+      {parts && has("hours") && <LivePanel b={b} isCamp={odd} />}
+      {parts && has("camp") && <CampPanel b={b} isCamp={isCamp} spikes={spikes} />}
+      {has("pay") && <PricePanels b={b} prev={prev} />}
+      {has("pay") && <CancelPanels b={b} hideItems={hideItems} />}
+      {(creators.length > 0 || (internal && !parts)) && (
         <div className="g2">
           {creators.length > 0 && (
             <DemoPanel title={t("Creator mang đơn về", "Creators bringing orders")}>

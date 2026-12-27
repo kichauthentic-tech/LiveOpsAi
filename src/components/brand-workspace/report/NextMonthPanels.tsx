@@ -9,6 +9,7 @@ import { monthLong, monthShort, t as tr } from "../../../lib/displayLang";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { parseRatePct, planSums, type RefundTrackRow } from "../../../lib/report/nextMonthPlan";
 import { featureOffText } from "../../../lib/featureOff";
+import { useFlow } from "./flow";
 
 // Các khối của trang "Kế hoạch tháng sau" theo bản demo Report Tháng (#p9) — markup/class nguyên từ demo.css (tiền tố .rt):
 // 1 · Target Live theo loại ngày, 2 · Booking Creator + Target Creator (đọc từ tab Affiliate → Kế hoạch). Chưa có kế hoạch thì vẫn hiện khung
@@ -81,6 +82,7 @@ export function decodeLiveTarget(text: string | undefined | null): LiveTargetTyp
 
 /** `saved`/`onSave`: số tự điền lưu vào dữ liệu report (brand thấy, bản xuất có); thiếu thì chỉ nháp trong trình duyệt. `canEdit`=false: chỉ hiện số đã lưu. */
 export const NextLivePlanPanel: React.FC<{ nextMonth: string; curLabel: string; nextLabel: string; rows: LivePlanRow[]; total: LivePlanRow; saved?: LiveTargetTyped; onSave?: (m: LiveTargetTyped) => Promise<void>; canEdit?: boolean; platform?: "Shopee"; /** Ca đã huỷ của Kế Hoạch Tháng sau: không tính giờ, target vẫn cộng. */ cancelled?: { count: number; target: number } }> = ({ nextMonth, curLabel, nextLabel, rows, total, saved, onSave, canEdit = true, platform, cancelled }) => {
+  const { lean } = useFlow();
   const S = salesTerm(platform); // tên doanh số theo sàn: TikTok "GMV", Shopee "Sales"
   const perH = tr("giờ", "hour");
   const cT = monthShort(Number(curLabel)), nT = monthShort(Number(nextLabel));
@@ -130,7 +132,7 @@ export const NextLivePlanPanel: React.FC<{ nextMonth: string; curLabel: string; 
   if (!fromApp && !canEdit && filled.length === 0) return null;
   return (
     <div className="pn">
-      <div className="pnh">{tr("1 · Kế hoạch Target Live (YFB vận hành)", "1 · Target Live plan (run by YFB)")}</div>
+      <div className="pnh">{lean ? "" : "1 · "}{tr("Kế hoạch Target Live (YFB vận hành)", "Target Live plan (run by YFB)")}</div>
       <div className="pns">
         {fromApp
           ? tr(`Giờ live và Target ${S} cộng từ các phiên trong Kế Hoạch Tháng ${nextLabel}. `, `Live hours and Target ${S} summed from the sessions in the ${monthLong(Number(nextLabel))} month plan. `)

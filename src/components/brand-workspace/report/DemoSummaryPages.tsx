@@ -73,6 +73,8 @@ export interface SummaryDemoProps {
   channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; /** Tiền quà tặng đã trừ khỏi tổng (Shopee). */ giftCut?: number; prev2?: { label: string; mix: ChannelSplit | null } };
   /** Tên kênh theo sàn (Shopee dùng đúng chữ Seller Centre); vắng = tên TikTok. */
   channelNames?: ChannelNames;
+  /** Shopee: doanh số còn lại sau đơn hủy và trả hàng, một dòng dưới bốn ô số. */
+  kept?: { left: number; cancel: number; refund: number } | null;
   /** false = bỏ khối "theo kênh" (giữ 4 ô + target theo loại ngày). Shopee: trang Kênh bán ngay sau có cùng bảng theo 4 nguồn
    *  doanh số của Seller Centre (gộp trùng 29/11 — hai bảng cùng số nhưng gộp kênh khác nhau). */
   channelTable?: boolean;
@@ -349,6 +351,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       <DemoPage>
         <DemoHead no={p.no} title={p.title} headline={p.headline} />
         <DemoKpis items={tiles} />
+        {p.kept && <p className="pns" style={{ fontSize: 13 }}><b style={{ color: "var(--cream)" }}>{t(`Còn lại sau hủy, trả: ${amt(p.kept.left)}`, `Kept after cancellations and returns: ${amt(p.kept.left)}`)}</b>. {t(`Đơn hủy ${amt(p.kept.cancel)}, trả hàng và hoàn tiền ${amt(p.kept.refund)}.`, `Cancelled ${amt(p.kept.cancel)}, returned and refunded ${amt(p.kept.refund)}.`)}</p>}
         {p.channelTable !== false && (
         <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={multi
           ? fullMonth

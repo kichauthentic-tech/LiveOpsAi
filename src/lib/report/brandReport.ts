@@ -7,6 +7,7 @@ import { sameCreator } from "../affiliate/planMatch";
 import { KEY_METRICS, keyMetricValue, type KeyMetricDef } from "./keyMetrics";
 import { liveStatsFromRows, pctChange, type CampCompareRow, type LiveStats } from "./monthlyReportInsights";
 import { isBigChange } from "./changeThreshold";
+import { byDay, dailyPeaks, dayVerdict, type DayPart } from "./dayPeaks";
 
 // Report Tháng gửi brand — bố cục 10 trang (user duyệt demo CROCS T9, 24/10/2026). Phần MỚI so với 7 phần cũ: ngưỡng thay đổi
 // (changeThreshold.ts) cho mọi % theo loại ngày, bảng nhiệt loại ngày × yếu tố, Key Metrics 3 tháng × 5 bảng, bảng điểm target, affiliate
@@ -30,12 +31,21 @@ export type DayTypeFactor = (typeof DAY_TYPE_FACTORS)[number];
 
 export interface DayTypeFactorRow {
   key: CampDayBucket;
+  /** Dòng con của Daily: 3 ngày cao nhất, và các ngày còn lại (lib/report/dayPeaks.ts). */
+  part?: DayPart;
   sessionsPrev: number;
   sessionsCur: number;
   change: Record<DayTypeFactor, number | null>;
-  /** GMV/giờ đổi từ 10% trở lên. */
+  /** GMV/giờ đổi từ 10% trở lên, và nhóm đủ đơn. */
   significant: boolean;
+  /** Một trong hai tháng dưới FEW_ORDERS đơn: hiện số, không tô màu, không kết luận. */
+  few: boolean;
 }
+
+const factorRow = (key: CampDayBucket, prev: LiveStats, cur: LiveStats, part?: DayPart): DayTypeFactorRow => {
+  const change = Object.fromEntries(DAY_TYPE_FACTORS.map((f) => [f, pctChange(keyMetricValue(prev, f), keyMetricValue(cur, f))])) as Record<DayTypeFactor, number | null>;
+  return { key, ...(part ? { part } : {}), sessionsPrev: prev.sessions, sessionsCur: cur.sessions, change, ...dayVerdict(change.gmvPerHour, prev.orders, cur.orders) };
+};
 
 /** Mỗi loại ngày so với CHÍNH loại ngày đó tháng trước (đầu vào = campCompare, cùng khung camp từng tháng). Daily đứng đầu. */
 export function dayTypeFactorRows(rows: CampCompareRow[]): DayTypeFactorRow[] {
@@ -43,16 +53,20 @@ export function dayTypeFactorRows(rows: CampCompareRow[]): DayTypeFactorRow[] {
   return order
     .map((k) => rows.find((r) => r.key === k))
     .filter((r): r is CampCompareRow => !!r && (r.cur.sessions > 0 || r.prev.sessions > 0))
-    .map((r) => {
-      const change = Object.fromEntries(DAY_TYPE_FACTORS.map((f) => [f, pctChange(keyMetricValue(r.prev, f), keyMetricValue(r.cur, f))])) as Record<DayTypeFactor, number | null>;
-      return {
-        key: r.key,
-        sessionsPrev: r.prev.sessions,
-        sessionsCur: r.cur.sessions,
-        change,
-        significant: isBigChange(change.gmvPerHour)
-      };
-    });
+    .map((r) => factorRow(r.key, r.prev, r.cur));
+}
+
+type DailyWindow = { rows: CreatorLivePerfRow[]; start: string; end: string; overrides?: CampOverrides };
+/** Hai dòng con của Daily khi doanh số dồn vào vài ngày; rỗng = không cần tách. */
+export function dailyPeakRows(cur: DailyWindow, prev: DailyWindow): DayTypeFactorRow[] {
+  const daily = (w: DailyWindow) => w.rows.filter((r) => { const d = vnDateOf(r.startTime); return d >= w.start && d <= w.end && resolveCampBucketType(d, w.overrides) === "daily"; });
+  const c = daily(cur), p = daily(prev), day = (r: CreatorLivePerfRow) => vnDateOf(r.startTime);
+  const peaks = dailyPeaks(byDay(c, day, (r) => r.gmv), byDay(p, day, (r) => r.gmv));
+  if (!peaks) return [];
+  const pick = (part: DayPart) => factorRow("daily", liveStatsFromRows(p.filter((r) => peaks.prev.has(day(r)) === (part === "peak")), prev.start, prev.end), liveStatsFromRows(c.filter((r) => peaks.cur.has(day(r)) === (part === "peak")), cur.start, cur.end), part);
+  // Cả hai phần đều ít đơn thì tách ra chỉ thêm nhiễu.
+  const rows = [pick("peak"), pick("rest")];
+  return rows.every((r) => r.few) ? [] : rows;
 }
 
 // ---------- Key Metrics nhiều tháng ----------

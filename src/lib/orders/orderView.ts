@@ -179,6 +179,16 @@ export function liveByHour(b: OrderBook): number[] {
 }
 
 /** Đơn trung bình một ngày theo thứ (0 = thứ hai) × khung hai giờ, chỉ ngày thường. `ch` = null thì mọi kênh. */
+/** Ngày thường mà đơn gấp từ 3 lần ngày ở giữa: bỏ khỏi các phép trung bình theo thứ, không thì một ngày bùng đơn làm cả "Thứ bảy" đông nhất. */
+export function spikeDays(b: OrderBook, isCamp: (d: string) => boolean): string[] {
+  const n = new Map(daysOf(b).filter((d) => !isCamp(d)).map((d) => [d, 0]));
+  for (const [d, , , k] of b.cells) if (n.has(d)) n.set(d, n.get(d)! + k);
+  if (n.size < 7) return [];
+  const mid = [...n.values()].sort((x, y) => x - y)[n.size >> 1];
+  return [...n].filter(([, k]) => k >= SPIKE_MIN && k >= mid * 3).map(([d]) => d);
+}
+const SPIKE_MIN = 10;
+
 export function weekGrid(b: OrderBook, ch: OrderChannel | null, isCamp: (d: string) => boolean): { grid: number[][]; perDay: number[]; count: number[]; n: number } {
   const wd = (d: string) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
   const count = Array.from({ length: 7 }, () => 0), grid = Array.from({ length: 7 }, () => Array.from({ length: 12 }, () => 0));
@@ -233,12 +243,12 @@ export function liveEffect(b: OrderBook, isCamp: (d: string) => boolean): LiveEf
 }
 
 export interface DayKind { ch: OrderChannel; normal: number; camp: number }
-/** Đơn mỗi ngày: ngày thường so với ngày campaign, theo kênh. null = kỳ không có đủ hai loại ngày. */
-export function campSplit(b: OrderBook, isCamp: (d: string) => boolean): { rows: DayKind[]; campDays: number; normalDays: number; campPeak: Peak | null; normalPeak: Peak | null } | null {
-  const days = daysOf(b), campDays = days.filter(isCamp).length, normalDays = days.length - campDays;
+/** Đơn mỗi ngày: ngày thường (trừ `skip`, ngày đơn tăng vọt) so với ngày campaign, theo kênh. null = kỳ không có đủ hai loại ngày. */
+export function campSplit(b: OrderBook, isCamp: (d: string) => boolean, skip: string[] = []): { rows: DayKind[]; campDays: number; normalDays: number; campPeak: Peak | null; normalPeak: Peak | null } | null {
+  const out = new Set(skip), days = daysOf(b).filter((d) => !out.has(d)), campDays = days.filter(isCamp).length, normalDays = days.length - campDays;
   if (campDays < 1 || normalDays < 3) return null;
   const m = new Map<OrderChannel, [number, number]>(), hs = [zeros(), zeros()];
-  for (const [d, h, ch, n] of b.cells) { const i = isCamp(d) ? 1 : 0, o = m.get(ch) ?? [0, 0]; o[i] += n; m.set(ch, o); hs[i][h] += n; }
+  for (const [d, h, ch, n] of b.cells) { if (out.has(d)) continue; const i = isCamp(d) ? 1 : 0, o = m.get(ch) ?? [0, 0]; o[i] += n; m.set(ch, o); hs[i][h] += n; }
   return { rows: [...ORDER_CHANNELS, "all" as const].filter((c) => m.has(c)).map((ch) => ({ ch, normal: m.get(ch)![0] / normalDays, camp: m.get(ch)![1] / campDays })), campDays, normalDays, normalPeak: peakOf(hs[0]), campPeak: peakOf(hs[1]) };
 }
 

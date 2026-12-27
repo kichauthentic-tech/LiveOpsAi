@@ -10,6 +10,7 @@ import type { PlanGaps } from "./nextMonthPlan";
 // Hàm thuần; đầu vào là số trang đó đang hiện (component chỉ nối dây). Ops sửa tay từng khối → lưu ở
 // brand_monthly_reports.section_notes (khoá `pg_<trang>`, nội dung JSON {khối: chữ}); khối chưa sửa vẫn theo bản tự sinh.
 
+const capFirst = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 export type InsightPage = "summary" | "keymetrics" | "nmv" | "shop" | "why" | "products" | "people" | "ads" | "affiliate" | "next";
 
 export const BLOCK_KEYS = ["observe", "cause", "impact", "advise"] as const;
@@ -729,7 +730,7 @@ export function nextBlocks(i: NextInsightInput): InsightBlocks {
     return {
       observe: join(
         t(`${i.nextLabel} cần GMV/giờ cao hơn mức đạt ${curVi} từ 10%: ${list}.`, `${i.nextLabel} needs GMV/hour 10% or more above the ${curEn} level: ${list}.`),
-        missing.length ? t(`Còn thiếu ${missing.join(and)}.`, `${missing.join(and)} still missing.`) : ""
+        missing.length ? t(`Còn thiếu ${missing.join(and)}.`, `${capFirst(missing.join(and))} still missing.`) : ""
       ),
       cause: t(
         `${lead.name}: Target ${money(lead.target)} trên ${hours} giờ live, tức ${money(lead.required)}/giờ; ${curVi} đạt ${money(lead.achieved)}/giờ.`,
@@ -757,7 +758,7 @@ export function nextBlocks(i: NextInsightInput): InsightBlocks {
     return {
       observe: join(
         t(`${i.nextLabel} đã có lịch ${sched.sessions} phiên (${hours} giờ live) nhưng chưa đặt Target Live.`, `${i.nextLabel} has ${sched.sessions} sessions scheduled (${hours} live hours) but no Live Target yet.`),
-        creator ? t(`Còn thiếu ${creator}.`, `${creator} still missing.`) : ""
+        creator ? t(`Còn thiếu ${creator}.`, `${capFirst(creator)} still missing.`) : ""
       ),
       cause: t(`Target của các phiên trong Kế Hoạch Tháng đang bằng 0.`, `The sessions in the month plan have a Target of 0.`),
       impact: NONE, // hệ quả hiển nhiên của ô Nguyên nhân

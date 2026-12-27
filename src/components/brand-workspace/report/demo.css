@@ -49,6 +49,10 @@
 .rt .legend{display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin-top: 10px;}
 .rt .legend i{display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px;}
 .rt .ins4{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0 12px;}
+/* Flow 7 trang: thường chỉ còn Nguyên nhân + Đề xuất, hai thẻ chia đều thay vì trống nửa phải. */
+@media (min-width: 561px){.rt .ins4:not(.editing):has(> .ic:nth-child(2):last-child){grid-template-columns: repeat(2, minmax(0, 1fr));}
+}
+.rt .ins4:not(.editing):has(> .ic:only-child){grid-template-columns: minmax(0, 1fr);}
 @media (max-width: 1080px){.rt .ins4{grid-template-columns: repeat(2, minmax(0, 1fr));}
 }
 @media (max-width: 560px){.rt .ins4{grid-template-columns: minmax(0, 1fr);}
@@ -207,3 +211,7 @@
 .rt #doneTbl td, .rt #todoTbl td{vertical-align: top;}
 .rt #doneTbl th, .rt #doneTbl td, .rt #todoTbl th, .rt #todoTbl td{padding: 6px 4px;}
 .rt #doneTbl .ce, .rt #todoTbl .ce{min-width: 0; font-size: 11px;}
+/* Flow 7 trang (28/12/2026): tiêu đề của một phần trong trang. */
+.rt .ph.part{margin: 26px 0 12px;}
+.rt .ph.part h3{font-size: 17px; line-height: 1.35; font-weight: 800; margin: 0;}
+.rt .ph.part p{font-size: 13px; color: var(--muted); margin: 3px 0 0; max-width: 75ch;}

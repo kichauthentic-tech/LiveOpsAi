@@ -1,16 +1,21 @@
 import React from "react";
+import { PartHead, useFlow } from "./flow";
 
 // Khối dựng trang theo markup của bản demo Report Tháng (scratchpad/build/template.html, class trong demo.css, gốc .rt).
 // Insight cuối trang dùng DemoInsight của DemoShopWhy.tsx.
 
 export const DemoPage: React.FC<{ children: React.ReactNode }> = ({ children }) => <div className="pg on">{children}</div>;
 
-export const DemoHead: React.FC<{ no: string; title: string; headline: string }> = ({ no, title, headline }) => (
-  <div className="ph">
-    <div className="pt">{no} · {title}</div>
-    <h2>{headline}</h2>
-  </div>
-);
+export const DemoHead: React.FC<{ no: string; title: string; headline: string }> = ({ no, title, headline }) => {
+  const { part } = useFlow();
+  if (part !== undefined) return part ? <PartHead title={part} text={headline} /> : null;
+  return (
+    <div className="ph">
+      <div className="pt">{no} · {title}</div>
+      <h2>{headline}</h2>
+    </div>
+  );
+};
 
 export interface DemoKpi {
   lab: React.ReactNode;
@@ -19,17 +24,21 @@ export interface DemoKpi {
   tone?: "red" | "gold" | "green" | "muted";
   note?: React.ReactNode;
 }
-export const DemoKpis: React.FC<{ items: DemoKpi[] }> = ({ items }) => (
-  <div className="kpis">
-    {items.slice(0, 4).map((k, i) => (
-      <div key={i} className="kpi">
-        <div className="lab">{k.lab}</div>
-        <div className="val" style={k.tone ? { color: `var(--${k.tone})` } : undefined}>{k.val}</div>
-        {k.note != null && <div className="note">{k.note}</div>}
-      </div>
-    ))}
-  </div>
-);
+export const DemoKpis: React.FC<{ items: DemoKpi[] }> = ({ items }) => {
+  const { part, kpis } = useFlow();
+  if (part !== undefined && !kpis) return null;
+  return (
+    <div className="kpis">
+      {items.slice(0, 4).map((k, i) => (
+        <div key={i} className="kpi">
+          <div className="lab">{k.lab}</div>
+          <div className="val" style={k.tone ? { color: `var(--${k.tone})` } : undefined}>{k.val}</div>
+          {k.note != null && <div className="note">{k.note}</div>}
+        </div>
+      ))}
+    </div>
+  );
+};
 
 /** Huy hiệu % của ô KPI: đỏ < 90, vàng < 100, xanh từ 100. */
 export const pcTone = (p: number) => (p >= 100 ? "up" : p >= 90 ? "am" : "dn");

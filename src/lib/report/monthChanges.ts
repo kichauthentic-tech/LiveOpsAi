@@ -50,6 +50,8 @@ export interface ReportChanges {
   programs: ChangeProgram[];
   stock: StockChange[];
   stockCover: { start: string; end: string } | null;
+  /** Tồn cuối kỳ của từng sản phẩm có bán, khoá = normalizeSkuName. Thiếu = bản chụp cũ hoặc sàn không có file tồn. */
+  stockEnd?: Record<string, number>;
   camps: CampOverrides | null;
   gifts: GiftSales[];
   hasPromo: boolean;
@@ -114,6 +116,11 @@ export function stockChanges(rows: StockRow[], sellers: Set<string>, brand: stri
   return [...picked, ...idle].sort((a, b) => a.start.localeCompare(b.start));
 }
 
+function stockEnd(rows: StockRow[], sellers: Set<string>, brand: string): Record<string, number> {
+  const end = stockCoverage(rows)!.end;
+  return Object.fromEntries(productStocks(rows, brand).map((p) => [normalizeSkuName(p.product), p] as const).filter(([k, p]) => p.totalSold > 0 || sellers.has(k)).map(([k, p]) => [k, p.stock.get(end) ?? 0]));
+}
+
 const has = (data: TimelineData, key: keyof TimelineData["sources"], month: string) => !!data.sources[key]?.months.some((m) => m.month === month && m.until);
 const platformRun = (b: TimelineBar): PlatformRun => ({ name: b.name, start: b.start, end: b.end, orders: b.orders, gmv: b.gmv, ...(b.products ? { products: b.products } : {}), ...(b.idle ? { expired: true } : {}) });
 const flashRun = (b: TimelineBar): FlashRun => ({ start: b.start, end: b.end, slots: b.slots ?? [], count: b.count ?? 1, orders: b.orders, gmv: b.gmv, ...(b.views != null ? { views: b.views } : {}), ...(b.clicks != null ? { clicks: b.clicks } : {}) });
@@ -133,6 +140,7 @@ export function buildReportChanges(data: TimelineData, month: string, brand: str
     })),
     stock: stockChanges(data.stock, data.sellers, brand),
     stockCover: stockCoverage(data.stock),
+    ...(data.stock.length ? { stockEnd: stockEnd(data.stock, data.sellers, brand) } : {}),
     camps: data.camps[month] ?? null,
     gifts: data.gifts,
     ...(has(data, "campaign", month) ? { platform: data.platform.filter((b) => b.start <= last && (inMonth(b) || b.orders != null)).map(platformRun) } : {}),

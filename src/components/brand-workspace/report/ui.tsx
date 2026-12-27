@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PartHead, useFlow } from "./flow";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from "recharts";
 import { BarChart3, Lightbulb, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, Save } from "lucide-react";
 import { isBigChange } from "../../../lib/report/changeThreshold";
@@ -207,12 +208,17 @@ export const PageMetricCard: React.FC<PageMetric> = ({ label, value, badge, badg
   </div>
 );
 
-export const PageHead: React.FC<{ no: string; title: string; sub?: string; headline?: string; metrics?: PageMetric[] }> = ({ no, title, headline, metrics }) => (
+export const PageHead: React.FC<{ no: string; title: string; sub?: string; headline?: string; metrics?: PageMetric[] }> = ({ no, title, headline, metrics }) => {
+  const { part, kpis } = useFlow();
+  if (part !== undefined && !kpis) return part ? <PartHead title={part} text={headline} /> : null;
+  return (
   <>
-    <div className="ph">
-      <div className="pt">{no} · {title}</div>
-      <h2>{headline ?? title}</h2>
-    </div>
+    {part !== undefined ? part && <PartHead title={part} text={headline} /> : (
+      <div className="ph">
+        <div className="pt">{no} · {title}</div>
+        <h2>{headline ?? title}</h2>
+      </div>
+    )}
     {metrics && metrics.length > 0 && (
       <div className="kpis" data-testid="page-metrics">
         {metrics.slice(0, 4).map((m, i) => (
@@ -231,7 +237,8 @@ export const PageHead: React.FC<{ no: string; title: string; sub?: string; headl
       </div>
     )}
   </>
-);
+  );
+};
 
 type RailItem = { id: ReportSectionId; label: string };
 
