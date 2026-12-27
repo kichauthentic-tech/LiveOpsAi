@@ -49,6 +49,16 @@ export function byProduct(lines: AffLine[]): { pid: string; name: string; s: Aff
   const name = new Map(lines.map((l) => [l.pid, l.product]));
   return [...groupBy(lines, (l) => l.pid)].map(([pid, s]) => ({ pid, name: name.get(pid)!, s })).sort((a, b) => b.s.gmv - a.s.gmv);
 }
+export interface AffContent { cid: string; who: string; ch: "video" | "live"; products: string[]; first: string; last: string; s: AffSum }
+/** Từng video, từng buổi live có đơn. Trang trưng bày và quảng cáo ngoài TikTok không phải nội dung (mã của chúng là mã sản phẩm) nên không vào đây. */
+export function byContent(lines: AffLine[], ch: "video" | "live"): AffContent[] {
+  const of = lines.filter((l) => l.ch === ch && l.cid), days = new Map<string, AffLine[]>();
+  for (const l of of) days.set(l.cid, [...(days.get(l.cid) ?? []), l]);
+  return [...days].map(([cid, ls]) => {
+    const d = ls.map((l) => l.d).sort();
+    return { cid, ch, who: ls[0].who, products: byProduct(ls).map((p) => p.name), first: d[0], last: d[d.length - 1], s: sumLines(ls) };
+  }).sort((a, b) => b.s.gmv - a.s.gmv);
+}
 export const byDay = (lines: AffLine[]): Map<string, Partial<Record<AffChannel, number>>> => {
   const m = new Map<string, Partial<Record<AffChannel, number>>>();
   for (const l of lines) { const o = m.get(l.d) ?? {}; o[l.ch] = (o[l.ch] ?? 0) + l.gmv; m.set(l.d, o); }

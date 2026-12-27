@@ -1,7 +1,7 @@
 // Màn Affiliate đợt 1 (27/12/2026): đọc file đơn affiliate TikTok và file KOL Shopee. Số trong file này là số đặt ra để thử, không phải số của brand nào.
 import { describe, expect, test } from "vitest";
 import { affChannel, affPeriodEnd, affStatus, parseAffiliateOrders } from "../src/lib/dataraw/affiliateOrders";
-import { bookFromKol, bookFromOrders, byStatus, clicksNoOrder, comparable, readAffLines, withTraffic } from "../src/lib/affiliate/affiliateBook";
+import { bookFromKol, bookFromOrders, byContent, byStatus, clicksNoOrder, comparable, readAffLines, withTraffic } from "../src/lib/affiliate/affiliateBook";
 import { parseCreatorList, readCreatorList } from "../src/lib/dataraw/creatorList";
 import { isShopeeKol, kolPeriodEnd, parseShopeeKol } from "../src/lib/dataraw/shopeeKol";
 import { hiddenTabsFor, PLATFORM_PROFILES } from "../src/lib/platforms/profiles";
@@ -33,6 +33,11 @@ describe("file đơn affiliate TikTok", () => {
     expect(sum.paid).toBe(114_000);
     expect(sum.due).toBe(48_000);
     expect(byStatus(lines).reduce((a, x) => a + x.gmv, 0)).toBe(sum.gmv);
+  });
+  test("từng video, buổi live: gộp mọi sản phẩm của một nội dung, không lẫn trưng bày và quảng cáo ngoài", () => {
+    const l = readAffLines(parse(VI, [...ROWS, ["MA-5", "p2", "Bóng B", "100000", "VND", "1", "Chờ xử lý", "an.creator", "Video", "v1", "8000", "", "", "", "09/11/2026 10:00:00"]]).rows), v = byContent(l, "video");
+    expect(v.map((c) => [c.cid, c.who, c.products, c.first, c.last, c.s.gmv, c.s.orders])).toEqual([["v1", "an.creator", ["Vợt A", "Bóng B"], "2026-11-02", "2026-11-09", 1_300_000, 2]]);
+    expect(byContent(l, "live").map((c) => [c.cid, c.s.void])).toEqual([["l1", 1_000_000]]);
   });
   test("tháng đã qua phủ trọn tháng dù ngày cuối không có đơn; tháng đang chạy tới hôm qua", () => {
     expect(parse().periodEnd).toBe("2026-11-30");
