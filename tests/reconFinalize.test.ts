@@ -1,11 +1,14 @@
 // Luật bảng Chốt số ca (27/12): ca nào đã chốt, kênh nào cần tải file, file của kênh nào, và năm chỗ phải hỏi.
-import { describe, expect, test } from "vitest";
-import { askItems, blocksWrite, channelMonths, dueByChannel, fileOnlyChannels, finalState, olderThanWritten, pickChannel } from "../src/lib/reconciliation/finalize";
+import { describe, expect, test, vi } from "vitest";
+import { askItems, blocksWrite, channelMonths, dueByChannel, fileOnlyChannels, finalState, fixShareLabels, olderThanWritten, pickChannel } from "../src/lib/reconciliation/finalize";
 import { mergeTikTokRooms } from "../src/lib/reconciliation/finalizeFile";
 import type { ReconCheck } from "../src/lib/reconciliation/groupCheck";
-import type { ReconciliationRow } from "../src/lib/db/liveReconciliation";
+import type { ReconciliationRow, ReconShare } from "../src/lib/db/liveReconciliation";
 import type { ParsedDataRawImport } from "../src/lib/dataraw/parseDataRawExcel";
 import type { LiveSession } from "../src/types";
+
+// CI không có .env: finalizeFile kéo theo supabaseClient, mà file đó báo lỗi ngay khi thiếu khoá.
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const now = Date.parse("2026-12-27T12:00:00+07:00");
 const ca = (id: string, date: string, over: Partial<LiveSession> = {}) =>
@@ -52,6 +55,18 @@ test("kênh có file mà tháng chưa có ca nào vẫn có một dòng để nh
   const own = channelMonths([ca("1", "2026-12-10")], "2026-12", now, () => false);
   const extra = fileOnlyChannels(own, [{ brandId: "a", platform: "TikTok" }, { brandId: "a", platform: "Shopee" }], "2026-12", () => "A");
   expect(extra.map((c) => [c.key, c.brandName, c.total, c.needsFile])).toEqual([["a|Shopee", "A", 0, false]]);
+});
+
+test("phiên chỉ của một ca thì ghi trọn phiên; phiên chia cho hai ca vẫn là ước tính; số không đổi", () => {
+  const rows = [{ id: "r1", matchedSessionIds: ["a"] }, { id: "r2", matchedSessionIds: ["a", "b"] }] as ReconciliationRow[];
+  const shares = [
+    { rowId: "r1", sessionId: "a", method: "time", gmv: 100 },
+    { rowId: "r2", sessionId: "a", method: "time", gmv: 30 },
+    { rowId: "r2", sessionId: "b", method: "snapshot", gmv: 70 }
+  ] as ReconShare[];
+  const out = fixShareLabels(shares, rows);
+  expect(out.map((s) => s.method)).toEqual(["whole", "time", "snapshot"]);
+  expect(out.map((s) => s.gmv)).toEqual([100, 30, 70]);
 });
 
 describe("file của kênh nào", () => {
