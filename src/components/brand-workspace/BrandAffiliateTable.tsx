@@ -2,7 +2,7 @@ import { ChipPicker } from "../ui/ChipChoice";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AffiliateActualEntry, AffiliatePlanMonth, LiveSession, UserRole } from "../../types";
 import { fetchAffiliateActuals, replaceAffiliateActuals } from "../../lib/db/affiliateActuals";
-import { fetchAffiliatePlanMonth, upsertAffiliatePlanMonth } from "../../lib/db/affiliatePlanMonths";
+import { fetchAffiliatePlanMonth, fetchVideoTarget, saveVideoTarget, upsertAffiliatePlanMonth } from "../../lib/db/affiliatePlanMonths";
 import { CampOverrides, effectiveCamp } from "../../lib/campaignDays";
 import { fetchMonthPlan } from "../../lib/db/monthPlans";
 import { fetchAffiliateLiveSessions } from "../../lib/dataraw/affiliateLiveSessionSlice";
@@ -39,6 +39,8 @@ import { PageHeader } from "../common/PageHeader";
 import { AffiliatePlanTable, CAMPAIGN_STYLE, CAMPAIGN_TYPES } from "./AffiliatePlanTable";
 import { featureOffText } from "../../lib/featureOff";
 import { AffiliateBoard, type AffiliateDataTab } from "./AffiliateBoard";
+import { AffiliateVideoTarget } from "./AffiliateVideoTarget";
+import type { VideoTarget } from "../../lib/affiliate/videoTarget";
 import { profileOf } from "../../lib/platforms/profiles";
 import type { ReportPlatform } from "../../lib/reportPlatform";
 import { useConfirm } from "../../hooks/useConfirm";
@@ -207,7 +209,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
   );
 }
 
-function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpenDataRaw, mode, tabs, onDirty }: BrandAffiliateTableProps & { mode: "plan" | "track"; tabs: React.ReactNode; onDirty: (d: boolean) => void }) {
+function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRole, onOpenDataRaw, mode, tabs, onDirty }: BrandAffiliateTableProps & { mode: "plan" | "track"; tabs: React.ReactNode; onDirty: (d: boolean) => void }) {
   const canManage = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
 
   const [fromMonth, setFromMonth] = useState(() => addMonths(thisMonth(), -3));
@@ -229,7 +231,22 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
   const [metaMissing, setMetaMissing] = useState(false);
   const [fx, setFx] = useState(DEFAULT_FX_RATE);
   const [fxDirty, setFxDirty] = useState(false);
-  useEffect(() => { onDirty(dirty || fxDirty); return () => onDirty(false); }, [dirty, fxDirty, onDirty]);
+  // Target video của tháng đang lập (0270), không bắt buộc. undefined = đang đọc, null = DB chưa có chỗ lưu.
+  const hasVideo = canManage && !!profileOf(platform).affiliate.contents;
+  const videoKey = `${brandId}|${planMonth}`;
+  const [videoAt, setVideoAt] = useState<{ key: string; target: VideoTarget | null } | null>(null);
+  const video = videoAt?.key === videoKey ? videoAt.target : undefined;
+  const [videoDirty, setVideoDirty] = useState(false);
+  const unsaved = dirty || fxDirty || videoDirty;
+  useEffect(() => { onDirty(unsaved); return () => onDirty(false); }, [unsaved, onDirty]);
+  useEffect(() => {
+    if (!hasVideo) return;
+    let alive = true;
+    fetchVideoTarget(brandId, `${planMonth}-01`)
+      .then((target) => alive && setVideoAt({ key: videoKey, target }))
+      .catch((e) => alive && setErrorMsg(errorMessage(e, "Không tải được target video")));
+    return () => { alive = false; };
+  }, [hasVideo, brandId, planMonth, videoKey]);
   const [campCtx, setCampCtx] = useState<{ overrides?: CampOverrides; shopTarget?: number }>({});
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -307,7 +324,7 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
 
   // Đổi tháng khi còn thay đổi chưa lưu sẽ nạp lại và mất sạch — chặn, bắt lưu trước.
   const guardDirty = (apply: () => void) => {
-    if (dirty || fxDirty) {
+    if (unsaved) {
       setErrorMsg("Còn thay đổi chưa lưu — bấm Lưu trước khi đổi tháng.");
       return;
     }
@@ -490,7 +507,7 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
     try {
       // Lưu TỪNG tháng trong dải đang xem, kể cả tháng giờ rỗng — replaceAffiliateActuals() xoá
       // sạch tháng đó trước khi insert, nên tháng bị ops xoá hết cột cũ cũng được dọn đúng.
-      for (const m of months) {
+      for (const m of dirty ? months : []) {
         const items = entries
           .filter((e) => e.periodMonth.slice(0, 7) === m)
           .map((e, idx) => ({ ...e, sortOrder: idx }));
@@ -499,6 +516,10 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
       if (fxDirty && !metaMissing) {
         setMonthMeta(await upsertAffiliatePlanMonth(brandId, `${planMonth}-01`, { fxRate: fx }));
         setFxDirty(false);
+      }
+      if (videoDirty && video) {
+        await saveVideoTarget(brandId, `${planMonth}-01`, video);
+        setVideoDirty(false);
       }
       await reload();
       setSavedAt(new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }));
@@ -516,7 +537,7 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
     setErrorMsg(null);
     setPublishing(true);
     try {
-      if (publish && (dirty || fxDirty) && !(await handleSave())) return;
+      if (publish && unsaved && !(await handleSave())) return;
       setMonthMeta(await upsertAffiliatePlanMonth(brandId, `${planMonth}-01`, { published: publish, fxRate: fx }));
       setFxDirty(false);
       setConfirmPublish(false);
@@ -730,7 +751,7 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
               <button onClick={openImport} disabled={importing || loading} className={`${btn} disabled:opacity-60`} title="Đọc file Live Analysis trong Dữ Liệu Gốc và khớp vào kế hoạch">
                 {importing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />} Lấy Từ Dữ Liệu Gốc
               </button>
-              <button onClick={() => void handleSave()} disabled={saving || (!dirty && !fxDirty)} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50">
+              <button onClick={() => void handleSave()} disabled={saving || !unsaved} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold flex items-center gap-1.5 disabled:opacity-50">
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Lưu
               </button>
             </>
@@ -753,7 +774,7 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
           Chưa bật lưu kế hoạch Affiliate — nhắn admin cập nhật hệ thống. Lưu bây giờ sẽ báo lỗi.
         </div>
       )}
-      {savedAt && !dirty && <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">Đã lưu lúc {savedAt}.</div>}
+      {savedAt && !unsaved && <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">Đã lưu lúc {savedAt}.</div>}
 
       {mode === "plan" && canManage && !metaMissing && (
         <div className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/50 flex flex-wrap items-center gap-3 text-sm">
@@ -953,6 +974,10 @@ function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpen
             <button onClick={() => setImportRows(null)} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-sm">Huỷ</button>
           </div>
         </div>
+      )}
+
+      {mode === "plan" && hasVideo && !metaMissing && video !== undefined && (
+        <AffiliateVideoTarget platform={platform} brandId={brandId} month={planMonth} target={video} onChange={(target) => { setVideoAt({ key: videoKey, target }); setVideoDirty(true); }} />
       )}
 
       {mode === "plan" ? (

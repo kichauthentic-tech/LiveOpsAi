@@ -1,10 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
 import { byChannel, byContent, byDay, byProduct, byStatus, clicksNoOrder, comparable, MIN_CLICKS, AFF_CHANNELS, type AffBook, type AffContent, type AffCreator } from "../../lib/affiliate/affiliateBook";
 import type { AffChannel, AffStatus } from "../../lib/dataraw/affiliateOrders";
-import { readContentStats, type ContentStat } from "../../lib/dataraw/affiliateContent";
+import type { ContentStat } from "../../lib/dataraw/affiliateContent";
 import { contentView, liveByCreator } from "../../lib/affiliate/contentStats";
-import { loadAffBook } from "../../lib/affiliate/load";
+import { loadAffBook, loadContents, type ContentFile } from "../../lib/affiliate/load";
 import type { DataRawReportType } from "../../types";
 import { eachDay } from "../../lib/dateUtils";
 import { errorMessage } from "../../lib/errorMessage";
@@ -183,12 +182,6 @@ const VideoName: React.FC<{ who: string; id: string; title?: string }> = ({ who,
   ? <><VideoLink who={who} id={id}><span className="line-clamp-1 max-w-72">{title}</span></VideoLink><span className="text-[var(--text-muted)]">{who}</span></>
   : <VideoLink who={who} id={id}>{who}</VideoLink>);
 const hours = (min: number) => (min < 60 ? `${min} phút` : `${fmtNum(min / 60, 1)} giờ`);
-
-type ContentFile = { list: ContentStat[]; to: string } | null;
-async function loadContents(brandId: string, type: DataRawReportType, month: string): Promise<ContentFile> {
-  const last = monthEndIso(month), r = await fetchOverlappingBatchRows(brandId, type, `${month}-01`, last);
-  return r.hasAnyBatch && r.rows.length ? { list: readContentStats(r.rows), to: r.periodEnd && r.periodEnd < last ? r.periodEnd : last } : null;
-}
 
 /** Video, buổi live nào ra đơn (file đơn), và nội dung nào có người xem, nhấp mà chưa ra đơn (file Video, Live affiliate). */
 const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; brandId: string; types: { video: DataRawReportType; live: DataRawReportType } }> = ({ book, prev, prevLabel, brandId, types }) => {

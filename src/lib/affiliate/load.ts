@@ -1,11 +1,14 @@
 import { fetchOverlappingBatchRows } from "../dataraw/monthlyProductSlice";
+import { readContentStats, type ContentStat } from "../dataraw/affiliateContent";
 import { readCreatorList } from "../dataraw/creatorList";
 import { cleanHandle, ownHandles } from "../orders/orderView";
-import { shiftMonth } from "../performance/teamReview";
+import { monthWindow, shiftMonth } from "../performance/teamReview";
 import { profileOf } from "../platforms/profiles";
 import { monthEndIso } from "../refundStatus";
 import type { ReportPlatform } from "../reportPlatform";
+import type { DataRawReportType } from "../../types";
 import { bookFromKol, bookFromOrders, readAffLines, withTraffic, type AffBook } from "./affiliateBook";
+import { VIDEO_BASE_MONTHS, videoMonthOf, type VideoMonth } from "./videoTarget";
 
 // Đọc file affiliate đã lưu của một tháng. Màn Affiliate và Report Tháng dùng chung.
 
@@ -33,4 +36,23 @@ export async function loadAffBook(platform: ReportPlatform, brandId: string, mon
   if (source === "shopee_kol") return bookFromKol(r.rows, from, to);
   const book = bookFromOrders(readAffLines(r.rows), from, to);
   return traffic && handles ? addTraffic(book, brandId, traffic, handles) : book;
+}
+
+export type ContentFile = { list: ContentStat[]; to: string } | null;
+/** File Video hoặc Buổi LIVE của một tháng. */
+export async function loadContents(brandId: string, type: DataRawReportType, month: string): Promise<ContentFile> {
+  const last = monthEndIso(month), r = await fetchOverlappingBatchRows(brandId, type, `${month}-01`, last);
+  return r.hasAnyBatch && r.rows.length ? { list: readContentStats(r.rows), to: r.periodEnd && r.periodEnd < last ? r.periodEnd : last } : null;
+}
+
+/** Video của các tháng trước (để gợi ý) và của chính tháng lập (thực đạt). Tháng chưa có file đơn thì không có trong danh sách. */
+export async function loadVideoMonths(platform: ReportPlatform, brandId: string, month: string): Promise<VideoMonth[]> {
+  const type = profileOf(platform).affiliate.contents?.video;
+  if (!type) return [];
+  const months = monthWindow(month, VIDEO_BASE_MONTHS + 1);
+  const got = await Promise.all(months.map(async (m) => {
+    const [book, file] = await Promise.all([loadAffBook(platform, brandId, m), loadContents(brandId, type, m)]);
+    return book && videoMonthOf(book, file);
+  }));
+  return got.filter((m): m is VideoMonth => !!m);
 }
