@@ -60,7 +60,8 @@ export function affTotals(m: ReportAffMonth, until = m.to): AffTotals {
 
 /** Tháng trước để so. Tháng đang chạy thì cắt tháng trước ở cùng ngày; file tổng tháng không cắt được ⇒ null. */
 export function affBefore(cur: ReportAffMonth, prev: ReportAffMonth | null): { totals: AffTotals; partial: boolean } | null {
-  if (!prev) return null;
+  // Hai tháng khác loại file (file đơn gồm đơn hủy, file tổng tháng thì không) là so nhầm.
+  if (!prev || !prev.cells !== !cur.cells) return null;
   if (cur.to === monthEndIso(cur.to.slice(0, 7))) return { totals: affTotals(prev), partial: false };
   if (!prev.cells) return null;
   const until = `${prev.from.slice(0, 8)}${cur.to.slice(8)}`;

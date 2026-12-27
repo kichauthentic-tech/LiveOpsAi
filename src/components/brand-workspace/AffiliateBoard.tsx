@@ -14,13 +14,13 @@ import type { ReportPlatform } from "../../lib/reportPlatform";
 import { StatTile } from "../common/StatTile";
 
 // Ba phần số liệu của màn Affiliate (27/12/2026): Tổng quan, Creator, Đơn và hoa hồng. Số từ file của sàn (lib/affiliate/affiliateBook.ts), ở đây chỉ vẽ.
-// Shopee mới có file KOL (tổng tháng): không có ngày, kênh, trạng thái đơn ⇒ các phần cần thứ đó không hiện, không vẽ số 0.
+// Shopee tháng chưa có file đơn thì dùng file KOL (tổng tháng): không có ngày, kênh, trạng thái đơn ⇒ các phần cần thứ đó không hiện, không vẽ số 0.
 
 export type AffiliateDataTab = "overview" | "creators" | "content" | "orders";
 
-const CH_NAME: Record<AffChannel, string> = { video: "Video", live: "LIVE", card: "Trang trưng bày", external: "Quảng cáo ngoài TikTok", other: "Khác" };
-const CH_COLOR: Record<AffChannel, string> = { video: "#199e70", live: "#3987e5", card: "#c98500", external: "#9a6fd8", other: "#8d93a3" };
-const ST_NAME: Record<AffStatus, string> = { settled: "Đã trả hoa hồng", pending: "Chờ trả hoa hồng", unpaid: "Khách chưa thanh toán", void: "Hủy hoặc trả hàng", other: "Trạng thái khác" };
+const CH_NAME: Record<AffChannel, string> = { video: "Video", live: "LIVE", card: "Trang trưng bày", external: "Quảng cáo ngoài TikTok", facebook: "Facebook", social: "Zalo, Instagram, TikTok, YouTube", web: "Website, app hoàn tiền", other: "Khác" };
+const CH_COLOR: Record<AffChannel, string> = { video: "#199e70", live: "#3987e5", card: "#c98500", external: "#9a6fd8", facebook: "#9a6fd8", social: "#d1608f", web: "#c98500", other: "#8d93a3" };
+const ST_NAME: Record<AffStatus, string> = { settled: "Đã trả hoa hồng", pending: "Chờ trả hoa hồng", unpaid: "Khách chưa thanh toán", void: "Hủy hoặc trả hàng", invalid: "Không hợp lệ", other: "Trạng thái khác" };
 
 const pct = (a: number, b: number, d = 0) => (b > 0 ? `${fmtFixed((a / b) * 100, d)}%` : "—");
 const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
@@ -120,7 +120,7 @@ const Overview: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
         </Card>
       </div>
       {lines && (
-        <Card title="Sản phẩm creator bán được" note="Mỗi dòng là một sản phẩm trên shop, gộp mọi phân loại.">
+        <Card title={`Sản phẩm ${noun === "KOL" ? noun : "creator"} bán được`} note="Mỗi dòng là một sản phẩm trên shop, gộp mọi phân loại.">
           <Table cols={[{ h: "Sản phẩm", left: true }, { h: "GMV" }, { h: "Hủy, trả" }, { h: "Số món" }]} rows={byProduct(lines).slice(0, 10).map((p) => ({ key: p.pid, cells: [p.name, fmtVndShort(p.s.gmv), pct(p.s.void, p.s.gmv), fmtNum(p.s.items, 0)] }))} />
         </Card>
       )}
@@ -131,18 +131,18 @@ const Overview: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
 const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; noun: string }> = ({ book, prev, prevLabel, noun }) => {
   const [q, setQ] = useState("");
   const id = (c: AffCreator) => c.account ?? c.who, old = new Map((prev?.creators ?? []).map((c) => [id(c), c]));
-  const orders = !!book.lines, traffic = !orders || !!book.trafficTo, find = q.trim().toLowerCase();
+  const orders = !!book.lines, traffic = !orders || !!book.trafficTo, views = book.creators.some((c) => c.views !== undefined), buyers = book.creators.some((c) => c.newBuyers !== undefined), find = q.trim().toLowerCase();
   // File creator có cả trăm người chưa bán được gì: chỉ hiện khi tìm đúng tên, người đáng chú ý nằm ở bảng nhấp mà chưa ra đơn.
   const list = book.creators.filter((c) => (find ? `${c.who} ${c.account ?? ""}`.toLowerCase().includes(find) : !book.trafficTo || c.orders > 0 || c.gmv > 0));
   const idle = orders ? clicksNoOrder(book) : [], extra = book.creators.filter((c) => (c.unmatched?.gmv ?? 0) > 0);
   const gone = prev ? prev.creators.filter((c) => c.gmv > 0 && !book.creators.some((x) => id(x) === id(c) && x.gmv > 0)) : [];
-  const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Hủy, trả" }] : []), ...(book.trafficTo ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(orders ? [] : [{ h: "Khách mới" }]), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
+  const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Hủy, trả" }] : []), ...(views ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(buyers ? [{ h: "Khách mới" }] : []), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
   return (
     <div className="space-y-4">
       <Card title={`${fmtNum(book.creators.length, 0)} ${noun}, ${fmtNum(book.creators.filter((c) => c.orders > 0).length, 0)} có đơn`}>
-        {orders && !book.trafficTo && <p className="text-xs text-[var(--text-muted)]">Chưa có file Creator affiliate nên thiếu lượt xem, lượt nhấp.</p>}
-        {book.trafficTo && book.trafficTo !== book.to && <p className="text-xs text-[var(--text-muted)]">Lượt xem, lượt nhấp tính đến {dm(book.trafficTo)}.</p>}
-        {extra.length > 0 && <p className="text-xs text-[var(--text-muted)]">File Creator có thêm {extra.map((c) => `${c.who} ${fmtVndShort(c.unmatched!.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
+        {orders && !book.trafficTo && <p className="text-xs text-[var(--text-muted)]">Chưa có file {noun === "KOL" ? "KOL nên thiếu lượt nhấp" : "Creator affiliate nên thiếu lượt xem, lượt nhấp"}.</p>}
+        {book.trafficTo && book.trafficTo !== book.to && <p className="text-xs text-[var(--text-muted)]">{views ? "Lượt xem, lượt nhấp" : "Lượt nhấp"} tính đến {dm(book.trafficTo)}.</p>}
+        {extra.length > 0 && <p className="text-xs text-[var(--text-muted)]">File {noun} có thêm {extra.map((c) => `${c.who} ${fmtVndShort(c.unmatched!.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Tìm ${noun}`} aria-label={`Tìm ${noun}`} className="w-full sm:w-64 min-h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-sm text-[var(--text)]" />
         <Table cols={cols} rows={list.map((c) => ({
           key: id(c), cells: [
@@ -151,10 +151,10 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
             fmtVndShort(c.gmv),
             ...(prev ? [old.has(id(c)) ? fmtVndShort(old.get(id(c))!.gmv) : "—"] : []),
             ...(orders ? [pct(c.void, c.gmv)] : []),
-            ...(book.trafficTo ? [c.views === undefined ? "—" : fmtNum(c.views, 0)] : []),
+            ...(views ? [c.views === undefined ? "—" : fmtNum(c.views, 0)] : []),
             ...(traffic ? [c.clicks === undefined ? "—" : fmtNum(c.clicks, 0)] : []),
             fmtNum(c.orders, 0),
-            ...(orders ? [] : [fmtNum(c.newBuyers, 0)]),
+            ...(buyers ? [c.newBuyers === undefined ? "—" : fmtNum(c.newBuyers, 0)] : []),
             fmtVndShort(c.paid + c.due), pct(c.paid + c.due, c.kept, 1)
           ]
         }))} />
@@ -260,22 +260,22 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   );
 };
 
-const Orders: React.FC<{ book: AffBook }> = ({ book }) => {
+const Orders: React.FC<{ book: AffBook; noun: string }> = ({ book, noun }) => {
   const [st, setSt] = useState<AffStatus | null>(null);
   const lines = book.lines!, stats = byStatus(lines);
   const list = lines.filter((l) => !st || l.st === st).sort((a, b) => b.d.localeCompare(a.d) || b.gmv - a.gmv);
   const seg = (on: boolean) => `text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${on ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`;
   return (
     <div className="space-y-4">
-      <Card title="Đơn và hoa hồng theo trạng thái" note="Đơn hủy hoặc trả hàng không phải trả hoa hồng. Phần chờ trả là số ước tính của TikTok.">
+      <Card title="Đơn và hoa hồng theo trạng thái" note="Đơn hủy hoặc trả hàng không phải trả hoa hồng. Phần chờ trả là số ước tính.">
         <Table cols={[{ h: "Trạng thái", left: true }, { h: "Đơn" }, { h: "GMV" }, { h: "Hoa hồng" }]} rows={stats.map((x) => ({ key: x.st, cells: [ST_NAME[x.st], fmtNum(x.orders, 0), fmtVndFull(x.gmv), x.st === "void" ? "—" : fmtVndFull(x.commission)] }))} />
       </Card>
-      <Card title="Chi tiết" note="Gộp theo ngày, creator, sản phẩm và nội dung. App không lưu mã đơn.">
+      <Card title="Chi tiết" note={`Gộp theo ngày, ${noun}, sản phẩm. App không lưu mã đơn.`}>
         <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Lọc trạng thái">
           {[null, ...stats.map((x) => x.st)].map((x) => <button key={x ?? "all"} aria-pressed={st === x} onClick={() => setSt(x)} className={seg(st === x)}>{x ? ST_NAME[x] : "Tất cả"}</button>)}
         </div>
-        <Table cols={[{ h: "Ngày", left: true }, { h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số món" }, { h: "GMV" }, { h: "Hoa hồng" }]}
-          rows={list.slice(0, 300).map((l, i) => ({ key: `${i}`, cells: [dm(l.d), l.who, l.product, <span className="whitespace-nowrap"><Dot ch={l.ch} />{CH_NAME[l.ch]}</span>, ST_NAME[l.st], fmtNum(l.items, 0), fmtVndFull(l.gmv), l.st === "void" ? "—" : fmtVndFull(l.st === "settled" ? l.act : l.est)] }))} />
+        <Table cols={[{ h: "Ngày", left: true }, { h: noun, left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số món" }, { h: "GMV" }, { h: "Hoa hồng" }]}
+          rows={list.slice(0, 300).map((l, i) => ({ key: `${i}`, cells: [dm(l.d), l.name || l.who, l.product, <span className="whitespace-nowrap"><Dot ch={l.ch} />{CH_NAME[l.ch]}</span>, ST_NAME[l.st], fmtNum(l.items, 0), fmtVndFull(l.gmv), l.st === "void" ? "—" : fmtVndFull(l.st === "settled" ? l.act : l.est)] }))} />
         {list.length > 300 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 300 dòng mới nhất trong {fmtNum(list.length, 0)} dòng.</p>}
       </Card>
     </div>
@@ -306,14 +306,17 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
       {onOpenDataRaw && <button onClick={onOpenDataRaw} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-bold">Mở Dữ Liệu Gốc</button>}
     </div>
   );
-  const pm = +shiftMonth(month, -1).slice(5), prevLabel = full ? `Tháng ${pm}` : `Tháng ${pm} cùng kỳ`;
+  const pm = +shiftMonth(month, -1).slice(5), otherFile = " Hai tháng khác loại file nên chưa so.", prevLabel = full ? `Tháng ${pm}` : `Tháng ${pm} cùng kỳ`;
   return (
     <div className="space-y-4">
-      {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? " Chưa so được với tháng trước vì tháng này chưa hết." : ""}</p>}
+      {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? (!ready.prev.lines !== !book.lines ? otherFile : " Chưa so được với tháng trước vì tháng này chưa hết.") : ""}</p>}
+      {full && !prev && ready.prev && <p className="text-xs text-[var(--text-muted)]">{otherFile.trim()}</p>}
+      {book.invalid && <p className="text-xs text-[var(--text-muted)]">Chưa cộng {fmtNum(book.invalid.orders, 0)} đơn Shopee ghi không hợp lệ ({fmtVndShort(book.invalid.gmv)}).</p>}
       {tab === "overview" && <Overview book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
       {tab === "creators" && <Creators book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
       {tab === "content" && book.lines && contents && <Contents book={book} prev={prev} prevLabel={prevLabel} brandId={brandId} types={contents} />}
-      {tab === "orders" && book.lines && <Orders book={book} />}
+      {tab === "orders" && book.lines && <Orders book={book} noun={noun} />}
+      {tab === "orders" && !book.lines && <p className="text-sm text-[var(--text-muted)]">{missingHint}</p>}
     </div>
   );
 };

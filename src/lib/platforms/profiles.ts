@@ -174,7 +174,7 @@ export interface PlatformProfile {
   /** Tab Brand workspace không áp dụng cho sàn này (không có nguồn dữ liệu). */
   hiddenBrandTabs: string[];
   /** Nguồn số của màn Affiliate, và sàn có phần Kế hoạch / Theo dõi phiên creator hay không (cần file Live Analysis). */
-  affiliate: { source: "tiktok_affiliate_orders" | "shopee_kol"; traffic: "transaction_analysis_creator_list" | null; contents: { video: DataRawReportType; live: DataRawReportType } | null; plan: boolean; creatorNoun: string; missingHint: string };
+  affiliate: { source: "tiktok_affiliate_orders" | "shopee_affiliate_orders"; /** File tổng tháng theo người bán: dùng khi tháng chưa có file đơn, và cho lượt nhấp. */ totals: "shopee_kol" | null; traffic: "transaction_analysis_creator_list" | null; contents: { video: DataRawReportType; live: DataRawReportType } | null; plan: boolean; creatorNoun: string; missingHint: string };
   /** Dòng gợi ý khi số liệu một kênh cũ: tải file nào. */
   staleDataHint: string;
 }
@@ -224,7 +224,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileType: "ads_campaign_overview",
     adsFileLabel: "Campaign overview data (TikTok Ads, theo ngày)",
     hiddenBrandTabs: [],
-    affiliate: { source: "tiktok_affiliate_orders", traffic: "transaction_analysis_creator_list", contents: { video: "tiktok_affiliate_videos", live: "tiktok_affiliate_lives" }, plan: true, creatorNoun: "Creator", missingHint: "Nhập file đơn affiliate ở Dữ Liệu Gốc, mục Đơn affiliate." },
+    affiliate: { source: "tiktok_affiliate_orders", totals: null, traffic: "transaction_analysis_creator_list", contents: { video: "tiktok_affiliate_videos", live: "tiktok_affiliate_lives" }, plan: true, creatorNoun: "Creator", missingHint: "Nhập file đơn affiliate ở Dữ Liệu Gốc, mục Đơn affiliate." },
     staleDataHint: "Tải file Creator Live Performance từ TikTok rồi tải lên ở Dữ Liệu Gốc — một lần tải lên là tự tạo đối soát; cuối kỳ bấm Áp dụng."
   },
   Shopee: {
@@ -271,7 +271,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileType: "shopee_ads",
     adsFileLabel: "Shopee Live Ads Report (một dòng mỗi chiến dịch)",
     hiddenBrandTabs: [],
-    affiliate: { source: "shopee_kol", traffic: null, contents: null, plan: false, creatorNoun: "KOL", missingHint: "Nhập file KOL ở Dữ Liệu Gốc, mục File cả shop." },
+    affiliate: { source: "shopee_affiliate_orders", totals: "shopee_kol", traffic: null, contents: null, plan: false, creatorNoun: "KOL", missingHint: "Nhập Đơn affiliate ở Dữ Liệu Gốc, mục File cả shop." },
     staleDataHint: "Tải file Live List từ Shopee Seller Centre rồi tải lên ở Dữ Liệu Gốc (chọn Shopee); cuối kỳ bấm Áp dụng đối soát ngay ở đó."
   }
 };

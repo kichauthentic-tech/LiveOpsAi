@@ -607,7 +607,7 @@ export function shopeeStampsFor(imports: DataRawImportStamp[], month: string): s
   const start = `${month}-01`;
   const end = `${month}-31`;
   return imports
-    .filter((i) => ([...SHOPEE_FILE_TYPES, "shopee_ads", "shopee_shop_ads", "shopee_product_ads", "shopee_orders", "shopee_campaigns", "shopee_flash_sale", "shopee_kol", ...SHOPEE_SHOP_KINDS] as string[]).includes(i.reportType) && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start)
+    .filter((i) => ([...SHOPEE_FILE_TYPES, "shopee_ads", "shopee_shop_ads", "shopee_product_ads", "shopee_orders", "shopee_campaigns", "shopee_flash_sale", "shopee_kol", "shopee_affiliate_orders", ...SHOPEE_SHOP_KINDS] as string[]).includes(i.reportType) && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start)
     .map((i) => `${i.id}@${i.importedAt}`)
     .sort();
 }

@@ -3,19 +3,20 @@ import type { Creator } from "../dataraw/creatorList";
 import { readShopeeKol } from "../dataraw/shopeeKol";
 import { cleanHandle } from "../orders/orderView";
 
-// Số của màn Affiliate, một tháng × một sàn. TikTok đọc từ file đơn (có ngày, kênh, trạng thái); Shopee từ file KOL (tổng tháng theo KOL).
+// Số của màn Affiliate, một tháng × một sàn, đọc từ file đơn (có ngày, kênh, trạng thái). Shopee tháng chưa có file đơn thì dùng file KOL (tổng tháng theo KOL).
 // Hai sàn không cộng vào nhau.
 
 type Row = Record<string, unknown>;
 const num = (v: unknown): number => { const x = typeof v === "number" ? v : Number(String(v ?? "").replace(/,/g, "")); return Number.isFinite(x) ? x : 0; };
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 
-export interface AffLine { d: string; who: string; ch: AffChannel; cid: string; pid: string; product: string; st: AffStatus; n: number; items: number; gmv: number; est: number; act: number }
-export const AFF_CHANNELS: AffChannel[] = ["video", "live", "card", "external", "other"];
+/** `name`: tên hiển thị của KOL Shopee (`who` là tài khoản). */
+export interface AffLine { d: string; who: string; name?: string; ch: AffChannel; cid: string; pid: string; product: string; st: AffStatus; n: number; items: number; gmv: number; est: number; act: number }
+export const AFF_CHANNELS: AffChannel[] = ["video", "live", "card", "external", "facebook", "social", "web", "other"];
 export const AFF_STATUSES: AffStatus[] = ["settled", "pending", "unpaid", "void", "other"];
 
 export const readAffLines = (rows: Row[]): AffLine[] => rows.map((r) => ({
-  d: str(r.d), who: str(r.who), ch: r.ch as AffChannel, cid: str(r.cid), pid: str(r.pid), product: str(r.product), st: r.st as AffStatus,
+  d: str(r.d), who: str(r.who), ...(r.name ? { name: str(r.name) } : {}), ch: r.ch as AffChannel, cid: str(r.cid), pid: str(r.pid), product: str(r.product), st: r.st as AffStatus,
   n: num(r.n), items: num(r.items), gmv: num(r.gmv), est: num(r.est), act: num(r.act)
 }));
 
@@ -86,16 +87,20 @@ export interface AffBook {
   creators: AffCreator[];
   /** Từng dòng đơn đã gộp. null = sàn chỉ có file tổng tháng, không biết ngày, kênh, trạng thái. */
   lines: AffLine[] | null;
-  /** File creator TikTok tính đến ngày nào (có thể lệch file đơn). Không có file thì trống. */
+  /** File creator TikTok, hoặc file KOL Shopee, tính đến ngày nào (có thể lệch file đơn). Không có file thì trống. */
   trafficTo?: string;
+  /** Đơn Shopee ghi "Không hợp lệ": không nằm trong `sum` và `lines`, chỉ nêu ra. */
+  invalid?: { orders: number; gmv: number };
 }
 
-export function bookFromOrders(lines: AffLine[], from: string, to: string): AffBook {
+export function bookFromOrders(all: AffLine[], from: string, to: string): AffBook {
+  const lines = all.filter((l) => l.st !== "invalid"), bad = all.filter((l) => l.st === "invalid"), name = new Map(lines.map((l) => [l.who, l.name]));
   const creators = [...groupBy(lines, (l) => l.who)].map(([who, s]): AffCreator => {
     const top = byChannel(lines.filter((l) => l.who === who)).sort((a, b) => b.s.gmv - a.s.gmv)[0];
-    return { who, ...s, main: top?.ch };
+    const shown = name.get(who);
+    return { who: shown || who, ...(shown && shown !== who ? { account: who } : {}), ...s, main: top?.ch };
   }).sort((a, b) => b.gmv - a.gmv);
-  return { from, to, sum: sumLines(lines), creators, lines };
+  return { from, to, sum: sumLines(lines), creators, lines, ...(bad.length ? { invalid: { orders: bad.reduce((a, l) => a + l.n, 0), gmv: bad.reduce((a, l) => a + l.gmv, 0) } } : {}) };
 }
 
 /** File KOL Shopee không tách đơn hủy: `void` = 0 ở đây nghĩa là KHÔNG BIẾT, màn hình không được hiện nó. */
@@ -113,15 +118,27 @@ export function withTraffic(book: AffBook, list: Creator[], trafficTo: string): 
   const rest = list.filter((c) => !seen.has(cleanHandle(c.name))).map((c): AffCreator => ({ ...zero(), who: c.name, ...of(c), ...(c.orders > 0 || c.gmv > 0 ? { unmatched: { orders: c.orders, gmv: c.gmv } } : {}) })).sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0));
   return { ...book, creators: [...sold, ...rest], trafficTo };
 }
+/** File KOL Shopee gọi mạng CreatorX là "Affiliate Network", file đơn ghi tên thật (Franklin T10, T11: khớp cả tiền lẫn số đơn). */
+const KOL_ALIAS: Record<string, string> = { "Affiliate Network": "creatorxmedianetwork" };
+/** Ghép lượt nhấp, khách mới của file KOL vào sổ đơn Shopee. GMV, đơn, hoa hồng vẫn của file đơn; KOL chưa ra đơn được thêm với số 0. */
+export function withKolTraffic(book: AffBook, kol: AffBook): AffBook {
+  const id = (c: AffCreator) => c.account ?? c.who, by = new Map(kol.creators.map((c) => [KOL_ALIAS[id(c)] ?? id(c), c])), seen = new Set(book.creators.map(id));
+  const sold = book.creators.map((c): AffCreator => { const k = by.get(id(c)); return k ? { ...c, clicks: k.clicks, newBuyers: k.newBuyers } : c; });
+  const rest = [...by].filter(([k]) => !seen.has(k)).map(([, c]): AffCreator => ({ ...zero(), who: c.who, account: c.account, clicks: c.clicks, newBuyers: c.newBuyers, ...(c.orders > 0 || c.gmv > 0 ? { unmatched: { orders: c.orders, gmv: c.gmv } } : {}) }));
+  return { ...book, creators: [...sold, ...rest], trafficTo: kol.to };
+}
 /** Dưới chừng này lượt nhấp thì chưa có đơn là bình thường. */
 export const MIN_CLICKS = 50;
 /** Khách có nhấp vào hàng mà chưa ai mua. Có đơn ở một trong hai file là đã ra đơn. */
 export const clicksNoOrder = (b: AffBook): AffCreator[] => b.creators.filter((c) => c.orders === 0 && !c.unmatched && (c.clicks ?? 0) >= MIN_CLICKS).sort((x, y) => (y.clicks ?? 0) - (x.clicks ?? 0));
 
 const dayNo = (d: string): number => Number(d.slice(8));
-/** Tháng trước để so. Tháng đang chạy thì cắt tháng trước ở cùng ngày; file tổng tháng không cắt được ⇒ null. */
+/** Tháng trước để so. Tháng đang chạy thì cắt tháng trước ở cùng ngày; file tổng tháng không cắt được, hai tháng khác loại file ⇒ null. */
 export function comparable(prev: AffBook | null, cur: AffBook, curFull: boolean): AffBook | null {
-  if (!prev || curFull) return prev;
+  if (!prev) return null;
+  // File đơn gồm cả đơn hủy, file KOL thì không: một tháng file này, một tháng file kia là so nhầm.
+  if (!prev.lines !== !cur.lines) return null;
+  if (curFull) return prev;
   if (!prev.lines) return null;
   const to = dayNo(cur.to) < dayNo(prev.to) ? `${prev.to.slice(0, 8)}${cur.to.slice(8)}` : prev.to;
   return bookFromOrders(prev.lines.filter((l) => l.d <= to), prev.from, to);

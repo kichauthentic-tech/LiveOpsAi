@@ -7,7 +7,7 @@ import { profileOf } from "../platforms/profiles";
 import { monthEndIso } from "../refundStatus";
 import type { ReportPlatform } from "../reportPlatform";
 import type { DataRawReportType } from "../../types";
-import { bookFromKol, bookFromOrders, readAffLines, withTraffic, type AffBook } from "./affiliateBook";
+import { bookFromKol, bookFromOrders, readAffLines, withKolTraffic, withTraffic, type AffBook } from "./affiliateBook";
 import { VIDEO_BASE_MONTHS, videoMonthOf, type VideoMonth } from "./videoTarget";
 
 // Đọc file affiliate đã lưu của một tháng. Màn Affiliate và Report Tháng dùng chung.
@@ -29,12 +29,16 @@ async function addTraffic(book: AffBook, brandId: string, type: "transaction_ana
 
 /** `handles` = tài khoản của shop, để bỏ khỏi danh sách creator; không truyền thì không đọc lượt xem, lượt nhấp. */
 export async function loadAffBook(platform: ReportPlatform, brandId: string, month: string, handles?: string[]): Promise<AffBook | null> {
-  const { source, traffic } = profileOf(platform).affiliate, from = `${month}-01`, last = monthEndIso(month);
-  const r = await fetchOverlappingBatchRows(brandId, source, from, last);
-  if (!r.hasAnyBatch || !r.rows.length) return null;
-  const to = r.periodEnd && r.periodEnd < last ? r.periodEnd : last;
-  if (source === "shopee_kol") return bookFromKol(r.rows, from, to);
-  const book = bookFromOrders(readAffLines(r.rows), from, to);
+  const { source, totals, traffic } = profileOf(platform).affiliate, from = `${month}-01`, last = monthEndIso(month);
+  const read = async (type: DataRawReportType) => {
+    const r = await fetchOverlappingBatchRows(brandId, type, from, last);
+    return r.hasAnyBatch && r.rows.length ? { rows: r.rows, to: r.periodEnd && r.periodEnd < last ? r.periodEnd : last } : null;
+  };
+  const [orders, sum] = await Promise.all([read(source), totals ? read(totals) : null]);
+  const kol = sum && bookFromKol(sum.rows, from, sum.to);
+  if (!orders) return kol;
+  const book = bookFromOrders(readAffLines(orders.rows), from, orders.to);
+  if (kol) return withKolTraffic(book, kol);
   return traffic && handles ? addTraffic(book, brandId, traffic, handles) : book;
 }
 
