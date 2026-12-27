@@ -48,13 +48,13 @@ describe("khách hàng TikTok", () => {
 
 describe("khách hàng Shopee", () => {
   const stats = [{ t: "total", newBuyers: 6, oldBuyers: 4 }, { t: "day", date: "2026-03-01", newBuyers: 6, oldBuyers: 4 }];
-  const mix = [{ t: "buyerGroup", basis: "placed", name: "new", buyers: 6, sales: 600 }, { t: "buyerGroup", basis: "placed", name: "existing", buyers: 5, sales: 800 }, { t: "buyerGroup", basis: "confirmed", name: "new", sales: 1 }, { t: "price", basis: "placed", band: "0-100", buyers: 9 }];
+  const mix = [{ t: "buyerGroup", basis: "placed", name: "new", buyers: 6, sales: 600 }, { t: "buyerGroup", basis: "placed", name: "existing", buyers: 5, sales: 800 }, { t: "buyerGroup", basis: "confirmed", name: "new", sales: 1 }, { t: "price", basis: "placed", band: "0-100", buyers: 9, buyerShare: 90 }];
   it("lấy số người ở Shop Stats, doanh số ở Sales Composition", () => {
     const b = customersFromShopee(stats, mix, "2026-03", "2026-03-31")!;
     expect([b.fresh, b.back]).toEqual([{ n: 6, gmv: 600, of: 6 }, { n: 4, gmv: 800, of: 5 }]);
     // Hai file lệch ngày cuối: doanh số chia cho số người của chính file đó (5), không phải của Shop Stats (4).
     expect(spendEach(b, "back")).toBe(160);
-    expect(b.prices).toEqual([{ band: "0-100", buyers: 9 }]);
+    expect(b.prices).toEqual([{ band: "0-100", buyers: 9, share: 90 }]);
   });
   it("chưa có Sales Composition thì không đoán doanh số", () => expect(spendEach(customersFromShopee(stats, [], "2026-03", null)!, "fresh")).toBeNull());
   it("lẫn nhiều quà ghi giá thì không tính mức chi", () => expect(spendEach(customersFromShopee([{ ...stats[0], giftSales: 700 }], mix, "2026-03", null)!, "fresh")).toBeNull());

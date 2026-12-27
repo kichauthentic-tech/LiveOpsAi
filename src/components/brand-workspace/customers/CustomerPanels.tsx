@@ -73,9 +73,9 @@ const FollowPanel: React.FC<{ b: CustomerBook; word: string }> = ({ b, word }) =
 
 const PricePanel: React.FC<{ b: CustomerBook }> = ({ b }) => {
   if (!b.prices.length) return null;
-  const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0], all = b.prices.reduce((a, p) => a + p.buyers, 0);
+  const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0];
   return (
-    <DemoPanel title="Khách mua tầm giá nào" sub={`Đông nhất: ${bandLabel(top.band)}, ${pct((top.buyers / all) * 100)}.`}>
+    <DemoPanel title="Khách mua tầm giá nào" sub={`Đông nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`}>
       <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: bandLabel(p.band), value: p.buyers, text: `${vn(p.buyers)} khách` })))} /></div>
     </DemoPanel>
   );

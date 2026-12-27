@@ -42,8 +42,8 @@ export interface CustomerBook {
   pulls: Pull[];
   /** Người theo dõi shop: cách chia khác của cùng doanh thu, không cộng với khách mới / khách quen. Chỉ TikTok có. */
   followers: { fresh: Group; old: Group } | null;
-  /** Số người mua theo tầm giá. Chỉ Shopee có. */
-  prices: { band: string; buyers: number }[];
+  /** Số người mua theo tầm giá, `share` = % người mua. Một người mua ở hai tầm thì nằm ở cả hai ⇒ không cộng. Chỉ Shopee có. */
+  prices: { band: string; buyers: number; share: number }[];
   /** Quà tặng Shopee bị ghi giá, đang lẫn trong doanh số. */
   gifts: number;
 }
@@ -79,7 +79,7 @@ export function customersFromShopee(stats: Row[], mix: Row[], month: string, unt
     ...span, fresh: { n: num(t.newBuyers), ...sales("new") }, back: { n: num(t.oldBuyers), ...sales("existing") },
     daily: stats.filter((r) => r.t === "day" && String(r.date) >= span.from && String(r.date) <= span.to).map((r) => ({ date: String(r.date), fresh: num(r.newBuyers), back: num(r.oldBuyers) })).sort((a, b) => a.date.localeCompare(b.date)),
     pulls: [], followers: null,
-    prices: mix.filter((r) => r.t === "price" && r.basis === "placed" && num(r.buyers) > 0).map((r) => ({ band: text(r.band), buyers: num(r.buyers) })),
+    prices: mix.filter((r) => r.t === "price" && r.basis === "placed" && num(r.buyers) > 0).map((r) => ({ band: text(r.band), buyers: num(r.buyers), share: num(r.buyerShare) })),
     gifts: Math.max(stats.reduce((a, r) => a + (r.t === "gift" ? num(r.sales) : 0), 0), num(t.giftSales))
   };
 }
