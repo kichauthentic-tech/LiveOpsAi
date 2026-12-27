@@ -275,10 +275,10 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
       <TrendGrowthPanel trend={p.trend} />
       <DemoStack>
         <DemoPanel title={`${SS.newBuyers} ${tr("và", "and")} ${SS.existingBuyers.toLowerCase()}`} sub={<>{tr("Doanh số đặt theo nhóm người mua.", "Placed sales by buyer group.")}<ContextTag /></>}>
-          {buyerBars ? <Html className="hb" html={buyerBars} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift} />}
+          {buyerBars ? <Html className="hb" html={buyerBars} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift && !!mix} />}
         </DemoPanel>
         <DemoPanel title={SS.priceBand} sub={<>{tr(`Người mua và doanh số theo khung giá, từ file ${SS.salesComposition}.`, `Buyers and sales by price band, from the ${SS.salesComposition} file.`)}<ContextTag /></>}>
-          {priceHtml ? <DemoTable html={priceHtml} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} />}
+          {priceHtml ? <DemoTable html={priceHtml} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift && !!mix} />}
         </DemoPanel>
       </DemoStack>
       {p.insight}

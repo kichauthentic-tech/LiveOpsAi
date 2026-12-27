@@ -177,6 +177,12 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
   const totalRow = statsRows.find((r) => r.t === "total");
   const giftSales = num(totalRow?.giftSales);
   const giftAds = totalRow?.giftAds as { sales: number }[] | undefined;
+  // File Thành phần doanh số không có SKU ⇒ chỉ biết đã loại quà tặng hay chưa khi cộng các dòng: khớp tổng đã trừ là sạch, còn lẫn quà thì ẩn.
+  const cleanMix = (t: string) => {
+    const rows = (input.shopee_composition ?? []).filter((r) => r.t === t && r.basis === "placed");
+    const net = num(totalRow?.placed);
+    return giftSales > 0 && Math.abs(sum(rows, (r) => num(r.sales)) - net) > net * 0.01 ? [] : rows;
+  };
   const gift = giftSales > 0 ? { sales: giftSales, ...(giftAds ? { ads: sum(giftAds, (x) => x.sales) } : {}) } : null;
   const top = (rows: Rows, t: string, n: number) => rows.filter((r) => r.t === t).sort((a, b) => num(b.sales) - num(a.sales)).slice(0, n).map(promoRow);
   return {
@@ -207,8 +213,8 @@ export function buildShopeeShopSnapshot(input: Partial<Record<ShopeeShopKind, Ro
     buyerMix: comp
       ? {
           groups: gift ? [] : comp.filter((r) => r.t === "buyerGroup" && r.basis === "placed").map((r) => ({ name: r.name === "new" ? "new" as const : "existing" as const, buyers: num(r.buyers), sales: num(r.sales), share: num(r.share), conversion: num(r.conversion) })),
-          categories: gift ? [] : comp.filter((r) => r.t === "category" && r.basis === "placed").map((r) => ({ name: str(r.name), sales: num(r.sales), share: num(r.share) })),
-          prices: gift ? [] : comp.filter((r) => r.t === "price" && r.basis === "placed").map((r) => ({ band: str(r.band), buyers: num(r.buyers), sales: num(r.sales), conversion: num(r.conversion) }))
+          categories: cleanMix("category").map((r) => ({ name: str(r.name), sales: num(r.sales), share: num(r.share) })),
+          prices: cleanMix("price").map((r) => ({ band: str(r.band), buyers: num(r.buyers), sales: num(r.sales), conversion: num(r.conversion) }))
         }
       : null,
     products,
