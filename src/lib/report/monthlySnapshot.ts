@@ -18,6 +18,7 @@ import {
   TopSkuMonthSlice
 } from "../dataraw/monthlyProductSlice";
 import type { ProductListAgg } from "../dataraw/productListAgg";
+import { lastDataDay } from "../dataraw/filePeriod";
 import { loadTimeline } from "../timeline/load";
 import { loadOrderBook } from "../orders/load";
 import { liveMinutes, type OrderBook } from "../orders/orderView";
@@ -311,7 +312,7 @@ function coverageOf(sessions: LiveSession[], imports: DataRawImportStamp[], bran
   const sessionsThrough = withNumbers.reduce<string | null>((max, s) => (max === null || s.date > max ? s.date : max), null);
   const datarawThrough: SnapshotCoverage["datarawThrough"] = {};
   for (const t of COVERAGE_TYPES) {
-    const ends = overlapping(imports, [t], start, end).map((i) => (i.periodEnd! > end ? end : i.periodEnd!));
+    const ends = overlapping(imports, [t], start, end).map((i) => lastDataDay(t, i.periodEnd!, i.importedAt)).filter((d) => d >= start).map((d) => (d > end ? end : d));
     datarawThrough[t] = ends.length ? ends.sort().at(-1)! : null;
   }
   return { sessionsThrough, datarawThrough };
