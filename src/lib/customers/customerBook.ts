@@ -23,7 +23,7 @@ export function parseCustomers(sheet: unknown[][]): ParsedDataRawImport {
   const rows = sheet.slice(hi + 1).filter((r) => text(r?.[head.indexOf("Phần")])).map((r): Row => Object.fromEntries(CUSTOMER_COLS.map((c, i) => [c, i < 6 ? text(r[head.indexOf(c)]) : num(r[head.indexOf(c)])])));
   if (!rows.some((r) => r["Phần"] === "Tổng")) throw new Error("File khách hàng không có dòng tổng.");
   const start = String(rows[0]["Từ ngày"]), end = String(rows[0]["Đến ngày"]);
-  if (!/^\d{4}-\d{2}-01$/.test(start) || start.slice(0, 7) !== end.slice(0, 7)) throw new Error(`File tính từ ${start} đến ${end}. Mỗi tháng một file, chọn từ ngày 1.`);
+  if (!/^\d{4}-\d{2}-01$/.test(start) || start.slice(0, 7) !== end.slice(0, 7)) throw new Error(`Kỳ ${start} đến ${end}. Cần chọn từ ngày 1.`);
   const columns: DataRawColumn[] = CUSTOMER_COLS.map((c) => ({ key: c, label: c }));
   return { periodLabel: `${start} ~ ${end}`, periodStart: start, periodEnd: end, columns, rows };
 }
