@@ -1,7 +1,8 @@
 import type { DataRawColumn } from "../../types";
 import { SHOP_ORDERS_COL } from "../dataraw/shopAnalyticsDays";
 import { addDays } from "../dateUtils";
-import type { LaneKey, TimelineBar } from "./types";
+import { flashSlot, mergeFlash } from "./platform";
+import type { FlashSlot, LaneKey, TimelineBar } from "./types";
 
 // File "Shop Promotion List" → thanh chương trình trên trục ngày. Bẫy của file:
 //   • cột "Loại" để TRỐNG với voucher và quà tặng ⇒ phân bằng tên;
@@ -21,7 +22,7 @@ const num = (v: unknown): number => {
  */
 export function promoLane(type: string, name: string, orders = 0, discount = 0): LaneKey {
   const t = type.toLowerCase();
-  if (/flash/.test(t) || /flash ?sale/i.test(name)) return "flash";
+  if (/flash/.test(t) || /(?<!\p{L})flash(?!\p{L})/iu.test(name)) return "flash";
   if (/bmsm|bundle|buy more|mua nhiều/.test(t)) return "combo";
   if (/fix|percentage|price|discount|giá|giảm/.test(t)) return "price";
   if (orders > 0) return discount > 0 ? "voucher" : "gift";
@@ -55,9 +56,15 @@ export function promoBounds(period: string): { start: string; end: string } | nu
   return { start, end };
 }
 
+/** Khung giờ của Flash Sale; chạy từ 2 ngày trở lên thì không phải khung giờ. */
+function periodSlot(period: string): FlashSlot | undefined {
+  const t = period.match(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g);
+  return t?.length === 2 && Date.parse(t[1]) - Date.parse(t[0]) <= 864e5 ? flashSlot(t[0], t[1]) ?? undefined : undefined;
+}
+
 const find = (columns: DataRawColumn[], re: RegExp) => columns.find((c) => re.test(c.label.trim()))?.key;
 
-export interface PromoRecord { pid: string; lane: LaneKey; name: string; start: string; end: string; off: boolean; orders: number; gmv: number }
+export interface PromoRecord { pid: string; lane: LaneKey; name: string; start: string; end: string; off: boolean; orders: number; gmv: number; /** Flash Sale: khung giờ. */ slot?: FlashSlot }
 export interface PromoFile { month: string; promos: PromoRecord[] }
 
 export function readPromos(columns: DataRawColumn[], rows: Record<string, unknown>[]): PromoRecord[] {
@@ -75,12 +82,12 @@ export function readPromos(columns: DataRawColumn[], rows: Record<string, unknow
   const out: PromoRecord[] = [];
   for (const r of rows) {
     const full = String(r[c.name] ?? "").trim();
-    const b = promoBounds(String(r[c.period] ?? ""));
+    const period = String(r[c.period] ?? ""), b = promoBounds(period);
     if (!full || !b) continue;
     const orders = num(c.orders && r[c.orders]);
     const lane = promoLane(String((c.type && r[c.type]) ?? ""), full, orders, num(c.discount && r[c.discount]));
     const name = cleanPromoName(full, lane);
-    out.push({ pid: String((c.id && r[c.id]) || `${full}|${b.start}`), lane, name, ...b, off: /deactivat|hủy|huỷ|tắt/i.test(String((c.status && r[c.status]) ?? "")), orders, gmv: num(c.gmv && r[c.gmv]) });
+    out.push({ pid: String((c.id && r[c.id]) || `${full}|${b.start}`), lane, name, ...b, off: /deactivat|hủy|huỷ|tắt/i.test(String((c.status && r[c.status]) ?? "")), orders, gmv: num(c.gmv && r[c.gmv]), slot: lane === "flash" ? periodSlot(period) : undefined });
   }
   return out;
 }
@@ -125,9 +132,10 @@ export function promoBars(files: PromoFile[], months: string[]): PromoResult {
     const end = p.off && monthLast(lastActive) < p.end ? monthLast(lastActive) : p.end;
     raw.push({ id: `p${n++}`, key: `${p.lane}|${p.name.toLowerCase()}`, lane: p.lane, name: p.name, start: p.start, end, 
       // Kỳ chưa có file khuyến mãi mà chương trình vẫn chạy theo lịch ⇒ chưa biết đơn, không được ghi 0.
-      orders: !counted ? null : known ? orders : p.orders, gmv: !counted ? null : known ? gmv : p.gmv, endEstimated: p.off || undefined, lifetime: known ? undefined : true });
+      orders: !counted ? null : known ? orders : p.orders, gmv: !counted ? null : known ? gmv : p.gmv, endEstimated: p.off || undefined, lifetime: known ? undefined : true, ...(p.slot ? { slots: [p.slot] } : {}) });
   }
-  return { bars: mergeSameName(raw), hiddenZero };
+  const flash = raw.filter((b) => b.lane === "flash").map(({ key: _key, ...b }) => b);
+  return { bars: [...mergeSameName(raw.filter((b) => b.lane !== "flash")), ...mergeFlash(flash)], hiddenZero };
 }
 const prevMonth = (m: string): string => addDays(`${m}-01`, -1).slice(0, 7);
 

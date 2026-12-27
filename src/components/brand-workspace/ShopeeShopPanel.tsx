@@ -8,6 +8,7 @@ import {
 import { bookFromKol } from "../../lib/affiliate/affiliateBook";
 import { SHOPEE_ORDERS_HINT, SHOPEE_ORDERS_LABEL } from "../../lib/orders/orderFile";
 import { SHOPEE_KOL_HINT, SHOPEE_KOL_LABEL } from "../../lib/dataraw/shopeeKol";
+import { CAMPAIGN_HINT, CAMPAIGN_LABEL } from "../../lib/dataraw/platformCampaigns";
 import { SHOPEE_FLASH_HINT, SHOPEE_FLASH_LABEL } from "../../lib/dataraw/shopeeFlash";
 import { readShopeeDays } from "../../lib/dataraw/shopeeFiles";
 import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
@@ -23,10 +24,10 @@ import { StatTile } from "../common/StatTile";
 // loại theo tên sheet / cột. Mỗi loại 1 file / brand / tháng (tải lại thì thay). Report Shopee đọc lại qua bản chụp. Brand chỉ dùng dịch vụ
 // LIVE không cần nhóm này.
 
-// Flash Sale, đơn hàng và KOL: nhận ở cùng ô, không tính là file report còn thiếu.
-const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale", "shopee_orders", "shopee_kol"];
-const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL, shopee_orders: SHOPEE_ORDERS_LABEL, shopee_kol: SHOPEE_KOL_LABEL };
-const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT, shopee_orders: SHOPEE_ORDERS_HINT, shopee_kol: SHOPEE_KOL_HINT };
+// Flash Sale, đơn hàng, KOL, campaign sàn: nhận ở cùng ô, không tính là file report còn thiếu.
+const KINDS: ShopeeUploadKind[] = [...SHOPEE_SHOP_KINDS, "shopee_flash_sale", "shopee_orders", "shopee_kol", "shopee_campaigns"];
+const LABEL: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_LABEL, shopee_flash_sale: SHOPEE_FLASH_LABEL, shopee_orders: SHOPEE_ORDERS_LABEL, shopee_kol: SHOPEE_KOL_LABEL, shopee_campaigns: CAMPAIGN_LABEL };
+const HINT: Record<ShopeeUploadKind, string> = { ...SHOPEE_SHOP_KIND_HINT, shopee_flash_sale: SHOPEE_FLASH_HINT, shopee_orders: SHOPEE_ORDERS_HINT, shopee_kol: SHOPEE_KOL_HINT, shopee_campaigns: CAMPAIGN_HINT };
 
 interface Props {
   brandId: string;
@@ -88,6 +89,7 @@ function summaryOf(kind: ShopeeUploadKind, rows: Rows): string | null {
     const b = bookFromKol(rows, "", "");
     return `${b.creators.length} KOL, ${b.sum.orders} đơn, doanh thu ${fmtVndShort(b.sum.gmv)}`;
   }
+  if (kind === "shopee_campaigns") return `${rows.filter((r) => r.t === "reg").length} campaign đã đăng ký · ${rows.filter((r) => r.t === "slot").length} khung Flash Sale`;
   return `${rows.filter((r) => r.basis === "placed").length} sản phẩm`;
 }
 
@@ -207,7 +209,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       {canManage && pending.length === 0 && (
         <label className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--surface-hover)]">
           <Upload className="w-4 h-4 text-[var(--text-muted)]" />
-          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (.xlsx, file KOL .csv; được chọn nhiều file)</span>
+          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (được chọn nhiều file)</span>
           <input
             type="file"
             accept=".xlsx,.csv"

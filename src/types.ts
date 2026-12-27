@@ -464,7 +464,10 @@ export type DataRawReportType =
   | "tiktok_affiliate_orders"
   // migration 0074, dùng lại từ 27/12/2026 — mỗi creator affiliate một dòng, tổng cả tháng (lib/dataraw/creatorList.ts): lượt xem, lượt nhấp của màn Affiliate.
   | "transaction_analysis_creator_list"
-  | "shopee_kol";
+  | "shopee_kol"
+  // migration 0267 (2026-12-27) — campaign shop đăng ký với sàn, đơn của voucher sàn, khung Flash Sale (lib/dataraw/platformCampaigns.ts).
+  | "tiktok_campaigns"
+  | "shopee_campaigns";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
 //     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +

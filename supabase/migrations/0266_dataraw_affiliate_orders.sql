@@ -3,7 +3,8 @@
 --   shopee_affiliate_orders  báo cáo chuyển đổi của Shopee (Tiếp thị liên kết → Báo cáo chuyển đổi), mở sẵn
 -- File KOL Shopee dùng loại shopee_kol đã mở từ 0263.
 -- Dòng lưu gộp theo ngày, creator, sản phẩm. Không có mã đơn, không có thông tin khách.
--- Chỉ mở ràng buộc report_type, không đụng dữ liệu. Danh sách giữ đủ giá trị của 0265. Chạy lại nhiều lần không sao.
+-- Chỉ mở ràng buộc report_type, không đụng dữ liệu. Danh sách giữ đủ giá trị của 0265.
+-- KHÔNG chạy lại file này sau 0267: 0267 đã gồm danh sách dưới đây và thêm campaign sàn, chạy lại 0266 thì app từ chối file campaign.
 
 do $$
 begin

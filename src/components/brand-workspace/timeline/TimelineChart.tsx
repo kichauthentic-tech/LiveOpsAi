@@ -5,6 +5,7 @@ import type { ChangePoint, LaneKey, Stage, TimelineBar, TimelineDay } from "../.
 
 export const LANES: { key: LaneKey; label: string; color: string }[] = [
   { key: "camp", label: "Chiến dịch", color: "var(--tl-camp)" },
+  { key: "platform", label: "Campaign sàn", color: "var(--tl-platform)" },
   { key: "price", label: "Giảm giá", color: "var(--tl-price)" },
   { key: "voucher", label: "Voucher shop", color: "var(--tl-voucher)" },
   { key: "combo", label: "Combo", color: "var(--tl-combo)" },
@@ -44,6 +45,15 @@ const clip = (t: string, width: number, per = 6.6): string => {
   return t.length <= n ? t : n > 5 ? `${t.slice(0, n - 1).trim()}…` : "";
 };
 const press = (fn: () => void) => ({ onClick: (e: React.MouseEvent) => { e.stopPropagation(); fn(); }, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } } });
+
+/** Đuôi sau tên thanh. */
+const tailOf = (b: TimelineBar): string => {
+  if (b.idle) return " · hết sản phẩm";
+  if (b.orders === 0) return " · 0 đơn";
+  return b.lane === "platform" && b.orders ? ` · ${vn(b.orders)} đơn` : "";
+};
+/** Campaign sàn ghi số sản phẩm, Flash Sale ghi khung giờ. */
+const tipOf = (b: TimelineBar): string => (b.detail && (b.lane === "platform" || b.lane === "flash") ? `. ${b.detail}` : "");
 
 const TOP = 72, GH = 214, ROW = 25;
 
@@ -134,8 +144,8 @@ const TimelineChartInner: React.FC<Props> = ({ spec, days, stages, bars, points,
     list.forEach((b) => {
       const r = rowOf.get(b)!, at = rows[r].indexOf(b);
       const x = x0(b.start), ww = x1(b.end) - x, yy = top + 6 + r * ROW, c = barColor(b);
-      const zero = b.orders === 0, fade = b.endEstimated;
-      const name = `${b.name}${b.count && b.count > 1 ? ` ×${b.count}` : ""}${zero ? " · 0 đơn" : ""}`;
+      const zero = b.orders === 0 || !!b.idle, fade = b.endEstimated;
+      const name = `${b.name}${b.count && b.count > 1 ? ` ×${b.count}` : ""}${tailOf(b)}`;
       // Thanh ngắn: tên tràn sang chỗ trống bên phải, hết chỗ thì sang bên trái (chỉ khi thanh trước chưa viết tới đó).
       const need = name.length * 6.6 + 14;
       const next = rows[r][at + 1], prev = rows[r][at - 1];
@@ -145,7 +155,7 @@ const TimelineChartInner: React.FC<Props> = ({ spec, days, stages, bars, points,
       const room = toLeft ? left : Math.max(ww, right);
       laneEls.push(
         <g key={b.id} className="tl-pg" tabIndex={0} role="button" aria-label={name} {...press(() => onPick({ bar: b }))}>
-          <title>{`${name}, ${dm(b.start)} đến ${dm(b.end)}`}</title>
+          <title>{`${name}, ${dm(b.start)} đến ${dm(b.end)}${tipOf(b)}`}</title>
           {fade && <linearGradient id={`tlg-${b.id}`}><stop offset=".55" stopColor={c} stopOpacity=".3" /><stop offset="1" stopColor={c} stopOpacity=".04" /></linearGradient>}
           <rect className="f" x={x + 1} y={yy} width={Math.max(2, ww - 2)} height={21} rx={4} fill={fade ? `url(#tlg-${b.id})` : c} fillOpacity={fade ? 1 : zero ? 0.06 : 0.26} stroke={zero ? c : undefined} strokeDasharray={zero ? "3 3" : undefined} />
           {b.start >= first && <rect x={x + 1} y={yy} width={3} height={21} rx={1.5} fill={c} />}
