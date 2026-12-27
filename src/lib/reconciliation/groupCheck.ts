@@ -49,12 +49,15 @@ export interface CheckInput {
   periodEnd?: string;
   /** Giờ tạo lô: ca kết thúc sau giờ này thì file chưa thể có. */
   batchCreatedAt?: string;
+  /** Phiên lệch khung ca quá bao nhiêu phút mới báo (mặc định OUTSIDE_TOLERANCE_MIN). */
+  outsideToleranceMin?: number;
   /** Chỉ hai rổ này được ghi vào ca. */
   appliedBuckets?: string[];
 }
 
 export function checkReconGroups(input: CheckInput): ReconCheck {
   const { shares, appliedAt } = input;
+  const tol = input.outsideToleranceMin ?? OUTSIDE_TOLERANCE_MIN;
   const buckets = input.appliedBuckets ?? ["agency", "review"];
   const byId = new Map(input.sessions.map((s) => [s.id, s]));
   const rows = input.rows.filter((r) => buckets.includes(r.bucket) && !r.excluded && r.matchedSessionIds.length > 0);
@@ -73,10 +76,6 @@ export function checkReconGroups(input: CheckInput): ReconCheck {
     byGroup.set(k, [...(byGroup.get(k) ?? []), r]);
   }
 
-  const label = (id: string) => {
-    const s = byId.get(id);
-    return s ? `${s.date.slice(8, 10)}/${s.date.slice(5, 7)} ${s.startTime}–${s.endTime}` : "ca ẩn";
-  };
   const appliedMs = appliedAt ? Date.parse(appliedAt) : null;
   const groups: ReconGroup[] = [];
 
@@ -106,7 +105,7 @@ export function checkReconGroups(input: CheckInput): ReconCheck {
           const at = byId.get(sid)?.reconciledAt;
           if (!at || Date.parse(at) > appliedMs + 60_000) continue;
           if (w.source === "tiktok_reconciled" && Math.abs(w.gmv - w.current) > Math.max(1, Math.abs(w.current) * 0.01)) {
-            issues.push({ kind: "chip_stale", sessionId: sid, text: `Số trên ca ${fmtVndFull(w.current)}, đúng theo file ${fmtVndFull(w.gmv)} — bấm Áp Dụng Lại` });
+            issues.push({ kind: "chip_stale", sessionId: sid, text: `Số trên ca ${fmtVndFull(w.current)}, đúng theo file ${fmtVndFull(w.gmv)}` });
           }
         }
       }
@@ -119,11 +118,11 @@ export function checkReconGroups(input: CheckInput): ReconCheck {
       if (wins.length === 0) continue;
       const head = (wins[0].w[0] - rs) / MIN;
       const tail = (re - Math.max(...wins.map((x) => x.w[1]))) / MIN;
-      if (head > OUTSIDE_TOLERANCE_MIN) issues.push({ kind: "outside_shift", rowId: r.id, sessionId: wins[0].id, text: `Phiên bắt đầu sớm hơn ca ${Math.round(head)} phút — phần đó ngoài lịch` });
-      if (tail > OUTSIDE_TOLERANCE_MIN) issues.push({ kind: "outside_shift", rowId: r.id, sessionId: wins[wins.length - 1].id, text: `Phiên kết thúc muộn hơn ca ${Math.round(tail)} phút — phần đó ngoài lịch` });
+      if (head > tol) issues.push({ kind: "outside_shift", rowId: r.id, sessionId: wins[0].id, text: `Phiên bật sớm hơn ca ${Math.round(head)} phút` });
+      if (tail > tol) issues.push({ kind: "outside_shift", rowId: r.id, sessionId: wins[wins.length - 1].id, text: `Phiên tắt muộn hơn ca ${Math.round(tail)} phút` });
       for (let i = 0; i + 1 < wins.length; i++) {
         const gap = (wins[i + 1].w[0] - wins[i].w[1]) / MIN;
-        if (gap > OUTSIDE_TOLERANCE_MIN) issues.push({ kind: "gap", rowId: r.id, sessionId: wins[i + 1].id, text: `Hai ca nối cùng một phiên cách nhau ${Math.round(gap)} phút — thiếu ca ở giữa?` });
+        if (gap > tol) issues.push({ kind: "gap", rowId: r.id, sessionId: wins[i + 1].id, text: `Hai ca nối cùng một phiên cách nhau ${Math.round(gap)} phút — thiếu ca ở giữa?` });
       }
     }
 
@@ -139,7 +138,7 @@ export function checkReconGroups(input: CheckInput): ReconCheck {
     if (input.periodStart && s.date < input.periodStart) continue;
     if (input.periodEnd && s.date > input.periodEnd) continue;
     if (sessionWindowMs(s)[1] > createdMs) continue;
-    orphanIssues.push({ kind: "no_room", sessionId: s.id, text: `Ca ${label(s.id)} đã diễn ra nhưng không phiên nào trong file khớp — số trên ca chưa được đối soát` });
+    orphanIssues.push({ kind: "no_room", sessionId: s.id, text: `File không có phiên nào trùng giờ ca` });
   }
 
   const counts = { chuan: 0, uocTinh: 0, canCheck: 0 };

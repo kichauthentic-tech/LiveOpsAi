@@ -86,8 +86,8 @@ const SHOPEE_METRICS_SET: PlatformMetricSet = {
     const m = t as ShopeeKeyMetrics;
     const out: { tone: "warn" | "faint"; text: string }[] = [];
     if (m.sessions > 0 && m.atcViewers < m.viewers * 0.5)
-      out.push({ tone: "warn", text: `Mới ${m.atc > 0 || m.atcViewers > 0 ? "một phần" : "chưa ca nào"} có số liệu ${METRIC.atc} (${Math.round((m.atcViewers / (m.viewers || 1)) * 100)}% ${METRIC.viewers}) — ${METRIC.atcRate} và ${METRIC.gmvPerAtc} chỉ phản ánh những ca đó. Đủ số khi ca có file Live List (tải lên lúc giao ca hoặc ở Dữ Liệu Gốc).` });
-    if (m.orders === 0) out.push({ tone: "faint", text: `${METRIC.orders}, ${METRIC.abs} và ${METRIC.itemsSoldShopee} của ca Shopee chỉ có từ file Live List (tải lên lúc giao ca hoặc ở Dữ Liệu Gốc); ca chưa có file chỉ có GMV và ${METRIC.viewers} khai tay.` });
+      out.push({ tone: "warn", text: `Mới ${m.atc > 0 || m.atcViewers > 0 ? "một phần" : "chưa ca nào"} có số liệu ${METRIC.atc} (${Math.round((m.atcViewers / (m.viewers || 1)) * 100)}% ${METRIC.viewers}) — ${METRIC.atcRate} và ${METRIC.gmvPerAtc} chỉ phản ánh những ca đó. Đủ số khi ca có file Live List (tải lên lúc giao ca hoặc ở Chốt số ca).` });
+    if (m.orders === 0) out.push({ tone: "faint", text: `${METRIC.orders}, ${METRIC.abs} và ${METRIC.itemsSoldShopee} của ca Shopee chỉ có từ file Live List (tải lên lúc giao ca hoặc ở Chốt số ca); ca chưa có file chỉ có GMV và ${METRIC.viewers} khai tay.` });
     return out;
   },
   hostRanking: (sessions) => splitUnassignedShopee(byHostShopee(sessions))
@@ -225,7 +225,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileLabel: "Campaign overview data (TikTok Ads, theo ngày)",
     hiddenBrandTabs: [],
     affiliate: { source: "tiktok_affiliate_orders", totals: null, traffic: "transaction_analysis_creator_list", contents: { video: "tiktok_affiliate_videos", live: "tiktok_affiliate_lives" }, plan: true, creatorNoun: "Creator", missingHint: "Nhập file đơn affiliate ở Dữ Liệu Gốc, mục Đơn affiliate." },
-    staleDataHint: "Tải file Creator Live Performance từ TikTok rồi tải lên ở Dữ Liệu Gốc — một lần tải lên là tự tạo đối soát; cuối kỳ bấm Áp dụng."
+    staleDataHint: "Tải file Creator Live Performance từ TikTok rồi thả vào Chốt số ca."
   },
   Shopee: {
     id: "Shopee",
@@ -272,7 +272,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileLabel: "Shopee Live Ads Report (một dòng mỗi chiến dịch)",
     hiddenBrandTabs: [],
     affiliate: { source: "shopee_affiliate_orders", totals: "shopee_kol", traffic: null, contents: null, plan: false, creatorNoun: "KOL", missingHint: "Nhập Đơn affiliate ở Dữ Liệu Gốc, mục File cả shop." },
-    staleDataHint: "Tải file Live List từ Shopee Seller Centre rồi tải lên ở Dữ Liệu Gốc (chọn Shopee); cuối kỳ bấm Áp dụng đối soát ngay ở đó."
+    staleDataHint: "Tải file Live List từ Shopee Seller Centre rồi thả vào Chốt số ca."
   }
 };
 

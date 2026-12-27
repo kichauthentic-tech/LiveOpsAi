@@ -9,6 +9,7 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
   calendar: "Bảng Vận Hành",
   studio_calendar: "Lịch & Studio",
   sessions: "Sổ Ca",
+  finalize: "Chốt số ca",
   run_rate: "Run-rate",
   control_room: "Phòng Điều Hành", // gộp vào Bảng Vận Hành (chế độ "Cả tháng") 24/10 — giữ tên để "Lượt Mở Tab" đọc được lượt cũ
   roster: "Điều Phối Lịch Live",

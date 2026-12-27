@@ -35,7 +35,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Shop Analytics (`Shop_Performance_…xlsx`, trước 26/12/2026 tên `Shop Analytics_Key metrics_…`) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
 | Shop Promotion List | `/compass/promotion-analytics`, Xuất | cả tháng | Dữ Liệu Gốc → Khuyến Mãi | Giảm giá, voucher, combo, quà, flash sale |
 | Product List | `/compass/product-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Sản Phẩm | Hàng bán được, để biết hàng nào hết là đáng nói |
-| Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
+| Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Menu Agency → Chốt số ca (không tải ở Dữ Liệu Gốc) | Số từng ca và phiên live |
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
 | Nguồn khách của Thẻ sản phẩm | `/compass/product-card-analytics`, chạy `scripts/traffic_sources.js` (nút Xuất không có nguồn) | cả tháng, trang chỉ giữ khoảng 3 tháng | Dữ Liệu Gốc → Nguồn khách | Tab Nguồn khách |
@@ -84,7 +84,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
 ### Report Tháng cần thêm
-Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
+Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Sản phẩm, riêng Live List thả ở Chốt số ca. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
 
 ## Các bước
 1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):

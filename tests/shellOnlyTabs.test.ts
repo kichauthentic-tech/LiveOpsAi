@@ -31,14 +31,14 @@ describe("TABS_NEEDING_SHELL_ONLY", () => {
   });
 });
 
-describe("Dữ Liệu Gốc: khối cần ca tự chờ", () => {
+describe("File số liệu theo ca chỉ tải ở Chốt số ca", () => {
   const src = read("components/brand-workspace/BrandDataRaw.tsx");
-  test("Đối soát và Nạp bù chỉ vẽ khi ca đã về", () => {
-    expect(src).toContain("{coreReady && isReconType && (");
-    expect(src.match(/\{coreReady && isReconType && \(/g)?.length, "Đối soát + Nạp bù (cả hai sàn từ 0156) đều chờ ca").toBe(2);
+  test("Dữ Liệu Gốc không tải, không ghi vào ca, không cần danh sách ca", () => {
+    expect(src).toContain("{isShiftFile ? (");
+    expect(src).not.toMatch(/writeFinalizeFile|BackfillFromRooms|LiveSession/);
   });
-  test("App truyền cờ ca đã nạp", () => {
-    expect(read("App.tsx")).toContain("coreReady={coreDataReady}");
+  test("Nhập bổ sung ca nằm trong Chốt số ca", () => {
+    expect(read("components/FinalizeBoard.tsx")).toContain("<BackfillFromRooms");
   });
 });
 

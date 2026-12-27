@@ -149,7 +149,12 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
               { id: "studio_calendar", label: "Lịch & Studio", icon: Clapperboard, perm: "manage_calendar" as PermissionKey },
               // Hỗ Trợ Vận Hành (benchmark ca sắp live): 28/09 gộp vào Dashboard brand, 07/10 tách thành tab riêng, 08/10 gộp vào
               // Bảng Vận Hành (khối thu gọn cuối trang) vì hai màn cùng trả lời "ca sắp tới thế nào".
-              { id: "sessions", label: "Sổ Ca", icon: BookOpen, perm: "manage_sessions" as PermissionKey }
+              { id: "sessions", label: "Sổ Ca", icon: BookOpen, perm: "manage_sessions" as PermissionKey },
+              // Chốt số ca (27/12): số file sàn thay số lúc giao ca, một bảng cho mọi kênh. Trước đó nằm trong Dữ Liệu Gốc từng brand (07/10).
+              // Khoá theo role vì DB chỉ cho ceo/admin/operations đọc và ghi đối soát.
+              ...(["ceo", "admin", "operations"].includes(currentRole)
+                ? [{ id: "finalize", label: "Chốt số ca", icon: ClipboardCheck, perm: "manage_sessions" as PermissionKey }]
+                : [])
               // Run-rate (11/10) đã gộp vào Dashboard 22/10 — tab "Tháng này" chính là màn đó (id "run_rate" cũ → agency_overview ở App).
             ]
           },

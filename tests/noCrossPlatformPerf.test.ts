@@ -84,6 +84,7 @@ const SUM_RE = new RegExp(`reduce\\s*[<(]|\\+=|\\+\\s*\\(?\\s*[\\w!?.]+\\.(${PER
  * Thêm file vào đây phải kèm lý do đó. Không chắc thì dùng sumByPlatform/sumGmvByPlatform của lib/platforms/perf.ts.
  */
 const SINGLE_PLATFORM_FILES: Record<string, string> = {
+  "lib/reconciliation/finalize.ts": "Chốt số ca: channelMonths cộng theo khoá `brandId|platformOf(s)`, mỗi dòng một kênh; tổng đầu bảng tách theo sàn (sumByPlatform)",
   "lib/timeline/sessions.ts": "Analytics: liveDays có assertOnePlatform; màn lọc brand + sàn trước khi truyền",
   "lib/performance/modelScoreboard.ts": "modelScoreboard có assertOnePlatform; channelMonthActual nhận ca của MỘT kênh brand × sàn (Kế Hoạch Tháng truyền platformSessions của brand)",
   "lib/performance/weeklyAnalysis.ts": "Báo Cáo Tuần (phân tích): aggOf có assertOnePlatform; analyzeWeek nhận ca của MỘT kênh brand × sàn",

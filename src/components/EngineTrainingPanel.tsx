@@ -151,7 +151,7 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
             {!history || history.sessions === 0 ? (
               <p className="text-xs text-[var(--text-muted)]">
             Brand chưa có ca đối soát nào — không có gì để học.
-            <InfoDot label="Làm sao có ca đối soát">Tải lên file ở Dữ Liệu Gốc của brand rồi Áp dụng đối soát, hoặc nhập bổ sung ca từ file.</InfoDot>
+            <InfoDot label="Làm sao có ca đối soát">Thả file sàn vào Chốt số ca. Phiên chưa có ca thì mở dòng của kênh ở đó để nhập bổ sung.</InfoDot>
           </p>
             ) : (
               <div className="text-xs space-y-3">

@@ -3,6 +3,7 @@ import { rememberBrandId } from "./lib/defaultBrand";
 import { requestCrmFocus } from "./lib/crmFocus";
 import { todayVn } from "./lib/performance/brandCommitment";
 import { UserRole, LiveSession, PermissionKey, RolePermissionsMap, SystemUser, AuditLogEntry, Talent, Studio, Equipment, Brand, ShiftSlot, BrandSku, PromoScheme, AppNotification, BrandChannel } from "./types";
+import type { FinalizeFocus } from "./components/FinalizeBoard";
 import { ChannelBar } from "./components/common/ChannelBar";
 import { PageHeader, PlatformBlockContext } from "./components/common/PageHeader";
 import { TabErrorFallback } from "./components/common/TabErrorFallback";
@@ -124,6 +125,7 @@ const TalentShiftHistory = lazyNamed(() => import("./components/talent/TalentShi
 const TalentToday = lazyNamed(() => import("./components/talent/TalentToday"), "TalentToday");
 const MonthPlan = lazyNamed(() => import("./components/MonthPlan"), "default");
 const OpsSupport = lazyNamed(() => import("./components/OpsSupport"), "default");
+const FinalizeBoard = lazyNamed(() => import("./components/FinalizeBoard"), "FinalizeBoard");
 const RosterBoard = lazyNamed(() => import("./components/RosterBoard"), "RosterBoard");
 const OpenVacanciesBoard = lazyNamed(() => import("./components/OpenVacanciesBoard"), "default");
 const AgencyDashboard = lazyNamed(() => import("./components/AgencyDashboard"), "AgencyDashboard");
@@ -142,6 +144,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   calendar: [OpsBoard, TodoPanel, OpsSupport],
   studio_calendar: [LiveCalendar],
   sessions: [SessionLedger],
+  finalize: [FinalizeBoard],
   roster: [RosterBoard],
   open_vacancies: [OpenVacanciesBoard],
   my_shifts: [TalentToday],
@@ -1644,6 +1647,8 @@ export default function App() {
 
   // Mở một màn từ nút "việc cần làm" của màn khác: brandId có ⇒ vào Brand Workspace của brand đó.
   // `platform` = sàn của khối đã bấm (màn "Tất cả kênh" xếp khối TikTok | Shopee) — mở đúng sàn đó ở màn đích.
+  // Chốt số ca mở sẵn đúng kênh, đúng tháng khi đi từ Việc cần làm hoặc Dữ Liệu Gốc.
+  const [finalizeFocus, setFinalizeFocus] = useState<FinalizeFocus | null>(null);
   const navigateTo = (tab: string, brandId?: string, platform?: ReportPlatform) => {
     if (platform && !brandId && TAB_CHANNEL_SCOPE[tab]) pickAgencyScope(platform);
     if (brandId && platform) pickBrandScope(brandId, platform);
@@ -1653,6 +1658,7 @@ export default function App() {
     setActiveTab(tab);
     setBrandLinkIssue(null);
     setMobileMenuOpen(false);
+    setFinalizeFocus(null);
   };
 
   const openRosterAt = (date?: string, slotId?: string) => {
@@ -2130,6 +2136,18 @@ export default function App() {
                   />
                 )}
 
+                {activeTab === "finalize" && (
+                  <FinalizeBoard
+                    focus={finalizeFocus}
+                    talents={activeTalents}
+                    brands={brands}
+                    sessions={sessions}
+                    monthlyReports={monthlyReports}
+                    today={todayVn()}
+                    onSessionsChanged={handleReconciliationApplied}
+                  />
+                )}
+
                 {activeTab === "roster" && (
                   <RosterBoard
                     termPeriods={termsPeriods}
@@ -2210,6 +2228,7 @@ export default function App() {
                             else pickAgencyScope(t.rememberPlatform);
                           }
                           navigateTo(t.tab, t.brandId);
+                          setFinalizeFocus(t.finalizeFocus ?? null);
                         }}
                       />
                       ) : undefined}
@@ -2553,10 +2572,7 @@ export default function App() {
                     brandId={currentBrandId!}
                     brandName={currentBrandName}
                     currentRole={currentRole}
-                    sessions={platformSessions}
-                    talents={activeTalents}
-                    coreReady={coreDataReady}
-                    onSessionsChanged={handleReconciliationApplied}
+                    onOpenFinalize={() => { navigateTo("finalize"); setFinalizeFocus({ brandId: currentBrandId!, platform: platformScope }); }}
                   />
                 )}
 

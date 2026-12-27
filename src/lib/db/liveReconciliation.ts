@@ -1,9 +1,9 @@
 import { supabase } from "../supabaseClient";
-import { assertAffected } from "./assertAffected";
 import { snapshotRowsFromParsed } from "../liveSnapshot/extractRooms";
 import type { ParsedDataRawImport } from "../dataraw/parseDataRawExcel";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
 import { featureOffError } from "../featureOff";
+import type { ChannelHit } from "../reconciliation/finalize";
 
 export type ReconciliationBucket = "agency" | "review" | "unassigned" | "inhouse";
 
@@ -81,15 +81,17 @@ function batchFromDb(b: DbBatch): ReconciliationBatch {
   };
 }
 
-/** Các lô đối soát của MỘT brand trên MỘT sàn — màn Dữ Liệu Gốc của brand đó. */
-export async function fetchReconciliationBatches(brandId: string, platform: ReportPlatform, limit = 12): Promise<ReconciliationBatch[]> {
-  const { data, error } = await supabase
+/** Các lần tải có kỳ chạm khoảng ngày [from, to], mới nhất trước. Không truyền kênh = mọi kênh (bảng Chốt số ca). */
+export async function fetchReconciliationBatches(from: string, to: string, channel?: { brandId: string; platform: ReportPlatform }): Promise<ReconciliationBatch[]> {
+  let q = supabase
     .from("live_reconciliation_batches")
     .select("*")
-    .eq("brand_id", brandId)
-    .eq("platform", platform)
-    .order("created_at", { ascending: false })
-    .limit(limit);
+    .not("brand_id", "is", null)
+    .lte("period_start", to)
+    .gte("period_end", from)
+    .order("created_at", { ascending: false });
+  if (channel) q = q.eq("brand_id", channel.brandId).eq("platform", channel.platform);
+  const { data, error } = await q;
   if (error) throw error;
   return ((data ?? []) as DbBatch[]).map(batchFromDb);
 }
@@ -120,22 +122,6 @@ export async function fetchReconciliationRows(batchId: string): Promise<Reconcil
   return ((res.data ?? []) as unknown as DbRow[]).map(rowFromDb);
 }
 
-/** Chọn / bỏ chọn các phiên cho lần Áp dụng (0166). `excluded = true` ⇒ phiên không đối soát. */
-export async function setReconciliationRowsExcluded(batchId: string, rowIds: string[], excluded: boolean): Promise<void> {
-  if (rowIds.length === 0) return;
-  const { data, error } = await supabase
-    .from("live_reconciliation_rows")
-    .update({ excluded })
-    .eq("batch_id", batchId)
-    .in("id", rowIds)
-    .select("id");
-  if (error) {
-    if (error.code === "42703" || error.code === "PGRST204") throw featureOffError("chọn phiên đối soát", "migration 0166 — cột live_reconciliation_rows.excluded");
-    throw error;
-  }
-  assertAffected(data, "chọn phiên đối soát");
-}
-
 // Chỉ nạp + tự khớp room với ca, CHƯA ghi gì vào live_sessions — ops xem rổ rồi mới bấm áp dụng.
 // Nhận dữ liệu đã đọc (file vừa up ở Dữ Liệu Gốc, hoặc batch đã lưu ở đó): một file chỉ up MỘT lần.
 // `brandId` bắt buộc (0133): file Creator-Live-Performance là của MỘT tài khoản; khớp theo giờ với mọi brand thì
@@ -159,49 +145,6 @@ export async function importReconciliationFromParsed(
   });
   if (error) throw error;
   return data as string;
-}
-
-export async function setReconciliationBucket(
-  batchId: string,
-  from: ReconciliationBucket,
-  to: ReconciliationBucket
-): Promise<number> {
-  const { data, error } = await supabase.rpc("set_reconciliation_bucket", {
-    p_batch_id: batchId,
-    p_from_bucket: from,
-    p_to_bucket: to
-  });
-  if (error) throw error;
-  return (data as number) ?? 0;
-}
-
-/** Gán nhãn rổ cho các dòng ĐƯỢC CHỌN (0218) — chỉ qua lại 'unassigned' ↔ 'inhouse'. Trả số dòng đã đổi. */
-export async function setReconciliationRowsBucket(
-  batchId: string,
-  rowIds: string[],
-  to: Extract<ReconciliationBucket, "unassigned" | "inhouse">
-): Promise<number> {
-  if (rowIds.length === 0) return 0;
-  const { data, error } = await supabase.rpc("set_reconciliation_rows_bucket", {
-    p_batch_id: batchId,
-    p_row_ids: rowIds,
-    p_to_bucket: to
-  });
-  if (error) {
-    if (error.code === "PGRST202") throw featureOffError("gán nhãn từng phiên ngoài lịch", "migration 0218");
-    throw error;
-  }
-  return (data as number) ?? 0;
-}
-
-/** Gộp các nhóm dòng (mỗi nhóm = ids của một ca bị restart/ngắt) thành một dòng/nhóm (0167). Trả số dòng đã gộp bỏ. */
-export async function mergeReconciliationRows(batchId: string, groups: string[][]): Promise<number> {
-  const { data, error } = await supabase.rpc("merge_reconciliation_rows", { p_batch_id: batchId, p_groups: groups });
-  if (error) {
-    if (error.code === "PGRST202") throw featureOffError("gộp dòng đối soát", "migration 0167");
-    throw error;
-  }
-  return (data as number) ?? 0;
 }
 
 /** Cách một phiên được chia cho một ca (0171): trọn phiên / theo mốc snapshot (ranh giới ca có mốc ±15 phút) / có phần ước lượng
@@ -253,8 +196,66 @@ export async function applyReconciliation(batchId: string): Promise<number> {
   return (data as number) ?? 0;
 }
 
-export async function deleteReconciliationBatch(batchId: string): Promise<void> {
-  const { data, error } = await supabase.from("live_reconciliation_batches").delete().eq("id", batchId).select("id");
-  if (error) throw error;
-  assertAffected(data, "xoá batch đối soát");
+/** Một lần ghi số file sàn vào ca, kèm số trước và sau (0271). */
+export interface ReconWrite {
+  id: string;
+  batchId?: string;
+  brandId: string;
+  platform: ReportPlatform;
+  periodStart?: string;
+  periodEnd?: string;
+  writtenAt: string;
+  sessionCount: number;
+  gmvBefore: number;
+  gmvAfter: number;
+}
+
+/** Bảng / hàm của 0271 chưa có trong DB. */
+const missing0271 = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST202";
+
+/** Các lần ghi còn trả về được, mới nhất trước. null = DB chưa có 0271 (app không tự ghi, hỏi trước như cũ). */
+export async function fetchReconWrites(from: string, to: string): Promise<ReconWrite[] | null> {
+  const { data, error } = await supabase
+    .from("live_reconciliation_writes")
+    .select("id, batch_id, brand_id, platform, period_start, period_end, written_at, session_count, gmv_before, gmv_after")
+    .is("undone_at", null)
+    .lte("period_start", to)
+    .gte("period_end", from)
+    .order("written_at", { ascending: false });
+  if (error) {
+    if (missing0271(error.code)) return null;
+    throw error;
+  }
+  return (data ?? []).map((w) => ({
+    id: w.id,
+    batchId: w.batch_id ?? undefined,
+    brandId: w.brand_id,
+    platform: platformOf(w),
+    periodStart: w.period_start ?? undefined,
+    periodEnd: w.period_end ?? undefined,
+    writtenAt: w.written_at,
+    sessionCount: w.session_count,
+    gmvBefore: Number(w.gmv_before) || 0,
+    gmvAfter: Number(w.gmv_after) || 0
+  }));
+}
+
+/** Trả các ca của lần ghi này về số trước đó. Trả số ca đã trả về (ca đã có lần ghi sau đè lên thì bỏ qua). */
+export async function undoReconWrite(writeId: string): Promise<number> {
+  const { data, error } = await supabase.rpc("undo_live_reconciliation_write", { p_write_id: writeId });
+  if (error) {
+    if (missing0271(error.code)) throw featureOffError("trả về số trước đó", "migration 0271");
+    throw error;
+  }
+  return (data as number) ?? 0;
+}
+
+/** File chứa các mã phiên này là của kênh nào. DB chưa có 0271 ⇒ danh sách rỗng (màn hỏi người chọn). */
+export async function guessReconChannel(platform: ReportPlatform, roomIds: string[], shopId?: string): Promise<ChannelHit[]> {
+  const { data, error } = await supabase.rpc("guess_recon_channel", { p_platform: platform, p_room_ids: roomIds, p_shop_id: shopId ?? null });
+  if (error) {
+    if (missing0271(error.code)) return [];
+    throw error;
+  }
+  return ((data ?? []) as { brand_id: string; hits: number; same_shop: boolean }[]).map((r) => ({ brandId: r.brand_id, hits: r.hits, sameShop: r.same_shop }));
 }

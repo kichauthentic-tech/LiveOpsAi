@@ -17,6 +17,7 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   calendar: "bang-van-hanh",
   studio_calendar: "lich-studio",
   sessions: "so-ca",
+  finalize: "chot-so-ca",
   roster: "dieu-phoi-lich",
   open_vacancies: "ca-thieu-nguoi",
   host_performance: "hieu-suat-host",

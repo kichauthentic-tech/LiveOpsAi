@@ -1813,7 +1813,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                   <>
                     {hostQuality.total} phiên: {hostQuality.reconciled} đã đối soát
                     {hostQuality.snapshot > 0 ? `, ${hostQuality.snapshot} số lúc giao ca (chờ đối soát cuối kỳ)` : ""}
-                    {hostQuality.manual > 0 ? `, ${hostQuality.manual} talent tự khai (chưa được xác thực)` : ""}. Đối soát ở "Vận Hành Live → Đối Soát Số Liệu" trước khi phát hành report.
+                    {hostQuality.manual > 0 ? `, ${hostQuality.manual} talent tự khai (chưa được xác thực)` : ""}. Đối soát ở Chốt số ca trước khi phát hành report.
                   </>
                 )}
               </div>

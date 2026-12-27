@@ -8,8 +8,7 @@ import { MIN_BENCH_N, WEAK_N, HALF_LIFE_DAYS } from "./performance/shiftBenchmar
 import { ELASTICITY_LOOKBACK_DAYS } from "./performance/handlingPlan";
 import { SWITCH_MIN_GAIN, SWITCH_MONTHS } from "./performance/modelScoreboard";
 import { TARGET_TIER_MIN, MIN_AWARD_SHIFTS, AWARD_SHRINK_K } from "./leaderboard/awards";
-import { BLIP_MINUTES, MAX_GAP_MINUTES, CUT_GAP_MINUTES } from "./reconciliation/mergeRestarts";
-import { OUTSIDE_TOLERANCE_MIN } from "./reconciliation/groupCheck";
+import { FINAL_AGE_DAYS, NEAR_GMV_MIN, OFF_HOURS_MIN } from "./reconciliation/finalize";
 import { NEAR_SHIFT_MIN } from "./reconciliation/outsideRows";
 import { DURATION_DEVIATION_MIN, OT_MAX_MIN, PCT_TARGET_HIT, PCT_TARGET_LOW } from "./sessionStatus";
 import { SWAP_MAX_SEGMENTS_PER_ROLE } from "./shiftSwap/swap";
@@ -252,13 +251,14 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
   },
   {
     id: "reconciliation",
-    title: "Đối soát file",
-    usedIn: "Đối Soát",
-    summary: "Kiểm theo NHÓM LIÊN QUAN ca ↔ phiên: tổng ca = tổng phiên trong file. Chỉ đọc, không tự đổi số.",
+    title: "Chốt số ca",
+    usedIn: "Chốt số ca",
+    summary: "Thả file là tự ghi số file sàn vào ca, giữ số cũ để trả về. Chỉ hỏi người ở 5 chỗ lệch.",
     rules: [
-      { kind: "hard", text: "Chỉ lệch tổng (sum_mismatch) mới CHẶN cả lần đối soát; còn lại là việc cần quyết", where: "reconciliation/verdict.ts, groupCheck.ts" },
-      { kind: "soft", text: "Gợi ý gộp restart: đoạn ngắn dính dòng liền kề; hai room dài bị ngắt gộp nếu khớp một ca", consts: [{ label: "Đoạn ngắn", value: `≤ ${BLIP_MINUTES} phút` }, { label: "Khoảng nghỉ tối đa", value: `${MAX_GAP_MINUTES} phút` }, { label: "Ngắt giữa chừng", value: `≤ ${CUT_GAP_MINUTES} phút` }], help: "Ops xem nhóm rồi mới bấm gộp." },
-      { kind: "info", text: "Phòng ngoài ca: dung sai và ngưỡng 'gần ca'", consts: [{ label: "Dung sai", value: `${OUTSIDE_TOLERANCE_MIN} phút` }, { label: "Gần ca", value: `${NEAR_SHIFT_MIN} phút` }] },
+      { kind: "hard", text: "Tổng các ca khác tổng file thì không ghi", where: "reconciliation/finalize.ts, groupCheck.ts" },
+      { kind: "hard", text: "File kết thúc sớm hơn lần đã ghi, trùng kỳ thì không tự ghi", where: "reconciliation/finalize.ts (olderThanWritten)" },
+      { kind: "soft", text: "Ca đã chốt = số file sàn tải sau khi ca kết thúc đủ số ngày này", consts: [{ label: "Tuổi ca", value: `${FINAL_AGE_DAYS} ngày` }], help: "Đo trên file tháng 11: phiên 3 đến 7 ngày tuổi còn tăng 4,7% GMV, từ 7 ngày còn 0,2%." },
+      { kind: "soft", text: "Phiên lệch giờ ca, phiên sát giờ ca mà không thuộc ca nào thì hỏi", consts: [{ label: "Lệch giờ ca", value: `trên ${OFF_HOURS_MIN} phút` }, { label: "Sát ca", value: `trong ${NEAR_SHIFT_MIN} phút, từ ${fmtVndShort(NEAR_GMV_MIN)}` }] },
       { kind: "hard", text: "Snapshot không đè ca đã đối soát", where: "DB 0171–0173" }
     ]
   },
