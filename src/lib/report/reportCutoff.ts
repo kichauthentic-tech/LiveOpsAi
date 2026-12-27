@@ -5,9 +5,9 @@ import { addDays } from "../dateUtils";
 
 // Mốc chốt số của Report Tháng (30/11): mỗi account chốt số tới một ngày tự chọn (thường 25) rồi gửi brand — report không kéo
 // thêm ngày mới có số sau mốc. Mốc lưu trong chính bản chụp (`cutoff`, jsonb — KHÔNG migration), giữ qua các lần "Cập nhật số liệu".
-// - Cắt tự động: ca của tháng report, số theo NGÀY (Shop Analytics, Ads theo ngày, Shopee theo ngày, Live List theo phiên).
+// - Cắt tự động: ca của tháng report, số theo NGÀY (Shop Analytics, Ads theo ngày, Shopee theo ngày, Live List theo phiên, Đơn affiliate).
 // - Không cắt được: file chỉ có số TỔNG cả kỳ (Product List, Khuyến Mãi, overview Shopee, Ads Shopee theo chiến dịch, 5 file cả
-//   shop Shopee) ⇒ ops tải lại bản xuất đúng 1 → mốc; `cutoffFileGaps` nêu file nào lệch.
+//   shop Shopee, KOL Shopee) ⇒ ops tải lại bản xuất đúng 1 → mốc; `cutoffFileGaps` nêu file nào lệch.
 
 /** Mốc hợp lệ (YYYY-MM-DD nằm trong tháng report) hoặc null. Mốc = ngày cuối tháng cũng giữ (chốt đủ tháng, không kéo thêm). */
 export function normalizeCutoff(month: string, cutoff: string | null | undefined): string | null {
@@ -50,18 +50,21 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
     { type: "shopee_discount", label: "Discount" },
     { type: "shopee_composition", label: "Sales Composition" },
     { type: "shopee_shop_products", label: "Sản phẩm cả shop" },
-    { type: "shopee_orders", label: "Đơn hàng" }
+    { type: "shopee_orders", label: "Đơn hàng" },
+    { type: "shopee_kol", label: "KOL" }
   ]
 };
 /** File theo ngày/phiên ⇒ report tự cắt; chỉ cần phủ TỚI mốc. */
 const DAILY_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: string }[]> = {
   TikTok: [
     { type: "shop_analytics", label: "Shop Analytics" },
-    { type: "ads_campaign_overview", label: "Ads (TikTok Ads)" }
+    { type: "ads_campaign_overview", label: "Ads (TikTok Ads)" },
+    { type: "tiktok_affiliate_orders", label: "Đơn affiliate" }
   ],
   Shopee: [
     { type: "shopee_daily", label: "Theo ngày" },
-    { type: "shopee_live_list", label: "Live List" }
+    { type: "shopee_live_list", label: "Live List" },
+    { type: "shopee_affiliate_orders", label: "Đơn affiliate" }
   ]
 };
 
@@ -100,6 +103,8 @@ export function cutoffFileGaps(platform: ReportPlatform, month: string, cutoff: 
   const end = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
   const out: CutoffFileGap[] = [];
   for (const { type, label } of PERIOD_TYPES[platform]) {
+    // Có file Đơn affiliate thì trang Affiliate cắt theo ngày; file KOL khi đó chỉ góp lượt nhấp, trang đã ghi ngày của nó.
+    if (type === "shopee_kol" && batchOf(imports, "shopee_affiliate_orders", start, end)) continue;
     const b = batchOf(imports, type, start, end);
     if (!b) continue;
     const pe = b.periodEnd! > end ? end : b.periodEnd!;

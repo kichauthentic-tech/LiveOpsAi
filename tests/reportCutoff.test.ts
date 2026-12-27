@@ -17,7 +17,13 @@ vi.mock("../src/lib/dataraw/creatorLivePerfSlice", () => ({
 }));
 const day = (date: string) => ({ date, gmv: 100, refunds: 0, orders: 1, visitors: 10, liveLinked: 50, affiliate: 0, video: 5 });
 vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
-  fetchOverlappingBatchRows: async () => ({ rows: [], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null }),
+  fetchOverlappingBatchRows: async (_b: string, type: string, s: string) => {
+    const none = { rows: [] as unknown[], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null as string | null };
+    if (!/_affiliate_orders$/.test(type)) return none;
+    calls.push(`aff ${s}`);
+    const line = (d: string, who: string, gmv: number) => ({ d: s.slice(0, 8) + d, who, ch: "video", cid: "", pid: "p", product: "P", st: "settled", n: 1, items: 1, gmv, est: 0, act: 0 });
+    return { ...none, rows: [line("05", "an", 100), line("25", "binh", 200), line("26", "chi", 900)], hasAnyBatch: true, periodEnd: s.slice(0, 8) + "27" };
+  },
   fetchProductListAggWithPeriod: async (_b: string, s: string, e: string) => ({ agg: { v: 2, skus: [], cardGmv: 0, hasSkuCols: true, hasCardCol: true, rowCount: 0 }, periodStart: s, periodEnd: e }),
   fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [day(s), day(s.slice(0, 8) + "20"), day(s.slice(0, 8) + "25"), day(s.slice(0, 8) + "27")], hasAnyBatch: true }),
   fetchCardGmvMonthSlice: async () => ({ cardGmv: 0, hasAnyBatch: true }),
@@ -132,4 +138,49 @@ test("ca tăng cường (boostTarget) không bị báo 'đổi' ngay sau khi ch�
   const withBoost = [...sessions, ca("boost", "2026-10-15", { targetGmv: 50_000_000, boostTarget: true } as Partial<LiveSession>)];
   const { snapshot } = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions: withBoost, brandPlatformRates: [] });
   expect(snapshotFreshness(snapshot, { sessions: withBoost, brandPlatformRates: [], imports }).changedSessions).toBe(0);
+});
+
+const aff = (s: Parameters<typeof snapshotView>[0], m: "cur" | "prev" = "cur") => { const a = snapshotView(s).affiliate[m]!; return [a.to, a.gmv, a.orders, a.sellers, a.top[0].who]; };
+const affImports = () => [...imports, imp("af", "tiktok_affiliate_orders", "2026-11-01", "2026-11-27")];
+const build = (x: Partial<Parameters<typeof buildMonthlyReportSnapshot>[0]> = {}) => buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [], ...x });
+
+test("TikTok: trang Affiliate dừng ở mốc; đổi hoặc bỏ mốc thì dựng lại; tháng trước giữ đủ", async () => {
+  imports = affImports();
+  const first = (await build({ cutoff: "2026-11-25" })).snapshot;
+  expect(aff(first)).toEqual(["2026-11-25", 300, 2, 2, "binh"]);
+  expect(aff(first, "prev")).toEqual(["2026-10-27", 1200, 3, 3, "chi"]);
+  expect(snapshotFreshness(first, { sessions, brandPlatformRates: [], imports }).upToDate).toBe(true);
+
+  const same = await build({ previous: first });
+  expect(same.reused).toContain(`affiliate|${M}`);
+  expect(aff(same.snapshot)[0]).toBe("2026-11-25");
+  expect(aff((await build({ previous: first, cutoff: "2026-11-20" })).snapshot)).toEqual(["2026-11-20", 100, 1, 1, "an"]);
+  expect(aff((await build({ previous: first, cutoff: null })).snapshot)).toEqual(["2026-11-27", 1200, 3, 3, "chi"]);
+});
+
+test("TikTok: bản chụp có mốc mà phần affiliate chưa cắt thì báo cần cập nhật; file không quá mốc thì im", async () => {
+  imports = affImports();
+  const old = { ...(await build({ cutoff: null })).snapshot, cutoff: "2026-11-25" };
+  old.sessions = old.sessions.filter((s) => s.date <= "2026-11-25");
+  const f = snapshotFreshness(old, { sessions, brandPlatformRates: [], imports });
+  expect([f.configChanged, f.changedFiles]).toEqual([true, []]);
+  expect(snapshotFreshness({ ...old, cutoff: "2026-11-27" }, { sessions, brandPlatformRates: [], imports }).configChanged).toBe(false);
+});
+
+test("Shopee: sổ đơn cắt theo mốc; bản chụp chạy quá mốc thì báo cần cập nhật", async () => {
+  const { loadAffBook } = await import("../src/lib/affiliate/load");
+  const { reportAffMonth } = await import("../src/lib/affiliate/reportAffiliate");
+  const { shopeeSessionsSig, shopeeSnapshotFreshness, SHOPEE_SNAPSHOT_VERSION } = await import("../src/lib/report/shopeeSnapshot");
+  const at = async (until: string | null) => reportAffMonth((await loadAffBook("Shopee", B, M, undefined, until))!);
+  const cut = await at("2026-11-25"), full = await at(null);
+  expect([cut.to, cut.gmv, cut.sellers, full.to, full.gmv]).toEqual(["2026-11-25", 300, 2, "2026-11-27", 1200]);
+  expect((await at("2026-11-30")).to).toBe("2026-11-27");
+  const fresh = (cur: typeof cut) => shopeeSnapshotFreshness({ version: SHOPEE_SNAPSHOT_VERSION, brandId: B, month: M, stamps: [], sessionsSig: shopeeSessionsSig([], B, M), cutoff: "2026-11-25", affiliate: { cur, prev: null } } as unknown as Parameters<typeof shopeeSnapshotFreshness>[0], { sessions: [], stamps: [] }).formulaChanged;
+  expect([fresh(cut), fresh(full)]).toEqual([false, true]);
+});
+
+test("cutoffFileGaps: file KOL quá mốc chỉ báo khi tháng chưa có Đơn affiliate; đơn chưa tới mốc thì báo thiếu", () => {
+  const kol = imp("k", "shopee_kol", "2026-11-01", "2026-11-27"), don = (to: string) => imp("d", "shopee_affiliate_orders", "2026-11-01", to);
+  const g = (...x: DataRawImportStamp[]) => cutoffFileGaps("Shopee", M, "2026-11-25", x).map((v) => `${v.label}:${v.kind}`);
+  expect([g(kol), g(kol, don("2026-11-27")), g(don("2026-11-20"))]).toEqual([["KOL:over"], [], ["Đơn affiliate:short"]]);
 });

@@ -103,6 +103,11 @@ export function bookFromOrders(all: AffLine[], from: string, to: string): AffBoo
   return { from, to, sum: sumLines(lines), creators, lines, ...(bad.length ? { invalid: { orders: bad.reduce((a, l) => a + l.n, 0), gmv: bad.reduce((a, l) => a + l.gmv, 0) } } : {}) };
 }
 
+/** Sổ đơn chỉ tới ngày `until`. File tổng tháng không có ngày nên giữ nguyên. Gọi trước khi ghép lượt nhấp. */
+export function cutBook(book: AffBook, until: string | null | undefined): AffBook {
+  return !until || !book.lines || until >= book.to ? book : bookFromOrders(book.lines.filter((l) => l.d <= until), book.from, until);
+}
+
 /** File KOL Shopee không tách đơn hủy: `void` = 0 ở đây nghĩa là KHÔNG BIẾT, màn hình không được hiện nó. */
 export function bookFromKol(rows: Row[], from: string, to: string): AffBook {
   const creators = readShopeeKol(rows).map(({ commission, ...k }): AffCreator => ({ ...zero(), ...k, kept: k.gmv, due: commission })).sort((a, b) => b.gmv - a.gmv || (b.clicks ?? 0) - (a.clicks ?? 0));

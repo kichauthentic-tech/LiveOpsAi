@@ -584,7 +584,10 @@ export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { 
         : live.historyStamps.some((x) => x.slice(x.indexOf("@") + 1) > snapshot.computedAt);
   const filesChanged = !same(snapshot.stamps, live.stamps) || historyChanged;
   // Bản 12 chỉ khác bản 11 ở tháng có quà tặng ⇒ tháng khác không phải cập nhật lại.
-  const formulaChanged = snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift);
+  const aff = snapshot.affiliate?.cur;
+  // Bản chụp trước 27/12 (tối) để trang Affiliate chạy quá mốc chốt ⇒ phải cập nhật lại.
+  const affOverCut = !!cut && !!aff?.cells && aff.to > cut;
+  const formulaChanged = affOverCut || (snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift));
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
 }
 

@@ -190,8 +190,15 @@ function typeStamp(t: DataRawReportType, month: string, imports: DataRawImportSt
     .sort()
     .join(",");
 }
-function stampOf(kind: PieceKind, month: string, imports: DataRawImportStamp[]): string {
-  return `v${PIECE_VERSION}|` + PIECE_SOURCES[kind].map((t) => `${t}=${typeStamp(t, month, imports)}`).join(";");
+/** Phần affiliate lưu bản tóm tắt nên không cắt lại lúc đọc được: cắt lúc dựng và ghi mốc vào dấu, đổi mốc thì dựng lại.
+ *  Chỉ ghi khi file đơn chạy quá mốc, để report không bị cắt khỏi báo có thay đổi. `cutoff` nằm trong tháng report nên tháng trước không dính. */
+function cutMark(kind: PieceKind, month: string, imports: DataRawImportStamp[], cutoff: string | null): string {
+  if (kind !== "affiliate" || !cutoff?.startsWith(`${month}-`)) return "";
+  const { start, end } = monthBounds(month);
+  return overlapping(imports, ["tiktok_affiliate_orders"], start, end).some((i) => i.periodEnd! > cutoff) ? `|cut=${cutoff}` : "";
+}
+function stampOf(kind: PieceKind, month: string, imports: DataRawImportStamp[], cutoff: string | null): string {
+  return `v${PIECE_VERSION}|` + PIECE_SOURCES[kind].map((t) => `${t}=${typeStamp(t, month, imports)}`).join(";") + cutMark(kind, month, imports, cutoff);
 }
 function stampTypes(stamp: string): Map<string, string> {
   const [, body = ""] = stamp.split("|");
@@ -313,7 +320,7 @@ function coverageOf(sessions: LiveSession[], imports: DataRawImportStamp[], bran
 // topSku và skuRank cùng đọc bản tổng hợp product_list của 1 tháng — trong 1 lần dựng chỉ đọc 1 lần.
 type AggMemo = Map<string, Promise<{ agg: ProductListAgg; periodStart: string; periodEnd: string } | null>>;
 
-async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMemo: AggMemo, sessions: LiveSession[]): Promise<unknown> {
+async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMemo: AggMemo, sessions: LiveSession[], cutoff: string | null): Promise<unknown> {
   const { start, end } = monthBounds(month);
   const agg = () => {
     if (!aggMemo.has(month)) aggMemo.set(month, fetchProductListAggWithPeriod(brandId, start, end));
@@ -346,7 +353,7 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       return bookFromTikTok(b.rows, month, b.periodEnd);
     }
     case "affiliate": {
-      const b = await loadAffBook(REPORT_PLATFORM_OF_SNAPSHOT, brandId, month, sessions.flatMap((s) => s.shopTikTokHandle || []));
+      const b = await loadAffBook(REPORT_PLATFORM_OF_SNAPSHOT, brandId, month, sessions.flatMap((s) => s.shopTikTokHandle || []), cutoff?.startsWith(`${month}-`) ? cutoff : null);
       return b && reportAffMonth(b);
     }
   }
@@ -372,14 +379,14 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
   await Promise.all(
     needed.map(async ({ kind, month: m }) => {
       const key = pieceKey(kind, m);
-      const stamp = stampOf(kind, m, imports);
+      const stamp = stampOf(kind, m, imports, cutoff);
       const hit = cache[key];
       if (hit && hit.stamp === stamp) {
         pieces[key] = hit;
         reused.push(key);
         return;
       }
-      pieces[key] = { stamp, data: await fetchPiece(kind, brandId, m, aggMemo, sessions) };
+      pieces[key] = { stamp, data: await fetchPiece(kind, brandId, m, aggMemo, sessions, cutoff) };
       fetched.push(key);
     })
   );
@@ -540,7 +547,8 @@ export function snapshotFreshness(
   let formulaChanged = false;
   for (const { kind, month } of requiredPieces(s.month, now, s.brandId)) {
     const piece = s.pieces[pieceKey(kind, month)];
-    if (piece && piece.stamp === stampOf(kind, month, live.imports)) continue;
+    const want = stampOf(kind, month, live.imports, s.cutoff ?? null);
+    if (piece && piece.stamp === want) continue;
     if (piece && !piece.stamp.startsWith(`v${PIECE_VERSION}|`)) {
       formulaChanged = true;
       continue;
@@ -553,6 +561,8 @@ export function snapshotFreshness(
       if (!piece && !cur) continue;
       if ((was.get(t) ?? "") !== cur) changedFiles.add(REPORT_TYPE_LABEL[t] ?? t);
     }
+    // File không đổi mà phần affiliate chưa cắt theo mốc (bản chụp trước 27/12 tối).
+    if (piece && piece.stamp.split("|")[2] !== want.split("|")[2]) formulaChanged = true;
   }
 
   const plan = windowPlanTotals(live.planMonthTotals, s.brandId, s.month);

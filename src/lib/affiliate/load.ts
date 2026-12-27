@@ -7,7 +7,7 @@ import { profileOf } from "../platforms/profiles";
 import { monthEndIso } from "../refundStatus";
 import type { ReportPlatform } from "../reportPlatform";
 import type { DataRawReportType } from "../../types";
-import { bookFromKol, bookFromOrders, readAffLines, withKolTraffic, withTraffic, type AffBook } from "./affiliateBook";
+import { bookFromKol, bookFromOrders, cutBook, readAffLines, withKolTraffic, withTraffic, type AffBook } from "./affiliateBook";
 import { VIDEO_BASE_MONTHS, videoMonthOf, type VideoMonth } from "./videoTarget";
 
 // Đọc file affiliate đã lưu của một tháng. Màn Affiliate và Report Tháng dùng chung.
@@ -27,8 +27,9 @@ async function addTraffic(book: AffBook, brandId: string, type: "transaction_ana
   return withTraffic(book, readCreatorList(r.rows, own), r.periodEnd && r.periodEnd < last ? r.periodEnd : last);
 }
 
-/** `handles` = tài khoản của shop, để bỏ khỏi danh sách creator; không truyền thì không đọc lượt xem, lượt nhấp. */
-export async function loadAffBook(platform: ReportPlatform, brandId: string, month: string, handles?: string[]): Promise<AffBook | null> {
+/** `handles` = tài khoản của shop, để bỏ khỏi danh sách creator; không truyền thì không đọc lượt xem, lượt nhấp.
+ *  `until` = mốc chốt số của Report Tháng: đơn chỉ tính tới ngày này; lượt nhấp là số tổng cả kỳ của file nên giữ nguyên, kèm `trafficTo`. */
+export async function loadAffBook(platform: ReportPlatform, brandId: string, month: string, handles?: string[], until?: string | null): Promise<AffBook | null> {
   const { source, totals, traffic } = profileOf(platform).affiliate, from = `${month}-01`, last = monthEndIso(month);
   const read = async (type: DataRawReportType) => {
     const r = await fetchOverlappingBatchRows(brandId, type, from, last);
@@ -37,7 +38,7 @@ export async function loadAffBook(platform: ReportPlatform, brandId: string, mon
   const [orders, sum] = await Promise.all([read(source), totals ? read(totals) : null]);
   const kol = sum && bookFromKol(sum.rows, from, sum.to);
   if (!orders) return kol;
-  const book = bookFromOrders(readAffLines(orders.rows), from, orders.to);
+  const book = cutBook(bookFromOrders(readAffLines(orders.rows), from, orders.to), until);
   if (kol) return withKolTraffic(book, kol);
   return traffic && handles ? addTraffic(book, brandId, traffic, handles) : book;
 }
