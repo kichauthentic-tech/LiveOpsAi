@@ -12,6 +12,9 @@
 ---
 
 ## 1. Giai đoạn hiện tại (cập nhật 2026-10-31; mục KH Tháng bản gọn 27/10)
+- **27/12: SỬA CẢNH BÁO "PHỦ QUÁ MỐC" BÁO SAI Ở REPORT THÁNG (nhánh `fix/ky-file-chot-so`, PR chờ duyệt; KHÔNG migration; tsc + lint + test + build xanh, chưa xem trên app bằng số thật)** — file Khuyến Mãi ghi ngày cuối KHÔNG tính; overview và Product List Shopee xuất theo tháng thì ghi tới cuối tháng dù số chỉ tới hôm trước ngày tải.
+  - Nơi duy nhất biết điều này: `lastDataDay()` ở [filePeriod](src/lib/dataraw/filePeriod.ts). DB giữ nguyên ngày ghi trong file nên bản đã lưu cũng đúng ngay. Dùng ở cảnh báo mốc, độ phủ file, dòng "Dữ Liệu Gốc tới …" của bản chụp, "tới ngày" ở Analytics. **Cần biết file có số tới ngày nào thì gọi hàm này, đừng tự trừ ngày.** Chọn file cho tháng (`batchPick`) và `fileEnd` của `promoReach` vẫn dùng ngày ghi trong file.
+  - File LIVE Shopee không ghi ngày xuất nên dựa vào ngày nạp: xuất hôm trước, hôm sau mới nạp thì app hiểu muộn hơn thật một ngày.
 - **27/12: REPORT SHOPEE TỰ TRỪ HÀNG QUÀ TẶNG BỊ GHI GIÁ (nhánh `fix/shopee-tach-qua-tang`; KHÔNG migration; tsc + lint + test + build xanh, xem bằng số Franklin T12; bản chụp Shopee lên bản 10, report cũ cần bấm "Cập nhật số liệu"):**
   - `withoutGiftSales` (`lib/report/shopeeShopReport.ts`) trừ dòng `t:"gift"` khỏi tổng, theo ngày và Thẻ sản phẩm lúc dựng report; dữ liệu gốc trong DB giữ nguyên. Shop Stats không cho quà tặng theo ngày nên gán vào ngày có doanh số hủy lớn nhất (đối chiếu file đơn T12: đúng ngày). File đã trừ tay (`giftSales`, T10 và T11) thì bỏ qua.
   - Ads cũng trừ quà tặng (bản chụp 11): Ads là lát cắt của doanh số shop nên ngày nào một loại Ads ghi nhiều hơn doanh số shop còn lại sau khi trừ thì quà tặng ngày đó nằm trong Ads. `withoutGiftSales` ghi phần này vào `total.giftAds`, `withoutGiftAds` trừ vào file Ads ở dòng có doanh số gián tiếp lớn nhất. File không có Ads theo ngày thì trang Quảng cáo vẫn ghi ROAS thực tế có thể thấp hơn.

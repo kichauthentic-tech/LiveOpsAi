@@ -91,7 +91,7 @@ test("dựng lần đầu: bản tổng hợp SKU chỉ đọc 1 lần mỗi th�
   expect(JSON.stringify(snapshot.sessions)).not.toContain("overallRating");
   expect(snapshot.coverage).toEqual({
     sessionsThrough: "2026-09-20",
-    datarawThrough: { product_list: "2026-09-22", shop_analytics: "2026-09-22", shop_promotion: "2026-09-22" }
+    datarawThrough: { product_list: "2026-09-22", shop_analytics: "2026-09-22", shop_promotion: "2026-09-21" } // Khuyến Mãi: ngày cuối trong file không tính
   });
 });
 

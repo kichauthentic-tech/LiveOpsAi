@@ -20,9 +20,12 @@ const crocsStamps = [
   stamp("shop_analytics", "2026-08-01", "2026-08-31")
 ];
 
-test("độ phủ file: hợp các lần tải, cắt trong tháng; khuyến mãi vắt sang tháng sau vẫn tính đúng ngày", () => {
+test("độ phủ file: hợp các lần tải, cắt trong tháng; khuyến mãi ghi ngày cuối không tính nên không chạm tháng sau", () => {
   expect(fileCoverage(crocsStamps, "shop_analytics", "2026-09")).toEqual({ days: 22, lastDay: "2026-09-22", any: true });
-  expect(fileCoverage([stamp("shop_promotion", "2026-08-01", "2026-09-01")], "shop_promotion", "2026-09")).toEqual({ days: 1, lastDay: "2026-09-01", any: true });
+  expect(fileCoverage([stamp("shop_promotion", "2026-08-01", "2026-09-01")], "shop_promotion", "2026-09")).toEqual({ days: 0, lastDay: null, any: false });
+  expect(fileCoverage([stamp("shop_promotion", "2026-08-01", "2026-09-01")], "shop_promotion", "2026-08")).toEqual({ days: 31, lastDay: "2026-08-31", any: true });
+  // Overview Shopee "Theo Tháng" nạp 23/09 ghi tới 30/09 mà số chỉ tới 22/09.
+  expect(fileCoverage([stamp("shopee_overview", "2026-09-01", "2026-09-30")], "shopee_overview", "2026-09")).toEqual({ days: 22, lastDay: "2026-09-22", any: true });
   expect(fileCoverage([stamp("shop_analytics", "2026-09-01", "2026-09-10"), stamp("shop_analytics", "2026-09-11", "2026-09-30")], "shop_analytics", "2026-09").days).toBe(30);
   expect(fileCoverage(crocsStamps, "ads_campaign_overview", "2026-09")).toEqual({ days: 0, lastDay: null, any: false });
 });

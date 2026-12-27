@@ -1,5 +1,6 @@
 import type { BrandMonthlyReport, BrandMonthPlan, DataRawReportType, LiveSession } from "../../types";
 import type { DataRawImportStamp } from "../db/brandDataRaw";
+import { lastDataDay } from "../dataraw/filePeriod";
 import type { AffiliateTodoRow } from "../db/affiliateActuals";
 import { parseDayLabel } from "../affiliate/plan";
 import type { ReportScope } from "./reportScope";
@@ -119,7 +120,7 @@ export function firstDueDay(month: string, sessionDates: string[]): number {
   return inMonth.length ? Number(inMonth[0].slice(8, 10)) : 1;
 }
 
-/** Độ phủ của một loại file trong tháng: hợp các khoảng [periodStart, periodEnd] của mọi lần tải, cắt trong tháng (từ ngày `fromDay`). */
+/** Độ phủ của một loại file trong tháng: hợp các khoảng [ngày đầu, ngày cuối có số] của mọi lần tải, cắt trong tháng (từ ngày `fromDay`). */
 export function fileCoverage(stamps: DataRawImportStamp[], type: DataRawReportType, month: string, fromDay = 1): { days: number; lastDay: string | null; any: boolean } {
   const last = lastDayOf(month);
   const covered = new Set<number>();
@@ -127,7 +128,7 @@ export function fileCoverage(stamps: DataRawImportStamp[], type: DataRawReportTy
   for (const s of stamps) {
     if (s.reportType !== type || !s.periodStart || !s.periodEnd) continue;
     const from = s.periodStart.slice(0, 10);
-    const to = s.periodEnd.slice(0, 10);
+    const to = lastDataDay(type, s.periodEnd.slice(0, 10), s.importedAt);
     if (to < `${month}-01` || from > `${month}-${pad(last)}`) continue;
     any = true;
     for (let d = fromDay; d <= last; d++) {
