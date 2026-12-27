@@ -1194,6 +1194,7 @@ target khung camp ở Nhập Ads bỏ 06/10 — tháng không có kế hoạch c
 
 | Mục trong file lịch sử | Tóm tắt |
 |---|---|
+| `## Report Tháng 7 trang (2026-12-28)` | khối đã bỏ, câu sai đã sửa, bẫy khi xem số thật, cách kiểm bản gửi brand không tải file |
 | `## Nghiên cứu độ chính xác dự báo tháng + ca (2026-11-06, đề xuất — CHƯA làm code)` | 8 cách đoán mức đều ~20–23%; trong tháng ngày 15 ~6%; ca sàn nhiễu ~16%; dải kênh nhỏ hẹp; target brand T10 5/5 hụt; 2 lỗ dữ liệu; đề xuất Kịch bản brand + dải từ sổ dự báo |
 | `## Report Tháng giai đoạn 1: mỗi trang một màn (2026-10-28)` | thanh trang + hash `#mr-id`, hàng ≤4 ô chỉ số + huy hiệu %, tiêu đề kết luận (`pageHeadlines.ts`), `showAll` cho file xuất |
 | `## Report Tháng giai đoạn 2: biểu đồ/bảng theo demo T10` | Cầu Target/traffic×CVR×AOV, GMV/giờ kế hoạch, bảng dọc loại ngày, scatter SKU + ảnh SKU (section_notes), scatter cặp host |
@@ -1278,6 +1279,5 @@ target khung camp ở Nhập Ads bỏ 06/10 — tháng không có kế hoạch c
 | `## CRM hợp đồng gọn (2026-12-05)` | số đo DB 05/12 (8 bản đều standard, 10 loại phí chưa dùng, lỗi ×1,2, Ads CROCS T11 chưa thu, giá ma), mô phỏng 0242 trên bản sao, việc user tự chạy |
 
 ### Điều Phối: lọc brand + thanh chỉ số (16/11)
-- Report Tháng 7 trang (2026-12-28)
 - `RosterBoard.tsx`: hàng `Brand` (mặc định Tất cả) chỉ lọc lưới tuần; thanh chỉ số (giờ tháng, ca đủ người, chi phí tuần, GMV ước tính ±20% tách TikTok/Shopee từ GMV/giờ kênh 28 ngày, tập trung giờ top1/top3). Thẻ ca có viền + khung giờ đậm (`roster/panels.tsx`).
 - Biểu đồ giờ theo người/GMV theo tuần đã thử rồi bỏ theo ý user (chưa đúng ý) — chưa có chỗ đặt/hình dạng chốt; không đề xuất lại khi chưa hỏi.
