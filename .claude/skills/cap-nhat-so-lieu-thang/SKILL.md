@@ -49,7 +49,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Creator affiliate (`Transaction_Analysis_Creator_List_<từ>-<đến>.xlsx`) | `/compass/affiliate-transaction-analysis`, bảng **Chi tiết** (ô chọn kỳ riêng, không theo ô kỳ phía trên), Tùy chỉnh từ ngày 1, tab Nhà sáng tạo, Xuất | đúng một tháng, từ ngày 1, giữ nguyên tên file (sàn cho 180 ngày gần nhất) | Dữ Liệu Gốc → Creator affiliate | Màn Affiliate: lượt xem, lượt nhấp, ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang |
 | Video affiliate (`Transaction_Analysis_Video_List_<từ>-<đến>.xlsx`) | cùng trang và cùng bảng **Chi tiết** với Creator affiliate, tab Video, Xuất | như Creator affiliate | Dữ Liệu Gốc → Video affiliate | Màn Affiliate, tab Video và live: tên, ngày đăng, lượt xem, lượt nhấp, video có khách nhấp mà chưa ra đơn |
 | Live affiliate (`Transaction_Analysis_Live_List_<từ>-<đến>.xlsx`) | cùng chỗ, tab Buổi LIVE, Xuất | như Creator affiliate | Dữ Liệu Gốc → Live affiliate | Màn Affiliate, tab Video và live: mỗi creator live bao nhiêu, ra được gì |
-| Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết, Xuất đơn hàng theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
+| Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết (`https://affiliate.tiktok.com/product/order?shop_region=VN`), Xuất đơn hàng, chọn kỳ **trong hộp xuất** (mở sẵn 3 tháng), theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
 
 - Hai file Live Analysis cùng tên, cùng cột: xuất xong ghi lại ngay file nào của tab nào. Mở file xem tài khoản: chỉ có tài khoản shop là Live Analysis, có creator ngoài là Live Analysis — Affiliate. Thả nhầm mục thì số affiliate lẫn vào số shop.
 - Creator Live Performance: file theo tháng hay rụng ngày đầu tháng, nên so phiên đầu tiên trong file với ca ngày 1 trong app. Không để hai file phủ cùng một tháng, report đọc cả hai là đếm đôi.
@@ -63,7 +63,9 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 - Không bấm Đăng ký, Quản lý, Phê duyệt, Xác nhận, Đặt mục tiêu, Bật / Tắt khung Flash Sale. "Chờ xác nhận" chỉ báo user: giá campaign sàn có thể đè giá scheme, shop có khi cố ý không nhận.
 
 Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
-Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
+Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11. File Shop Promotion List cũng ghi kỳ kiểu này: `~ 2026-12-27` là tới hết 26/12.
+
+**Chọn kỳ trên TikTok.** Live Analysis và Khuyến mãi bỏ qua kỳ ghi trên địa chỉ, mở ra là 7 ngày: bấm ô kỳ → Tháng → chọn tháng, đọc lại ô kỳ rồi mới Xuất. Product List thì nhận kỳ trên địa chỉ.
 
 ### Shopee (VERA, FRANKLIN)
 Màn Shopee có khung riêng, khai ở `SHOPEE_TIMELINE` theo đúng số Shopee có: doanh số theo bốn kênh, lượt nhấp theo nguồn, chuyển đổi, Ads ba loại, Flash Sale, khuyến mãi, voucher. Đừng bê khung TikTok sang.
@@ -72,8 +74,8 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Số | Trang | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|
 | Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads, tab Nguồn khách, tab Khách hàng |
-| Sales Composition (`sales_composition_…xlsx`) | Phân tích bán hàng → Doanh số → Thành phần doanh số | Dữ Liệu Gốc → nhóm cả shop | Doanh số khách mới, khách quen và tầm giá ở tab Khách hàng; Report Tháng |
-| Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`) | Phân tích bán hàng → Phân tích sản phẩm → Lưu lượng thẻ sản phẩm | Dữ Liệu Gốc → nhóm cả shop | Sản phẩm của Report Tháng |
+| Sales Composition (`sales_composition_…xlsx`) | Phân tích bán hàng → Doanh số → Chi tiết doanh số (`/datacenter/sales/composition`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số khách mới, khách quen và tầm giá ở tab Khách hàng; Report Tháng |
+| Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`) | Phân tích bán hàng → Hiệu quả của sản phẩm → Lưu lượng truy cập sản phẩm (`/datacenter/product/traffic?tab=product`), nút Theo sản phẩm | Dữ Liệu Gốc → nhóm cả shop | Sản phẩm của Report Tháng |
 | Tổng quan tháng (`overview-v2_1m_…csv`) | Kênh Marketing → Live & Video (`/creator-center/insight/live`), tab Tổng Quan, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Tổng quan tháng | Report Tháng, Chốt tháng |
 | Theo ngày (`export-sc__1m_…csv`) | cùng trang, tab Xu hướng, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Theo ngày | Report Tháng, Dashboard, Chốt tháng |
 | Live List (`…live_stream_list_export…xlsx`) | cùng trang, tab Danh Sách Livestreams, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Live List | Đối soát phiên live, Report Tháng |
@@ -84,9 +86,9 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
 | Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
 | Campaign sàn (`campaign-san_Shopee_…csv`) | `/portal/marketing/cmt/campaign?tab=2` rồi `/portal/marketing/shop-flash-sale/list`, chạy `scripts/campaign_san.js` ở cả hai | Dữ Liệu Gốc → nhóm cả shop | Campaign sàn, giờ của khung Flash Sale |
-| Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
-| Đơn affiliate (`SellerConversionReport_….csv`) | Tăng Đơn Cùng KOL → Báo cáo chuyển đổi, đúng một tháng → Xuất dữ liệu → Tải xuống (27/12 chỉ chọn được từ 1/10) | Dữ Liệu Gốc → nhóm cả shop | Màn Affiliate: GMV, đơn hủy, hoa hồng, kênh, từng ngày |
-| KOL affiliate (`AMSAffiliatePerformance_….csv`) | Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL, Xuất, đúng một tháng | Dữ Liệu Gốc → nhóm cả shop, chọn đúng tháng trước khi thả | Màn Affiliate: lượt nhấp, khách mới theo KOL; GMV và đơn chỉ khi tháng chưa có file Đơn affiliate |
+| Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả (`/portal/sale/order`) → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
+| Đơn affiliate (`SellerConversionReport_….csv`) | Tăng Đơn Cùng KOL → Báo cáo chuyển đổi (`/portal/web-seller-affiliate/conversion_report`), đúng một tháng → Xuất dữ liệu → Tải xuống (27/12 chỉ chọn được từ 1/10) | Dữ Liệu Gốc → nhóm cả shop | Màn Affiliate: GMV, đơn hủy, hoa hồng, kênh, từng ngày |
+| KOL affiliate (`AMSAffiliatePerformance_….csv`) | Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL (`/portal/web-seller-affiliate/affiliate_analytics`), Xuất, đúng một tháng | Dữ Liệu Gốc → nhóm cả shop, chọn đúng tháng trước khi thả | Màn Affiliate: lượt nhấp, khách mới theo KOL; GMV và đơn chỉ khi tháng chưa có file Đơn affiliate |
 
 - Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó. Live & Video và Dịch vụ Hiển thị không đòi: làm hai trang này trước trong lúc chờ.
 - Nhóm LIVE: mỗi tab có ô kỳ riêng, chuyển tab là phải chọn lại "Theo Tháng". Danh Sách Livestreams mở sẵn ở "Trực tuyến, hôm nay", quên đổi là chỉ có phiên hôm nay.
@@ -98,6 +100,18 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 - Shopee không có lịch sử tồn kho, chỉ có tồn hiện tại. Màn không vẽ làn Hàng, không tính là thiếu.
 - "Lượt truy cập" của Shopee gồm cả người xem live, đừng chia đơn cho số này. Chuyển đổi = đơn ÷ lượt nhấp vào sản phẩm.
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
+
+- Ô "Khung Thời Gian": **rê chuột** vào "Theo tháng" thì lưới tháng mới hiện, bấm không ăn. "Theo tuần" nằm ngay trên, dễ rê nhầm: đọc lại ô kỳ phải là "Theo tháng 2026.12" rồi mới tải.
+- Tổng quan tháng và Sản phẩm của nhóm LIVE ghi kỳ tới ngày cuối tháng dù số mới tới hôm qua. File có cả "đơn đã đặt" lẫn "đơn được xác nhận", giữ nguyên ô loại đơn.
+
+### Bấm tải hai lần
+Các file này không tự về máy: bấm Xuất, chờ xử lý xong rồi bấm **Tải xuống / Tải về** trong danh sách báo cáo.
+- TikTok: Quyết toán, Đơn hàng, Đơn affiliate.
+- Shopee: ba file Ads theo chiến dịch, Đơn hàng, Đơn affiliate, KOL affiliate, Sản phẩm cả shop.
+
+### Số tới ngày nào
+Xuất ngày 27 thì phần lớn file tới 26. Khách hàng và ba file affiliate (Creator, Video, Live) của TikTok, KOL affiliate của Shopee chỉ tới 25: trễ hai ngày là bình thường. Muốn đủ tháng thì lấy từ ngày 2 tháng sau.
+Đơn affiliate TikTok: trang đếm **dòng sản phẩm**, app đếm **đơn**, nên số trên trang lớn hơn.
 
 ### Lấy đủ mọi mục
 Mặc định lấy **mọi dòng** trong bảng của sàn đang làm, không đợi user nói làm report. Mục shop không chạy (không có affiliate, không có Ads, không có Flash Sale) thì mở trang xem, thấy trống mới ghi "không chạy".
@@ -119,7 +133,7 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
 3. Xuất từng file cho đúng một tháng, từ ngày 1. File nằm trong thư mục Downloads.
 4. Tồn kho: mở `/product/stock`, dán cả `scripts/stock_history.js` vào `javascript_tool`, gọi `stockHistory.start({...})`.
    - Shop ≤ 200 SKU: để trống `only`. Shop nhiều SKU: truyền tên 15–20 sản phẩm bán nhiều nhất của tháng (từ Product List).
-   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút). Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
+   - Hỏi `stockHistory.status()` tới khi `state = "done"`, 2–6 giây một SKU (170 SKU khoảng 10 phút, để ở tab nền thì 30 phút trở lên). Chạy mục này trước tiên, đừng đóng hay chuyển trang tab đó, làm mục khác ở tab khác. Có SKU trong `failed` thì gọi `start` lại, SKU đã đọc được bỏ qua.
    - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
    - Nguồn khách: chọn kỳ (ô lịch → Tháng), dán `scripts/traffic_sources.js`, `trafficSources.read()` phải ra `ok: true` (tổng lượt xem và GMV khớp trang) rồi mới `save()`.
@@ -145,7 +159,7 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
 
 ## Bẫy đã gặp
 - File KOL Shopee **không ghi kỳ bên trong**: tải tháng nào thì ghi lại ngay, app chỉ tin tháng đang chọn. File cũ không rõ tháng thì tải lại, đừng đoán.
-- File đơn affiliate TikTok cũng không ghi kỳ xuất: chọn thiếu ngày đầu tháng thì app không biết. Báo cáo chuyển đổi Shopee hay đòi kéo hình: nhờ user.
+- File đơn affiliate TikTok cũng không ghi kỳ xuất: chọn thiếu ngày đầu tháng thì app không biết. Các trang affiliate của cả hai sàn hay đòi kéo hình: nhờ user.
 - File đơn hàng có tên, số điện thoại, địa chỉ khách: chỉ đưa thẳng vào app, không in ra, không chép đi nơi khác, không commit. App tự đếm và chỉ lưu số đã cộng. Trên trang đơn hàng chỉ xem và xuất, không bấm xác nhận, hủy hay giao đơn.
 - File đơn TikTok quên chọn kỳ sẽ có nhiều tháng, app từ chối: tách theo cột `Created Time` thành mỗi tháng một file, giữ nguyên dòng, nhập xong thì xoá bản tách.
 - Đơn Shopee phải xuất ở tab "Tất cả" (`Order.all`), file tab Đơn hủy bị app từ chối.
