@@ -22,7 +22,7 @@ type Live = Map<string, { hours: number; liveGmv: number }>;
 
 const nf = (v: number, d = 0) => v.toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const day1 = (v: number) => nf(v, v < 99.95 ? 1 : 0);
-const LANE = (k: LaneKey): string => ({ price: t("Giảm giá", "Price cut"), voucher: "Voucher", combo: "Combo", gift: t("Quà tặng", "Free gift"), flash: "Flash sale", camp: "", stock: "", note: "" })[k];
+const LANE = (k: LaneKey): string => ({ price: t("Giảm giá", "Price cut"), voucher: "Voucher", combo: "Combo", gift: t("Quà tặng", "Free gift"), platform: t("Campaign sàn", "Platform campaign"), flash: "Flash sale", camp: "", stock: "", note: "" })[k];
 const change = (a: Rate, b: Rate) => (a.perDay > 0 ? (b.perDay / a.perDay - 1) * 100 : null);
 const abs = (v: number) => `${Math.round(Math.abs(v))}%`;
 const campLabel = (name: string) => (name === "Giữa tháng" ? "Mid-Month" : name === "Payday" ? "Pay Day" : name);

@@ -29,7 +29,7 @@ import { matchPlanToSessions, sameCreator, sessionAlreadyHasColumn } from "../..
 import { errorMessage } from "../../lib/errorMessage";
 import { downloadGridXlsx, downloadRowsAsXlsx, xlsxFailText } from "../../lib/exportXlsx";
 import { useToast } from "../../hooks/useToast";
-import { BarChart3, CalendarDays, ClipboardPaste, Database, Download, Link2, Loader2, Lock, Plus, Save, Send, Trash2, Undo2, Users } from "lucide-react";
+import { ClipboardPaste, Database, Download, Link2, Loader2, Lock, Plus, Save, Send, Trash2, Undo2, Users } from "lucide-react";
 import { metricHint } from "../../lib/metricGlossary";
 
 import { fmtFixed, fmtMonth, fmtVndFull } from "../../lib/format";
@@ -38,6 +38,10 @@ import { buildTrackGrid, mergedPartsOf, mergeSameCreatorSameDay } from "../../li
 import { PageHeader } from "../common/PageHeader";
 import { AffiliatePlanTable, CAMPAIGN_STYLE, CAMPAIGN_TYPES } from "./AffiliatePlanTable";
 import { featureOffText } from "../../lib/featureOff";
+import { AffiliateBoard, type AffiliateDataTab } from "./AffiliateBoard";
+import { profileOf } from "../../lib/platforms/profiles";
+import type { ReportPlatform } from "../../lib/reportPlatform";
+import { useConfirm } from "../../hooks/useConfirm";
 // Trang Affiliate (2026-09-22) — tách RIÊNG khỏi form Report Tháng theo yêu cầu ops. Hai chế độ xem (0155, 2026-10-08):
 //   • KẾ HOẠCH — bảng dạng sheet ops vẫn lập hằng tháng (AffiliatePlanTable); dán thẳng từ Google Sheet; "Chốt, gửi brand"
 //     thì brand mới thấy (sau chốt vẫn sửa được, brand thấy ngay).
@@ -52,6 +56,7 @@ import { featureOffText } from "../../lib/featureOff";
 interface BrandAffiliateTableProps {
   brandId: string;
   brandName: string;
+  platform: ReportPlatform;
   sessions: LiveSession[];
   currentRole: UserRole;
   // Nhảy sang tab "Dữ Liệu Gốc" — trước đây openImport() chỉ NHẮC tên tab bằng chữ trong thông
@@ -158,10 +163,53 @@ function byLiveDate(a: Row, b: Row): number {
 // Dòng đã có kế hoạch = có khung giờ/target/ngân sách kế hoạch (dòng cũ trước 0155 chỉ có target gõ tay cũng tính).
 const hasPlan = (e: AffiliateActualEntry) => !!(e.planTimelineLabel || e.targetGmv != null || e.planBudgetAds != null);
 
-export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpenDataRaw }: BrandAffiliateTableProps) {
+/** Các phần của màn Affiliate. Ba phần đầu là số từ file của sàn, chỉ nội bộ xem; Kế hoạch / Theo dõi như trước 27/12. */
+type AffiliateView = AffiliateDataTab | "plan" | "track";
+const VIEWS: { id: AffiliateView; label: string }[] = [
+  { id: "overview", label: "Tổng quan" }, { id: "creators", label: "Creator" }, { id: "orders", label: "Đơn và hoa hồng" }, { id: "plan", label: "Kế hoạch" }, { id: "track", label: "Theo dõi" }
+];
+
+export function BrandAffiliate(props: BrandAffiliateTableProps) {
+  const { platform, brandId, brandName, currentRole, onOpenDataRaw } = props;
+  const canManage = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
+  const aff = profileOf(platform).affiliate;
+  // File KOL Shopee chỉ có tổng tháng, không có từng đơn.
+  const views = VIEWS.filter((v) => (v.id === "plan" || v.id === "track" ? aff.plan : canManage && (v.id !== "orders" || aff.source === "tiktok_affiliate_orders")));
+  const [picked, setPicked] = useState<AffiliateView>("overview");
+  const view = views.some((v) => v.id === picked) ? picked : views[0]?.id;
+  const [month, setMonth] = useState(() => (Number(todayVn().slice(8)) <= 10 ? addMonths(thisMonth(), -1) : thisMonth()));
+  // Kế hoạch chưa lưu: đổi phần khác là mất, nên bảng báo lên đây để chặn.
+  const [dirty, setDirty] = useState(false);
+  const confirm = useConfirm();
+  const go = async (id: AffiliateView) => {
+    const leaving = (view === "plan" || view === "track") && id !== "plan" && id !== "track";
+    if (leaving && dirty && !(await confirm("Kế hoạch chưa lưu. Rời đi sẽ mất thay đổi.", { danger: true }))) return;
+    setPicked(id);
+  };
+  const tabs = (
+    <div role="tablist" aria-label="Phần của màn Affiliate" className="flex gap-1.5 overflow-x-auto max-w-full">
+      {views.map((v) => (
+        <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => void go(v.id)}
+          className={`text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${view === v.id ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`}>
+          {v.id === "creators" ? aff.creatorNoun : v.label}
+        </button>
+      ))}
+    </div>
+  );
+  if (!view) return null;
+  if (view === "plan" || view === "track") return <BrandAffiliateTable {...props} mode={view} tabs={tabs} onDirty={setDirty} />;
+  return (
+    <div className="space-y-4">
+      <PageHeader icon={Users} title={`Affiliate — ${brandName}`} description={`Doanh số ${aff.creatorNoun} mang về trên ${platform}, đơn hủy và hoa hồng. Số từ file của sàn ở Dữ Liệu Gốc, tải lại file thì thay số cả tháng.`} tabs={tabs}
+        actions={<MonthPicker value={month} max={thisMonth()} onChange={setMonth} ariaLabel="Tháng" />} />
+      <AffiliateBoard tab={view} platform={platform} brandId={brandId} month={month} handles={props.sessions.flatMap((s) => s.shopTikTokHandle || [])} onOpenDataRaw={onOpenDataRaw} />
+    </div>
+  );
+}
+
+function BrandAffiliateTable({ brandId, brandName, sessions, currentRole, onOpenDataRaw, mode, tabs, onDirty }: BrandAffiliateTableProps & { mode: "plan" | "track"; tabs: React.ReactNode; onDirty: (d: boolean) => void }) {
   const canManage = currentRole === "ceo" || currentRole === "admin" || currentRole === "operations";
 
-  const [mode, setMode] = useState<"plan" | "track">("plan");
   const [fromMonth, setFromMonth] = useState(() => addMonths(thisMonth(), -3));
   const [toMonth, setToMonth] = useState(thisMonth);
   // Tháng đang LẬP kế hoạch: từ ngày 20 mở sẵn tháng sau (ops lập kế hoạch cuối tháng).
@@ -181,6 +229,7 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
   const [metaMissing, setMetaMissing] = useState(false);
   const [fx, setFx] = useState(DEFAULT_FX_RATE);
   const [fxDirty, setFxDirty] = useState(false);
+  useEffect(() => { onDirty(dirty || fxDirty); return () => onDirty(false); }, [dirty, fxDirty, onDirty]);
   const [campCtx, setCampCtx] = useState<{ overrides?: CampOverrides; shopTarget?: number }>({});
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -651,26 +700,9 @@ export function BrandAffiliateTable({ brandId, brandName, sessions, currentRole,
             ? "Lập kế hoạch từng phiên creator affiliate trước (dán từ Google Sheet được). Sau khi live, lấy file Live Analysis từ Dữ Liệu Gốc — số thực tế tự khớp vào đúng dòng kế hoạch."
             : 'Mỗi phiên live đã diễn ra là 1 cột. Số tự động đọc từ file "Live Analysis" (Dữ Liệu Gốc); Target / Ads cost / Quy mô nhập tay hoặc lấy từ kế hoạch.'
         }
+        tabs={tabs}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" aria-label="Chế độ xem" className="flex rounded-lg bg-[var(--surface-elevated)] p-0.5 border border-[var(--border)]">
-            {(
-              [
-                ["plan", "Kế hoạch", CalendarDays],
-                ["track", "Theo dõi", BarChart3]
-              ] as const
-            ).map(([id, label, Icon]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={mode === id}
-                onClick={() => setMode(id)}
-                className={`px-3 py-1.5 rounded-md text-sm font-semibold flex items-center gap-1.5 ${mode === id ? "bg-[var(--surface-base)] text-[var(--text)] shadow-sm" : "text-[var(--text-faint)]"}`}
-              >
-                <Icon className="w-4 h-4" /> {label}
-              </button>
-            ))}
-          </div>
           {mode === "plan" ? (
             <MonthPicker value={planMonth} onChange={(m) => guardDirty(() => { setPlanMonth(m); setConfirmPublish(false); })} ariaLabel="Tháng kế hoạch" />
           ) : (

@@ -15,6 +15,7 @@ import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoint
 import { dm, mil, vn } from "../../lib/timeline/dates";
 import { loadTimeline, type TimelineData } from "../../lib/timeline/load";
 import type { NumLane, SourceSpec, TimelineSpec } from "../../lib/timeline/spec";
+import { platformFindings } from "../../lib/timeline/platform";
 import { pickBars } from "../../lib/timeline/promos";
 import { liveDays } from "../../lib/timeline/sessions";
 import { productStocks, stockBars, stockCoverage } from "../../lib/timeline/stock";
@@ -44,7 +45,7 @@ interface Props {
   onOpenDataRaw: () => void;
 }
 
-const MAX_BARS: Partial<Record<LaneKey, number>> = { price: 5, voucher: 5, combo: 3, gift: 5, flash: 2 };
+const MAX_BARS: Partial<Record<LaneKey, number>> = { price: 5, voucher: 5, combo: 3, gift: 5, flash: 4, platform: 6 };
 const WEEKDAY = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 const numText = (l: NumLane, v: number): string => (l.unit === "pct" ? `${vn(v, v < 1 ? 2 : v < 10 ? 1 : 0)}%` : l.unit === "count" ? vn(v) : mil(v));
 
@@ -119,15 +120,16 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const stock = stockBars(products, data.sellers, wide ? 10 : 8, normalizeSkuName);
     const lanes: Partial<Record<LaneKey, LaneNote>> = { camp: { empty: "Không có đợt nào" } };
     const shown: TimelineBar[] = [...camps];
-    const noFile = (k: LaneKey) => (data.sources[k === "voucher" && data.sources.voucher ? "voucher" : "promo"]?.months ?? []).every((m) => !m.until);
+    // Shopee: khung Flash Sale nằm trong file campaign sàn. TikTok: nằm trong file khuyến mãi.
+    const fileOf = (k: LaneKey) => (k === "platform" || (k === "flash" && spec.numLanes.some((n) => n.key === "flash")) ? "campaign" : k === "voucher" && data.sources.voucher ? "voucher" : "promo");
+    const noFile = (k: LaneKey) => (data.sources[fileOf(k)]?.months ?? []).every((m) => !m.until);
     for (const l of LANES) {
       const max = MAX_BARS[l.key];
       if (!max) continue;
-      const all = data.promos.bars.filter((b) => b.lane === l.key && b.start <= end);
-      if (l.key === "flash" && !all.some((b) => b.orders)) continue;
+      const all = [...data.promos.bars, ...data.platform].filter((b) => b.lane === l.key && b.start <= end && b.end >= start);
       const p = pickBars(all, max);
       shown.push(...p.shown);
-      lanes[l.key] = { sub: p.hidden.length ? `+${p.hidden.length} loại khác` : undefined, empty: noFile(l.key) ? "Chưa có file" : "Không chương trình nào ra đơn" };
+      lanes[l.key] = { sub: p.hidden.length ? `+${p.hidden.length} loại khác` : undefined, empty: noFile(l.key) ? "Chưa có file" : l.key === "platform" ? "Không đăng ký campaign nào" : l.key === "flash" ? "Không có khung nào" : "Không chương trình nào ra đơn" };
     }
     const cov = stockCoverage(data.stock);
     // Sàn không có lịch sử kho thì không vẽ làn Hàng.
@@ -137,8 +139,11 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     if (noteBars.length) { lanes.note = { empty: "" }; shown.push(...noteBars); }
     const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
     const stages = buildStages(basis, camps);
-    const nums = spec.numLanes.filter((l) => !l.optional || days.some((d) => d[l.key] != null));
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) }), title: headline(basis, stages, liveOnly, spec.words) };
+    const nums = spec.numLanes.filter((l) => (l.key === "flash" ? days.some((d) => d.flash) || !shown.some((b) => b.lane === "flash") : !l.optional || days.some((d) => d[l.key] != null)));
+    const read = buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) });
+    const extra = platformFindings(days, data.platform, shown.filter((b) => b.lane === "flash"), spec.words.gmv === "GMV" ? "GMV" : spec.words.gmv.toLowerCase(), data.pending);
+    const at = Math.min(3, read.length);
+    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: [...read.slice(0, at), ...extra, ...read.slice(at)], title: headline(basis, stages, liveOnly, spec.words) };
   }, [data, notes, sessions, brandId, brandName, platform, spec, wide, today]);
 
   // Đơn hàng: khách đặt giờ nào, kênh nào, trả bao nhiêu, vì sao hủy. Phí sàn chỉ hiện ở màn này.
@@ -292,7 +297,7 @@ const DayStrip: React.FC<{ spec: TimelineSpec; nums: NumLane[]; days: TimelineDa
     ...bars.filter((b) => b.start === date && b.start !== first && !b.undated).map((b) => ({ color: barColor(b), text: b.lane === "stock" || b.lane === "note" ? b.name : b.lane === "camp" ? `Mở ${b.name}` : `Bật ${b.name}` })),
     ...bars.filter((b) => addDays(b.end, 1) === date && b.lane !== "stock" && b.lane !== "note" && !b.undated).map((b) => ({ color: "var(--tl-rest)", text: `${b.endEstimated ? "Tắt khoảng ngày này: " : "Hết "}${b.name}` }))
   ];
-  const run = bars.filter((b) => b.start <= date && b.end >= date && b.orders !== 0 && b.lane !== "note").map((b) => ({ color: barColor(b), text: b.name }));
+  const run = bars.filter((b) => b.start <= date && b.end >= date && b.orders !== 0 && !b.idle && b.lane !== "note").map((b) => ({ color: barColor(b), text: b.name }));
   const ratio = d.gmv != null && prev ? d.gmv / prev : null;
   const save = async () => { try { await onNote(date, draft ?? ""); setDraft(null); } catch (e) { setErr(errorMessage(e, "Chưa lưu được")); } };
   const kv = spec.segments.length + nums.length;
@@ -340,7 +345,7 @@ const SelStrip: React.FC<{ spec: TimelineSpec; liveOnly: boolean; days: Timeline
       <div><h3>Cùng đổi trong 2 ngày quanh đó</h3><Items items={near} empty="Không có gì khác" /></div>
       <div>
         {sel.bar?.orders != null ? (
-          <><h3>Theo file khuyến mãi</h3><div className="tl-kv"><span>{spec.words.gmv} có dùng</span><b>{mil(sel.bar.gmv ?? 0)}</b></div><div className="tl-kv"><span>Đơn có dùng</span><b>{vn(sel.bar.orders)}</b></div><div className="text-xs text-[var(--text-muted)]">{sel.bar.lifetime ? "Tính từ lúc bật" : "Trong kỳ đang xem"}, một đơn có thể dùng nhiều chương trình</div></>
+          <><h3>{sel.bar.lane === "platform" ? "Voucher của sàn, cả đợt" : "Theo file khuyến mãi"}</h3><div className="tl-kv"><span>{spec.words.gmv} có dùng</span><b>{mil(sel.bar.gmv ?? 0)}</b></div><div className="tl-kv"><span>Đơn có dùng</span><b>{vn(sel.bar.orders)}</b></div><div className="text-xs text-[var(--text-muted)]">{sel.bar.lane === "platform" || sel.bar.slots ? sel.bar.detail : `${sel.bar.lifetime ? "Tính từ lúc bật" : "Trong kỳ đang xem"}, một đơn có thể dùng nhiều chương trình`}</div></>
         ) : (
           <><h3>Giờ live mỗi ngày</h3><div className="tl-kv"><span>7 ngày trước</span><b>{h(c.before.hours)}</b></div><div className="tl-kv"><span>{sel.point ? "7 ngày từ mốc" : "Trong lúc này"}</span><b>{h(c.during.hours)}</b></div>{sel.bar?.detail && <div className="text-xs text-[var(--text-muted)] mt-1">{sel.bar.detail}</div>}{!sel.bar && near.length > 1 && <div className="text-xs text-[var(--text-muted)] mt-1">Nhiều thứ đổi cùng lúc, chưa tách riêng được</div>}</>
         )}

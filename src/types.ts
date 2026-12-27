@@ -459,13 +459,20 @@ export type DataRawReportType =
   | "tiktok_orders"
   | "tiktok_settlement"
   | "shopee_orders"
+  // migration 0266 (2026-12-27) — nguồn của màn Affiliate: đơn affiliate TikTok, đã gộp, không mã đơn (lib/dataraw/affiliateOrders.ts);
+  // file KOL Shopee, tổng tháng theo KOL (lib/dataraw/shopeeKol.ts, loại đã mở từ 0263).
+  | "tiktok_affiliate_orders"
+  // migration 0074, dùng lại từ 27/12/2026 — mỗi creator affiliate một dòng, tổng cả tháng (lib/dataraw/creatorList.ts): lượt xem, lượt nhấp của màn Affiliate.
+  | "transaction_analysis_creator_list"
+  | "shopee_kol"
+  // migration 0267 (2026-12-27) — campaign shop đăng ký với sàn, đơn của voucher sàn, khung Flash Sale (lib/dataraw/platformCampaigns.ts).
+  | "tiktok_campaigns"
+  | "shopee_campaigns"
   // migration 0064, gỡ 22/09 rồi dùng lại 2026-12-27 với file khác: nguồn khách của Thẻ sản phẩm TikTok, mỗi nguồn một dòng cho cả tháng
   // (lib/traffic/trafficBook.ts). Nguồn tab Nguồn khách của Analytics.
   | "product_card_traffic_stats";
 // Đã gỡ 2026-09-22 (quyết định của user):
-//   - "transaction_analysis_creator_list" (migration 0074): agency chỉ theo dõi creator CÓ LIVE,
-//     mảng affiliate video/thẻ sản phẩm không quan tâm. Số liệu duy nhất chỉ loại này có là hoa
-//     hồng ước tính (~1% GMV) — user chốt không cần.
+//   - "transaction_analysis_creator_list" (migration 0074): gỡ vì hồi đó chỉ theo dõi creator có live. ĐƯA LẠI 27/12/2026 cho màn Affiliate.
 
 export interface DataRawColumn {
   key: string;

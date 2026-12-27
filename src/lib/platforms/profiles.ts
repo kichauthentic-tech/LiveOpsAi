@@ -173,6 +173,8 @@ export interface PlatformProfile {
   adsFileLabel: string;
   /** Tab Brand workspace không áp dụng cho sàn này (không có nguồn dữ liệu). */
   hiddenBrandTabs: string[];
+  /** Nguồn số của màn Affiliate, và sàn có phần Kế hoạch / Theo dõi phiên creator hay không (cần file Live Analysis). */
+  affiliate: { source: "tiktok_affiliate_orders" | "shopee_kol"; traffic: "transaction_analysis_creator_list" | null; plan: boolean; creatorNoun: string; missingHint: string };
   /** Dòng gợi ý khi số liệu một kênh cũ: tải file nào. */
   staleDataHint: string;
 }
@@ -212,7 +214,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     liveUnitWord: "room",
     showsTikTokCounters: true,
     reconciliationFile: "Creator-Live-Performance",
-    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history", "tiktok_orders", "tiktok_settlement", "product_card_traffic_stats"],
+    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history", "tiktok_orders", "tiktok_settlement", "tiktok_affiliate_orders", "transaction_analysis_creator_list", "tiktok_campaigns", "product_card_traffic_stats"],
     monthTimeline: TIKTOK_TIMELINE,
     dataRawAccept: ".xlsx,.xls,.csv",
     dataRawAcceptLabel: "Excel / CSV",
@@ -222,6 +224,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileType: "ads_campaign_overview",
     adsFileLabel: "Campaign overview data (TikTok Ads, theo ngày)",
     hiddenBrandTabs: [],
+    affiliate: { source: "tiktok_affiliate_orders", traffic: "transaction_analysis_creator_list", plan: true, creatorNoun: "Creator", missingHint: "Nhập file đơn affiliate ở Dữ Liệu Gốc, mục Đơn affiliate." },
     staleDataHint: "Tải file Creator Live Performance từ TikTok rồi tải lên ở Dữ Liệu Gốc — một lần tải lên là tự tạo đối soát; cuối kỳ bấm Áp dụng."
   },
   Shopee: {
@@ -267,9 +270,16 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     wholeShopFiles: true,
     adsFileType: "shopee_ads",
     adsFileLabel: "Shopee Live Ads Report (một dòng mỗi chiến dịch)",
-    hiddenBrandTabs: ["brand_affiliate"],
+    hiddenBrandTabs: [],
+    affiliate: { source: "shopee_kol", traffic: null, plan: false, creatorNoun: "KOL", missingHint: "Nhập file KOL ở Dữ Liệu Gốc, mục File cả shop." },
     staleDataHint: "Tải file Live List từ Shopee Seller Centre rồi tải lên ở Dữ Liệu Gốc (chọn Shopee); cuối kỳ bấm Áp dụng đối soát ngay ở đó."
   }
+};
+
+/** Tab Brand workspace không hiện cho vai đang xem ở sàn này. Số Affiliate từ file là của nội bộ: sàn không có phần Kế hoạch thì khách không còn gì để xem. */
+export const hiddenTabsFor = (p: ReportPlatform, role: string): string[] => {
+  const prof = PLATFORM_PROFILES[p];
+  return role === "brand" && !prof.affiliate.plan ? [...prof.hiddenBrandTabs, "brand_affiliate"] : prof.hiddenBrandTabs;
 };
 
 /** Nhãn cột Excel của một chỉ số: tỷ lệ ghi rõ (%) / (s) vì ô Excel là số trần. */

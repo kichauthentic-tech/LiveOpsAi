@@ -124,6 +124,8 @@ export const overlaps = (b: TimelineBar, a: string, z: string): boolean => b.sta
 const runsThrough = (b: TimelineBar, s: Pick<Stage, "start" | "end">): boolean =>
   b.orders !== 0 && daysBetween(b.start > s.start ? b.start : s.start, b.end < s.end ? b.end : s.end).length * 2 >= daysBetween(s.start, s.end).length;
 
+/** Khung Flash Sale không ra đơn, campaign sàn đã hết sản phẩm: vẫn vẽ, nhưng không phải thứ làm GMV đổi. */
+const silent = (b: TimelineBar): boolean => !!b.idle || (b.lane === "flash" && b.orders === 0);
 const VERB = (b: TimelineBar): string => (b.lane === "camp" ? `Mở ${b.name}` : b.lane === "stock" ? b.name : `Bật ${b.name}`);
 
 /** Mốc đánh số: ngày có nhiều thứ đổi hoặc hàng hết / về, xếp theo mức GMV đổi quanh ngày đó. */
@@ -138,7 +140,7 @@ export function changePoints(days: TimelineDay[], bars: TimelineBar[], max = 9):
     map.set(d, e);
   };
   for (const b of [...bars].sort((a, c) => (c.orders ?? 1e9) - (a.orders ?? 1e9))) {
-    if (b.lane === "note" || b.undated) continue;
+    if (b.lane === "note" || b.undated || silent(b)) continue;
     push(b.start, VERB(b), b.lane === "camp" ? 2 : b.lane === "stock" ? 2.5 : 1);
     if (b.lane !== "stock" && b.lane !== "camp" && !b.endEstimated) push(addDays(b.end, 1), `Hết ${b.name}`, 1);
   }
@@ -180,7 +182,7 @@ export function compareAround(days: TimelineDay[], bars: TimelineBar[], a: strin
   const lo = addDays(a, -2), hi = addDays(a, 2);
   const start = days[0]?.date ?? a;
   for (const x of bars) {
-    if (x === exclude || x.lane === "note" || x.undated) continue;
+    if (x === exclude || x.lane === "note" || x.undated || silent(x)) continue;
     if (x.lane === "stock" && x.tone === "bad" && x.start < lo && x.end >= a) near.unshift({ bar: x, kind: "short" });
     else if (x.start >= lo && x.start <= hi && x.start > start) near.push({ bar: x, kind: "on" });
     else if (x.lane !== "stock" && x.lane !== "camp" && addDays(x.end, 1) >= lo && addDays(x.end, 1) <= hi) near.push({ bar: x, kind: "off" });

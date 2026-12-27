@@ -4,7 +4,12 @@ import { detectTikTokCampaignDayFile, mergeTikTokCampaignDayFiles, parseAdsCampa
 import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFiles";
 import { detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
 import { parseStockHistory } from "./stockHistory";
+import { isCampaignFile, parseCampaigns } from "./platformCampaigns";
 import { translateShopeeSheets } from "./shopeeEnglish";
+import { parseAffiliateOrders } from "./affiliateOrders";
+import { parseCreatorList } from "./creatorList";
+import { isShopeeKol, parseShopeeKol } from "./shopeeKol";
+import { todayVn } from "../performance/brandCommitment";
 import { isShopeeFlash, parseShopeeFlash } from "./shopeeFlash";
 import { parseTrafficSources } from "../traffic/trafficBook";
 import { isShopeeOrderFile, parseShopeeOrders, parseTikTokOrders, parseTikTokSettlement } from "../orders/orderFile";
@@ -300,10 +305,15 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "creator_live_performance": return parseCreatorLivePerformance(rows);
     case "ads_campaign_overview": return parseAdsCampaignOverview(rows);
     case "tiktok_stock_history": return parseStockHistory(rows);
+    case "tiktok_campaigns":
+    case "shopee_campaigns": return parseCampaigns(rows);
     case "tiktok_orders": return parseTikTokOrders(rows);
     case "tiktok_settlement": return parseTikTokSettlement(rows);
     case "product_card_traffic_stats": return parseTrafficSources(rows);
     case "shopee_orders": return parseShopeeOrders(await readAllSheets(buf), file.name);
+    case "tiktok_affiliate_orders": return parseAffiliateOrders(rows, todayVn());
+    case "transaction_analysis_creator_list": return parseCreatorList(rows, file.name);
+    case "shopee_kol": throw new Error("File KOL Shopee thả ở mục File cả shop.");
   }
 }
 
@@ -334,10 +344,15 @@ export async function parseShopeeAdsAuto(file: File): Promise<{ kind: ShopeeAdsK
   return { kind, parsed };
 }
 
-export type ShopeeUploadKind = ShopeeShopKind | "shopee_flash_sale" | "shopee_orders";
-/** File cả shop Shopee: tự nhận loại theo tên sheet / cột rồi đọc — thả mọi file vào một ô. */
-export async function parseShopeeShopAuto(file: File): Promise<{ kind: ShopeeUploadKind; parsed: ParsedDataRawImport }> {
-  if (/\.csv$/i.test(file.name)) throw new Error(`"${file.name}" là file .csv — file cả shop đều là .xlsx.`);
+export type ShopeeUploadKind = ShopeeShopKind | "shopee_flash_sale" | "shopee_orders" | "shopee_kol" | "shopee_campaigns";
+/** File cả shop Shopee: tự nhận loại theo tên sheet / cột rồi đọc — thả mọi file vào một ô. `month`: tháng đang chọn, cho file KOL (file không ghi kỳ). */
+export async function parseShopeeShopAuto(file: File, month: string): Promise<{ kind: ShopeeUploadKind; parsed: ParsedDataRawImport }> {
+  if (/\.csv$/i.test(file.name)) {
+    const rows = parseCsvRows(new TextDecoder("utf-8").decode(await file.arrayBuffer()));
+    if (isShopeeKol(rows)) return { kind: "shopee_kol", parsed: parseShopeeKol(rows, month, todayVn()) };
+    if (isCampaignFile(rows)) return { kind: "shopee_campaigns", parsed: parseCampaigns(rows) };
+    throw new Error(`"${file.name}" là file .csv — file cả shop là .xlsx, chỉ file KOL và file campaign sàn là .csv.`);
+  }
   const raw = await readAllSheets(await file.arrayBuffer());
   if (isShopeeFlash(raw)) return { kind: "shopee_flash_sale", parsed: parseShopeeFlash(raw) };
   if (isShopeeOrderFile(raw)) return { kind: "shopee_orders", parsed: parseShopeeOrders(raw, file.name) };
