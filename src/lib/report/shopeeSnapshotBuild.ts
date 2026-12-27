@@ -16,6 +16,8 @@ import { loadTimeline } from "../timeline/load";
 import { liveDays } from "../timeline/sessions";
 import { buildReportChanges, cutChanges } from "./monthChanges";
 import { loadOrderBook } from "../orders/load";
+import { loadAffBook } from "../affiliate/load";
+import { reportAffMonth } from "../affiliate/reportAffiliate";
 
 // Phần có I/O của bản chụp Report Shopee: đọc 4 loại file Shopee trong kho Dữ Liệu Gốc của tháng + bản chụp Shopee
 // tháng trước (để so cùng kỳ), rồi giao cho hàm thuần buildShopeeSnapshot (lib/report/shopeeSnapshot.ts).
@@ -137,10 +139,12 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     historyStamps: shopeeHistoryStampsFor(imports, month, HISTORY_MONTHS)
   });
   const mine = sessions.filter((x) => x.brandId === brandId && platformOf(x) === PLATFORM_PROFILES.Shopee.id);
-  const changes = shop ? cutChanges({
-    ...buildReportChanges(await loadTimeline("shopee", brandId, [month]), month, mine[0]?.brandName ?? ""),
+  const line = shop ? await loadTimeline("shopee", brandId, [month]) : null;
+  const changes = line ? cutChanges({
+    ...buildReportChanges(line, month, mine[0]?.brandName ?? ""),
     live: [...liveDays(mine, `${month}-01`, `${month}-31`)].map(([d, x]): [string, number, number] => [d, x.hours, x.liveGmv])
   }, cutoff) : null;
-  const [cur, last] = await Promise.all([loadOrderBook("shopee", brandId, month, mine), loadOrderBook("shopee", brandId, prevMonth, mine)]);
-  return { ...snap, cutoff, changes, orders: { cur, prev: last } };
+  const kol = (m: string) => loadAffBook(PLATFORM_PROFILES.Shopee.id, brandId, m).then((b) => b && reportAffMonth(b));
+  const [cur, last, aff, affLast] = await Promise.all([loadOrderBook("shopee", brandId, month, mine), loadOrderBook("shopee", brandId, prevMonth, mine), kol(month), kol(prevMonth)]);
+  return { ...snap, cutoff, changes, orders: { cur, prev: last }, traffic: { cur: line?.traffic[0] ?? null, prev: line?.trafficBefore ?? null }, affiliate: { cur: aff, prev: affLast } };
 }

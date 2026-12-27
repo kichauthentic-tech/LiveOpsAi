@@ -43,7 +43,7 @@ export function platformBars(rows: CampaignRow[], asOf: string): TimelineBar[] {
     if (/voucher/i.test(r.name)) { waveOf(r).regs.push(r); continue; }
     const start = date(r.start), end = date(r.end), idle = !!r.products && r.active === 0 && start <= asOf && end >= asOf;
     out.push({
-      id: `pf${out.length}`, lane: "platform", name: campaignName(r.name), start, end, orders: null, gmv: null, idle: idle || undefined,
+      id: `pf${out.length}`, lane: "platform", name: campaignName(r.name), start, end, orders: null, gmv: null, products: r.products ?? undefined, idle: idle || undefined,
       detail: idle ? `${vn(r.products!)} sản phẩm đã đăng ký đều hết hạn` : r.products && r.products > 1 ? `${vn(r.products)} sản phẩm đăng ký. Sàn không cho biết số đơn` : "Sàn không cho biết số đơn"
     });
   }
@@ -53,7 +53,7 @@ export function platformBars(rows: CampaignRow[], asOf: string): TimelineBar[] {
     const regs = w.regs.filter((r) => r.products).map((r) => `${campaignName(r.name)} ${vn(r.products!)} sản phẩm`).join(", ");
     out.push({
       id: `pf${out.length}`, lane: "platform", name: `Voucher sàn ${waveTag([...w.regs, ...w.results].map((r) => r.name), w.start)}`, start: w.start, end: w.end,
-      orders: got.length ? sum("orders") : null, gmv: got.length ? sum("sales") : null,
+      orders: got.length ? sum("orders") : null, gmv: got.length ? sum("sales") : null, products: w.regs.reduce((a, r) => a + (r.products ?? 0), 0) || undefined,
       detail: [regs, got.length ? "" : "Sàn không cho biết số đơn"].filter(Boolean).join(". ") || undefined
     });
   }

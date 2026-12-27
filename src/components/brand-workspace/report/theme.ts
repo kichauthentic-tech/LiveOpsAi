@@ -117,7 +117,7 @@ export const chartTooltipStyle = { background: PAL.panel2, border: `1px solid ${
 // host & khung giờ → affiliate → tháng sau → bảng Key Metrics tra cứu. Trang không có dữ liệu thì ẩn với brand (ops vẫn thấy
 // kèm lời nhắc tải file), số trang đánh lại theo các trang đang hiện. Công cụ nhập liệu nằm ở Nhập Ads / Affiliate / Kế Hoạch Tháng.
 
-export type ReportSectionId = "summary" | "shop" | "why" | "changes" | "orders" | "products" | "ads" | "nmv" | "people" | "affiliate" | "next" | "keymetrics";
+export type ReportSectionId = "summary" | "shop" | "why" | "changes" | "orders" | "traffic" | "products" | "ads" | "nmv" | "people" | "affiliate" | "next" | "keymetrics";
 // Thứ tự trang (user chốt 28/10 theo demo Report Tháng): Tổng quan → Key Metrics (bảng tra cứu đứng ngay sau kết luận) → Hủy, hoàn & NMV
 // (tiền thật đặt sớm) → Toàn shop → Nguyên nhân → Sản phẩm → Host → Quảng cáo → Affiliate → Kế hoạch tháng sau.
 // MonthlyReportTabs dựng DOM theo thứ tự cũ và xếp lại bằng CSS `order` theo mảng này (secOrder) — đổi thứ tự chỉ cần sửa mảng.
@@ -130,6 +130,7 @@ export const SECTIONS: { id: ReportSectionId; label: string; title: string }[] =
     { id: "why", label: t("Nguyên nhân", "Root cause"), title: t("Phân tích nguyên nhân", "Root-cause analysis") },
     { id: "changes", label: t("Thay đổi trong tháng", "Changes this month"), title: t("Voucher, giá và hàng: đổi ngày nào, số đổi ra sao", "Vouchers, prices and stock: what changed and when") },
     { id: "orders", label: t("Đơn hàng", "Orders"), title: t("Khách đặt hàng lúc nào, trả bao nhiêu, vì sao hủy", "When customers order, what they pay, why they cancel") },
+    { id: "traffic", label: t("Nguồn khách", "Traffic sources"), title: t("Khách vào sản phẩm từ đâu, nguồn nào ra đơn", "Where shoppers come from and which sources sell") },
     { id: "products", label: t("Sản phẩm", "Products"), title: t("Sản phẩm & khuyến mãi", "Products & promotions") },
     { id: "people", label: "Host", title: t("Host & khung giờ", "Hosts & time slots") },
     { id: "ads", label: "Ads", title: t("Quảng cáo", "Advertising") },

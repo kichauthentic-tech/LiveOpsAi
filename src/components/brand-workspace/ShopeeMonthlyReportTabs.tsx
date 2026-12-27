@@ -75,6 +75,9 @@ import {
   type ShopeeTab
 } from "../../lib/report/shopeePages";
 import { OrdersPage } from "./report/OrdersPage";
+import { TrafficPage } from "./report/TrafficPage";
+import { trafficSheets } from "./traffic/TrafficPanels";
+import { AffiliateSalesPage, affSalesSheets } from "./report/AffiliateSales";
 import { orderSheets } from "./orders/OrderPanels";
 import "./report/demo.css";
 import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
@@ -87,22 +90,26 @@ import { byLang, monthLong, numLocale, t as tr } from "../../lib/displayLang";
 // METRIC, GMV Shopee = Sales(Placed Order) (user chốt 06/10). Chữ gửi brand: "phiên", "YFB".
 
 // 3 trang CẢ SHOP (bản 7, 0193): growth / channels / promo — không có hàm Insight tự động (chỉ khối Insight sửa tay của trang có sẵn).
-type ShopeeShopPageId = "growth" | "channels" | "promo" | "changes" | "orders";
+type ShopeeShopPageId = "growth" | "channels" | "promo" | "changes" | "orders" | "traffic" | "affiliate";
 type ShopeePageId = ShopeeInsightPage | ShopeeShopPageId;
 // Thứ tự trang: Tổng quan, Tăng trưởng & khách, Kênh bán, Key Metrics LIVE, Nguyên nhân, Khuyến mãi & voucher, Sản phẩm, Quảng cáo, Đơn huỷ, Host, Kế hoạch tháng sau.
-const SHOPEE_PAGE_IDS: ShopeePageId[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "changes", "orders", "products", "ads", "nmv", "people", "next"];
+const SHOPEE_PAGE_IDS: ShopeePageId[] = ["summary", "growth", "channels", "keymetrics", "why", "promo", "changes", "orders", "traffic", "products", "ads", "nmv", "people", "affiliate", "next"];
+const sectionMeta = (id: ReportSectionId) => { const { label, title } = SECTIONS.find((x) => x.id === id)!; return { label, title }; };
 const SHOP_PAGE_META: Record<ShopeeShopPageId, { label: string; title: string }> = byLang(() => ({
   growth: { label: tr("Tăng trưởng & khách", "Growth & customers"), title: tr("Tăng trưởng & khách hàng", "Growth & customers") },
   channels: { label: tr("Kênh bán", "Sales channels"), title: tr("Kênh bán", "Sales channels") },
   promo: { label: tr("Khuyến mãi & voucher", "Promotions & vouchers"), title: tr("Khuyến mãi & voucher", "Promotions & vouchers") },
-  changes: { label: SECTIONS.find((x) => x.id === "changes")!.label, title: SECTIONS.find((x) => x.id === "changes")!.title },
-  orders: { label: SECTIONS.find((x) => x.id === "orders")!.label, title: SECTIONS.find((x) => x.id === "orders")!.title }
+  changes: sectionMeta("changes"),
+  orders: sectionMeta("orders"),
+  traffic: sectionMeta("traffic"),
+  affiliate: sectionMeta("affiliate")
 }));
+const noInsight = (id: ShopeePageId): id is ShopeeShopPageId => id in SHOP_PAGE_META;
 // Nhãn/tiêu đề lấy từ SECTIONS của TikTok; riêng trang "nmv": Shopee không có Refund rate/NMV mà có Sales (Confirmed Order).
 const PAGES: { id: ShopeePageId; label: string; title: string }[] = byLang(
   () =>
     SHOPEE_PAGE_IDS.map((id) =>
-      id === "growth" || id === "channels" || id === "promo" || id === "changes" || id === "orders"
+      noInsight(id)
         ? { id, ...SHOP_PAGE_META[id] }
         : id === "nmv"
           ? { id, label: tr("Đơn huỷ", "Cancellations"), title: tr(`Đơn huỷ & ${METRIC.salesConfirmed}`, `Cancellations & ${METRIC.salesConfirmed}`) }
@@ -111,7 +118,7 @@ const PAGES: { id: ShopeePageId; label: string; title: string }[] = byLang(
   []
 );
 // Chỉ các trang có Insight tự động (3 trang cả shop không có) — shopeeHeadlines duyệt theo khoá của bảng này.
-const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => p.id !== "growth" && p.id !== "channels" && p.id !== "promo" && p.id !== "changes" && p.id !== "orders").map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
+const PAGE_LABEL = Object.fromEntries(PAGES.filter((p) => !noInsight(p.id)).map((p) => [p.id, p.label])) as Record<ShopeeInsightPage, string>;
 const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 
 const TAB_CLS: Record<string, string> = { daily: "g-daily", dday: "g-dday", midmonth: "g-mm", payday: "g-pd" };
@@ -432,6 +439,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     promo: true,
     changes: canManage || !!s.changes?.days.length,
     orders: canManage || !!s.orders?.cur,
+    traffic: canManage || !!s.traffic?.cur,
+    affiliate: scope.affiliate && (canManage || !!s.affiliate?.cur),
     keymetrics: true,
     nmv: canManage || cancel.some((c) => c.cancelRate != null),
     why: true,
@@ -691,6 +700,8 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         { name: "5 San pham", rows: s.products.top.map((x, i) => ({ "#": i + 1, "Product(s)": x.name, "Sales(Placed Order)": x.salesPlaced, Orders: x.ordersPlaced, "Product Clicks": x.clicks, ATC: x.atc })) },
         ...changeSheets(s.changes ?? null),
         ...orderSheets(s.orders?.cur ?? null),
+        ...trafficSheets(s.traffic?.cur ?? null),
+        ...(scope.affiliate ? affSalesSheets(s.affiliate?.cur ?? null) : []),
         { name: "6 Host", rows: hostPeer.rows.map((x) => ({ Host: x.name, "Giờ live": n(x.hours), Sales: n(x.gmv), "Sales/giờ": n(x.hours > 0 ? x.gmv / x.hours : null) })) },
         { name: "6 Khung gio", rows: slots.map((x) => ({ "Khung giờ": x.label, [`Phiên ${monthShortLabel(prevMonth)}`]: x.prev.n, [`Sales/giờ ${monthShortLabel(prevMonth)}`]: n(x.prev.gmvPerHour), [`Phiên ${monthShortLabel(month)}`]: x.cur.n, [`Sales/giờ ${monthShortLabel(month)}`]: n(x.cur.gmvPerHour) })) }
       ],
@@ -856,14 +867,20 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
         </section>
 
         {/* ===== cả shop · thay đổi trong tháng (27/12) ===== */}
+        {shown.changes && (
+          <section id="mr-changes" className="scroll-mt-16" style={secStyle("changes")}>
+            <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="Shopee" changes={s.changes ?? null} live={liveByDate} canManage={canManage} />
+          </section>
+        )}
+
         {shown.orders && (
           <section id="mr-orders" className="scroll-mt-16" style={secStyle("orders")}>
             <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="Shopee" book={s.orders?.cur ?? null} prev={s.orders?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} />
           </section>
         )}
-        {shown.changes && (
-          <section id="mr-changes" className="scroll-mt-16" style={secStyle("changes")}>
-            <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="Shopee" changes={s.changes ?? null} live={liveByDate} canManage={canManage} />
+        {shown.traffic && (
+          <section id="mr-traffic" className="scroll-mt-16" style={secStyle("traffic")}>
+            <TrafficPage no={secNo("traffic")} title={secTitle("traffic")} platform="Shopee" book={s.traffic?.cur ?? null} prev={s.traffic?.prev ?? null} canManage={canManage} />
           </section>
         )}
 
@@ -984,6 +1001,13 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
           </HostPageBody>
           {insight("people")}
         </section>
+
+        {/* ===== Affiliate (KOL) ===== */}
+        {shown.affiliate && (
+          <section id="mr-affiliate" className="scroll-mt-16" style={secStyle("affiliate")}>
+            <AffiliateSalesPage no={secNo("affiliate")} title={secTitle("affiliate")} platform="Shopee" m={s.affiliate?.cur ?? null} prev={s.affiliate?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} />
+          </section>
+        )}
 
         {/* ===== 8 · Kế hoạch tháng sau ===== */}
         <section id="mr-next" className="space-y-4 scroll-mt-16" style={secStyle("next")}>

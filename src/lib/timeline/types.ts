@@ -29,6 +29,8 @@ export interface TimelineBar {
   item?: string;
   /** File không ghi ngày chạy: đầu / cuối thanh không phải mốc bật / tắt. */
   undated?: boolean;
+  /** Campaign sàn: số sản phẩm shop đã đăng ký. */
+  products?: number;
   /** Campaign sàn còn mở nhưng không còn sản phẩm nào của shop chạy. */
   idle?: boolean;
   /** Flash Sale: các khung giờ, và lượt xem / nhấp nếu sàn cho. */
