@@ -458,7 +458,10 @@ export type DataRawReportType =
   // migration 0265 (2026-12-26) — đơn hàng của hai sàn và phí quyết toán TikTok, đã đếm gọn, không thông tin khách (lib/orders/orderFile.ts).
   | "tiktok_orders"
   | "tiktok_settlement"
-  | "shopee_orders";
+  | "shopee_orders"
+  // migration 0267 (2026-12-27) — campaign shop đăng ký với sàn, đơn của voucher sàn, khung Flash Sale (lib/dataraw/platformCampaigns.ts).
+  | "tiktok_campaigns"
+  | "shopee_campaigns";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "product_card_traffic_stats" (migration 0064): chưa từng có file thật nào được upload nên 2
 //     dòng Video/Product Card GMV của Report Tháng luôn bằng 0. Nay lấy từ shop_analytics +

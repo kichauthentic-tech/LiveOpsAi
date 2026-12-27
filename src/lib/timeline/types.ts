@@ -3,7 +3,10 @@
 
 export type NumKey = "platformPct" | "ads" | "voucherPct" | "adsSales" | "clicks" | "conv" | "flash" | "placed" | "paidPerOrder";
 export type SegKey = "live" | "card" | "other" | "kolLive" | "video";
-export type LaneKey = "camp" | "price" | "voucher" | "combo" | "gift" | "flash" | "stock" | "note";
+export type LaneKey = "camp" | "price" | "voucher" | "combo" | "gift" | "flash" | "platform" | "stock" | "note";
+
+/** Một khung giờ Flash Sale: "20h" đến "22h". */
+export interface FlashSlot { date: string; from: string; to: string }
 
 export interface TimelineBar {
   id: string;
@@ -26,6 +29,12 @@ export interface TimelineBar {
   item?: string;
   /** File không ghi ngày chạy: đầu / cuối thanh không phải mốc bật / tắt. */
   undated?: boolean;
+  /** Campaign sàn còn mở nhưng không còn sản phẩm nào của shop chạy. */
+  idle?: boolean;
+  /** Flash Sale: các khung giờ, và lượt xem / nhấp nếu sàn cho. */
+  slots?: FlashSlot[];
+  views?: number;
+  clicks?: number;
 }
 
 export interface TimelineDay {
