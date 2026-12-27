@@ -1,10 +1,13 @@
 // Target video trong Kế hoạch Affiliate (0270): gợi ý từ số đã nạp, thực đạt so target. Số trong test là số bịa.
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { VideoTargetCard } from "../src/components/brand-workspace/AffiliateVideoTarget";
 import { bookFromOrders, type AffLine } from "../src/lib/affiliate/affiliateBook";
 import { suggestVideoTarget, videoMonthOf, type VideoMonth, type VideoTarget } from "../src/lib/affiliate/videoTarget";
+
+// Máy kiểm của GitHub không có .env: phần tải số không chạy trong test này.
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const line = (o: Partial<AffLine>): AffLine => ({ d: "2026-11-03", who: "an", ch: "video", cid: "v1", pid: "p", product: "A", st: "settled", n: 1, items: 1, gmv: 1_000_000, est: 0, act: 0, ...o });
 const stat = (id: string, at: string) => ({ id, who: "an", title: id, at, minutes: 0, gmv: 0, orders: 0, seen: 10, shown: 10, clicks: 1 });
