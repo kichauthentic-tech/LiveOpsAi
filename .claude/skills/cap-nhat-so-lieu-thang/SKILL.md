@@ -13,7 +13,8 @@ App chính (bản production) hoặc app mở bằng `preview_start` từ `main`
 Nhập bằng đúng màn của app, không ghi thẳng DB.
 
 ## Sáu lượt đăng nhập
-Mỗi shop một tài khoản, làm xong shop này mới xin shop kế: TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee VERA, FRANKLIN. User đã đăng nhập shop nào thì làm shop đó trước. Đừng bắt user đăng nhập khi tháng đó đã đủ file.
+Mỗi shop một tài khoản, làm xong shop này mới xin shop kế: TikTok VERA, CROCS, FUJIWA, FRANKLIN; Shopee VERA, FRANKLIN. User đã đăng nhập shop nào thì làm shop đó trước.
+Riêng file Creator Live Performance nằm ở trang streamer, đăng nhập bằng **tài khoản TikTok live của brand**, không phải tài khoản Seller Center: xin user đăng nhập thêm khi tới file này. Đừng bắt user đăng nhập khi tháng đó đã đủ file.
 
 ## Khi nào chạy
 Ngày 1 (tháng vừa xong) và ngày 15 (nửa tháng đang chạy). **Tồn kho chỉ giữ 1 tháng trên TikTok**: trễ quá là mất, không lấy lại được.
@@ -35,7 +36,9 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Shop Analytics (`Shop_Performance_…xlsx`, trước 26/12/2026 tên `Shop Analytics_Key metrics_…`) | `/compass/data-overview`, Xuất | cả tháng, theo ngày | Dữ Liệu Gốc → Shop Analytics | GMV, đơn, khách, voucher sàn |
 | Shop Promotion List | `/compass/promotion-analytics`, Xuất | cả tháng | Dữ Liệu Gốc → Khuyến Mãi | Giảm giá, voucher, combo, quà, flash sale |
 | Product List | `/compass/product-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Sản Phẩm | Hàng bán được, để biết hàng nào hết là đáng nói |
-| Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
+| Creator Live Performance (`Creator-Live-Performance_…xlsx`) | `https://shop.tiktok.com/streamer/compass/live-performance/view`, Xuất. Trang tự nhảy sang `business.tiktokshop.com` là chưa đăng nhập | cả tháng, từ ngày 1 | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
+| Live Analysis (`Live Analysis….xlsx`) | `/compass/live-analysis/live-details`, tab **Tài khoản kết nối**, Xuất | cả tháng | Dữ Liệu Gốc → Live Analysis | Cột đối chiếu của Report Tuần |
+| Live Analysis — Affiliate (cùng khuôn file) | cùng trang, tab **Tài khoản liên kết**, Xuất | cả tháng | Dữ Liệu Gốc → Live Analysis — Affiliate | Phiên live của creator affiliate: kế hoạch Affiliate, mục Affiliate của Chốt tháng |
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
 | Nguồn khách của Thẻ sản phẩm | `/compass/product-card-analytics`, chạy `scripts/traffic_sources.js` (nút Xuất không có nguồn) | cả tháng, trang chỉ giữ khoảng 3 tháng | Dữ Liệu Gốc → Nguồn khách | Tab Nguồn khách |
@@ -47,6 +50,10 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Video affiliate (`Transaction_Analysis_Video_List_<từ>-<đến>.xlsx`) | cùng trang và cùng bảng **Chi tiết** với Creator affiliate, tab Video, Xuất | như Creator affiliate | Dữ Liệu Gốc → Video affiliate | Màn Affiliate, tab Video và live: tên, ngày đăng, lượt xem, lượt nhấp, video có khách nhấp mà chưa ra đơn |
 | Live affiliate (`Transaction_Analysis_Live_List_<từ>-<đến>.xlsx`) | cùng chỗ, tab Buổi LIVE, Xuất | như Creator affiliate | Dữ Liệu Gốc → Live affiliate | Màn Affiliate, tab Video và live: mỗi creator live bao nhiêu, ra được gì |
 | Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết, Xuất đơn hàng theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
+
+- Hai file Live Analysis cùng tên, cùng cột: xuất xong ghi lại ngay file nào của tab nào. Mở file xem tài khoản: chỉ có tài khoản shop là Live Analysis, có creator ngoài là Live Analysis — Affiliate. Thả nhầm mục thì số affiliate lẫn vào số shop.
+- Creator Live Performance: file theo tháng hay rụng ngày đầu tháng, nên so phiên đầu tiên trong file với ca ngày 1 trong app. Không để hai file phủ cùng một tháng, report đọc cả hai là đếm đôi.
+- Mục "Live Performance" (`Live Performance Core Stats_…xlsx`, `/compass/live-analysis`) **không cần lấy**: không màn nào dùng.
 
 **Campaign sàn** (hai sàn cùng một script, chỉ xem):
 - Mở trang thứ nhất, dán cả `scripts/campaign_san.js` vào `javascript_tool`, gọi `await campaignSan.read()`. Sang trang thứ hai **trong cùng tab**, dán lại, `read()` lần nữa, rồi `campaignSan.save("2026-12")`. Script báo thiếu trang nào thì mở trang đó.
@@ -65,7 +72,13 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Số | Trang | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|
 | Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads, tab Nguồn khách, tab Khách hàng |
-| Sales Composition | Trang xuất ghi dưới tên mục này trong Dữ Liệu Gốc | Dữ Liệu Gốc → nhóm cả shop | Doanh số khách mới, khách quen và tầm giá ở tab Khách hàng; Report Tháng |
+| Sales Composition (`sales_composition_…xlsx`) | Phân tích bán hàng → Doanh số → Thành phần doanh số | Dữ Liệu Gốc → nhóm cả shop | Doanh số khách mới, khách quen và tầm giá ở tab Khách hàng; Report Tháng |
+| Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`) | Phân tích bán hàng → Phân tích sản phẩm → Lưu lượng thẻ sản phẩm | Dữ Liệu Gốc → nhóm cả shop | Sản phẩm của Report Tháng |
+| Tổng quan tháng (`overview-v2_1m_…csv`) | Kênh Marketing → Live & Video (`/creator-center/insight/live`), tab Tổng Quan, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Tổng quan tháng | Report Tháng, Chốt tháng |
+| Theo ngày (`export-sc__1m_…csv`) | cùng trang, tab Xu hướng, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Theo ngày | Report Tháng, Dashboard, Chốt tháng |
+| Live List (`…live_stream_list_export…xlsx`) | cùng trang, tab Danh Sách Livestreams, Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Live List | Đối soát phiên live, Report Tháng |
+| Sản phẩm (Shopee) (`…live_product_list_export…xlsx`) | cùng trang, tab Danh Sách Sản Phẩm (`/creator-center/insight/live/product-list`), Tải dữ liệu | Dữ Liệu Gốc → nhóm LIVE, Sản phẩm (Shopee) | Report Tháng |
+| Ba file Ads theo chiến dịch (`Shopee-Ads-Overall-Data…`, `Shop+-Ads-Overall-Data…`, `Shopee-Live-Ads-Overall-Data…csv`, hoặc tên tiếng Việt "Dữ liệu … Dịch vụ Hiển thị …") | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), kéo xuống Hiệu quả, chọn kỳ từ ngày 1, nút Tải dữ liệu ở từng tab Dịch vụ Hiển thị Sản Phẩm, Shop+, Livestream. Tab Shop+ chọn "Dữ liệu DVHT Shop+", không chọn "cấp độ từ khóa" | Nhập Ads, sàn Shopee, ô chọn file, thả cả ba | Trang Quảng cáo của Report Tháng |
 | Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
 | Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
@@ -75,18 +88,20 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Đơn affiliate (`SellerConversionReport_….csv`) | Tăng Đơn Cùng KOL → Báo cáo chuyển đổi, đúng một tháng → Xuất dữ liệu → Tải xuống (27/12 chỉ chọn được từ 1/10) | Dữ Liệu Gốc → nhóm cả shop | Màn Affiliate: GMV, đơn hủy, hoa hồng, kênh, từng ngày |
 | KOL affiliate (`AMSAffiliatePerformance_….csv`) | Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL, Xuất, đúng một tháng | Dữ Liệu Gốc → nhóm cả shop, chọn đúng tháng trước khi thả | Màn Affiliate: lượt nhấp, khách mới theo KOL; GMV và đơn chỉ khi tháng chưa có file Đơn affiliate |
 
-- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó.
+- Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó. Live & Video và Dịch vụ Hiển thị không đòi: làm hai trang này trước trong lúc chờ.
+- Nhóm LIVE: mỗi tab có ô kỳ riêng, chuyển tab là phải chọn lại "Theo Tháng". Danh Sách Livestreams mở sẵn ở "Trực tuyến, hôm nay", quên đổi là chỉ có phiên hôm nay.
 - Chọn kỳ: ô "Khung Thời Gian" → "Theo tháng" → chọn tháng. Tháng đang chạy cũng chọn được, ra từ ngày 1 tới hôm qua.
 - **Quà tặng bị ghi giá**: mã "(Quà tặng không bán)" vẫn vào doanh số, kể cả đơn đã hủy (Franklin gặp ở T9, T11, T12). Màn Analytics tự nêu ra khi file Shop Stats có mã đó; nhắc user khi báo cáo, đừng đọc doanh số tổng như bán thật.
-- Ads: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
+- Ads theo ngày: file xuất chỉ có tổng cả kỳ, số từng ngày nằm trên biểu đồ. Mở trang với `?from=<giây>&to=<giây>&type=product_homepage&group=custom&view_mode=classic` (0h ngày 1 tới 23:59:59 ngày cuối, giờ Việt Nam), dán script, `read("product")`; bấm tab Shop+ rồi `read("shop")`, tab Livestream rồi `read("live")`. `chi` phải khớp hai số (lệch vài đồng là do làm tròn). Ghép bằng `shopeeAds.paste(product, shop, live)`. Total lớn hơn Live + Product vì có Shop+, app hiểu điều này.
 - Dán Ads là **ghi đè cả target và ghi chú** của ngày đó: ngày đã có target thì phải giữ lại trong khối dán.
 - Đơn trong file Voucher, Discount là đơn **của kỳ xuất**, không phải luỹ kế như TikTok: mỗi file đúng một tháng.
 - Shopee không có lịch sử tồn kho, chỉ có tồn hiện tại. Màn không vẽ làn Hàng, không tính là thiếu.
 - "Lượt truy cập" của Shopee gồm cả người xem live, đừng chia đơn cho số này. Chuyển đổi = đơn ÷ lượt nhấp vào sản phẩm.
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
-### Report Tháng cần thêm
-Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
+### Lấy đủ mọi mục
+Mặc định lấy **mọi dòng** trong bảng của sàn đang làm, không đợi user nói làm report. Mục shop không chạy (không có affiliate, không có Ads, không có Flash Sale) thì mở trang xem, thấy trống mới ghi "không chạy".
+Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong Dữ Liệu Gốc trên app, mục nào không có trong bảng thì báo user, đừng lờ đi.
 
 **Ngày Chốt số.** Report Tháng có ô "Chốt số tới" (thường ngày 25). Xem ô đó trước khi xuất file; ô trống thì lấy cả tháng như thường. Chỉ xem, không đổi: đổi ngày là report dựng lại ngay.
 - File chỉ có số tổng cả kỳ phải xuất **từ ngày 1 tới đúng ngày chốt**. TikTok: Product List, Shop Promotion List, Đơn hàng. Shopee: Shop Stats, Sales Composition, Discount, Voucher, Sản phẩm cả shop, Đơn hàng, Tổng quan tháng và Sản phẩm của nhóm LIVE, ba file Ads theo chiến dịch; KOL affiliate chỉ khi tháng chưa có file Đơn affiliate.
@@ -113,10 +128,11 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
    - Tồn kho: 3 SKU bất kỳ, tồn cuối khớp cột "Có sẵn" trên màn.
-6. Gửi bảng tóm tắt: file, kỳ, số dòng, một con số để user nhận ra, thiếu gì. Hỏi "lưu" hay không.
+6. Gửi bảng tóm tắt có **đủ mọi dòng** của bảng sàn đó, mỗi dòng một trạng thái: đã lấy (file, kỳ, số dòng, một con số để user nhận ra), app đã có đủ, không chạy, hoặc chưa lấy được và vì sao. Hỏi "lưu" hay không.
 7. User trả lời "lưu": nhập từng thứ, **chờ app báo xong rồi mới chuyển trang**. Nút còn chữ "Đang lưu…" là chưa xong, file lớn mất tới 30 giây: hỏi lại trang tới khi hết chữ đó, đừng chờ theo số giây cố định. Lưu đè xoá bản cũ trước, nên chuyển trang giữa chừng là **mất cả bản cũ** (đã bị hai lần). Lỡ rồi hoặc gặp lỗi mạng: mở lại mục đó xem còn gì, nạp lại file, kiểm đủ số.
    - Nhập Ads mở sẵn ở tháng trước: chuyển đúng tháng rồi mới thả file:
-   - File TikTok: Dữ Liệu Gốc, đúng mục trong bảng trên. File Shopee: Dữ Liệu Gốc → "File cả shop", thả vào một ô, app tự nhận loại.
+   - File TikTok: Dữ Liệu Gốc, đúng mục trong bảng trên. File Shopee nhóm cả shop: Dữ Liệu Gốc → "File cả shop", thả vào một ô, app tự nhận loại. Nhóm LIVE: chọn đúng mục rồi mới thả.
+   - Lưu Creator Live Performance hoặc Live List là app **tự tạo lần đối soát**. Không bấm "Áp dụng": bước đó sửa số của từng ca. Báo user bao nhiêu ca khớp, bao nhiêu ca lệch để user quyết.
    - Tìm ô chọn file bằng `find` với `type="file"`, đưa file bằng `file_upload`, không bấm nút chọn file. Đọc bản xem trước (đúng brand, đúng kỳ, đúng tổng) rồi mới bấm Lưu.
    - Ads Shopee: Nhập Ads, sàn Shopee, dán khối của `shopeeAds.paste(...)`, so tổng từng tháng ở bản xem trước, bấm Lưu, chờ dòng "Đã lưu N ngày".
    - Mở lại đúng mục đó, thấy file và kỳ mới thì mới tính là đã lưu.
