@@ -39,6 +39,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
 | Nguồn khách của Thẻ sản phẩm | `/compass/product-card-analytics`, chạy `scripts/traffic_sources.js` (nút Xuất không có nguồn) | cả tháng, trang chỉ giữ khoảng 3 tháng | Dữ Liệu Gốc → Nguồn khách | Tab Nguồn khách |
+| Khách hàng | `/compass/user-analytics`, chạy `scripts/customers.js` (trang không có nút Xuất) | cả tháng, trang chỉ giữ khoảng 4 tháng | Dữ Liệu Gốc → Khách hàng | Tab Khách hàng |
 | Campaign sàn (`campaign-san_TikTok_…csv`) | `/promotion/campaign-tools/management` rồi `/workbench/campaign?lang=vi-VN`, chạy `scripts/campaign_san.js` ở cả hai | tháng cần lấy, tự kèm các đợt trước đó 100 ngày | Dữ Liệu Gốc → Campaign sàn | Campaign sàn |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
@@ -61,7 +62,8 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 
 | Số | Trang | Vào mục nào của app | Cho dòng nào |
 |---|---|---|---|
-| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads, tab Nguồn khách |
+| Shop Stats (`…shopee-shop-stats…xlsx`) | Phân tích bán hàng → Tổng quan (`/datacenter/overview`) | Dữ Liệu Gốc → nhóm cả shop | Doanh số theo kênh, lượt nhấp, chuyển đổi, bán qua Ads, tab Nguồn khách, tab Khách hàng |
+| Sales Composition | Trang xuất ghi dưới tên mục này trong Dữ Liệu Gốc | Dữ Liệu Gốc → nhóm cả shop | Doanh số khách mới, khách quen và tầm giá ở tab Khách hàng; Report Tháng |
 | Ads theo ngày | Dịch vụ Hiển thị (`/portal/marketing/pas/index`), chạy `scripts/shopee_ads.js` | Nhập Ads, sàn Shopee, ô dán | Chi Ads |
 | Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
@@ -81,7 +83,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 - Ngày cuối kỳ là hôm qua thì Shopee có thể chưa tổng hợp xong: app chặn file rỗng, tải lại sau vài giờ.
 
 ### Report Tháng cần thêm
-Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sales Composition, Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
+Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
 
 ## Các bước
 1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):
@@ -97,6 +99,7 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - `suspect` phải rỗng: SKU ở đó có tồn đầu kỳ âm, tức là đọc thiếu hoặc nhầm. Mở tay SKU đó đối chiếu trước khi dùng file.
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
    - Nguồn khách: chọn kỳ (ô lịch → Tháng), dán `scripts/traffic_sources.js`, `trafficSources.read()` phải ra `ok: true` (tổng lượt xem và GMV khớp trang) rồi mới `save()`.
+   - Khách hàng: chọn kỳ (ô lịch → Tháng), dán `scripts/customers.js`, `customers.read()` (khoảng 40 giây) phải ra `ok: true` và `miss` rỗng rồi mới `save()`. `ok` = khách mới cộng từng ngày bằng đúng ô tổng.
 5. Đối chiếu trước khi tải lên:
    - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.

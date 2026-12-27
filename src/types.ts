@@ -473,7 +473,10 @@ export type DataRawReportType =
   | "shopee_campaigns"
   // migration 0064, gỡ 22/09 rồi dùng lại 2026-12-27 với file khác: nguồn khách của Thẻ sản phẩm TikTok, mỗi nguồn một dòng cho cả tháng
   // (lib/traffic/trafficBook.ts). Nguồn tab Nguồn khách của Analytics.
-  | "product_card_traffic_stats";
+  | "product_card_traffic_stats"
+  // migration 0269 (2026-12-27) — khách mới, khách quen và thứ kéo họ vào, đọc từ trang Phân tích khách hàng TikTok, không có thông tin
+  // từng người (lib/customers/customerBook.ts). Nguồn tab Khách hàng của Analytics.
+  | "tiktok_customers";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "transaction_analysis_creator_list" (migration 0074): gỡ vì hồi đó chỉ theo dõi creator có live. ĐƯA LẠI 27/12/2026 cho màn Affiliate.
 
