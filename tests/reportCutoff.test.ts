@@ -61,7 +61,7 @@ const sessions = [
 
 beforeEach(() => {
   calls.length = 0;
-  imports = [imp("sa", "shop_analytics", "2026-11-01", "2026-11-27"), imp("pl", "product_list", "2026-11-01", "2026-11-27"), imp("pr", "shop_promotion", "2026-11-01", "2026-11-25")];
+  imports = [imp("sa", "shop_analytics", "2026-11-01", "2026-11-27"), imp("pl", "product_list", "2026-11-01", "2026-11-27"), imp("pr", "shop_promotion", "2026-11-01", "2026-11-26")]; // Khuyến Mãi: ngày cuối không tính ⇒ số tới 25/11
 });
 
 test("normalizeCutoff chỉ nhận ngày trong tháng report", () => {
@@ -183,4 +183,40 @@ test("cutoffFileGaps: file KOL quá mốc chỉ báo khi tháng chưa có Đơn 
   const kol = imp("k", "shopee_kol", "2026-11-01", "2026-11-27"), don = (to: string) => imp("d", "shopee_affiliate_orders", "2026-11-01", to);
   const g = (...x: DataRawImportStamp[]) => cutoffFileGaps("Shopee", M, "2026-11-25", x).map((v) => `${v.label}:${v.kind}`);
   expect([g(kol), g(kol, don("2026-11-27")), g(don("2026-11-20"))]).toEqual([["KOL:over"], [], ["Đơn affiliate:short"]]);
+});
+
+// Chạy thử Franklin T12 (27/12): tải đúng kỳ mà vẫn bị báo "phủ quá mốc" vì ngày cuối GHI TRONG FILE không phải ngày cuối có số.
+const D = "2026-12", LOADED = "2026-12-27T05:00:00Z"; // 12:00 ngày 27/12 giờ VN
+const gapsAt = (platform: "TikTok" | "Shopee", month: string, cutoff: string, ...x: DataRawImportStamp[]) => cutoffFileGaps(platform, month, cutoff, x).map((g) => [g.label, g.periodEnd, g.kind]);
+
+test("cutoffFileGaps: file Khuyến Mãi ghi ngày cuối KHÔNG tính", () => {
+  const promo = imp("p", "shop_promotion", "2026-12-01", "2026-12-27", LOADED);
+  expect(gapsAt("TikTok", D, "2026-12-26", promo)).toEqual([]);
+  expect(gapsAt("TikTok", D, "2026-12-25", promo)).toEqual([["Khuyến Mãi", "2026-12-26", "over"]]);
+  expect(gapsAt("TikTok", D, "2026-12-27", promo)).toEqual([["Khuyến Mãi", "2026-12-26", "short"]]);
+  // Cả tháng 11: file ghi tới 01/12; tháng 12 chưa có file riêng thì không lôi file tháng 11 ra báo.
+  const nov = imp("n", "shop_promotion", "2026-11-01", "2026-12-01", "2026-12-02T05:00:00Z");
+  expect(gapsAt("TikTok", M, "2026-11-30", nov)).toEqual([]);
+  expect(gapsAt("TikTok", M, "2026-11-25", nov)).toEqual([["Khuyến Mãi", "2026-11-30", "over"]]);
+  expect(gapsAt("TikTok", D, "2026-12-26", nov)).toEqual([]);
+});
+
+test("cutoffFileGaps: overview và Product List Shopee xuất theo tháng thì số tới hôm trước ngày nạp", () => {
+  const live = (end: string, at: string, start = "2026-12-01") => [imp("o", "shopee_overview", start, end, at), imp("l", "shopee_product_list", start, end, at)];
+  const both = (end: string, kind: string) => [["Sản phẩm (Shopee)", end, kind], ["Tổng quan tháng (overview)", end, kind]];
+  expect(gapsAt("Shopee", D, "2026-12-26", ...live("2026-12-31", LOADED))).toEqual([]);
+  expect(gapsAt("Shopee", D, "2026-12-25", ...live("2026-12-31", LOADED))).toEqual(both("2026-12-26", "over"));
+  // 01:00 ngày 27/12 giờ VN vẫn là 26/12 giờ UTC.
+  expect(gapsAt("Shopee", D, "2026-12-26", ...live("2026-12-31", "2026-12-26T18:00:00Z"))).toEqual([]);
+  // Chọn đúng kỳ 01–25 rồi mới nạp: tin ngày ghi trong file.
+  expect(gapsAt("Shopee", D, "2026-12-25", ...live("2026-12-25", LOADED))).toEqual([]);
+  // File cả tháng nạp sau khi hết tháng: đủ tháng, chốt sớm hơn vẫn báo.
+  const nov = live("2026-11-30", "2026-12-02T05:00:00Z", "2026-11-01");
+  expect(gapsAt("Shopee", M, "2026-11-30", ...nov)).toEqual([]);
+  expect(gapsAt("Shopee", M, "2026-11-25", ...nov)).toEqual(both("2026-11-30", "over"));
+});
+
+test("bản chụp ghi file Khuyến Mãi tới ngày cuối có số, không phải ngày cuối ghi trong file", async () => {
+  imports = [imp("pr", "shop_promotion", "2026-11-01", "2026-11-27")];
+  expect((await build()).snapshot.coverage.datarawThrough.shop_promotion).toBe("2026-11-26");
 });
