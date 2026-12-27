@@ -43,7 +43,9 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Campaign sàn (`campaign-san_TikTok_…csv`) | `/promotion/campaign-tools/management` rồi `/workbench/campaign?lang=vi-VN`, chạy `scripts/campaign_san.js` ở cả hai | tháng cần lấy, tự kèm các đợt trước đó 100 ngày | Dữ Liệu Gốc → Campaign sàn | Campaign sàn |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
-| Creator affiliate (`Transaction_Analysis_Creator_List_<từ>-<đến>.xlsx`) | `/compass/affiliate-transaction-analysis`, bảng **Chi tiết** (ô chọn kỳ riêng, không theo ô kỳ phía trên), Tùy chỉnh từ ngày 1, tab Nhà sáng tạo, Xuất | đúng một tháng, từ ngày 1, giữ nguyên tên file (sàn cho 180 ngày gần nhất) | Dữ Liệu Gốc → Creator affiliate | Màn Affiliate: ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang || Màn Affiliate: lượt xem, lượt nhấp, ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang |
+| Creator affiliate (`Transaction_Analysis_Creator_List_<từ>-<đến>.xlsx`) | `/compass/affiliate-transaction-analysis`, bảng **Chi tiết** (ô chọn kỳ riêng, không theo ô kỳ phía trên), Tùy chỉnh từ ngày 1, tab Nhà sáng tạo, Xuất | đúng một tháng, từ ngày 1, giữ nguyên tên file (sàn cho 180 ngày gần nhất) | Dữ Liệu Gốc → Creator affiliate | Màn Affiliate: lượt xem, lượt nhấp, ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang |
+| Video affiliate (`Transaction_Analysis_Video_List_<từ>-<đến>.xlsx`) | cùng trang và cùng bảng **Chi tiết** với Creator affiliate, tab Video, Xuất | như Creator affiliate | Dữ Liệu Gốc → Video affiliate | Màn Affiliate, tab Video và live: tên, ngày đăng, lượt xem, lượt nhấp, video có khách nhấp mà chưa ra đơn |
+| Live affiliate (`Transaction_Analysis_Live_List_<từ>-<đến>.xlsx`) | cùng chỗ, tab Buổi LIVE, Xuất | như Creator affiliate | Dữ Liệu Gốc → Live affiliate | Màn Affiliate, tab Video và live: mỗi creator live bao nhiêu, ra được gì |
 | Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết, Xuất đơn hàng theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
 
 **Campaign sàn** (hai sàn cùng một script, chỉ xem):
@@ -86,6 +88,12 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 ### Report Tháng cần thêm
 Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả shop: Sản phẩm cả shop (`producttraffic_Product_Card…xlsx`); nhóm LIVE: Tổng quan tháng, Theo ngày, Live List, Sản phẩm. Trang xuất ghi ngay dưới tên từng mục trong Dữ Liệu Gốc.
 
+**Ngày Chốt số.** Report Tháng có ô "Chốt số tới" (thường ngày 25). Xem ô đó trước khi xuất file; ô trống thì lấy cả tháng như thường. Chỉ xem, không đổi: đổi ngày là report dựng lại ngay.
+- File chỉ có số tổng cả kỳ phải xuất **từ ngày 1 tới đúng ngày chốt**. TikTok: Product List, Shop Promotion List, Đơn hàng. Shopee: Shop Stats, Sales Composition, Discount, Voucher, Sản phẩm cả shop, Đơn hàng, Tổng quan tháng và Sản phẩm của nhóm LIVE, ba file Ads theo chiến dịch; KOL affiliate chỉ khi tháng chưa có file Đơn affiliate.
+- File theo ngày hoặc theo phiên thì app tự cắt, chỉ cần phủ tới ngày chốt: Shop Analytics, Ads theo ngày, Đơn affiliate, Theo ngày, Live List.
+- App giữ một file mỗi tháng: bản tới ngày chốt **thay** bản cả tháng, Analytics cũng mất các ngày sau đó. Nói rõ điều này trong bảng tóm tắt trước khi hỏi "lưu". Report đã phát hành mà user cần Analytics đủ tháng thì nạp lại bản cả tháng, không cập nhật report nữa.
+- Report báo "File chỉ có số tổng cả kỳ đang phủ quá mốc…" hoặc "File chưa phủ tới mốc…" thì lấy lại đúng các file được nêu.
+
 ## Các bước
 1. Tìm chỗ thiếu của tháng cần lấy (và tháng liền trước):
    - Dòng "Chưa có…" dưới tiêu đề Analytics: nguồn chưa có gì.
@@ -114,7 +122,10 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
    - Mở lại đúng mục đó, thấy file và kỳ mới thì mới tính là đã lưu.
 8. Mở Analytics của tháng đó. Có ngày GMV đổi mạnh mà biểu đồ không cho thấy lý do thì hỏi user, **tối đa 3 câu**, câu nào cũng nêu ngày và số.
    Trả lời của user lưu bằng nút "Ghi chú ngày này" trên màn (không tạo ô nhập khác).
-9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
+9. Tháng đó đã có Report Tháng: report giữ số lúc chốt, nạp file xong **không tự đổi**. Hỏi user rồi mới bấm "Cập nhật số liệu" trên report, mỗi sàn một report.
+   - Report đã phát hành thì nút là "Cập nhật & phát hành lại", brand thấy số mới ngay: không tự bấm, chỉ báo user.
+   - Report Shopee tự trừ hàng quà tặng bị ghi giá khi bấm cập nhật. File Shop Stats lưu trước 27/12/2026 chưa có dòng quà tặng: nạp lại file trước rồi mới cập nhật.
+10. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
 
 ## Bẫy đã gặp
 - File KOL Shopee **không ghi kỳ bên trong**: tải tháng nào thì ghi lại ngay, app chỉ tin tháng đang chọn. File cũ không rõ tháng thì tải lại, đừng đoán.
