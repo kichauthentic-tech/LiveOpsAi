@@ -1,5 +1,7 @@
 import type { ReportChanges } from "./monthChanges";
 import type { OrderBook } from "../orders/orderView";
+import type { ReportAffMonth } from "../affiliate/reportAffiliate";
+import type { TrafficBook } from "../traffic/trafficBook";
 import { METRIC_SHOPEE as SM } from "../metricGlossary";
 import type { LiveSession } from "../../types";
 import { resolveCampBucketType, type CampOverrides } from "../campaignDays";
@@ -37,7 +39,8 @@ const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 // `history` = Live List 3 tháng trước (Key Metrics nhiều tháng + tách nguyên nhân), `planSlots` = ca Kế Hoạch Tháng có target.
 // Bản 6 (29/10 tối): `prevProducts` = Product List tháng trước (hạng + Sales) cho cột hạng của bảng Top sản phẩm như TikTok.
 // Bản 8 (27/12): `changes` = trang "Thay đổi trong tháng" (chương trình bật tắt, doanh số trừ quà tặng và đơn hủy); `orders` = trang "Đơn hàng".
-export const SHOPEE_SNAPSHOT_VERSION = 8;
+// Bản 9 (27/12): `traffic` = trang "Nguồn khách", `affiliate` = trang Affiliate (KOL), `changes` thêm campaign sàn và Flash Sale.
+export const SHOPEE_SNAPSHOT_VERSION = 9;
 
 export interface ShopeeHeadline {
   gmv: number; // doanh số đặt
@@ -142,6 +145,9 @@ export interface ShopeeReportSnapshot {
   changes?: ReportChanges | null;
   /** Trang "Đơn hàng": sổ đơn tháng report và tháng trước. */
   orders?: { cur: OrderBook | null; prev: OrderBook | null };
+  /** Trang "Nguồn khách" và "Affiliate". Thiếu = bản chụp cũ. */
+  traffic?: { cur: TrafficBook | null; prev: TrafficBook | null };
+  affiliate?: { cur: ReportAffMonth | null; prev: ReportAffMonth | null };
   /** Khuyến mãi từ file overview (bản 2): xu khách nhận (1 xu = 1đ), voucher shop / voucher live đã nhận. */
   promo?: { coins: number; vouchers: number; liveVouchers: number } | null;
   quality: DataQuality;
@@ -597,7 +603,7 @@ export function shopeeStampsFor(imports: DataRawImportStamp[], month: string): s
   const start = `${month}-01`;
   const end = `${month}-31`;
   return imports
-    .filter((i) => ([...SHOPEE_FILE_TYPES, "shopee_ads", "shopee_shop_ads", "shopee_product_ads", "shopee_orders", ...SHOPEE_SHOP_KINDS] as string[]).includes(i.reportType) && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start)
+    .filter((i) => ([...SHOPEE_FILE_TYPES, "shopee_ads", "shopee_shop_ads", "shopee_product_ads", "shopee_orders", "shopee_campaigns", "shopee_flash_sale", "shopee_kol", ...SHOPEE_SHOP_KINDS] as string[]).includes(i.reportType) && !!i.periodStart && !!i.periodEnd && i.periodStart <= end && i.periodEnd >= start)
     .map((i) => `${i.id}@${i.importedAt}`)
     .sort();
 }

@@ -41,6 +41,9 @@ import { ChartLegend, PageInsight, KpiTile, Panel, ReportTable, toWaterfall, Pag
 import { dropHeadline, keyMetricsHeadline, observeHeadline, summaryHeadline } from "../../lib/report/pageHeadlines";
 import { bridgePoints, cancelledPlanTarget, planHourRows, skuImageKey, targetBridge, type ScatterPoint } from "../../lib/report/reportVisuals";
 import { OrdersPage } from "./report/OrdersPage";
+import { TrafficPage } from "./report/TrafficPage";
+import { trafficSheets } from "./traffic/TrafficPanels";
+import { affHeadline, AffiliateSales, affSalesSheets, MissingAffFile } from "./report/AffiliateSales";
 import { orderSheets } from "./orders/OrderPanels";
 import "./report/demo.css";
 import { PLATFORM_PROFILES } from "../../lib/platforms/profiles";
@@ -1233,16 +1236,19 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     why: true,
     changes: canManage || !!view.changes?.days.length,
     orders: canManage || !!view.orders.cur,
+    traffic: canManage || !!view.traffic.cur,
     products: canManage || !!topSku?.hasAnyBatch,
     ads: scope.ads && (canManage || !!adsCur || !!adsPlan),
     // User 27/11: "bỏ phần NMV trong Report tháng" — trang Hoàn & NMV không hiện (cả ops lẫn brand, cả file xuất). Code trang giữ
     // nguyên để bật lại = đổi về `canManage || refundRateShop != null || nmvRate != null`.
     nmv: false,
     people: true,
-    affiliate: scope.affiliate && (canManage || creatorRows.length > 0),
+    affiliate: scope.affiliate && (canManage || creatorRows.length > 0 || !!view.affiliate.cur),
     next: true,
     keymetrics: true
   };
+  // Tháng trước chưa phát hành thì brand không thấy số của nó, kể cả trong ô so sánh.
+  const shownPrev = <T,>(x: T | null): T | null => (hiddenMonths.has(prevMonth) ? null : x);
   const visibleSections = SECTIONS.filter((s) => sectionShown[s.id]);
   const secNo = (id: ReportSectionId) => String(visibleSections.findIndex((s) => s.id === id) + 1);
   const secTitle = (id: ReportSectionId) => SECTIONS.find((s) => s.id === id)!.title;
@@ -1420,6 +1426,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         },
         ...changeSheets(view.changes),
         ...orderSheets(view.orders.cur),
+        ...trafficSheets(view.traffic.cur),
+        ...(scope.affiliate ? affSalesSheets(view.affiliate.cur) : []),
         {
           name: "5 Host Performance",
           rows: hostPerformance.map((h) => {
@@ -1624,7 +1632,12 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         {/* ===== Thay đổi trong tháng: chương trình bật tắt, hàng hết / về (27/12) ===== */}
         {sectionShown.orders && (
         <section id="mr-orders" className="scroll-mt-16" style={secStyle("orders")}>
-          <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="TikTok" book={view.orders.cur} prev={view.orders.prev} camps={view.changes?.camps ?? null} canManage={canManage} />
+          <OrdersPage no={secNo("orders")} title={secTitle("orders")} platform="TikTok" book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} />
+        </section>
+        )}
+        {sectionShown.traffic && (
+        <section id="mr-traffic" className="scroll-mt-16" style={secStyle("traffic")}>
+          <TrafficPage no={secNo("traffic")} title={secTitle("traffic")} platform="TikTok" book={view.traffic.cur} prev={shownPrev(view.traffic.prev)} canManage={canManage} />
         </section>
         )}
         {sectionShown.changes && (
@@ -1824,12 +1837,15 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         {/* ===== Affiliate ===== */}
         {sectionShown.affiliate && (
         <section id="mr-affiliate" className="space-y-4 scroll-mt-16" style={secStyle("affiliate")}>
-          <PageHead {...head("affiliate")} no={secNo("affiliate")} title={secTitle("affiliate")} sub={t("Phiên livestream của creator trong tháng · số liệu thực tế từ tab Affiliate", "Creator livestream sessions this month · actuals from the Affiliate tab")} />
+          <PageHead {...head("affiliate")} {...(creatorRows.length === 0 && view.affiliate.cur ? { headline: affHeadline(view.affiliate.cur, "TikTok") } : {})} no={secNo("affiliate")} title={secTitle("affiliate")} sub={t("Phiên livestream của creator trong tháng · số liệu thực tế từ tab Affiliate", "Creator livestream sessions this month · actuals from the Affiliate tab")} />
           {creatorRows.length > 0 ? (
             <AffiliateTrackPanel cols={trackCols} monthLabel={month.slice(5)} compare={trackSumPrev && trackSum.sessions > 0 ? { prevLabel: monthShort(prevMonth), prevPeriod: cmp.partial ? `1–${Number(cmp.prevEnd.slice(8))}/${prevMonth.slice(5)}` : monthShort(prevMonth), cur: trackSum, prev: trackSumPrev } : undefined} />
           ) : (
-            canManage && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Lấy Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
+            canManage && !view.affiliate.cur && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Lấy Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
           )}
+          <div className="pg on">
+            {view.affiliate.cur ? <AffiliateSales m={view.affiliate.cur} prev={shownPrev(view.affiliate.prev)} platform="TikTok" camps={view.changes?.camps ?? null} /> : canManage && <MissingAffFile platform="TikTok" />}
+          </div>
           {pageInsight("affiliate")}
         </section>
         )}

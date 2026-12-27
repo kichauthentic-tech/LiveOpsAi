@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { fetchOverlappingBatchRows } from "../../lib/dataraw/monthlyProductSlice";
-import { byChannel, byDay, byProduct, byStatus, bookFromKol, bookFromOrders, clicksNoOrder, comparable, withTraffic, AFF_CHANNELS, readAffLines, type AffBook, type AffCreator } from "../../lib/affiliate/affiliateBook";
+import { byChannel, byDay, byProduct, byStatus, clicksNoOrder, comparable, AFF_CHANNELS, type AffBook, type AffCreator } from "../../lib/affiliate/affiliateBook";
 import type { AffChannel, AffStatus } from "../../lib/dataraw/affiliateOrders";
-import { readCreatorList } from "../../lib/dataraw/creatorList";
-import { cleanHandle, ownHandles } from "../../lib/orders/orderView";
+import { loadAffBook } from "../../lib/affiliate/load";
 import { eachDay } from "../../lib/dateUtils";
 import { errorMessage } from "../../lib/errorMessage";
 import { fmtDateVn, fmtFixed, fmtMonth, fmtNum, fmtVndFull, fmtVndShort } from "../../lib/format";
@@ -24,29 +22,6 @@ const ST_NAME: Record<AffStatus, string> = { settled: "Đã trả hoa hồng", p
 const pct = (a: number, b: number, d = 0) => (b > 0 ? `${fmtFixed((a / b) * 100, d)}%` : "—");
 const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
 const dm = (d: string) => fmtDateVn(d, false);
-
-/** File Đơn hàng để nhận ra tài khoản của shop. Tài khoản không đổi theo tháng ⇒ tháng này chưa có file thì mượn file trong 3 tháng trước hoặc sau. */
-async function ordersForOwn(brandId: string, month: string): Promise<Record<string, unknown>[]> {
-  const near = async (a: number, b: number) => (await fetchOverlappingBatchRows(brandId, "tiktok_orders", `${shiftMonth(month, a)}-01`, monthEndIso(shiftMonth(month, b)))).rows;
-  try { const now = await near(0, 0); return now.length ? now : await near(-3, 3); } catch { return []; }
-}
-
-/** Lượt xem, lượt nhấp của kỳ đang xem. Tài khoản shop nhận theo cùng luật với tab Đơn hàng của Analytics. */
-async function addTraffic(book: AffBook, brandId: string, type: "transaction_analysis_creator_list", handles: string[]): Promise<AffBook> {
-  const from = book.from, last = monthEndIso(from.slice(0, 7));
-  const [r, orders] = await Promise.all([fetchOverlappingBatchRows(brandId, type, from, last), ordersForOwn(brandId, from.slice(0, 7))]);
-  if (!r.hasAnyBatch || !r.rows.length) return book;
-  const own = new Set([...handles, ...ownHandles(orders, handles)].map(cleanHandle));
-  return withTraffic(book, readCreatorList(r.rows, own), r.periodEnd && r.periodEnd < last ? r.periodEnd : last);
-}
-
-async function loadBook(platform: ReportPlatform, brandId: string, month: string): Promise<AffBook | null> {
-  const { source } = profileOf(platform).affiliate, from = `${month}-01`, last = monthEndIso(month);
-  const r = await fetchOverlappingBatchRows(brandId, source, from, last);
-  if (!r.hasAnyBatch || !r.rows.length) return null;
-  const to = r.periodEnd && r.periodEnd < last ? r.periodEnd : last;
-  return source === "shopee_kol" ? bookFromKol(r.rows, from, to) : bookFromOrders(readAffLines(r.rows), from, to);
-}
 
 const Card: React.FC<{ title: string; note?: string; children: React.ReactNode }> = ({ title, note, children }) => (
   <section className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-3 min-w-0">
@@ -219,16 +194,16 @@ const Orders: React.FC<{ book: AffBook }> = ({ book }) => {
 };
 
 export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportPlatform; brandId: string; month: string; handles: string[]; onOpenDataRaw?: () => void }> = ({ tab, platform, brandId, month, handles, onOpenDataRaw }) => {
-  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint, traffic } = profileOf(platform).affiliate;
+  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint } = profileOf(platform).affiliate;
   const own = [...new Set(handles)].sort().join("|");
   const [loaded, setLoaded] = useState<{ key: string; book: AffBook | null; prev: AffBook | null; error: string | null } | null>(null);
   useEffect(() => {
     let alive = true;
-    Promise.all([loadBook(platform, brandId, month).then((b) => (b && traffic ? addTraffic(b, brandId, traffic, own ? own.split("|") : []) : b)), loadBook(platform, brandId, shiftMonth(month, -1))])
+    Promise.all([loadAffBook(platform, brandId, month, own ? own.split("|") : []), loadAffBook(platform, brandId, shiftMonth(month, -1))])
       .then(([book, prev]) => alive && setLoaded({ key, book, prev, error: null }))
       .catch((e) => alive && setLoaded({ key, book: null, prev: null, error: errorMessage(e, "Không đọc được số liệu Affiliate") }));
     return () => { alive = false; };
-  }, [platform, brandId, month, key, own, traffic]);
+  }, [platform, brandId, month, key, own]);
   const ready = loaded?.key === key ? loaded : null, book = ready?.book ?? null;
   const full = !!book && book.to === monthEndIso(month);
   const prev = useMemo(() => (book ? comparable(ready!.prev, book, full) : null), [ready, book, full]);

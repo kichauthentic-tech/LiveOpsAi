@@ -4,6 +4,7 @@ import { CreatorLivePerfMonthSlice, fetchCreatorLivePerfMonthSlice } from "../da
 import {
   AdsMonthSlice,
   fetchAdsMonthSlice,
+  fetchOverlappingBatchRows,
   CardGmvMonthSlice,
   fetchCardGmvMonthSlice,
   fetchShopDaysMonthSlice,
@@ -20,6 +21,9 @@ import type { ProductListAgg } from "../dataraw/productListAgg";
 import { loadTimeline } from "../timeline/load";
 import { loadOrderBook } from "../orders/load";
 import { liveMinutes, type OrderBook } from "../orders/orderView";
+import { loadAffBook } from "../affiliate/load";
+import { reportAffMonth, type ReportAffMonth } from "../affiliate/reportAffiliate";
+import { bookFromTikTok, type TrafficBook } from "../traffic/trafficBook";
 import { buildReportChanges, cutChanges, type ReportChanges } from "./monthChanges";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
@@ -136,7 +140,8 @@ export function reportWindow(month: string): string[] {
 // changes (2026-12-27): trang "Thay đổi trong tháng" — chương trình bật tắt, hàng hết / về (lib/report/monthChanges.ts). Piece mới ⇒ bản chụp cũ
 // báo file có thay đổi, bấm Cập nhật là có.
 // orders (2026-12-27): trang "Đơn hàng", tháng report và tháng trước. Chỉ báo có thay đổi khi brand thật sự có file (như ads).
-type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads" | "changes" | "orders";
+// traffic, affiliate (2026-12-27): trang "Nguồn khách" và số bán của creator ở trang Affiliate, tháng report và tháng trước. Cùng luật với orders.
+type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads" | "changes" | "orders" | "traffic" | "affiliate";
 
 const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   creatorLive: ["creator_live_performance"],
@@ -147,8 +152,10 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   skuRank: ["product_list"],
   gifts: ["product_list"],
   ads: ["ads_campaign_overview"],
-  changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history"],
-  orders: ["tiktok_orders"]
+  changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history", "tiktok_campaigns"],
+  orders: ["tiktok_orders"],
+  traffic: ["product_card_traffic_stats"],
+  affiliate: ["tiktok_affiliate_orders", "transaction_analysis_creator_list"]
 };
 
 // Nhãn cho thông báo "file nào mới up" — cùng tên ops thấy ở Dữ Liệu Gốc.
@@ -159,7 +166,11 @@ export const REPORT_TYPE_LABEL: Partial<Record<DataRawReportType, string>> = {
   shop_promotion: "Khuyến Mãi",
   ads_campaign_overview: "Ads (TikTok Ads)",
   tiktok_stock_history: "Tồn kho",
-  tiktok_orders: "Đơn hàng"
+  tiktok_orders: "Đơn hàng",
+  tiktok_campaigns: "Campaign sàn",
+  product_card_traffic_stats: "Nguồn khách",
+  tiktok_affiliate_orders: "Đơn affiliate",
+  transaction_analysis_creator_list: "Creator affiliate"
 };
 
 function pieceKey(kind: PieceKind, month: string): string {
@@ -205,6 +216,10 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
     { kind: "changes", month },
     { kind: "orders", month },
     { kind: "orders", month: shiftMonth(month, -1) },
+    { kind: "traffic", month },
+    { kind: "traffic", month: shiftMonth(month, -1) },
+    { kind: "affiliate", month },
+    { kind: "affiliate", month: shiftMonth(month, -1) },
     { kind: "ads", month: shiftMonth(month, -1) }
   ];
   for (const m of reportWindow(month)) {
@@ -326,6 +341,14 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       return buildReportChanges(await loadTimeline("tiktok", brandId, [month]), month, sessions[0]?.brandName ?? "");
     case "orders":
       return loadOrderBook("tiktok", brandId, month, sessions);
+    case "traffic": {
+      const b = await fetchOverlappingBatchRows(brandId, "product_card_traffic_stats", start, end);
+      return bookFromTikTok(b.rows, month, b.periodEnd);
+    }
+    case "affiliate": {
+      const b = await loadAffBook(REPORT_PLATFORM_OF_SNAPSHOT, brandId, month, sessions.flatMap((s) => s.shopTikTokHandle || []));
+      return b && reportAffMonth(b);
+    }
   }
 }
 
@@ -400,6 +423,9 @@ export interface SnapshotView {
   changes: ReportChanges | null;
   /** Sổ đơn tháng report và tháng trước. null = chưa có file đơn hàng. */
   orders: { cur: OrderBook | null; prev: OrderBook | null };
+  /** Nguồn khách, affiliate của tháng report và tháng trước. null = chưa có file, hoặc bản chụp dựng trước 27/12. */
+  traffic: { cur: TrafficBook | null; prev: TrafficBook | null };
+  affiliate: { cur: ReportAffMonth | null; prev: ReportAffMonth | null };
 }
 
 export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
@@ -441,7 +467,9 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
     topPromo: get<PromotionMonthSlice>("topPromo", s.month),
     topPromoPrev: get<PromotionMonthSlice>("topPromo", shiftMonth(s.month, -1)),
     changes: cutChanges(raw<ReportChanges>("changes", s.month), cut),
-    orders: { cur: bookAt(s.month), prev: bookAt(shiftMonth(s.month, -1)) }
+    orders: { cur: bookAt(s.month), prev: bookAt(shiftMonth(s.month, -1)) },
+    traffic: { cur: raw<TrafficBook>("traffic", s.month), prev: raw<TrafficBook>("traffic", shiftMonth(s.month, -1)) },
+    affiliate: { cur: raw<ReportAffMonth>("affiliate", s.month), prev: raw<ReportAffMonth>("affiliate", shiftMonth(s.month, -1)) }
   };
 }
 

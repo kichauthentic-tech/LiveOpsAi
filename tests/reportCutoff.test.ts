@@ -17,6 +17,7 @@ vi.mock("../src/lib/dataraw/creatorLivePerfSlice", () => ({
 }));
 const day = (date: string) => ({ date, gmv: 100, refunds: 0, orders: 1, visitors: 10, liveLinked: 50, affiliate: 0, video: 5 });
 vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
+  fetchOverlappingBatchRows: async () => ({ rows: [], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null }),
   fetchProductListAggWithPeriod: async (_b: string, s: string, e: string) => ({ agg: { v: 2, skus: [], cardGmv: 0, hasSkuCols: true, hasCardCol: true, rowCount: 0 }, periodStart: s, periodEnd: e }),
   fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [day(s), day(s.slice(0, 8) + "20"), day(s.slice(0, 8) + "25"), day(s.slice(0, 8) + "27")], hasAnyBatch: true }),
   fetchCardGmvMonthSlice: async () => ({ cardGmv: 0, hasAnyBatch: true }),

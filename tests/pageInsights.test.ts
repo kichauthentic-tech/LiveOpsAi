@@ -130,3 +130,12 @@ test("audit trùng lặp 30/10: whyMainMetric = yếu tố kéo giảm từ 10%,
   expect(whyMainMetric({ gmvPerHourChange: -23, parts, significantDays: [], mix: null })).toBe("Views/giờ");
   expect(whyMainMetric({ gmvPerHourChange: -23, parts: parts.map((p) => ({ ...p, change: p.key === "viewsPerHour" ? -8 : p.change })), significantDays: [], mix: null })).toBeNull();
 });
+
+test("livestream tăng nhưng chậm hơn kênh khác ⇒ không nói là giảm", () => {
+  const b = shopBlocks({
+    totalChange: 50, windowLabel: "x", channels: [], liveOnly: false, inhouseLive: false,
+    control: [{ label: "Daily", liveChg: 60, restChg: 300, verdict: "ops" }]
+  } as unknown as Parameters<typeof shopBlocks>[0]);
+  expect(b.cause).toContain("tăng chậm hơn");
+  expect(b.cause).not.toContain("giảm mạnh hơn");
+});

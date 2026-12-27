@@ -283,8 +283,8 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
   const inhouseNote = i.inhouseLive && i.control.length ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : "";
   const cause = ops
     ? t(
-        `${ops.label}: livestream YFB ${signed(ops.liveChg, 0)}, các kênh còn lại ${signed(ops.restChg, 0)} — livestream giảm mạnh hơn phần còn lại của shop (${basis}) nên cần kiểm tra vận hành livestream.${inhouseNote}`,
-        `${ops.label}: YFB livestream ${signed(ops.liveChg, 0)}, other channels ${signed(ops.restChg, 0)} — livestream fell more than the rest of the shop (${basis}), so livestream operations need review.${inhouseNote}`
+        `${ops.label}: livestream YFB ${signed(ops.liveChg, 0)}, các kênh còn lại ${signed(ops.restChg, 0)} — livestream ${ops.liveChg >= 0 ? "tăng chậm hơn" : "giảm mạnh hơn"} phần còn lại của shop (${basis}) nên cần kiểm tra vận hành livestream.${inhouseNote}`,
+        `${ops.label}: YFB livestream ${signed(ops.liveChg, 0)}, other channels ${signed(ops.restChg, 0)} — livestream ${ops.liveChg >= 0 ? "grew more slowly" : "fell more"} than the rest of the shop (${basis}), so livestream operations need review.${inhouseNote}`
       )
     : i.control.length
       ? t(

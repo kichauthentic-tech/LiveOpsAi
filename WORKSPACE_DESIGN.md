@@ -12,6 +12,12 @@
 ---
 
 ## 1. Giai đoạn hiện tại (cập nhật 2026-10-31; mục KH Tháng bản gọn 27/10)
+- **27/12: REPORT THÁNG THÊM CAMPAIGN SÀN + FLASH SALE, NGUỒN KHÁCH, AFFILIATE (TikTok + Shopee; nhánh `feat/report-phan-tich-moi`; KHÔNG migration; tsc + lint + test + build xanh, xem bằng số Franklin T12 mà không ghi DB; CHỜ USER DUYỆT rồi chọn bỏ phần nào)**
+  - Campaign sàn và Flash Sale nằm trong trang "Thay đổi trong tháng" (biểu đồ ngày + 2 bảng). Campaign có hàng đăng ký đều hết hạn thì chỉ ghi ở bảng, không vẽ. `ReportChanges.platform/flash`, `platformRows()` ở `lib/report/monthChanges.ts`.
+  - Trang mới "Nguồn khách" (`report/TrafficPage.tsx`, dùng lại `traffic/TrafficPanels.tsx`, song ngữ). Trang Affiliate: `report/AffiliateSales.tsx`; Shopee trước đây chưa có trang này.
+  - Màn Affiliate và Report Tháng tải sổ bằng CÙNG một hàm `loadAffBook` (`lib/affiliate/load.ts`). Bản chụp report brand đọc được ⇒ `reportAffMonth()` KHÔNG mang hoa hồng, phí sàn, lời mời chờ.
+  - Bản chụp Shopee lên bản 9; TikTok thêm piece `traffic`, `affiliate`. Report đã chốt phải bấm "Cập nhật số liệu" mới có ba phần này.
+  - Sửa kèm: nhận xét trang Toàn shop nói "giảm mạnh hơn" cả khi livestream tăng ⇒ nay nói "tăng chậm hơn".
 - **27/12: MODULE AFFILIATE, ĐỢT 1 (TikTok + Shopee; nhánh `feat/affiliate-module`; PR #14; migration `0266` ĐÃ CHẠY 27/12 (user báo); tsc + lint + test + build xanh; Franklin TikTok đã nạp 27/12: đơn T10, T11, T12 tới 26/12, creator T10, T11, T12 tới 25/12; Franklin Shopee: KOL T10, T11, T12 tới 25/12; màn khớp file)** — menu Affiliate có thêm Tổng quan, Creator (Shopee: KOL), Đơn và hoa hồng, đứng trước Kế hoạch / Theo dõi (giữ nguyên). Đề xuất đã duyệt: https://claude.ai/artifact/4veiS7TgYRE6kKQcyC4fex. Màn [AffiliateBoard](src/components/brand-workspace/AffiliateBoard.tsx), phép tính [affiliateBook](src/lib/affiliate/affiliateBook.ts), bộ đọc [affiliateOrders](src/lib/dataraw/affiliateOrders.ts) và [shopeeKol](src/lib/dataraw/shopeeKol.ts).
   - **File đơn là số gốc** cho GMV, hủy/trả, hoa hồng. Lưu dòng đã gộp theo ngày × creator × kênh × nội dung × sản phẩm × trạng thái, không lưu mã đơn. Một file một tháng, nhiều tháng thì từ chối; nạp lại là thay cả tháng.
   - Loại file: `tiktok_affiliate_orders` (0266), `shopee_kol` (đã mở sẵn, thả ở "File cả shop"; file không ghi kỳ nên app hỏi lại tháng, ngày cuối = 2 ngày trước lúc tải), `shopee_affiliate_orders` (0266 mở sẵn, **chưa có bộ đọc**: chưa thấy file mẫu, trang Shopee đòi kéo hình).

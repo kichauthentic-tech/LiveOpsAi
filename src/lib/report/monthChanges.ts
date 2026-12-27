@@ -1,11 +1,11 @@
 import { resolveCampBucketType, type CampOverrides } from "../campaignDays";
 import { normalizeSkuName } from "../dataraw/monthlyProductSlice";
 import type { StockRow } from "../dataraw/stockHistory";
-import { addDays } from "../dateUtils";
+import { addDays, eachDay } from "../dateUtils";
 import { buildStages, campBars, markBigOrders } from "../timeline/build";
 import type { TimelineData } from "../timeline/load";
 import { productStocks, stockBars, stockCoverage } from "../timeline/stock";
-import type { GiftSales, LaneKey, TimelineDay } from "../timeline/types";
+import type { FlashSlot, GiftSales, LaneKey, TimelineBar, TimelineDay } from "../timeline/types";
 
 // Trang "Thay đổi trong tháng" của Report Tháng (27/12/2026): voucher, giảm giá bật tắt ngày nào, hàng hết / về ngày nào, và số đổi ra
 // sao quanh ngày đó. Bản chụp giữ nguyên liệu (`ReportChanges`), phép so tính lúc đọc. Hai sàn dùng chung; nguồn: lib/timeline/load.ts.
@@ -41,6 +41,10 @@ export interface StockChange {
   /** Bán ra theo ngày của cả sản phẩm (chỉ ngày khác 0). */
   daily: Record<string, number>;
 }
+/** Một đợt campaign shop đăng ký với sàn. `orders` null = sàn không cho biết số đơn. */
+export interface PlatformRun { name: string; start: string; end: string; orders: number | null; gmv: number | null; products?: number; expired?: boolean }
+/** Khung Flash Sale của shop, các ngày liền nhau gộp một dòng. */
+export interface FlashRun { start: string; end: string; slots: FlashSlot[]; count: number; orders: number | null; gmv: number | null; views?: number; clicks?: number }
 export interface ReportChanges {
   days: ChangeDay[];
   programs: ChangeProgram[];
@@ -51,6 +55,9 @@ export interface ReportChanges {
   hasPromo: boolean;
   /** Shopee: giờ live và doanh số phiên theo ngày từ Sổ Ca, dùng khi tháng chưa có Live List. [ngày, giờ, doanh số] */
   live?: [string, number, number][];
+  /** Campaign sàn của tháng, và các đợt trước có số đơn để so. Thiếu = chưa có file, hoặc bản chụp cũ. */
+  platform?: PlatformRun[];
+  flash?: FlashRun[];
 }
 
 // ---------- dựng nguyên liệu ----------
@@ -107,10 +114,17 @@ export function stockChanges(rows: StockRow[], sellers: Set<string>, brand: stri
   return [...picked, ...idle].sort((a, b) => a.start.localeCompare(b.start));
 }
 
+const has = (data: TimelineData, key: keyof TimelineData["sources"], month: string) => !!data.sources[key]?.months.some((m) => m.month === month && m.until);
+const platformRun = (b: TimelineBar): PlatformRun => ({ name: b.name, start: b.start, end: b.end, orders: b.orders, gmv: b.gmv, ...(b.products ? { products: b.products } : {}), ...(b.idle ? { expired: true } : {}) });
+const flashRun = (b: TimelineBar): FlashRun => ({ start: b.start, end: b.end, slots: b.slots ?? [], count: b.count ?? 1, orders: b.orders, gmv: b.gmv, ...(b.views != null ? { views: b.views } : {}), ...(b.clicks != null ? { clicks: b.clicks } : {}) });
+
 /** Đọc hỏng một nguồn thì phải báo lỗi: chụp thiếu mà im lặng là report thiếu mục không ai biết. */
 export function buildReportChanges(data: TimelineData, month: string, brand: string): ReportChanges {
   const broken = Object.values(data.sources).find((s) => s.error && s.key !== "ads");
   if (broken) throw new Error(broken.error);
+  const last = data.days[data.days.length - 1]?.date ?? "", first = `${month}-01`;
+  const inMonth = (b: TimelineBar) => b.start <= last && b.end >= first;
+  const flash = data.promos.bars.filter((b) => b.lane === "flash" && !b.undated && inMonth(b)).map(flashRun);
   return {
     days: data.days.filter((d) => d.gmv != null).map((d) => ({ date: d.date, gmv: Math.max(0, d.gmv! - (d.cancelled ?? 0)), orders: d.orders ?? 0, visits: d.clicks ?? d.visitors ?? null, ...(d.cancelled != null || d.refunded != null ? { placed: d.gmv!, refunded: d.refunded ?? 0 } : {}) })),
     programs: data.promos.bars.filter((b) => b.orders != null && !b.undated).map((b) => ({
@@ -121,6 +135,8 @@ export function buildReportChanges(data: TimelineData, month: string, brand: str
     stockCover: stockCoverage(data.stock),
     camps: data.camps[month] ?? null,
     gifts: data.gifts,
+    ...(has(data, "campaign", month) ? { platform: data.platform.filter((b) => b.start <= last && (inMonth(b) || b.orders != null)).map(platformRun) } : {}),
+    ...(flash.length ? { flash } : {}),
     hasPromo: [data.sources.promo, data.sources.voucher].some((s) => s?.months.some((m) => m.month === month && m.until))
   };
 }
@@ -181,9 +197,22 @@ export function programImpact(p: ChangeProgram, days: ChangeDay[], camps: CampOv
 const inData = (p: { start: string; end: string }, days: ChangeDay[]) => days.length > 0 && p.start <= days[days.length - 1].date && p.end >= days[0].date;
 
 export function programImpacts(c: ReportChanges, max = 12): { rows: ProgramImpact[]; zero: ChangeProgram[]; hidden: number } {
-  const live = c.programs.filter((p) => inData(p, c.days));
+  // Flash Sale có bảng riêng theo khung giờ: chạy vài giờ nên so đơn theo ngày không nói được gì.
+  const live = c.programs.filter((p) => inData(p, c.days) && !(c.flash && p.lane === "flash"));
   const sold = live.filter((p) => p.orders > 0).sort((a, b) => b.orders - a.orders);
   return { rows: sold.slice(0, max).map((p) => programImpact(p, c.days, c.camps)), zero: live.filter((p) => p.orders === 0 && p.lane !== "flash"), hidden: Math.max(0, sold.length - max) };
+}
+
+export interface PlatformRow extends PlatformRun { days: number; perDay: number | null; /** % doanh số cả shop trong đúng những ngày đó. */ share: number | null }
+/** Campaign sàn chạy trong kỳ, và các đợt trước có số đơn. Đơn, doanh số là của cả đợt, sàn không tách theo ngày. */
+export function platformRows(c: ReportChanges): { now: PlatformRow[]; before: PlatformRow[] } {
+  if (!c.platform?.length || !c.days.length) return { now: [], before: [] };
+  const a = c.days[0].date, z = c.days[c.days.length - 1].date;
+  const rows = c.platform.map((p): PlatformRow => {
+    const days = eachDay(p.start, p.end).length, ds = c.days.filter((d) => d.date >= p.start && d.date <= p.end), shop = ds.reduce((t, d) => t + d.gmv, 0);
+    return { ...p, days, perDay: p.orders == null ? null : p.orders / days, share: p.gmv != null && ds.length === days && shop > 0 && p.gmv <= shop ? (p.gmv / shop) * 100 : null };
+  });
+  return { now: rows.filter((r) => r.start <= z && r.end >= a).sort((x, y) => +(x.orders == null) - +(y.orders == null) || x.start.localeCompare(y.start)), before: rows.filter((r) => r.end < a && r.orders != null).sort((x, y) => y.start.localeCompare(x.start)) };
 }
 
 export interface StockImpact extends StockChange {
@@ -262,7 +291,7 @@ export function moneyLeft(c: ReportChanges): { placed: number; gift: number; can
 /** Mốc chốt số: bỏ ngày sau mốc và mọi thứ bắt đầu sau mốc. Đơn của chương trình là số cả kỳ của file, không cắt được. */
 export function cutChanges(c: ReportChanges | null, cutoff: string | null): ReportChanges | null {
   if (!c || !cutoff) return c;
-  return { ...c, days: c.days.filter((d) => d.date <= cutoff), programs: c.programs.filter((p) => p.start <= cutoff), stock: c.stock.filter((e) => e.start <= cutoff), ...(c.live ? { live: c.live.filter(([d]) => d <= cutoff) } : {}) };
+  return { ...c, days: c.days.filter((d) => d.date <= cutoff), programs: c.programs.filter((p) => p.start <= cutoff), stock: c.stock.filter((e) => e.start <= cutoff), ...(c.platform ? { platform: c.platform.filter((p) => p.start <= cutoff) } : {}), ...(c.flash ? { flash: c.flash.filter((p) => p.start <= cutoff) } : {}), ...(c.live ? { live: c.live.filter(([d]) => d <= cutoff) } : {}) };
 }
 
 /** Tên ops tự đặt "GIA - 16-23/12 - Gia Daily": loại và ngày đã có cột riêng ⇒ chỉ giữ phần tên. */
