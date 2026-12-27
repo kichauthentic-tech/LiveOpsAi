@@ -31,7 +31,8 @@ export function parseCustomers(sheet: unknown[][]): ParsedDataRawImport {
 /** fresh = khách mới (mua lần đầu), back = khách quen (đã từng mua). */
 export type Side = "fresh" | "back";
 /** `gmv` null = sàn hoặc file đang có không cho biết. */
-export interface Group { n: number; gmv: number | null }
+/** `of` = số người trong chính file có `gmv`, khi file đó khác file cho `n` (có thể lệch ngày cuối). */
+export interface Group { n: number; gmv: number | null; of?: number }
 export interface Pull { kind: "product" | "live" | "video"; side: Side; id: string; name: string; n: number }
 export interface CustomerBook {
   from: string; to: string; days: number;
@@ -72,10 +73,10 @@ export function customersFromTikTok(rows: Row[], month: string, until: string | 
 export function customersFromShopee(stats: Row[], mix: Row[], month: string, until: string | null): CustomerBook | null {
   const t = stats.find((r) => r.t === "total");
   if (!t || (!num(t.newBuyers) && !num(t.oldBuyers))) return null;
-  const sales = (name: string) => { const r = mix.find((x) => x.t === "buyerGroup" && x.basis === "placed" && x.name === name); return r ? num(r.sales) : null; };
+  const sales = (name: string) => { const r = mix.find((x) => x.t === "buyerGroup" && x.basis === "placed" && x.name === name); return r ? { gmv: num(r.sales), of: num(r.buyers) } : { gmv: null }; };
   const span = spanOf(month, until);
   return {
-    ...span, fresh: { n: num(t.newBuyers), gmv: sales("new") }, back: { n: num(t.oldBuyers), gmv: sales("existing") },
+    ...span, fresh: { n: num(t.newBuyers), ...sales("new") }, back: { n: num(t.oldBuyers), ...sales("existing") },
     daily: stats.filter((r) => r.t === "day" && String(r.date) >= span.from && String(r.date) <= span.to).map((r) => ({ date: String(r.date), fresh: num(r.newBuyers), back: num(r.oldBuyers) })).sort((a, b) => a.date.localeCompare(b.date)),
     pulls: [], followers: null,
     prices: mix.filter((r) => r.t === "price" && r.basis === "placed" && num(r.buyers) > 0).map((r) => ({ band: text(r.band), buyers: num(r.buyers) })),
@@ -88,7 +89,8 @@ export const freshShare = (b: CustomerBook): number | null => (b.fresh.n + b.bac
 /** Mỗi người chi bao nhiêu. Lẫn quà tặng hơn 10% doanh số thì không tính: quà ghi giá cao làm sai hẳn. */
 export function spendEach(b: CustomerBook, side: Side): number | null {
   const g = b[side], all = (b.fresh.gmv ?? 0) + (b.back.gmv ?? 0);
-  return g.gmv == null || !g.n || b.gifts > all * 0.1 ? null : g.gmv / g.n;
+  const n = g.of ?? g.n;
+  return g.gmv == null || !n || b.gifts > all * 0.1 ? null : g.gmv / n;
 }
 /** Phần trăm doanh thu đến từ người theo dõi shop. */
 export function followerShare(b: CustomerBook): number | null {
