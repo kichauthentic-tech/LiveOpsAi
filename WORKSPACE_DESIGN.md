@@ -12,6 +12,11 @@
 ---
 
 ## 1. Giai đoạn hiện tại (cập nhật 2026-10-31; mục KH Tháng bản gọn 27/10)
+- **28/12: REPORT THÁNG CÒN 7 TRANG + PHỤ LỤC (TikTok + Shopee; nhánh `feat/report-flow-7-trang`; KHÔNG migration; tsc + lint + test + build xanh; đã xem Franklin T11 hai sàn, CROCS T11 và T7 bằng số thật, không ghi DB; chờ user merge)** — user duyệt đề xuất 27/12, trừ một điều: **các khối Đơn hàng, Nguồn khách, Affiliate Ở LẠI report** vì brand chỉ xem report, không xem Analytics.
+  - Trang: Kết quả · Diễn biến tháng · Vì sao tăng, giảm · Host và khung giờ · Hàng và khách · Ads và Affiliate · Tháng sau · Phụ lục (Key Metrics). Khung chung ở [report/flow.tsx](src/components/brand-workspace/report/flow.tsx): `flowBody` ghép các phần cũ, `useFlow().lean` = khối bị cắt không vẽ. Link cũ `#mr-orders`… tự về đúng trang.
+  - **Report phát hành trước 28/12 giữ bố cục cũ** (`isClassicReport`, mốc `FLOW_START`); thu hồi rồi phát hành lại thì sang bố cục mới. Sửa trang report phải thử cả hai bố cục (CROCS T7 là bản cũ duy nhất).
+  - Quy ước mới: nhóm dưới 30 đơn không kết luận (`dayVerdict`, `programSure`); Daily dồn vào 3 ngày cao nhất thì tách hai dòng con (`dayPeaks.ts`); ngày đơn từ 3 lần trung vị và từ 10 đơn (`spikeDays`) không tính vào thứ × giờ, campaign so ngày thường, lúc live so lúc không live (áp cho cả Analytics); Ads chiếm gần hết GMV thì hiện "Ads trên Total GMV" thay ROI.
+  - Cột "Tồn" ở Top SKU cần bấm "Cập nhật số liệu" (bản chụp cũ chưa có `stockEnd`). "Việc của tháng sau" lưu vào `action_plan` có sẵn. Chi tiết: HISTORY "Report Tháng 7 trang (2026-12-28)".
 - **27/12: DANH SÁCH CA LƯU TRÊN MÁY + ANALYTICS CHỈ ĐỌC NGÀY CAMPAIGN (PR #37 đã merge + deploy 28/12; KHÔNG migration; tsc + lint + test + build xanh; đã so trên DB thật và thử trên app thật bằng role admin)** — quy ước ở §5.3 "Egress đợt 4". Chưa thử bằng tài khoản talent / brand thật.
 - **27/12: ĐỐI SOÁT THÀNH BẢNG "CHỐT SỐ CA" (nhánh `feat/chot-so-ca`, vào main 27/12; migration `0271` ĐÃ CHẠY 27/12, kiểm trên DB thật: sổ lần ghi có, số cũ bị khoá đọc, nhận đúng cả 6 kênh; tsc + lint + test + build xanh; đã chạy thử ghi, gõ số, trả về trên DB cục bộ với file giả; đã xem trên app thật T11 + T12, chỉ đọc; file thật đầu tiên là FUJIWA T12 ngày 27/12: tổng 59 ca khớp file, không ca nào lệch)** — user duyệt cả hai đợt.
   - Menu Vận hành hằng ngày → **Chốt số ca** (`FinalizeBoard.tsx`, slug `chot-so-ca`, chỉ ceo/admin/operations): một bảng mọi kênh, thả nhiều file một lần, tự nhận kênh, lưu Dữ Liệu Gốc rồi tự ghi vào ca. `ReconciliationPanel` đã gỡ; **Chỉ một chỗ tải (user chốt 27/12):** Creator-Live-Performance và Live List chỉ tải ở bảng này; Dữ Liệu Gốc chỉ xem lại hoặc xoá bản đã lưu, có nút mở bảng đúng kênh. Khối "Nhập bổ sung ca" (sinh ca, gán host) nằm trong dòng của kênh; kênh có file mà chưa có ca vẫn có dòng. Việc cần làm mở đúng kênh, đúng tháng (`Todo.finalizeFocus`).
@@ -1273,5 +1278,6 @@ target khung camp ở Nhập Ads bỏ 06/10 — tháng không có kế hoạch c
 | `## CRM hợp đồng gọn (2026-12-05)` | số đo DB 05/12 (8 bản đều standard, 10 loại phí chưa dùng, lỗi ×1,2, Ads CROCS T11 chưa thu, giá ma), mô phỏng 0242 trên bản sao, việc user tự chạy |
 
 ### Điều Phối: lọc brand + thanh chỉ số (16/11)
+- Report Tháng 7 trang (2026-12-28)
 - `RosterBoard.tsx`: hàng `Brand` (mặc định Tất cả) chỉ lọc lưới tuần; thanh chỉ số (giờ tháng, ca đủ người, chi phí tuần, GMV ước tính ±20% tách TikTok/Shopee từ GMV/giờ kênh 28 ngày, tập trung giờ top1/top3). Thẻ ca có viền + khung giờ đậm (`roster/panels.tsx`).
 - Biểu đồ giờ theo người/GMV theo tuần đã thử rồi bỏ theo ý user (chưa đúng ý) — chưa có chỗ đặt/hình dạng chốt; không đề xuất lại khi chưa hỏi.

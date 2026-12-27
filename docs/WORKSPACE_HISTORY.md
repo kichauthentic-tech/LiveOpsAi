@@ -6801,3 +6801,15 @@ Bước 1 của P&L cả agency. Đề xuất https://claude.ai/artifact/RHsutJD
 - UPT toàn shop T8–T10 sai (8,9–9,97): số món của file 6 tháng chia cho đơn của MỘT tháng. `GiftSlice.spansBeyondMonth` ⇒ `giftStats` trả null ("—"); T11 1,39 đúng (1.197 món ÷ 864 đơn). Thật ≈ 1,2–1,4 mọi tháng.
 - Ads FUJIWA T11 nạp vào `brand_ads_daily` từ file Fujiwa Monitor (Target = Plan tháng chia đều, không có Creator).
 - Test: `tests/deepAnalysis.test.ts` (UPT file nhiều tháng).
+
+## Report Tháng 7 trang (2026-12-28)
+
+**User:** audit Report Tháng, bỏ phân tích thừa, trùng, vô nghĩa, đề xuất flow mới (27/12). Duyệt 28/12: "các phần chuyển này không chuyển vì chỉ có show report cho brand chứ không show phân tích. Còn lại theo bạn đề xuất".
+
+**Đã bỏ khỏi bố cục mới (code còn, bố cục cũ vẫn vẽ):** phễu LIVE, biểu đồ cơ cấu kênh và Direct/Indirect, biểu đồ cặp chỉ số host, bảng host theo loại ngày, khoảng dao động, Top 10 phiên, scatter SKU, khối quà tặng, ROI theo loại ngày; Shopee: bảng số tuyệt đối theo loại ngày, phễu overview, hủy theo loại ngày, tăng trưởng 3 tháng, cơ cấu nguồn 3 tháng, doanh số mỗi ngày, "Khuyến mãi đã nhận". Insight tự sinh bỏ Quan sát và Tác động (lặp tiêu đề và ô số); câu đội sửa tay vẫn hiện đủ.
+
+**Câu sai đã sửa:** "gần như không đổi" khi thật ra chưa đủ ngày; "hết hàng suốt kỳ" khi file tồn chỉ có mấy ngày cuối; Daily đọc như giảm nhẹ trong khi vài ngày cuối tháng kéo lên; thứ đông nhất do một ngày sale; ROI Ads khi TikTok ghi gần hết doanh số shop cho Ads; kết luận cho loại ngày chỉ có vài đơn. Thêm khi xem số thật: mức tăng của cả shop không gán cho chương trình dưới 30 đơn; tăng từ 200% đọc bằng số lần.
+
+**Bẫy gặp khi xem thật:** thêm cột vào Top SKU làm tràn khung (style `#skuTbl` có sẵn nhưng bảng thiếu id); bố cục cũ không truyền `extras` nên `Object.keys(undefined)` làm vỡ CROCS T7, test không bắt được cho tới khi mở trang. Kiểm bản gửi brand không tải file: chặn `HTMLAnchorElement.prototype.click`, đọc blob từ `URL.createObjectURL`.
+
+**Test:** `tests/reportFlow.test.ts`, cập nhật `shopeeShopReport`, `shopeeReportRender`, `layoutCalm`.
