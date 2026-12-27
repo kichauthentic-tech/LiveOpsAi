@@ -25,12 +25,18 @@ const pct = (a: number, b: number, d = 0) => (b > 0 ? `${fmtFixed((a / b) * 100,
 const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
 const dm = (d: string) => fmtDateVn(d, false);
 
+/** File Đơn hàng để nhận ra tài khoản của shop. Tài khoản không đổi theo tháng ⇒ tháng này chưa có file thì mượn file trong 3 tháng trước hoặc sau. */
+async function ordersForOwn(brandId: string, month: string): Promise<Record<string, unknown>[]> {
+  const near = async (a: number, b: number) => (await fetchOverlappingBatchRows(brandId, "tiktok_orders", `${shiftMonth(month, a)}-01`, monthEndIso(shiftMonth(month, b)))).rows;
+  try { const now = await near(0, 0); return now.length ? now : await near(-3, 3); } catch { return []; }
+}
+
 /** Lượt xem, lượt nhấp của kỳ đang xem. Tài khoản shop nhận theo cùng luật với tab Đơn hàng của Analytics. */
 async function addTraffic(book: AffBook, brandId: string, type: "transaction_analysis_creator_list", handles: string[]): Promise<AffBook> {
   const from = book.from, last = monthEndIso(from.slice(0, 7));
-  const [r, orders] = await Promise.all([fetchOverlappingBatchRows(brandId, type, from, last), fetchOverlappingBatchRows(brandId, "tiktok_orders", from, last).catch(() => null)]);
+  const [r, orders] = await Promise.all([fetchOverlappingBatchRows(brandId, type, from, last), ordersForOwn(brandId, from.slice(0, 7))]);
   if (!r.hasAnyBatch || !r.rows.length) return book;
-  const own = new Set([...handles, ...ownHandles(orders?.rows ?? [], handles)].map(cleanHandle));
+  const own = new Set([...handles, ...ownHandles(orders, handles)].map(cleanHandle));
   return withTraffic(book, readCreatorList(r.rows, own), r.periodEnd && r.periodEnd < last ? r.periodEnd : last);
 }
 
