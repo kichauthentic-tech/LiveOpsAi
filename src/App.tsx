@@ -64,7 +64,7 @@ import { logTabView } from "./lib/db/tabViews";
 import { findBrandBySlug, parsePath, parsePlatformParam, routeToPath, withPlatformParam } from "./lib/routes";
 import { inChannelScope, isScheduleOnly, LEGACY_PLATFORM, REPORT_PLATFORMS, resolveChannelScope, type ChannelScope, type ReportPlatform, type SchedulePlatform } from "./lib/reportPlatform";
 import { deriveChannels, platformsOfBrand } from "./lib/channels";
-import { profileOf } from "./lib/platforms/profiles";
+import { hiddenTabsFor } from "./lib/platforms/profiles";
 import { createBrandChannel, updateBrandChannel } from "./lib/db/brandChannels";
 import { lazyNamed } from "./lib/lazyNamed";
 import { dropPrefetched, type TabPrefetchCtx } from "./lib/db/prefetch";
@@ -93,7 +93,7 @@ const MonthTimeline = lazyNamed(() => import("./components/brand-workspace/Month
 const BrandDashboard = lazyNamed(() => import("./components/brand-workspace/BrandDashboard"), "default");
 const BrandAdsReport = lazyNamed(() => import("./components/brand-workspace/BrandAdsReport"), "BrandAdsReport");
 const BrandCommitmentView = lazyNamed(() => import("./components/brand-workspace/BrandCommitmentView"), "BrandCommitmentView");
-const BrandAffiliateTable = lazyNamed(() => import("./components/brand-workspace/BrandAffiliateTable"), "BrandAffiliateTable");
+const BrandAffiliate = lazyNamed(() => import("./components/brand-workspace/BrandAffiliateTable"), "BrandAffiliate");
 const BrandNextMonthPlan = lazyNamed(() => import("./components/brand-workspace/BrandNextMonthPlan"), "BrandNextMonthPlan");
 const BrandDataRaw = lazyNamed(() => import("./components/brand-workspace/BrandDataRaw"), "BrandDataRaw");
 const AccountSettings = lazyNamed(() => import("./components/AccountSettings"), "AccountSettings");
@@ -163,7 +163,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   brand_month_timeline: [MonthTimeline],
   brand_commitment_view: [BrandCommitmentView],
   brand_next_month_plan: [BrandNextMonthPlan],
-  brand_affiliate: [BrandAffiliateTable],
+  brand_affiliate: [BrandAffiliate],
   brand_ads_report: [BrandAdsReport],
   brand_dataraw: [BrandDataRaw],
   talents: [TalentMatcher],
@@ -708,8 +708,8 @@ export default function App() {
     return ps.length > 0 ? ps : [LEGACY_PLATFORM];
   }, [currentBrandId, channels]);
   const multiPlatform = currentBrandPlatforms.length > 1;
-  // Sàn hợp lệ cho tab đang mở (tab không có nguồn ở một sàn — Affiliate/SKU ở Shopee — thì không chọn được sàn đó).
-  const brandTabPlatforms = currentBrandPlatforms.filter((p) => !profileOf(p).hiddenBrandTabs.includes(activeTab));
+  // Sàn hợp lệ cho tab đang mở (tab không hiện ở một sàn thì không chọn được sàn đó).
+  const brandTabPlatforms = currentBrandPlatforms.filter((p) => !hiddenTabsFor(p, currentRole).includes(activeTab));
   const brandPlatformsForTab = brandTabPlatforms.length > 0 ? brandTabPlatforms : currentBrandPlatforms;
   const agencyScope: ChannelScope = resolveChannelScope(agencyChoice, agencySingle, agencyPlatforms, tabScope ?? "one");
   // Sàn đơn của workspace agency (màn một kênh, và màn mọi kênh khi đang lọc một sàn).
@@ -1564,9 +1564,9 @@ export default function App() {
   const BRAND_NAV_GROUPS = brandNavGroups(currentRole);
 
   // Sidebar KHÔNG đổi theo sàn. Brand workspace chỉ ẩn tab mà MỌI kênh của brand đều không có nguồn (hồ sơ sàn
-  // `hiddenBrandTabs`: brand chỉ chạy Shopee thì không có Affiliate/SKU từ file TikTok Shop).
+  // `hiddenTabsFor`: khách chỉ chạy Shopee thì không có Affiliate).
   const hiddenBrandTabs = new Set(
-    effectiveWorkspace.type === "brand" ? profileOf(currentBrandPlatforms[0]).hiddenBrandTabs.filter((t) => currentBrandPlatforms.every((p) => profileOf(p).hiddenBrandTabs.includes(t))) : []
+    effectiveWorkspace.type === "brand" ? hiddenTabsFor(currentBrandPlatforms[0], currentRole).filter((t) => currentBrandPlatforms.every((p) => hiddenTabsFor(p, currentRole).includes(t))) : []
   );
   // Yêu cầu đổi/nhường ca đã được người kia đồng ý, chờ trainer/OPs duyệt (0212): số đỏ ở mục nơi duyệt (Bảng Vận Hành) — thấy từ mọi màn, bấm vào là tới thẻ duyệt.
   const swapWaiting = isOpsRole ? swaps.items.filter((r) => r.status === "pending_ops").length : 0;
@@ -2524,7 +2524,9 @@ export default function App() {
                 )}
 
                 {activeTab === "brand_affiliate" && effectiveWorkspace.type === "brand" && (
-                  <BrandAffiliateTable
+                  <BrandAffiliate
+                    key={`${currentBrandId}|${singlePlatform}`}
+                    platform={singlePlatform}
                     brandId={currentBrandId!}
                     brandName={currentBrandName}
                     sessions={platformSessions}

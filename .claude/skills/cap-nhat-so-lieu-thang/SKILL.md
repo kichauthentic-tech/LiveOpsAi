@@ -41,6 +41,8 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Campaign sàn (`campaign-san_TikTok_…csv`) | `/promotion/campaign-tools/management` rồi `/workbench/campaign?lang=vi-VN`, chạy `scripts/campaign_san.js` ở cả hai | tháng cần lấy, tự kèm các đợt trước đó 100 ngày | Dữ Liệu Gốc → Campaign sàn | Campaign sàn |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
+| Creator affiliate (`Transaction_Analysis_Creator_List_<từ>-<đến>.xlsx`) | `/compass/affiliate-transaction-analysis`, bảng **Chi tiết** (ô chọn kỳ riêng, không theo ô kỳ phía trên), Tùy chỉnh từ ngày 1, tab Nhà sáng tạo, Xuất | đúng một tháng, từ ngày 1, giữ nguyên tên file (sàn cho 180 ngày gần nhất) | Dữ Liệu Gốc → Creator affiliate | Màn Affiliate: ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang || Màn Affiliate: lượt xem, lượt nhấp, ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang |
+| Đơn affiliate (`affiliate_orders_….csv`) | Trung tâm liên kết → Đơn hàng liên kết, Xuất đơn hàng theo "Thời gian tạo đơn hàng", không lọc gì thêm | đúng một tháng, từ ngày 1 | Dữ Liệu Gốc → Đơn affiliate | Màn Affiliate: creator, hủy trả, hoa hồng |
 
 **Campaign sàn** (hai sàn cùng một script, chỉ xem):
 - Mở trang thứ nhất, dán cả `scripts/campaign_san.js` vào `javascript_tool`, gọi `await campaignSan.read()`. Sang trang thứ hai **trong cùng tab**, dán lại, `read()` lần nữa, rồi `campaignSan.save("2026-12")`. Script báo thiếu trang nào thì mở trang đó.
@@ -65,6 +67,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
 | Campaign sàn (`campaign-san_Shopee_…csv`) | `/portal/marketing/cmt/campaign?tab=2` rồi `/portal/marketing/shop-flash-sale/list`, chạy `scripts/campaign_san.js` ở cả hai | Dữ Liệu Gốc → nhóm cả shop | Campaign sàn, giờ của khung Flash Sale |
 | Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
+| KOL affiliate (`AMSAffiliatePerformance_….csv`) | Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL, Xuất, đúng một tháng | Dữ Liệu Gốc → nhóm cả shop, chọn đúng tháng trước khi thả | Màn Affiliate: GMV, đơn, lượt nhấp theo KOL |
 
 - Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó.
 - Chọn kỳ: ô "Khung Thời Gian" → "Theo tháng" → chọn tháng. Tháng đang chạy cũng chọn được, ra từ ngày 1 tới hôm qua.
@@ -108,6 +111,8 @@ Chỉ lấy khi user nói làm report. TikTok: Live Analysis. Shopee, nhóm cả
 9. Đóng tab đã mở. Báo: đã lưu gì, còn thiếu gì, 2–3 điều đáng chú ý nhất đọc được từ màn.
 
 ## Bẫy đã gặp
+- File KOL Shopee **không ghi kỳ bên trong**: tải tháng nào thì ghi lại ngay, app chỉ tin tháng đang chọn. File cũ không rõ tháng thì tải lại, đừng đoán.
+- File đơn affiliate TikTok cũng không ghi kỳ xuất: chọn thiếu ngày đầu tháng thì app không biết. Báo cáo chuyển đổi Shopee hay đòi kéo hình: nhờ user.
 - File đơn hàng có tên, số điện thoại, địa chỉ khách: chỉ đưa thẳng vào app, không in ra, không chép đi nơi khác, không commit. App tự đếm và chỉ lưu số đã cộng. Trên trang đơn hàng chỉ xem và xuất, không bấm xác nhận, hủy hay giao đơn.
 - File đơn TikTok quên chọn kỳ sẽ có nhiều tháng, app từ chối: tách theo cột `Created Time` thành mỗi tháng một file, giữ nguyên dòng, nhập xong thì xoá bản tách.
 - Đơn Shopee phải xuất ở tab "Tất cả" (`Order.all`), file tab Đơn hủy bị app từ chối.

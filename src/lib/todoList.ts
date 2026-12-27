@@ -223,8 +223,8 @@ export function buildTodos(input: TodoInput): Todo[] {
     }
 
 
-    // 6b. Affiliate (chỉ sàn có tab này — hồ sơ Shopee ẩn `brand_affiliate`). Ba việc, đều dẫn tới tab Affiliate của brand.
-    if (input.affiliate && platforms.some((p) => !profileOf(p).hiddenBrandTabs.includes("brand_affiliate"))) {
+    // 6b. Affiliate (chỉ sàn có phần Kế hoạch — hồ sơ sàn `affiliate.plan`). Ba việc, đều dẫn tới tab Affiliate của brand.
+    if (input.affiliate && platforms.some((p) => profileOf(p).affiliate.plan)) {
       const rows = input.affiliate.rows.filter((r) => r.brandId === b.id);
       const monthOf = (r: { periodMonth: string }) => r.periodMonth.slice(0, 7);
 

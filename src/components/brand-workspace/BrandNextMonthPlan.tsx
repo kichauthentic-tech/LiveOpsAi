@@ -216,8 +216,8 @@ export const BrandNextMonthPlan: React.FC<BrandNextMonthPlanProps> = ({ brandId,
         </div>
       )}
 
-      {/* Sàn nào có tab Affiliate (hồ sơ sàn: hiddenBrandTabs) thì có khối này. Nguồn là kế hoạch ở tab Affiliate. */}
-      {!profileOf(platform).hiddenBrandTabs.includes("brand_affiliate") && <AffiliateNextMonthSection brandId={brandId} month={nextMonth} isOps={currentRole !== "brand"} shopTarget={plan?.shopTargetGmv} />}
+      {/* Sàn nào có phần Kế hoạch Affiliate (hồ sơ sàn: affiliate.plan) thì có khối này. Nguồn là kế hoạch ở tab Affiliate. */}
+      {profileOf(platform).affiliate.plan && <AffiliateNextMonthSection brandId={brandId} month={nextMonth} isOps={currentRole !== "brand"} shopTarget={plan?.shopTargetGmv} />}
     </div>
   );
 };
