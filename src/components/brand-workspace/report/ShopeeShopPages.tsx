@@ -4,7 +4,7 @@ import { fmtFixed } from "../../../lib/format";
 import { SHOPEE_SHOP as SS } from "../../../lib/metricGlossary";
 import { shopeeShopMonthThrough, shopeeShopSourcesThrough, shopeeShopSpikeDays, shopeeVisitsGrowth, type ShopeeShopMonth, type ShopeeShopDay, type ShopeeShopSnapshot } from "../../../lib/report/shopeeShopReport";
 import { DemoHead, DemoKpis, DemoPage, DemoPanel, DemoStack, DemoTable, Html, type DemoKpi } from "./DemoBlocks";
-import { esc, fmtM, fmtP, hbars, svg, tbl, TX, type TableRow } from "./demoCharts";
+import { bandLabel, esc, fmtM, fmtP, hbars, svg, tbl, TX, type TableRow } from "./demoCharts";
 import { monthLong, monthShort, numLocale, t as tr } from "../../../lib/displayLang";
 
 // 3 trang CẢ SHOP của Report Tháng Shopee (bản 7, 31/10/2026) + các khối cả shop gắn vào trang Sản phẩm / Quảng cáo / Đơn huỷ.
@@ -19,8 +19,6 @@ const growth = (prev: number | null | undefined, cur: number | null | undefined)
 const toneCls = (v: number | null) => (v == null || !isBigChange(v) ? "nt" : v > 0 ? "up" : "dn");
 const chgCell = (v: number | null) => (v == null ? "—" : { t: fmtP(v, 0), c: toneCls(v) });
 const chgNote = (v: number | null, vs: string) => (v == null ? null : <span style={{ color: !isBigChange(v) ? undefined : v >= 0 ? "var(--green)" : "var(--red)" }}>{v >= 0 ? "+" : "−"}{fmtFixed(Math.abs(v), 0)}% {vs}</span>);
-/** "478000~1.738e+06" (Shopee ghi số khoa học) → "478K – 1,74M". */
-const bandLabel = (band: string) => band.split("~").map((x) => (x.trim() === "∞" ? "∞" : Number.isFinite(Number(x)) ? fmtM(Number(x)) : x)).join(" – ");
 
 /** Ghép các ghi chú của ô KPI bằng dấu chấm giữa, bỏ ghi chú rỗng. */
 const notes = (...xs: (React.ReactNode | null)[]) => xs.filter((x) => x != null).map((x, i) => <React.Fragment key={i}>{i > 0 && " · "}{x}</React.Fragment>);

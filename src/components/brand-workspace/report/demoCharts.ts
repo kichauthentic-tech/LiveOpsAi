@@ -144,3 +144,5 @@ export function hbars(rows: HBarRow[], max?: number): string {
 }
 // màu ô nhiệt
 export const heat = (v: number, scale: number, base = "var(--green)", neg = "var(--red)") => `background:color-mix(in srgb, ${v >= 0 ? base : neg} ${Math.round(Math.min(Math.abs(v) / scale, 1) * 55)}%, transparent)`;
+/** "478000~1.738e+06" (Shopee ghi số khoa học) → "478K – 1,7M". */
+export const bandLabel = (band: string) => band.split("~").map((x) => (x.trim() === "∞" ? "∞" : Number.isFinite(Number(x)) ? fmtM(Number(x)) : x)).join(" – ");

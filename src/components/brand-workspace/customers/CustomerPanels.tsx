@@ -2,7 +2,7 @@ import React from "react";
 import { dm, vn } from "../../../lib/timeline/dates";
 import { campFresh, followerShare, freshShare, peakDay, shortProducts, spendEach, type CustomerBook, type Pull, type Side } from "../../../lib/customers/customerBook";
 import { DemoLegend, DemoPanel, DemoTable, Html, type DemoKpi } from "../report/DemoBlocks";
-import { columns, esc, fmtM, fmtP, hbars, svg, tbl, TX } from "../report/demoCharts";
+import { bandLabel, columns, esc, fmtM, fmtP, hbars, svg, tbl, TX } from "../report/demoCharts";
 
 // Tab Khách hàng của Analytics (27/12/2026): khách mới và khách quen, ai chi nhiều hơn, cái gì kéo họ vào.
 // Số tính ở lib/customers/customerBook.ts, ở đây chỉ vẽ. Màn nội bộ, không có bản tiếng Anh. `word`: "GMV" hoặc "Doanh số" theo sàn.
@@ -73,10 +73,10 @@ const FollowPanel: React.FC<{ b: CustomerBook; word: string }> = ({ b, word }) =
 
 const PricePanel: React.FC<{ b: CustomerBook }> = ({ b }) => {
   if (!b.prices.length) return null;
-  const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0], all = b.prices.reduce((a, p) => a + p.buyers, 0);
+  const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0];
   return (
-    <DemoPanel title="Khách mua tầm giá nào" sub={`Đông nhất: ${top.band}, ${pct((top.buyers / all) * 100)}.`}>
-      <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: p.band, value: p.buyers, text: `${vn(p.buyers)} khách` })))} /></div>
+    <DemoPanel title="Khách mua tầm giá nào" sub={`Đông nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`}>
+      <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: bandLabel(p.band), value: p.buyers, text: `${vn(p.buyers)} khách` })))} /></div>
     </DemoPanel>
   );
 };
