@@ -12,9 +12,10 @@
 ---
 
 ## 1. Giai đoạn hiện tại (cập nhật 2026-10-31; mục KH Tháng bản gọn 27/10)
-- **27/12: SỬA CẢNH BÁO "PHỦ QUÁ MỐC" BÁO SAI Ở REPORT THÁNG (nhánh `fix/ky-file-chot-so`, PR chờ duyệt; KHÔNG migration; tsc + lint + test + build xanh, chưa xem trên app bằng số thật)** — file Khuyến Mãi ghi ngày cuối KHÔNG tính; overview và Product List Shopee xuất theo tháng thì ghi tới cuối tháng dù số chỉ tới hôm trước ngày tải.
+- **27/12: SỬA CẢNH BÁO "PHỦ QUÁ MỐC" BÁO SAI Ở REPORT THÁNG (PR #31 đã merge 27/12; KHÔNG migration; tsc + lint + test + build xanh, chưa xem trên app bằng số thật)** — file Khuyến Mãi ghi ngày cuối KHÔNG tính; overview và Product List Shopee xuất theo tháng thì ghi tới cuối tháng dù số chỉ tới hôm trước ngày tải.
   - Nơi duy nhất biết điều này: `lastDataDay()` ở [filePeriod](src/lib/dataraw/filePeriod.ts). DB giữ nguyên ngày ghi trong file nên bản đã lưu cũng đúng ngay. Dùng ở cảnh báo mốc, độ phủ file, dòng "Dữ Liệu Gốc tới …" của bản chụp, "tới ngày" ở Analytics. **Cần biết file có số tới ngày nào thì gọi hàm này, đừng tự trừ ngày.** Chọn file cho tháng (`batchPick`) và `fileEnd` của `promoReach` vẫn dùng ngày ghi trong file.
   - File LIVE Shopee không ghi ngày xuất nên dựa vào ngày nạp: xuất hôm trước, hôm sau mới nạp thì app hiểu muộn hơn thật một ngày.
+- **27/12: DỮ LIỆU GỐC, NHẬP ADS: ĐỔI MỤC KHÔNG CÒN DÙNG DANH SÁCH CỦA MỤC TRƯỚC (nhánh `fix/du-lieu-goc-doi-muc`; KHÔNG migration; tsc + lint + test + build xanh, thử trên trang giả với máy chủ giả trả chậm, chưa lưu thật vào DB; chờ user duyệt PR):** trước đây thả file ngay sau khi đổi mục có thể lấy bản của mục khác làm bản bị thay rồi xoá dòng của nó. Quy ước ở §5.3 "Chọn bản bị thay". Test `tests/dataRawReplaceTarget.test.ts`.
 - **27/12: REPORT SHOPEE TỰ TRỪ HÀNG QUÀ TẶNG BỊ GHI GIÁ (nhánh `fix/shopee-tach-qua-tang`; KHÔNG migration; tsc + lint + test + build xanh, xem bằng số Franklin T12; bản chụp Shopee lên bản 10, report cũ cần bấm "Cập nhật số liệu"):**
   - `withoutGiftSales` (`lib/report/shopeeShopReport.ts`) trừ dòng `t:"gift"` khỏi tổng, theo ngày và Thẻ sản phẩm lúc dựng report; dữ liệu gốc trong DB giữ nguyên. Shop Stats không cho quà tặng theo ngày nên gán vào ngày có doanh số hủy lớn nhất (đối chiếu file đơn T12: đúng ngày). File đã trừ tay (`giftSales`, T10 và T11) thì bỏ qua.
   - Ads cũng trừ quà tặng (bản chụp 11): Ads là lát cắt của doanh số shop nên ngày nào một loại Ads ghi nhiều hơn doanh số shop còn lại sau khi trừ thì quà tặng ngày đó nằm trong Ads. `withoutGiftSales` ghi phần này vào `total.giftAds`, `withoutGiftAds` trừ vào file Ads ở dòng có doanh số gián tiếp lớn nhất. File không có Ads theo ngày thì trang Quảng cáo vẫn ghi ROAS thực tế có thể thấp hơn.
@@ -959,6 +960,7 @@ Chữ brand thấy trong Report Tháng (component `report/*`, `*MonthlyReportTab
   Chunk cũ hỏng khi đổi tab vẫn do `installStaleChunkReload` (lazyNamed.ts) tự reload. Test `tests/appVersion.test.ts`.
 - **Mọi `.update()`/`.delete()` kèm `.select()` + `assertAffected`** — RLS lọc 0 dòng thì PostgREST trả 204 im lặng.
 - ĐỌC ca qua view `live_sessions_secure`, GHI vào bảng `live_sessions` (brand bị đóng bảng gốc từ 0107).
+- **Chọn bản bị thay khi nạp file (27/12):** chỉ dùng `resolveReplaceTarget(imports, {brandId, reportType}, periodStart)` ở `lib/db/brandDataRaw.ts`, tính lúc render, không cất vào state. Danh sách import cất kèm khoá (brand + loại, hoặc brand + lần ghi); khoá khác mục đang mở ⇒ truyền `null` ⇒ `ready: false` ⇒ khoá nút lưu. `createOrReplaceDataRawImport` hỏi lại DB (brand, loại, tháng) trước khi xoá dòng.
 - Mỗi loại file Dataraw một dialect số — KHÔNG dùng chung `num()` (product_list: chấm = nghìn; creator_live_performance:
   chấm = thập phân). Parser nhận song ngữ Việt/Anh. product_list dò cột theo VỊ TRÍ + kiểm nhãn (`colAt`).
 - **Bản chụp Report Tháng:** đổi công thức `fetch*Slice` ⇒ tăng `PIECE_VERSION`; đổi tổng hợp product_list ⇒ tăng

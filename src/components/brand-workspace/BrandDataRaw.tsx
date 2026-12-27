@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fmtPeriodLabel } from "../../lib/format";
 import { BrandDataRawImport, BrandDataRawRow, DataRawReportType, UserRole, LiveSession, Talent } from "../../types";
 import { parseDataRawExcel, preloadSpreadsheetReader, ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
-import { dataRawImportsRead, fetchDataRawRows, fetchDataRawRowsForView, createOrReplaceDataRawImport, findExistingImportForMonth, deleteDataRawImport } from "../../lib/db/brandDataRaw";
+import { dataRawImportsRead, fetchDataRawRows, fetchDataRawRowsForView, createOrReplaceDataRawImport, resolveReplaceTarget, deleteDataRawImport } from "../../lib/db/brandDataRaw";
 import type { TabPrefetchCtx } from "../../lib/db/prefetch";
 import { Database, Upload, FileSpreadsheet, AlertTriangle, Trash2, Search, ChevronDown, ChevronRight } from "lucide-react";
 import { BackfillFromRooms } from "./BackfillFromRooms";
@@ -135,6 +135,8 @@ function formatPeriodShort(imp: BrandDataRawImport): string {
 // này (theo quyết định thiết kế: report tháng chỉ export ra ngoài, không có brand-facing access).
 const CAN_MANAGE: UserRole[] = ["ceo", "admin", "operations"];
 
+const NO_IMPORTS: BrandDataRawImport[] = [];
+
 // Danh sách batch của loại mặc định — nạp trước trong lúc chờ đợt nạp chung (lib/db/prefetch.ts).
 const DEFAULT_REPORT_TYPE: DataRawReportType = "shop_promotion";
 export function prefetchBrandDataRaw({ brandId }: TabPrefetchCtx): void {
@@ -151,12 +153,20 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   const [section, setSection] = useState<"live" | "shop">("live");
   // Nạp bù ca chỉ cho ca đúng sàn của workspace.
   const sessions = useMemo(() => allSessions.filter((s) => platformOf(s) === platform), [allSessions, platform]);
-  const [imports, setImports] = useState<BrandDataRawImport[]>([]);
+  // Danh sách kèm khoá của mục nó thuộc về. Khoá khác mục đang mở ⇒ coi như chưa về (đổi mục là danh sách cũ hết hiệu lực
+  // ngay). `items: null` = tải lỗi.
+  const scopeKey = `${brandId}|${activeType}`;
+  const [importList, setImportList] = useState<{ key: string; items: BrandDataRawImport[] | null } | null>(null);
+  const [listVersion, setListVersion] = useState(0);
+  const loadedImports = importList?.key === scopeKey ? importList.items : null;
+  const listFailed = importList?.key === scopeKey && importList.items === null;
+  const imports = loadedImports ?? NO_IMPORTS;
+  // Mục đang mở, để việc chạy lâu (đọc file, lưu) biết người dùng đã sang mục khác chưa.
+  const scopeRef = useRef(scopeKey);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rows, setRows] = useState<BrandDataRawRow[]>([]);
   const [parsedPreview, setParsedPreview] = useState<ParsedDataRawImport | null>(null);
-  const [replaceTarget, setReplaceTarget] = useState<BrandDataRawImport | undefined>(undefined);
   const [fileName, setFileName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +174,8 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
   const [reconKey, setReconKey] = useState(0);
   const [reconBusyId, setReconBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const replace = resolveReplaceTarget(loadedImports, { brandId, reportType: activeType }, parsedPreview?.periodStart);
+  const replaceTarget = parsedPreview ? replace.target : undefined;
   // File mỗi sàn dùng để ĐỐI SOÁT ca (một dòng mỗi phiên live) — cũng là file giao ca: up ở loại này là tự tạo lần đối soát, không up lần hai.
   const isReconType = activeType === SNAPSHOT_FILE_TYPE[platform];
   const mergeLiveList = activeType === "shopee_live_list" && !!parsedPreview && liveListNeedsMerge(replaceTarget, parsedPreview);
@@ -176,45 +188,63 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
 
   useEffect(() => { preloadSpreadsheetReader(); }, []);
   useEffect(() => {
+    scopeRef.current = scopeKey;
     setExpandedId(null);
     setRows([]);
     setParsedPreview(null);
-    setReplaceTarget(undefined);
     setFileName("");
     setError(null);
     setNotice(null);
+  }, [scopeKey]);
+  useEffect(() => {
+    let alive = true;
+    const key = `${brandId}|${activeType}`;
     dataRawImportsRead.take(brandId, activeType)
       .then((list) => {
-        setImports(list);
+        if (!alive) return;
+        setImportList({ key, items: list });
         // Mặc định chỉ mở nhóm tháng gần nhất — nhiều tháng/năm dữ liệu sẽ không bị tràn màn hình.
         setExpandedGroups(list.length > 0 ? new Set([groupMonthKey(list[0])]) : new Set());
       })
-      .catch((e) => setError(errorMessage(e)));
-  }, [brandId, activeType]);
+      .catch((e) => {
+        if (!alive) return;
+        setImportList({ key, items: null });
+        setError(errorMessage(e, "Không tải được danh sách lần nhập."));
+      });
+    return () => { alive = false; };
+  }, [brandId, activeType, listVersion]);
 
   useEffect(() => {
     if (!expandedId) { setRows([]); return; }
+    let alive = true;
     setLoading(true);
-    fetchDataRawRowsForView(expandedId).then(setRows).catch((e) => setError(errorMessage(e))).finally(() => setLoading(false));
+    fetchDataRawRowsForView(expandedId)
+      .then((r) => alive && setRows(r))
+      .catch((e) => alive && setError(errorMessage(e)))
+      .finally(() => setLoading(false));
+    return () => { alive = false; };
   }, [expandedId]);
 
   const handleFile = async (file: File) => {
     setError(null);
-    setFileName(file.name);
     try {
       const parsed = await parseDataRawExcel(file, activeType);
+      if (scopeRef.current !== scopeKey) return; // đã sang mục khác trong lúc đọc file: bỏ, không để file loại này nằm ở mục kia
       if (parsed.rows.length === 0) throw new Error("Không đọc được dòng dữ liệu nào từ file.");
+      setFileName(file.name);
       setParsedPreview(parsed);
-      setReplaceTarget(findExistingImportForMonth(imports, parsed.periodStart));
     } catch (e) {
+      if (scopeRef.current !== scopeKey) return;
       setError(errorMessage(e, "Không đọc được file."));
       setParsedPreview(null);
-      setReplaceTarget(undefined);
     }
   };
 
   const handleConfirmImport = async () => {
-    if (!parsedPreview) return;
+    if (!parsedPreview || !replace.ready) return;
+    const stillHere = () => scopeRef.current === scopeKey;
+    // Lỗi về sau khi đã sang mục khác thì ghi rõ của mục nào.
+    const fail = (msg: string) => setError(stillHere() ? msg : `${activeTab.label}: ${msg}`);
     setLoading(true);
     setError(null);
     try {
@@ -225,26 +255,29 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
           ? mergeStockHistory((await fetchDataRawRows(replaceTarget!.id)).map((r) => r.raw), parsedPreview)
           : parsedPreview;
       const batch = await createOrReplaceDataRawImport(brandId, activeType, fileName, toSave, replaceTarget?.id);
-      setImports((prev) => (replaceTarget ? prev.map((i) => (i.id === batch.id ? batch : i)) : [batch, ...prev]));
-      setExpandedGroups((prev) => new Set(prev).add(groupMonthKey(batch)));
+      setImportList((prev) => (prev?.key === scopeKey && prev.items
+        ? { key: scopeKey, items: prev.items.some((i) => i.id === batch.id) ? prev.items.map((i) => (i.id === batch.id ? batch : i)) : [batch, ...prev.items] }
+        : prev));
       const justParsed = parsedPreview;
       const justName = fileName;
-      setParsedPreview(null);
-      setReplaceTarget(undefined);
-      setFileName("");
-      setExpandedId(batch.id);
+      if (stillHere()) {
+        setExpandedGroups((prev) => new Set(prev).add(groupMonthKey(batch)));
+        setParsedPreview(null);
+        setFileName("");
+        setExpandedId(batch.id);
+      }
       // File đối soát của sàn: tạo luôn lần đối soát từ CHÍNH dữ liệu vừa đọc. Lỗi ở bước này không làm mất lần import đã lưu.
       if (isReconType) {
         try {
           await importReconciliationFromParsed(justName, justParsed, brandId, platform);
           setReconKey((k) => k + 1);
-          setNotice("Đã lưu vào Dữ Liệu Gốc và tạo lần đối soát — xem danh sách khớp ca ở mục Đối soát số liệu ngay bên dưới rồi bấm Áp dụng.");
+          if (stillHere()) setNotice("Đã lưu vào Dữ Liệu Gốc và tạo lần đối soát — xem danh sách khớp ca ở mục Đối soát số liệu ngay bên dưới rồi bấm Áp dụng.");
         } catch (e) {
-          setError(`Đã lưu vào Dữ Liệu Gốc, nhưng chưa tạo được lần đối soát: ${errorMessage(e)}. Bấm "Đối soát" ở lần tải này trong Lịch Sử Import để thử lại.`);
+          fail(`Đã lưu vào Dữ Liệu Gốc, nhưng chưa tạo được lần đối soát: ${errorMessage(e)}. Bấm "Đối soát" ở lần tải này trong Lịch Sử Import để thử lại.`);
         }
       }
     } catch (e) {
-      setError(errorMessage(e, "Không tạo được import."));
+      fail(errorMessage(e, "Không tạo được import."));
     } finally {
       setLoading(false);
     }
@@ -278,7 +311,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
     if (!(await confirm("Xoá import này? Toàn bộ dòng dữ liệu đi kèm sẽ mất, không khôi phục được.", { danger: true }))) return;
     try {
       await deleteDataRawImport(importId);
-      setImports((prev) => prev.filter((i) => i.id !== importId));
+      setImportList((prev) => (prev?.items ? { ...prev, items: prev.items.filter((i) => i.id !== importId) } : prev));
       if (expandedId === importId) setExpandedId(null);
     } catch (e) {
       setError(errorMessage(e, "Không xoá được import."));
@@ -362,7 +395,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
       </PageHeader>
 
       {prof.wholeShopFiles && section === "shop" ? (
-        <ShopeeShopPanel brandId={brandId} brandName={brandName} canManage={canManage} />
+        <ShopeeShopPanel key={brandId} brandId={brandId} brandName={brandName} canManage={canManage} />
       ) : (
       <>
       {error && (
@@ -400,6 +433,9 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
               {parsedPreview.periodLabel && <> — kỳ: <span className="text-[var(--text)]">{fmtPeriodLabel(parsedPreview.periodLabel)}</span></>}
             </p>
 
+            {!replace.ready && !listFailed && (
+              <p className="text-xs text-[var(--text-muted)]">Đang tải danh sách...</p>
+            )}
             {replaceTarget && mergeLiveList && (
               <div className="bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text)] text-xs font-semibold p-3 rounded-xl flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--text-muted)]" />
@@ -434,10 +470,10 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
               {parsedPreview.rows.length > 20 && <p className="text-2xs text-[var(--text-faint)] p-2">...và {parsedPreview.rows.length - 20} dòng khác</p>}
             </div>
             <div className="flex gap-2">
-              <button onClick={handleConfirmImport} disabled={loading} className="bg-[var(--accent)] text-[var(--accent-contrast)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
+              <button onClick={handleConfirmImport} disabled={loading || !replace.ready} className="bg-[var(--accent)] text-[var(--accent-contrast)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
                 {loading ? "Đang lưu..." : mergeSaved ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
               </button>
-              <button onClick={() => { setParsedPreview(null); setReplaceTarget(undefined); setFileName(""); }} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
+              <button onClick={() => { setParsedPreview(null); setFileName(""); }} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
                 Huỷ
               </button>
             </div>
@@ -480,8 +516,15 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
 
       {/* Import history — nhóm theo tháng, chỉ nhóm gần nhất mở sẵn */}
       <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--border)] shadow-sm space-y-2">
-        <h4 className="font-bold text-[var(--text)] text-xs">Lịch Sử Import ({imports.length})</h4>
-        {groups.length === 0 ? (
+        <h4 className="font-bold text-[var(--text)] text-xs">Lịch Sử Import{loadedImports ? ` (${loadedImports.length})` : ""}</h4>
+        {listFailed ? (
+          <p className="text-xs text-[var(--text-muted)]">
+            Chưa tải được danh sách.{" "}
+            <button onClick={() => { setError(null); setImportList(null); setListVersion((v) => v + 1); }} className="font-bold text-[var(--accent-text)] hover:underline">Thử lại</button>
+          </p>
+        ) : !loadedImports ? (
+          <p className="text-xs text-[var(--text-faint)]">Đang tải...</p>
+        ) : groups.length === 0 ? (
           <p className="text-xs text-[var(--text-faint)]">Chưa có import nào cho loại report này.</p>
         ) : (
           <div className="space-y-1">

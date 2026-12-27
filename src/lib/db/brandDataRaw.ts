@@ -101,13 +101,47 @@ function monthKey(periodStart?: string): string | undefined {
   return periodStart ? periodStart.slice(0, 7) : undefined;
 }
 
-// Tìm import cùng tháng (cùng brand+reportType, đã lọc sẵn ở call site) để quyết định ghi đè thay
-// vì tạo batch mới — dùng khi ops upload lại report trong tháng đang chạy (TikTok export luôn
+/** Mục đang mở: brand + loại file. Bản bị thay phải thuộc đúng mục này. */
+export interface DataRawScope {
+  brandId: string;
+  reportType: DataRawReportType;
+}
+
+// Tìm import cùng tháng, CÙNG brand + loại file (27/12: trước đây tin call site đã lọc sẵn, mà danh sách của mục
+// trước còn nằm trên màn vài giây sau khi đổi mục) để quyết định ghi đè thay vì tạo batch mới — dùng khi ops upload lại report trong tháng đang chạy (TikTok export luôn
 // cộng dồn từ đầu tháng nên bản sau là superset của bản trước, không nên cộng dồn dòng trùng).
-export function findExistingImportForMonth(imports: BrandDataRawImport[], periodStart?: string): BrandDataRawImport | undefined {
+export function findExistingImportForMonth(imports: BrandDataRawImport[], scope: DataRawScope, periodStart?: string): BrandDataRawImport | undefined {
   const key = monthKey(periodStart);
   if (!key) return undefined;
-  return imports.find((i) => monthKey(i.periodStart) === key);
+  return imports.find((i) => i.brandId === scope.brandId && i.reportType === scope.reportType && monthKey(i.periodStart) === key);
+}
+
+/** Chọn bản bị thay lúc sắp lưu. `imports` = null khi danh sách của mục đang mở CHƯA về: `ready: false`, màn phải khoá
+ *  nút lưu — không được coi "chưa biết" là "chưa có bản nào". Tính lại mỗi lần render, đừng giữ kết quả trong state. */
+export function resolveReplaceTarget(
+  imports: BrandDataRawImport[] | null | undefined,
+  scope: DataRawScope,
+  periodStart?: string
+): { ready: boolean; target?: BrandDataRawImport } {
+  if (!imports) return { ready: false };
+  return { ready: true, target: findExistingImportForMonth(imports, scope, periodStart) };
+}
+
+/** Lớp chặn cuối trước khi xoá dòng cũ: hỏi thẳng DB bản sắp bị thay có đúng brand, loại, tháng không. */
+async function assertReplaceable(importId: string, scope: DataRawScope, periodStart?: string): Promise<void> {
+  const { data, error } = await supabase
+    .from("brand_dataraw_imports")
+    .select("brand_id, report_type, period_start")
+    .eq("id", importId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Bản cũ của tháng này không còn (có thể vừa bị xoá). Chưa lưu gì. Tải lại trang rồi thử lại.");
+  const row = data as Pick<DbImport, "brand_id" | "report_type" | "period_start">;
+  const same =
+    row.brand_id === scope.brandId &&
+    row.report_type === scope.reportType &&
+    monthKey(row.period_start ?? undefined) === monthKey(periodStart);
+  if (!same) throw new Error("Bản sắp bị thay thuộc brand, loại file hoặc tháng khác. Chưa lưu gì. Tải lại trang rồi thử lại.");
 }
 
 async function insertRowsChunked(importId: string, rows: Record<string, unknown>[]): Promise<void> {
@@ -124,7 +158,7 @@ async function insertRowsChunked(importId: string, rows: Record<string, unknown>
 
 // replaceImportId: nếu có nghĩa là ghi đè batch tháng đã tồn tại (xoá rows cũ, update metadata,
 // insert rows mới) thay vì tạo batch mới — quyết định replace-hay-tạo-mới do UI làm qua
-// findExistingImportForMonth() trước khi gọi, để còn cảnh báo ops trước khi ghi đè.
+// resolveReplaceTarget() trước khi gọi, để còn cảnh báo ops trước khi ghi đè.
 export async function createOrReplaceDataRawImport(
   brandId: string,
   reportType: DataRawReportType,
@@ -133,6 +167,7 @@ export async function createOrReplaceDataRawImport(
   replaceImportId?: string
 ): Promise<BrandDataRawImport> {
   if (replaceImportId) {
+    await assertReplaceable(replaceImportId, { brandId, reportType }, parsed.periodStart);
     invalidateRawRowsCache(replaceImportId);
     const { error: delRowsError } = await supabase.from("brand_dataraw_rows").delete().eq("import_id", replaceImportId);
     if (delRowsError) throw delRowsError;
