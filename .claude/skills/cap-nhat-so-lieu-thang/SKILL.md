@@ -38,8 +38,16 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Creator Live Performance | `/compass/live-analysis`, Xuất | cả tháng | Dữ Liệu Gốc → Creator Live Performance | Đối soát phiên live |
 | Ads theo ngày ("Campaign overview data") | `/ads-creation`, chọn kỳ bằng lịch, bấm nút tải xuống (không cần vào TikTok Ads Manager) | cả tháng, theo ngày | Nhập Ads | Ads |
 | Lịch sử tồn kho | `/product/stock`, chạy `scripts/stock_history.js` | tối đa 30 ngày gần nhất | Dữ Liệu Gốc → Tồn kho | Hàng |
+| Campaign sàn (`campaign-san_TikTok_…csv`) | `/promotion/campaign-tools/management` rồi `/workbench/campaign?lang=vi-VN`, chạy `scripts/campaign_san.js` ở cả hai | tháng cần lấy, tự kèm các đợt trước đó 100 ngày | Dữ Liệu Gốc → Campaign sàn | Campaign sàn |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
+
+**Campaign sàn** (hai sàn cùng một script, chỉ xem):
+- Mở trang thứ nhất, dán cả `scripts/campaign_san.js` vào `javascript_tool`, gọi `await campaignSan.read()`. Sang trang thứ hai **trong cùng tab**, dán lại, `read()` lần nữa, rồi `campaignSan.save("2026-12")`. Script báo thiếu trang nào thì mở trang đó.
+- Chỉ đóng tab khi đã thấy file trong Downloads: đóng sớm thì mất file và phải đọc lại.
+- Trang mở chậm (TikTok khoảng 5 giây, Shopee có lúc hơn 10 giây). Báo "Không thấy…" thì đợi thêm rồi gọi lại, đừng kết luận là không có campaign.
+- Số to trên bảng điều khiển chiến dịch của TikTok là doanh số **cả shop** trong đợt, không phải của campaign. Đơn thật của voucher sàn nằm ở ô "Chiến dịch phụ"; đợt nào ô đó trống thì file ghi "Sàn không có số", app không ghi 0 đơn.
+- Không bấm Đăng ký, Quản lý, Phê duyệt, Xác nhận, Đặt mục tiêu, Bật / Tắt khung Flash Sale. "Chờ xác nhận" chỉ báo user: giá campaign sàn có thể đè giá scheme, shop có khi cố ý không nhận.
 
 Giờ live, doanh số phiên và chiến dịch đã có sẵn trong app (Sổ Ca, Kế Hoạch Tháng), không cần lấy.
 Trong ô chọn ngày của Seller Center, ngày cuối trên địa chỉ trang là **ngày không tính**: `2026-11-01|2026-12-01` là tới hết 30/11.
@@ -55,6 +63,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Flash Sale (`In_Shop_Flash_Sale_Metrics_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/flash`) | Dữ Liệu Gốc → nhóm cả shop | Flash Sale |
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
 | Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
+| Campaign sàn (`campaign-san_Shopee_…csv`) | `/portal/marketing/cmt/campaign?tab=2` rồi `/portal/marketing/shop-flash-sale/list`, chạy `scripts/campaign_san.js` ở cả hai | Dữ Liệu Gốc → nhóm cả shop | Campaign sàn, giờ của khung Flash Sale |
 | Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
 
 - Phân tích bán hàng đòi **mật khẩu lần nữa** dù đã đăng nhập: nhờ user nhập trên tab đó.
