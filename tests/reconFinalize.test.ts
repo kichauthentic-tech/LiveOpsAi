@@ -1,11 +1,14 @@
 // Luật bảng Chốt số ca (27/12): ca nào đã chốt, kênh nào cần tải file, file của kênh nào, và năm chỗ phải hỏi.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { askItems, blocksWrite, channelMonths, dueByChannel, fileOnlyChannels, finalState, fixShareLabels, olderThanWritten, pickChannel } from "../src/lib/reconciliation/finalize";
 import { mergeTikTokRooms } from "../src/lib/reconciliation/finalizeFile";
 import type { ReconCheck } from "../src/lib/reconciliation/groupCheck";
 import type { ReconciliationRow, ReconShare } from "../src/lib/db/liveReconciliation";
 import type { ParsedDataRawImport } from "../src/lib/dataraw/parseDataRawExcel";
 import type { LiveSession } from "../src/types";
+
+// CI không có .env: finalizeFile kéo theo supabaseClient, mà file đó báo lỗi ngay khi thiếu khoá.
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const now = Date.parse("2026-12-27T12:00:00+07:00");
 const ca = (id: string, date: string, over: Partial<LiveSession> = {}) =>
