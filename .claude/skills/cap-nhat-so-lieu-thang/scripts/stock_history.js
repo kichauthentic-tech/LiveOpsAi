@@ -1,6 +1,6 @@
 // Đọc lịch sử tồn kho TikTok thành CSV cho Analytics. CHỈ XEM: không gõ vào ô tồn, không bấm "Về lại hàng".
 // Chạy trong trang seller-vn.tiktok.com/product/stock (dán cả file vào javascript_tool), rồi:
-//   stockHistory.start({ only: [20 tên sản phẩm bán chạy nhất] })      // only: chuỗi có trong tên; bỏ trống = mọi hàng
+//   stockHistory.start({ only: [50 tên sản phẩm bán chạy nhất] })      // only: chuỗi có trong tên; bỏ trống = mọi hàng
 //   stockHistory.status()                                               // hỏi lại mỗi 20–30 giây tới khi state = "done"
 //   stockHistory.save()                                                 // tải mỗi tháng một file ton-kho_TikTok_<tháng>.csv
 // TikTok giữ lịch sử 1 tháng và không có nút xuất ⇒ mở ngăn "Lịch sử" của từng SKU (2–6 giây mỗi SKU, SKU không có biến động thì nhanh hơn).
@@ -73,7 +73,7 @@
     return until(() => buttons()[0] && rowOf(buttons()[0]).id !== first, 9000);
   };
 
-  async function start({ only = [], maxSku = 400 } = {}) {
+  async function start({ only = [], maxSku = 1000 } = {}) {
     if (st.state === "run") return "đang chạy";
     Object.assign(st, { state: "run", error: null, skipped: [], failed: [], capped: false });
     const match = (name) => !only.length || only.some((x) => name.toLowerCase().includes(x.toLowerCase()));
