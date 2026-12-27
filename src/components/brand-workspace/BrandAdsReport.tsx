@@ -5,7 +5,7 @@ import { AlertTriangle, FileSpreadsheet, Loader2, Lock, Megaphone, Target, Trash
 import { parseTikTokAdsFiles, preloadSpreadsheetReader, type ParsedDataRawImport } from "../../lib/dataraw/parseDataRawExcel";
 import { adsMonthStats, adsPrevSameCut, adsSplitTotals, readAdsDays } from "../../lib/dataraw/adsCampaignOverview";
 import { fetchAdsMonthSlice, type AdsMonthSlice } from "../../lib/dataraw/monthlyProductSlice";
-import { createOrReplaceDataRawImport, dataRawImportsRead, deleteDataRawImport, fetchDataRawImports, findExistingImportForMonth } from "../../lib/db/brandDataRaw";
+import { createOrReplaceDataRawImport, dataRawImportsRead, deleteDataRawImport, fetchDataRawImports, resolveReplaceTarget } from "../../lib/db/brandDataRaw";
 import { useConfirm } from "../../hooks/useConfirm";
 import { getTodayMonth } from "../../lib/dateUtils";
 import { monthlyReportRead } from "../../lib/db/monthlyReports";
@@ -94,15 +94,19 @@ interface AdsPanelProps {
 function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onMonthChange: setMonth }: AdsPanelProps) {
   const confirm = useConfirm();
   // File Ads (TikTok Ads "Campaign overview data") — danh sách file đã tải + số của tháng đang xem và tháng trước.
-  const [adsImports, setAdsImports] = useState<BrandDataRawImport[]>([]);
+  // Danh sách kèm khoá (brand|lần ghi): khoá khác hiện tại ⇒ chưa về, chưa được lưu. `items: null` = tải lỗi.
+  const [adsList, setAdsList] = useState<{ key: string; items: BrandDataRawImport[] | null } | null>(null);
   const [adsCur, setAdsCur] = useState<AdsMonthSlice | null>(null);
   const [adsPrev, setAdsPrev] = useState<AdsMonthSlice | null>(null);
   // Khoá (tháng|lần ghi) của lượt đọc đã về — khác khoá hiện tại ⇒ đang đọc (không setState đầu effect).
   const [adsLoadedKey, setAdsLoadedKey] = useState<string | null>(null);
   const [adsVersion, setAdsVersion] = useState(0); // tăng sau mỗi lần tải lên/xoá ⇒ đọc lại
   const [adsError, setAdsError] = useState<string | null>(null);
-  const [adsPreview, setAdsPreview] = useState<{ parsed: ParsedDataRawImport; fileName: string; replace?: BrandDataRawImport } | null>(null);
+  const [adsPreview, setAdsPreview] = useState<{ parsed: ParsedDataRawImport; fileName: string } | null>(null);
   const [adsSaving, setAdsSaving] = useState(false);
+  const adsListKey = `${brandId}|${adsVersion}`;
+  const adsImports = adsList?.key === adsListKey ? adsList.items : null;
+  const adsListFailed = adsList?.key === adsListKey && adsList.items === null;
 
   const { start, end } = useMemo(() => monthRange(month), [month]);
   const { start: prevStart, end: prevEnd } = useMemo(() => monthRange(prevMonthStr(month)), [month]);
@@ -110,10 +114,15 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
   useEffect(() => { preloadSpreadsheetReader(); }, []);
   useEffect(() => {
     let cancelled = false;
+    const key = `${brandId}|${adsVersion}`;
     // Lần đầu nhận bản nạp trước; sau khi ghi thì đọc thẳng (lib/db/prefetch.ts).
     (adsVersion === 0 ? dataRawImportsRead.take(brandId, ADS_TYPE) : fetchDataRawImports(brandId, ADS_TYPE))
-      .then((list) => !cancelled && setAdsImports(list))
-      .catch((e) => !cancelled && setAdsError(errorMessage(e, "Không tải được danh sách file Ads")));
+      .then((list) => !cancelled && setAdsList({ key, items: list }))
+      .catch((e) => {
+        if (cancelled) return;
+        setAdsList({ key, items: null });
+        setAdsError(errorMessage(e, "Không tải được danh sách file Ads"));
+      });
     return () => {
       cancelled = true;
     };
@@ -134,8 +143,12 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
     };
   }, [brandId, start, end, prevStart, prevEnd, adsVersion]);
 
-  const adsLoading = adsLoadedKey !== `${brandId}|${start}|${adsVersion}`;
-  const adsImportOfMonth = useMemo(() => findExistingImportForMonth(adsImports, `${month}-01`), [adsImports, month]);
+  const adsLoading = adsLoadedKey !== `${brandId}|${start}|${adsVersion}` || (!adsImports && !adsListFailed);
+  const adsImportOfMonth = useMemo(
+    () => resolveReplaceTarget(adsImports, { brandId, reportType: ADS_TYPE }, `${month}-01`).target,
+    [adsImports, brandId, month]
+  );
+  const adsReplace = adsPreview ? resolveReplaceTarget(adsImports, { brandId, reportType: ADS_TYPE }, adsPreview.parsed.periodStart).target : undefined;
   const adsStats = useMemo(() => (adsCur?.days.length ? adsMonthStats(adsCur.days) : null), [adsCur]);
   // So cùng kỳ: tháng này chưa đủ ngày ⇒ tháng trước cắt cùng số ngày.
   const adsPrevStats = useMemo(
@@ -153,18 +166,18 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
     if (!files.length) return;
     try {
       const { parsed, fileName } = await parseTikTokAdsFiles(files);
-      setAdsPreview({ parsed, fileName, replace: findExistingImportForMonth(adsImports, parsed.periodStart) });
+      setAdsPreview({ parsed, fileName });
     } catch (e) {
       setAdsError(errorMessage(e, "Không đọc được file."));
     }
   };
 
   const handleAdsConfirm = async () => {
-    if (!adsPreview) return;
+    if (!adsPreview || !adsImports) return;
     setAdsSaving(true);
     setAdsError(null);
     try {
-      await createOrReplaceDataRawImport(brandId, ADS_TYPE, adsPreview.fileName, adsPreview.parsed, adsPreview.replace?.id);
+      await createOrReplaceDataRawImport(brandId, ADS_TYPE, adsPreview.fileName, adsPreview.parsed, adsReplace?.id);
       const fileMonth = adsPreview.parsed.periodStart?.slice(0, 7);
       setAdsPreview(null);
       if (fileMonth && fileMonth !== month) setMonth(fileMonth);
@@ -262,9 +275,9 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
           <p className="text-2xs text-amber-300">
             File không ghi tên shop — kiểm lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.
           </p>
-          {adsPreview.replace && (
+          {adsReplace && (
             <p className="text-2xs text-amber-300">
-              Đã có file tháng này (tải {new Date(adsPreview.replace.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.
+              Đã có file tháng này (tải {new Date(adsReplace.importedAt).toLocaleString("vi-VN")}) — lưu sẽ THAY file cũ, không cộng dồn.
             </p>
           )}
           {isPublished && adsPreview.parsed.periodStart?.startsWith(month) && (
@@ -272,9 +285,14 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
               Report Tháng {fmtMonth(month)} đã phát hành: brand vẫn thấy số cũ tới khi thu hồi report và bấm Cập nhật số liệu.
             </p>
           )}
+          {!adsImports && (
+            <p className="text-2xs text-[var(--text-muted)]">
+              {adsListFailed ? <>Chưa tải được danh sách. <button onClick={() => { setAdsError(null); setAdsVersion((v) => v + 1); }} className="font-bold text-[var(--accent-text)] hover:underline">Thử lại</button></> : "Đang tải danh sách file..."}
+            </p>
+          )}
           <div className="flex gap-2">
-            <button onClick={handleAdsConfirm} disabled={adsSaving} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
-              {adsSaving ? "Đang lưu..." : adsPreview.replace ? "Lưu, thay file cũ" : "Lưu file Ads"}
+            <button onClick={handleAdsConfirm} disabled={adsSaving || !adsImports} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
+              {adsSaving ? "Đang lưu..." : adsReplace ? "Lưu, thay file cũ" : "Lưu file Ads"}
             </button>
             <button onClick={() => setAdsPreview(null)} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
               Huỷ
@@ -398,7 +416,9 @@ export const BrandAdsReport: React.FC<BrandAdsReportProps> = ({ brandId, brandNa
     };
   }, [brandId, month, canManage, platform]);
 
-  const isPublished = report?.status === "published";
+  // Report của tháng / sàn / brand vừa rời đi còn nằm trong state tới khi bản mới về ⇒ chỉ tin khi khớp.
+  const isPublished =
+    report?.status === "published" && report.brandId === brandId && report.periodMonth === `${month}-01` && report.platform === platform;
 
 
   return (
@@ -424,7 +444,7 @@ export const BrandAdsReport: React.FC<BrandAdsReportProps> = ({ brandId, brandNa
       )}
 
       {/* Mỗi sàn một khung nhập file Ads (ADS_PANELS) — TikTok: "Campaign overview data" theo ngày (0137), Shopee: Live Ads Report (0142). */}
-      <AdsPanel brandId={brandId} brandName={brandName} month={month} canManage={canManage} isPublished={isPublished} onMonthChange={setMonth} />
+      <AdsPanel key={brandId} brandId={brandId} brandName={brandName} month={month} canManage={canManage} isPublished={isPublished} onMonthChange={setMonth} />
 
       {/* Target + thực tế Ads theo ngày dán từ file tracking của brand (0184) — kế hoạch brand giao, tách Live / Product / Creator. */}
       <AdsTrackingPanel brandId={brandId} brandName={brandName} platform={platform} month={month} canManage={canManage} onMonthChange={setMonth} />
