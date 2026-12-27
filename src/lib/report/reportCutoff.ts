@@ -2,6 +2,7 @@ import type { DataRawReportType } from "../../types";
 import type { DataRawImportStamp } from "../db/brandDataRaw";
 import type { ReportPlatform } from "../reportPlatform";
 import { addDays } from "../dateUtils";
+import { lastDataDay } from "../dataraw/filePeriod";
 
 // Mốc chốt số của Report Tháng (30/11): mỗi account chốt số tới một ngày tự chọn (thường 25) rồi gửi brand — report không kéo
 // thêm ngày mới có số sau mốc. Mốc lưu trong chính bản chụp (`cutoff`, jsonb — KHÔNG migration), giữ qua các lần "Cập nhật số liệu".
@@ -95,6 +96,14 @@ function batchOf(imports: DataRawImportStamp[], type: DataRawReportType, start: 
   return best;
 }
 
+/** File report đọc cho tháng + ngày cuối thật sự có số (cắt trong tháng). File không có ngày nào của tháng thì coi như chưa có. */
+function coverOf(imports: DataRawImportStamp[], type: DataRawReportType, start: string, end: string): { periodStart: string; periodEnd: string } | null {
+  const b = batchOf(imports, type, start, end);
+  if (!b) return null;
+  const last = lastDataDay(type, b.periodEnd!, b.importedAt);
+  return last < start ? null : { periodStart: b.periodStart!, periodEnd: last > end ? end : last };
+}
+
 /** File của tháng report lệch mốc chốt — ops tải lại bản 1 → mốc ở Dữ Liệu Gốc / Nhập Ads. Chưa có file loại đó thì im. */
 export function cutoffFileGaps(platform: ReportPlatform, month: string, cutoff: string | null | undefined, imports: DataRawImportStamp[]): CutoffFileGap[] {
   if (!cutoff) return [];
@@ -105,16 +114,12 @@ export function cutoffFileGaps(platform: ReportPlatform, month: string, cutoff: 
   for (const { type, label } of PERIOD_TYPES[platform]) {
     // Có file Đơn affiliate thì trang Affiliate cắt theo ngày; file KOL khi đó chỉ góp lượt nhấp, trang đã ghi ngày của nó.
     if (type === "shopee_kol" && batchOf(imports, "shopee_affiliate_orders", start, end)) continue;
-    const b = batchOf(imports, type, start, end);
-    if (!b) continue;
-    const pe = b.periodEnd! > end ? end : b.periodEnd!;
-    if (pe !== cutoff) out.push({ label, periodStart: b.periodStart!, periodEnd: pe, kind: pe > cutoff ? "over" : "short" });
+    const c = coverOf(imports, type, start, end);
+    if (c && c.periodEnd !== cutoff) out.push({ label, ...c, kind: c.periodEnd > cutoff ? "over" : "short" });
   }
   for (const { type, label } of DAILY_TYPES[platform]) {
-    const b = batchOf(imports, type, start, end);
-    if (!b) continue;
-    const pe = b.periodEnd! > end ? end : b.periodEnd!;
-    if (pe < cutoff) out.push({ label, periodStart: b.periodStart!, periodEnd: pe, kind: "short" });
+    const c = coverOf(imports, type, start, end);
+    if (c && c.periodEnd < cutoff) out.push({ label, ...c, kind: "short" });
   }
   return out;
 }

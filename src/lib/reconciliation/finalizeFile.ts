@@ -62,7 +62,7 @@ export const MERGE_SHIFT_FILE: Record<ReportPlatform, (oldRows: Record<string, u
 
 export async function saveFinalizeFile(brandId: string, platform: ReportPlatform, fileName: string, parsed: ParsedDataRawImport) {
   const type = SNAPSHOT_FILE_TYPE[platform];
-  const target = findExistingImportForMonth(await fetchDataRawImports(brandId, type), parsed.periodStart);
+  const target = findExistingImportForMonth(await fetchDataRawImports(brandId, type), { brandId, reportType: type }, parsed.periodStart);
   let toSave = parsed;
   if (target && liveListNeedsMerge(target, parsed)) {
     const old = (await fetchDataRawRows(target.id)).map((r) => r.raw);

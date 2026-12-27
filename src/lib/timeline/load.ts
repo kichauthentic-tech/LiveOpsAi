@@ -3,12 +3,12 @@ import { fetchAdsDaily } from "../db/adsDaily";
 import { fetchMonthPlan } from "../db/monthPlans";
 import { sideTotal } from "../ads/adsTracking";
 import { readAdsDays } from "../dataraw/adsCampaignOverview";
+import { lastDataDay } from "../dataraw/filePeriod";
 import { fetchOverlappingBatchRows, fetchProductListAgg, normalizeSkuName, topSkuFromAgg } from "../dataraw/monthlyProductSlice";
 import { readShopDays } from "../dataraw/shopAnalyticsDays";
 import { readStockRows, type StockRow } from "../dataraw/stockHistory";
 import { shiftMonth } from "../performance/teamReview";
 import { monthEndIso as monthEnd } from "../refundStatus";
-import { addDays } from "../dateUtils";
 import { daysBetween } from "./dates";
 import { promoBars, readPromos, type PromoFile, type PromoResult } from "./promos";
 import { shopeeAdsDay, shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
@@ -53,11 +53,11 @@ export interface TimelineData {
   customersBefore: CustomerBook | null;
 }
 
-/** File Khuyến Mãi ghi ngày cuối LOẠI TRỪ ("2026-11-01 ~ 2026-12-01" = tới hết 30/11), các file khác ghi ngày cuối tính cả ngày đó. */
-function lastDay(type: string, periodEnd: string | null, m: string): string {
+/** Ngày cuối file có số, không quá cuối tháng `m`. */
+function lastDay(type: BatchType, periodEnd: string | null, importedAt: string | null, m: string): string {
   const z = monthEnd(m);
   if (!periodEnd) return z;
-  const d = type === "shop_promotion" ? addDays(periodEnd, -1) : periodEnd;
+  const d = lastDataDay(type, periodEnd, importedAt);
   return d < z ? d : z;
 }
 
@@ -71,8 +71,8 @@ function reader(brandId: string, sources: Partial<Record<SourceKey, SourceInfo>>
     try {
       let b = await fetchOverlappingBatchRows(brandId, type, `${m}-01`, monthEnd(m));
       // File Khuyến Mãi tháng 11 ghi tới 01/12 ⇒ chạm vào tháng 12 mà không có ngày nào của tháng 12.
-      if (b.hasAnyBatch && lastDay(type, b.periodEnd, m) < `${m}-01`) b = { rows: [], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null };
-      info.months.push({ month: m, until: b.hasAnyBatch ? lastDay(type, b.periodEnd, m) : null, importedAt: b.importedAt });
+      if (b.hasAnyBatch && lastDay(type, b.periodEnd, b.importedAt, m) < `${m}-01`) b = { rows: [], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null };
+      info.months.push({ month: m, until: b.hasAnyBatch ? lastDay(type, b.periodEnd, b.importedAt, m) : null, importedAt: b.importedAt });
       return b;
     } catch (e) {
       info.error = e instanceof Error ? e.message : String(e);
@@ -229,7 +229,7 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const [prevPromo, ordersBefore, trafficBefore, customersBefore] = await Promise.all([fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null), orderBefore("tiktok", brandId, months),
     months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "product_card_traffic_stats", `${before}-01`, monthEnd(before)).then((b) => bookFromTikTok(b.rows, before, b.periodEnd)).catch(() => null),
     months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "tiktok_customers", `${before}-01`, monthEnd(before)).then((b) => customersFromTikTok(b.rows, before, b.periodEnd)).catch(() => null)]);
-  if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
+  if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, prevPromo.importedAt, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
   if (stock.length) {
     // Hàng hết suốt kỳ không có lượt bán trong file tồn ⇒ cần danh sách hàng từng bán ở tháng đó và tháng trước.
     const ms = [...new Set([...months, shiftMonth(months[0], -1)])];
