@@ -1,6 +1,7 @@
+import { type ReportPlatform } from "../lib/reportPlatform";
 import React from "react";
 import { PlanGroupTargets as GroupTargets } from "../types";
-import { CampDayBucket } from "../lib/campaignDays";
+import { CampDayBucket, campNames } from "../lib/campaignDays";
 import { GROUP_BUCKETS, GROUP_LABEL, GroupBreakdownRow, sumGroupTargets } from "../lib/scheduling/monthPlanGrid";
 import { fmtFixed, fmtVndShort } from "../lib/format";
 
@@ -10,6 +11,8 @@ import { fmtFixed, fmtVndShort } from "../lib/format";
 // hơn lịch sử bao nhiêu TRƯỚC khi chốt (D-Day lịch sử CROCS cao hơn ngày thường 1,1–1,45 lần).
 
 interface Props {
+  month: string;
+  platform: ReportPlatform;
   rows: GroupBreakdownRow[];
   targets: GroupTargets;
   targetTotal: number;
@@ -23,11 +26,12 @@ interface Props {
 /** Ngưỡng cảnh báo: target/giờ của nhóm cao hơn GMV/giờ lịch sử của chính nhóm đó bao nhiêu lần thì coi là khó đạt. */
 const AMBITIOUS = 1.5;
 
-export const PlanGroupTargetsBlock: React.FC<Props> = ({ rows, targets, targetTotal, historyRate, editable, locked, onChange }) => {
+export const PlanGroupTargetsBlock: React.FC<Props> = ({ month, platform, rows, targets, targetTotal, historyRate, editable, locked, onChange }) => {
   const given = GROUP_BUCKETS.filter((b) => (targets[b] ?? 0) > 0);
   const all = given.length === GROUP_BUCKETS.length;
   const remain = targetTotal - sumGroupTargets(targets);
   const restWithSlots = rows.filter((r) => !r.given && r.slots > 0);
+  const names = campNames(GROUP_LABEL, month, platform);
   // Mở sẵn (15/11): để đóng thì cả 18 kế hoạch T10–T12 đều không ai nhập nhóm nào, target đợt camp thành phẳng theo giờ.
   const [open, setOpen] = React.useState(true);
   const set = (b: CampDayBucket, v: number) => {
@@ -65,10 +69,10 @@ export const PlanGroupTargetsBlock: React.FC<Props> = ({ rows, targets, targetTo
           return (
             <div key={r.bucket} className="space-y-0.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-[var(--text)]">{GROUP_LABEL[r.bucket]} <span className="font-normal text-[var(--text-faint)]">· {r.slots} ca · {fmtFixed(r.hours, 1)}h</span></span>
+                <span className="font-bold text-[var(--text)]">{names[r.bucket]} <span className="font-normal text-[var(--text-faint)]">· {r.slots} ca · {fmtFixed(r.hours, 1)}h</span></span>
                 <input
                   type="number" min="0" step="1000000" disabled={!editable || locked}
-                  aria-label={`Target ${GROUP_LABEL[r.bucket]}`}
+                  aria-label={`Target ${names[r.bucket]}`}
                   value={targets[r.bucket] || ""} placeholder="tự chia"
                   onChange={(e) => set(r.bucket, Math.max(0, Number(e.target.value) || 0))}
                   className="w-36 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg p-1.5 text-right text-[var(--text)] font-mono disabled:opacity-60"
@@ -80,14 +84,14 @@ export const PlanGroupTargetsBlock: React.FC<Props> = ({ rows, targets, targetTo
               {ratio >= AMBITIOUS && (
                 <p className="text-2xs text-rose-400 text-right">Cao hơn GMV/giờ lịch sử của nhóm {fmtFixed(ratio, 1)} lần — {fmtVndShort(rate * r.hours)} mới là mức theo lịch sử.</p>
               )}
-              {r.orphaned && <p className="text-2xs text-amber-300 text-right">Đã nhập target nhưng lưới chưa có ca {GROUP_LABEL[r.bucket]} — phần này chưa chia đi đâu.</p>}
+              {r.orphaned && <p className="text-2xs text-amber-300 text-right">Đã nhập target nhưng lưới chưa có ca {names[r.bucket]} — phần này chưa chia đi đâu.</p>}
             </div>
           );
         })}
         {!all && given.length > 0 && restWithSlots.length > 0 && (
           remain > 0
-            ? <p className="text-2xs text-[var(--text-faint)]">Phần còn lại {fmtVndShort(remain)} chia cho {restWithSlots.map((r) => GROUP_LABEL[r.bucket]).join(", ")}.</p>
-            : <p className="text-2xs text-amber-300">Các nhóm đã nhập đã dùng hết Target tháng — {restWithSlots.map((r) => GROUP_LABEL[r.bucket]).join(", ")} không còn phần nào (target ca = 0). Nhập thêm target nhóm đó hoặc tăng Target tháng.</p>
+            ? <p className="text-2xs text-[var(--text-faint)]">Phần còn lại {fmtVndShort(remain)} chia cho {restWithSlots.map((r) => names[r.bucket]).join(", ")}.</p>
+            : <p className="text-2xs text-amber-300">Các nhóm đã nhập đã dùng hết Target tháng — {restWithSlots.map((r) => names[r.bucket]).join(", ")} không còn phần nào (target ca = 0). Nhập thêm target nhóm đó hoặc tăng Target tháng.</p>
         )}
         {/* Audit 27/10: tháng 1 tỷ, nhập D-Day 300tr + Ngày thường 400tr, lưới không có ca Mid-Month/Pay Day ⇒ 300tr không về ca nào
             mà trước đây không một dòng báo — chỉ lộ ở hộp xác nhận lúc Chốt, và chốt xong target tháng thành 700tr. */}

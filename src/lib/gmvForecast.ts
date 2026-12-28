@@ -1,4 +1,5 @@
-import { getCampaignDayInfo } from "./campaignDays";
+import { ddayPosition, getCampaignDayInfo } from "./campaignDays";
+import type { SchedulePlatform } from "./reportPlatform";
 
 // DỰ BÁO GMV CÁC CA CHƯA LIVE (23/12): GMV/giờ nền gần đây × hệ số loại ngày của chính kênh. Trước đó P&L lấy trung bình 30 ngày
 // thẳng, nên sau đợt ngày đôi thì ca ngày thường bị đoán cao.
@@ -9,19 +10,20 @@ export type SaleDay = "normal" | "pre" | "double" | "mid" | "pay";
 const SALE_DAYS: SaleDay[] = ["pre", "double", "mid", "pay"];
 
 /** Loại ngày để dự báo. 30–31/12 và 1/1 tính ngày thường: chưa có đợt 1.1 nào trong dữ liệu để học hệ số. */
-export function saleDayOf(date: string): SaleDay {
-  const info = getCampaignDayInfo(date);
+export function saleDayOf(date: string, platform: SchedulePlatform): SaleDay {
+  const info = getCampaignDayInfo(date, platform);
   if (!info) return "normal";
   if (info.type === "midmonth") return "mid";
   if (info.type === "payday") return "pay";
   const md = date.slice(5);
   if (md === "12-30" || md === "12-31" || md === "01-01") return "normal";
-  return info.spanIndex === info.spanLength - 1 ? "double" : "pre";
+  return ddayPosition(date, platform) === 2 ? "double" : "pre";
 }
 
 export interface GmvPoint {
   key: string;
   date: string;
+  platform: SchedulePlatform;
   hours: number;
   gmv: number;
 }
@@ -69,8 +71,8 @@ export class GmvForecaster {
       let hours = 0;
       for (const m of months) {
         const mine = past.filter((p) => p.date.startsWith(m));
-        const base = perHour(mine.filter((p) => saleDayOf(p.date) === "normal"));
-        const sale = mine.filter((p) => saleDayOf(p.date) === t);
+        const base = perHour(mine.filter((p) => saleDayOf(p.date, p.platform) === "normal"));
+        const sale = mine.filter((p) => saleDayOf(p.date, p.platform) === t);
         const v = perHour(sale);
         if (base <= 0 || v <= 0) continue;
         const h = sale.reduce((s, p) => s + p.hours, 0);
@@ -82,7 +84,7 @@ export class GmvForecaster {
     const level = (days: number) => {
       const from = addDays(cut, -days);
       const w = all.filter((p) => p.date >= from && p.date < cut);
-      const h = w.reduce((s, p) => s + p.hours * factor[saleDayOf(p.date)], 0);
+      const h = w.reduce((s, p) => s + p.hours * factor[saleDayOf(p.date, p.platform)], 0);
       return h > 0 ? w.reduce((s, p) => s + p.gmv, 0) / h : null;
     };
     const long = level(LONG_DAYS);
@@ -103,7 +105,7 @@ export class GmvForecaster {
       const cut = `${m}${today.slice(7)}`;
       const rest = all.filter((p) => p.date.startsWith(m) && p.date >= cut);
       const md = this.model(key, cut);
-      const pred = md ? rest.reduce((t, p) => t + md.level * md.factor[saleDayOf(p.date)] * p.hours, 0) : 0;
+      const pred = md ? rest.reduce((t, p) => t + md.level * md.factor[saleDayOf(p.date, p.platform)] * p.hours, 0) : 0;
       if (pred > 0) out.set(m, rest.reduce((t, p) => t + p.gmv, 0) / pred);
     }
     return out;

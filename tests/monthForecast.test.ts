@@ -23,7 +23,7 @@ import { eachDay } from "../src/lib/dateUtils";
 import { LiveSession } from "../src/types";
 
 const P = DEFAULT_ENGINE_PARAMS;
-const fixed = (d: string) => resolveCampBucketType(d);
+const fixed = (d: string) => resolveCampBucketType(d, "TikTok");
 let seq = 0;
 function ca(date: string, startTime: string, hours: number, gmvPerHour: number, extra: Partial<LiveSession> = {}): LiveSession {
   seq++;
@@ -186,7 +186,7 @@ describe("mốc điều chỉnh (P6)", () => {
   test("ba mốc theo khung camp của tháng, bỏ trùng, sắp theo ngày", () => {
     const camp = { dday: { start: "2026-10-08", end: "2026-10-11" } };
     const days = eachDay("2026-10-01", "2026-10-31");
-    const cps = checkpointsOf("2026-10", days, (d) => resolveCampBucketType(d, camp));
+    const cps = checkpointsOf("2026-10", days, (d) => resolveCampBucketType(d, "TikTok", camp));
     expect(cps.map((c) => `${c.key}@${c.date}`)).toEqual(["after_dday@2026-10-12", "after_midmonth@2026-10-16", "day20@2026-10-20"]);
     expect(activeCheckpoint(cps, "2026-10-10")).toBeNull();
     expect(activeCheckpoint(cps, "2026-10-17")?.key).toBe("after_midmonth");

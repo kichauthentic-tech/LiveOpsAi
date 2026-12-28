@@ -54,10 +54,10 @@ describe("dự báo GMV theo loại ngày", () => {
   const pts: GmvPoint[] = [];
   for (const m of ["2026-10", "2026-11"]) for (let d = 1; d <= 30; d++) {
     const date = `${m}-${String(d).padStart(2, "0")}`;
-    pts.push({ key: "k", date, hours: 10, gmv: 10 * (saleDayOf(date) === "double" ? 300 : 100) });
+    pts.push({ key: "k", platform: "TikTok", date, hours: 10, gmv: 10 * (saleDayOf(date, "TikTok") === "double" ? 300 : 100) });
   }
   test("loại ngày: ngày đôi, 2 ngày trước, 30–31/12 là ngày thường", () => {
-    expect(["2026-12-12", "2026-12-11", "2026-12-14", "2026-12-24", "2026-12-31", "2026-12-20"].map(saleDayOf)).toEqual(["double", "pre", "mid", "pay", "normal", "normal"]);
+    expect(["2026-12-12", "2026-12-11", "2026-12-14", "2026-12-24", "2026-12-31", "2026-12-20"].map(((d: string) => saleDayOf(d, "TikTok")))).toEqual(["double", "pre", "mid", "pay", "normal", "normal"]);
   });
   test("ngày đôi không kéo mức ngày thường lên quá", () => {
     const m = new GmvForecaster(pts).model("k", "2026-11-20")!;

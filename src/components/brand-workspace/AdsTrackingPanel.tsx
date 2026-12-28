@@ -104,8 +104,8 @@ export const AdsTrackingPanel: React.FC<Props> = ({ brandId, brandName, platform
   const s = useMemo(() => {
     if (!ready || !loaded || loaded.rows.length === 0) return null;
     const camp = loaded.camp;
-    return adsTrackingMonth(loaded.rows, month, (d) => resolveCampBucketType(d, camp));
-  }, [ready, loaded, month]);
+    return adsTrackingMonth(loaded.rows, month, (d) => resolveCampBucketType(d, platform, camp));
+  }, [ready, loaded, month, platform]);
   const previewMonths = useMemo(() => (preview ? pasteMonths(preview.rows) : []), [preview]);
   const through = s?.lastActual ? fmtDateVn(s.lastActual, false) : null;
 

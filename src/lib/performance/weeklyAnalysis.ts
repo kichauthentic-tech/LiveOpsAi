@@ -1,5 +1,5 @@
 import type { LiveSession } from "../../types";
-import { CAMP_DAY_BUCKET_LABEL, resolveCampBucketType, type CampDayBucket } from "../campaignDays";
+import { CAMP_DAY_BUCKET_LABEL, resolveCampBucketType, type CampDayBucket, campNames } from "../campaignDays";
 import { addDays, eachDay } from "../dateUtils";
 import { monthEndOf, prevMonthOf } from "./ceoBrief";
 import { fmtVndShort } from "../format";
@@ -520,7 +520,7 @@ export interface WeeklyAnalysis {
 }
 
 const BUCKET_SHORT: Record<CampDayBucket, string> = { daily: "Daily", dday: "D-Day", midmonth: "Mid-Month", payday: "Pay Day" };
-export const bucketShort = (b: CampDayBucket) => BUCKET_SHORT[b];
+export const bucketShort = (b: CampDayBucket, date: string, platform: ReportPlatform) => campNames(BUCKET_SHORT, date.slice(0, 7), platform)[b];
 
 /**
  * Phân tích một kênh cho một kỳ. `w` = kết quả buildWeeklyChannel của cùng kỳ (target / thực đạt / đợt); `sessions` = ca của đúng kênh
@@ -530,7 +530,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
   const { w, card, sessions } = x;
   const platform = w.platform;
   const month = w.month;
-  const bucketAt = (d: string) => (d.startsWith(month) ? card.bucketOf(d) : resolveCampBucketType(d));
+  const bucketAt = (d: string) => (d.startsWith(month) ? card.bucketOf(d) : resolveCampBucketType(d, platform));
   const through = w.through;
   const upTo = (d: string) => through != null && d <= through;
   const rr = card.rr;
@@ -617,7 +617,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
   const ORDER: CampDayBucket[] = ["daily", "dday", "midmonth", "payday"];
   const bucketsIn = [...new Set(ws.map((r) => r.bucket))].sort((x1, x2) => ORDER.indexOf(x1) - ORDER.indexOf(x2));
   const groupRows: { key: string; label: string; rows: WeekSession[] }[] = [{ key: "all", label: "Cả kỳ", rows: ws }];
-  if (bucketsIn.length > 1 || (bucketsIn.length === 1 && bucketsIn[0] !== "daily")) for (const bk of bucketsIn) groupRows.push({ key: bk, label: BUCKET_SHORT[bk], rows: ws.filter((r) => r.bucket === bk) });
+  if (bucketsIn.length > 1 || (bucketsIn.length === 1 && bucketsIn[0] !== "daily")) for (const bk of bucketsIn) groupRows.push({ key: bk, label: bucketShort(bk, w.from, platform), rows: ws.filter((r) => r.bucket === bk) });
   const baseMs = baseMonthsOf(month);
   // Cột đầu CHÍNH LÀ mức thường của cả báo cáo (`base`) — bảng và các phần khác cùng một thước.
   const cmpCols = [
@@ -675,7 +675,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
     };
   };
   const campaigns: CampaignLine[] = [
-    ...w.events.map((e) => campLine(`${e.bucket}-${e.from}`, e.bucket, `${BUCKET_SHORT[e.bucket]} ${spanLabel(e.from, e.to)}`, (d) => d >= e.from && d <= e.to, e, e.target, e.actual)),
+    ...w.events.map((e) => campLine(`${e.bucket}-${e.from}`, e.bucket, `${bucketShort(e.bucket, `${month}-01`, platform)} ${spanLabel(e.from, e.to)}`, (d) => d >= e.from && d <= e.to, e, e.target, e.actual)),
     campLine("daily", "daily", "Daily (cả tháng)", (d) => bucketAt(d) === "daily", null, w.daily.target, w.daily.actual)
   ].filter((c) => c.target > 0 || c.actual > 0);
 
@@ -823,8 +823,8 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
   group((r) => r.session.hostName || "", "Host");
   for (const e of w.events) {
     if (!e.inRange || e.status !== "done" || e.pct == null) continue;
-    if (e.pct >= 1) findings.push({ tone: "good", title: `${BUCKET_SHORT[e.bucket]} ${spanLabel(e.from, e.to)} đạt ${Math.round(e.pct * 100)}%`, evidence: `${fmtVndShort(e.actual)} / ${fmtVndShort(e.target)}`, amount: e.actual - e.target });
-    else if (e.pct < 0.95) findings.push({ tone: "bad", title: `${BUCKET_SHORT[e.bucket]} ${spanLabel(e.from, e.to)} chỉ đạt ${Math.round(e.pct * 100)}%`, evidence: `${fmtVndShort(e.actual)} / ${fmtVndShort(e.target)}`, amount: e.actual - e.target });
+    if (e.pct >= 1) findings.push({ tone: "good", title: `${bucketShort(e.bucket, `${month}-01`, platform)} ${spanLabel(e.from, e.to)} đạt ${Math.round(e.pct * 100)}%`, evidence: `${fmtVndShort(e.actual)} / ${fmtVndShort(e.target)}`, amount: e.actual - e.target });
+    else if (e.pct < 0.95) findings.push({ tone: "bad", title: `${bucketShort(e.bucket, `${month}-01`, platform)} ${spanLabel(e.from, e.to)} chỉ đạt ${Math.round(e.pct * 100)}%`, evidence: `${fmtVndShort(e.actual)} / ${fmtVndShort(e.target)}`, amount: e.actual - e.target });
   }
   const byAmt = (a: Finding, b: Finding) => Number(!!b.headline) - Number(!!a.headline) || Math.abs(b.amount ?? 0) - Math.abs(a.amount ?? 0);
   const highlights = findings.filter((f) => f.tone === "good").sort(byAmt).slice(0, WA.topItems);

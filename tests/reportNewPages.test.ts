@@ -46,10 +46,10 @@ describe("campaign sàn và Flash Sale", () => {
       platform: [bar({ ...old }), bar({ name: "cũ, không rõ đơn", start: D(1, "04"), end: D(2, "04") }), bar({ ...open, idle: true, products: 26 })],
       promos: { bars: [bar({ lane: "flash", name: "Flash Sale", start: D(5), end: D(6), orders: 0, gmv: 0, slots: flash.slots, count: 2, views: 208, clicks: 13 })], hiddenZero: 0 }
     } as unknown as TimelineData;
-    const c = buildReportChanges(data, "2026-06", "X");
+    const c = buildReportChanges(data, "2026-06", "X", "TikTok");
     expect(c.platform!.map((p) => [p.name, p.expired])).toEqual([["Voucher sàn 5.5", undefined], ["Mall Sale", true]]);
     expect(c.flash).toEqual([{ ...flash, daily: null }]);
-    expect(buildReportChanges({ ...data, sources: {} }, "2026-06", "X").platform).toBeUndefined();
+    expect(buildReportChanges({ ...data, sources: {} }, "2026-06", "X", "TikTok").platform).toBeUndefined();
   });
   test("Flash Sale có bảng riêng nên không lặp ở bảng voucher; mốc chốt số cắt cả hai", () => {
     const p = { lane: "flash" as const, name: "FS", start: D(5), end: D(6), orders: 3, gmv: 1 };

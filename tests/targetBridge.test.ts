@@ -24,7 +24,7 @@ const planSlot = (id: string, date: string, target: number, slotId?: string): Br
   ({ id, planId: "p", date, startTime: "20:00", endTime: "23:00", targetGmv: target, expectedGmv: 0, slotId, note: "" });
 
 // Nền: 5 ca Daily tháng 9, 3 giờ, 75M ⇒ 25M/giờ.
-const baseDays = ["2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20"].filter((d) => resolveCampBucketType(d) === "daily");
+const baseDays = ["2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20"].filter((d) => resolveCampBucketType(d, "TikTok") === "daily");
 const baseSessions = () => baseDays.map((d) => ca(d, 75e6));
 
 // 4 ca × 100M; ca 3 huỷ (giữ target), ca 4 chỉ live 2/3 giờ lịch, ca 5 mở thêm ngoài kế hoạch.
@@ -34,7 +34,7 @@ function example(withBase = true) {
   const shifts = [shift("a", "2026-10-02", s1.id), shift("b", "2026-10-03", s2.id), shift("c", "2026-10-04", s3.id, "cancelled"), shift("d", "2026-10-05", s4.id)];
   const plan = [planSlot("p1", "2026-10-02", 100e6, "a"), planSlot("p2", "2026-10-03", 100e6, "b"), planSlot("p3", "2026-10-04", 100e6, "c"), planSlot("p4", "2026-10-05", 100e6, "d")];
   const sessions = [...(withBase ? baseSessions() : []), s1, s2, s3, s4, s5];
-  const rr = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07");
+  const rr = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07", "TikTok");
   const report = buildAccountRunRate(rr, rr.through);
   return { rr, report, sessions };
 }
@@ -80,7 +80,7 @@ describe("targetBridge", () => {
     const shifts = [shift("a", "2026-10-02", s1.id), shift("b", "2026-10-03", s2.id)];
     const plan = [planSlot("p1", "2026-10-02", 100e6, "a"), planSlot("p2", "2026-10-03", 100e6, "b")];
     const sessions = [...baseSessions(), s1, s2];
-    const rr = planRunRate("2026-10", plan, shifts, sessions, "2026-10-05");
+    const rr = planRunRate("2026-10", plan, shifts, sessions, "2026-10-05", "TikTok");
     const report = buildAccountRunRate(rr, "2026-10-03");
     const b = targetBridge(rr, report, sessions);
     expect(b.waiting).toBeCloseTo(100e6);

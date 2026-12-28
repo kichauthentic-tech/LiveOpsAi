@@ -1,3 +1,4 @@
+import { channelPlatform } from "../reportPlatform";
 import type { LiveSession } from "../../types";
 import { addDays, eachDay, isoWeekStart } from "../dateUtils";
 import { sessionDurationHours } from "../pnl";
@@ -162,7 +163,7 @@ export function likeForLike(
   month: string,
   through: string | null,
   bucketCur: (d: string) => CampDayBucket,
-  bucketPrev: (d: string) => CampDayBucket = (d) => resolveCampBucketType(d),
+  bucketPrev: (d: string) => CampDayBucket = (d) => resolveCampBucketType(d, channelPlatform(sessions)),
   keep: (b: CampDayBucket) => boolean = () => true
 ): LikeForLike {
   const empty = { pairs: new Map<string, string>(), cur: [], prev: [] };
@@ -394,7 +395,7 @@ export function funnelViews(x: {
   bucketOf: (d: string) => CampDayBucket;
 }): FunnelView[] {
   const cvs = estimateFunnelCv(x.sessions);
-  const bucket = (d: string) => (d.slice(0, 7) === x.month ? x.bucketOf(d) : resolveCampBucketType(d));
+  const bucket = (d: string) => (d.slice(0, 7) === x.month ? x.bucketOf(d) : resolveCampBucketType(d, channelPlatform(x.sessions)));
   const camps = (ds: Iterable<string>) => [...ds].filter((d) => bucket(d) !== "daily").length;
   const thin = (l: LikeForLike) => (l.pairs.size === 0 ? "Chưa có ngày đủ số liệu để so." : `Mới ${l.cur.length} ca kỳ này và ${l.prev.length} ca kỳ so — cần ≥ ${MIN_COMPARE_SESSIONS} ca có số liệu ở mỗi kỳ.`);
   const mk = (key: FunnelView["key"], tab: string, sub: string, l: LikeForLike): FunnelView => {
@@ -523,7 +524,7 @@ export function nextWaveReadiness(
     const mDays = eachDay(`${m}-01`, monthEndOf(`${m}-01`));
     const monthSessions = sessions.filter((s) => s.date.startsWith(m) && s.status !== "Cancelled");
     if (monthSessions.length === 0) continue;
-    const wd = new Set(mDays.filter((d) => resolveCampBucketType(d) === w.bucket));
+    const wd = new Set(mDays.filter((d) => resolveCampBucketType(d, channelPlatform(sessions)) === w.bucket));
     hist.push(monthSessions.filter((s) => wd.has(s.date)).reduce((a, s) => a + plannedHours(s), 0));
   }
   const usualHours = hist.length ? hist.reduce((a, v) => a + v, 0) / hist.length : null;

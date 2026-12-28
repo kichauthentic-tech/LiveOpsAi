@@ -1,3 +1,4 @@
+import { type SchedulePlatform, LEGACY_PLATFORM } from "../reportPlatform";
 import { resolveCampBucketType, type CampOverrides } from "../campaignDays";
 import { normalizeSkuName } from "../dataraw/monthlyProductSlice";
 import type { StockRow } from "../dataraw/stockHistory";
@@ -56,6 +57,8 @@ export interface ReportChanges {
   /** Tồn cuối kỳ của từng sản phẩm có bán, khoá = normalizeSkuName. Thiếu = bản chụp cũ hoặc sàn không có file tồn. */
   stockEnd?: Record<string, number>;
   camps: CampOverrides | null;
+  /** Sàn của report — chọn lịch Campaign. Bản đã lưu trước 28/12 không có (các tháng đó hai sàn cùng lịch). */
+  channel?: SchedulePlatform;
   gifts: GiftSales[];
   hasPromo: boolean;
   /** Shopee: giờ live và doanh số phiên theo ngày từ Sổ Ca, dùng khi tháng chưa có Live List. [ngày, giờ, doanh số] */
@@ -135,7 +138,7 @@ const platformRun = (b: TimelineBar): PlatformRun => ({ name: b.name, start: b.s
 const flashRun = (b: TimelineBar): FlashRun => ({ start: b.start, end: b.end, slots: b.slots ?? [], count: b.count ?? 1, orders: b.orders, gmv: b.gmv, ...(b.views != null ? { views: b.views } : {}), ...(b.clicks != null ? { clicks: b.clicks } : {}), daily: b.daily ?? null });
 
 /** Đọc hỏng một nguồn thì phải báo lỗi: chụp thiếu mà im lặng là report thiếu mục không ai biết. */
-export function buildReportChanges(data: TimelineData, month: string, brand: string): ReportChanges {
+export function buildReportChanges(data: TimelineData, month: string, brand: string, channel: SchedulePlatform): ReportChanges {
   const broken = Object.values(data.sources).find((s) => s.error && s.key !== "ads");
   if (broken) throw new Error(broken.error);
   const last = data.days[data.days.length - 1]?.date ?? "", first = `${month}-01`;
@@ -151,6 +154,7 @@ export function buildReportChanges(data: TimelineData, month: string, brand: str
     stockCover: stockCoverage(data.stock),
     ...(data.stock.length ? { stockEnd: stockEnd(data.stock, data.sellers, brand) } : {}),
     camps: data.camps[month] ?? null,
+    channel,
     gifts: data.gifts,
     ...(has(data, "campaign", month) ? { platform: data.platform.filter((b) => b.start <= last && (inMonth(b) || b.orders != null)).map(platformRun) } : {}),
     ...(flash.length ? { flash } : {}),
@@ -193,11 +197,11 @@ export interface ProgramImpact extends ChangeProgram {
   campOnly: boolean;
 }
 
-export const isCampDay = (date: string, camps: CampOverrides | null): boolean => resolveCampBucketType(date, camps ?? undefined) !== "daily";
+export const isCampDay = (date: string, platform: SchedulePlatform, camps: CampOverrides | null): boolean => resolveCampBucketType(date, platform, camps ?? undefined) !== "daily";
 
-export function programImpact(p: ChangeProgram, days: ChangeDay[], camps: CampOverrides | null): ProgramImpact {
+export function programImpact(p: ChangeProgram, days: ChangeDay[], platform: SchedulePlatform, camps: CampOverrides | null): ProgramImpact {
   const run = days.filter((d) => d.date >= p.start && d.date <= p.end);
-  const normal = days.filter((d) => !isCampDay(d.date, camps));
+  const normal = days.filter((d) => !isCampDay(d.date, platform, camps));
   const orders = (ds: ChangeDay[]) => rateOf(ds.map((d) => d.orders));
   // Bị tắt giữa chừng: file không ghi ngày tắt thật ⇒ không biết ngày nào còn chạy, không so.
   const during = p.endEstimated ? null : orders(normal.filter((d) => d.date >= p.start && d.date <= p.end));
@@ -209,7 +213,7 @@ export function programImpact(p: ChangeProgram, days: ChangeDay[], camps: CampOv
     ...p, share, before, during, after,
     on: before && during ? moveOf(before, during) : null,
     off: during && after ? moveOf(during, after) : null,
-    campOnly: run.length > 0 && run.every((d) => isCampDay(d.date, camps))
+    campOnly: run.length > 0 && run.every((d) => isCampDay(d.date, platform, camps))
   };
 }
 
@@ -219,7 +223,7 @@ export function programImpacts(c: ReportChanges, max = 12): { rows: ProgramImpac
   // Flash Sale có bảng riêng theo khung giờ: chạy vài giờ nên so đơn theo ngày không nói được gì.
   const live = c.programs.filter((p) => inData(p, c.days) && !(c.flash && p.lane === "flash"));
   const sold = live.filter((p) => p.orders > 0).sort((a, b) => b.orders - a.orders);
-  return { rows: sold.slice(0, max).map((p) => programImpact(p, c.days, c.camps)), zero: live.filter((p) => p.orders === 0 && p.lane !== "flash"), hidden: Math.max(0, sold.length - max) };
+  return { rows: sold.slice(0, max).map((p) => programImpact(p, c.days, c.channel ?? LEGACY_PLATFORM, c.camps)), zero: live.filter((p) => p.orders === 0 && p.lane !== "flash"), hidden: Math.max(0, sold.length - max) };
 }
 
 // ---------- hàng trên biểu đồ ----------
@@ -279,7 +283,7 @@ export interface StockImpact extends StockChange {
 
 export function stockImpact(e: StockChange, c: ReportChanges): StockImpact {
   const cover = c.stockCover;
-  const normal = cover ? c.days.filter((d) => !isCampDay(d.date, c.camps) && d.date >= cover.start && d.date <= cover.end) : [];
+  const normal = cover ? c.days.filter((d) => !isCampDay(d.date, c.channel ?? LEGACY_PLATFORM, c.camps) && d.date >= cover.start && d.date <= cover.end) : [];
   // Ngày bắt đầu còn bán được tới khi hết / hàng về giữa ngày ⇒ không thuộc quãng nào.
   const a = normal.filter((d) => d.date < e.start).slice(-WINDOW), b = normal.filter((d) => d.date > e.start && d.date <= e.end).slice(0, WINDOW * 2);
   const units = (ds: ChangeDay[]) => rateOf(ds.map((d) => Math.max(0, e.daily[d.date] ?? 0)));
@@ -315,7 +319,7 @@ export function stageRows(c: ReportChanges, live: Map<string, { hours: number; l
     date: d.date, gmv: d.gmv, live: null, card: null, other: null, orders: d.orders, visitors: d.visits, platformPct: null, ads: null,
     hours: live.get(d.date)?.hours ?? 0, zeroHours: 0, liveGmv: live.get(d.date)?.liveGmv ?? null
   })));
-  const camps = campBars(td[0].date, td[td.length - 1].date, () => c.camps ?? undefined);
+  const camps = campBars(td[0].date, td[td.length - 1].date, c.channel ?? LEGACY_PLATFORM, () => c.camps ?? undefined);
   return buildStages(td, camps).map((s) => {
     const ds = [...byDate.values()].filter((d) => d.date >= s.start && d.date <= s.end);
     const sum = (f: (d: ChangeDay) => number) => ds.reduce((a, d) => a + f(d), 0);

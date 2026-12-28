@@ -16,7 +16,7 @@ const grid: PlanDraftSlot[] = [
   slot("2026-10-23", "20:00", "23:00"), // payday
   slot("2026-10-20", "11:00", "14:00"), slot("2026-10-20", "19:00", "22:00"), slot("2026-10-21", "19:00", "22:00") // daily
 ];
-const bucketOf = (d: string) => resolveCampBucketType(d);
+const bucketOf = (d: string) => resolveCampBucketType(d, "TikTok");
 const spec = (targets: Parameters<typeof sumGroupTargets>[0]) => ({ bucketOf, targets: targets ?? {} });
 const bySum = (out: PlanDraftSlot[], b: string) => out.filter((d) => bucketOf(d.date) === b).reduce((a, d) => a + d.targetGmv, 0);
 const hoursW = grid.map(() => 1);
@@ -134,7 +134,7 @@ describe("groupBreakdown + khối nhập", () => {
     expect(rows.reduce((a, r) => a + r.slotTarget, 0)).toBe(900);
   });
   const render = (targets: Parameters<typeof sumGroupTargets>[0], editable = true, locked = false, total = 1_000_000_000) =>
-    renderToStaticMarkup(React.createElement(PlanGroupTargetsBlock, {
+    renderToStaticMarkup(React.createElement(PlanGroupTargetsBlock, { month: "2026-10", platform: "TikTok" as const,
       rows: groupBreakdown(allocateDraftTargets(grid, total, hoursW, hoursW, spec(targets)), bucketOf, targets ?? {}),
       targets: targets ?? {}, targetTotal: total, historyRate: { dday: 25e6, midmonth: 20e6, payday: 22e6, daily: 21e6 }, editable, locked, onChange: () => {}
     }));
@@ -151,7 +151,7 @@ describe("groupBreakdown + khối nhập", () => {
   });
   test("nhóm có target mà chưa có ca: cảnh báo", () => {
     const noDday = grid.filter((d) => bucketOf(d.date) !== "dday");
-    const html = renderToStaticMarkup(React.createElement(PlanGroupTargetsBlock, {
+    const html = renderToStaticMarkup(React.createElement(PlanGroupTargetsBlock, { month: "2026-10", platform: "TikTok" as const,
       rows: groupBreakdown(noDday, bucketOf, { dday: 1 }), targets: { dday: 1 }, targetTotal: 10, historyRate: null, editable: true, locked: false, onChange: () => {}
     }));
     expect(html).toContain("chưa có ca D-Day");

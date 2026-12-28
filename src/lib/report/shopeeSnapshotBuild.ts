@@ -144,7 +144,7 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
   const mine = sessions.filter((x) => x.brandId === brandId && platformOf(x) === PLATFORM_PROFILES.Shopee.id);
   const line = shop ? await loadTimeline("shopee", brandId, [month]) : null;
   const changes = line ? cutChanges({
-    ...buildReportChanges(line, month, mine[0]?.brandName ?? ""),
+    ...buildReportChanges(line, month, mine[0]?.brandName ?? "", "Shopee"),
     live: [...liveDays(mine, `${month}-01`, `${month}-31`)].map(([d, x]): [string, number, number] => [d, x.hours, x.liveGmv])
   }, cutoff) : null;
   const kol = (m: string, until?: string | null) => loadAffBook(PLATFORM_PROFILES.Shopee.id, brandId, m, undefined, until).then((b) => b && reportAffMonth(b));

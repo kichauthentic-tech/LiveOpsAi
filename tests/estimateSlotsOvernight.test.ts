@@ -40,7 +40,7 @@ test("khung 09:00–01:00: bộ xếp ca gợi ý được ca vắt qua 0h — c
   // Kết thúc đúng 00:00 (21–00, hay gặp ở ngày Daily) vẫn được gợi ý mọi ngày; quá 00:00 chỉ ngày Campaign.
   const lateOnly = suggestMonthPlan(h, { ...base, liveWindowStart: "22:00", liveWindowEnd: "01:00" }).slots;
   expect(lateOnly.length).toBeGreaterThan(0);
-  expect(lateOnly.every((s) => s.startTime === "22:00" && s.endTime === "01:00" && !!getCampaignDayInfo(s.date))).toBe(true);
+  expect(lateOnly.every((s) => s.startTime === "22:00" && s.endTime === "01:00" && !!getCampaignDayInfo(s.date, "TikTok"))).toBe(true);
   const sameDay = suggestMonthPlan(h, { ...base, liveWindowEnd: "23:59" });
   expect(sameDay.slots.some((s) => s.endTime < s.startTime)).toBe(false);
 });

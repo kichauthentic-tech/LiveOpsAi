@@ -10,7 +10,7 @@ import { DRIVER_LABEL } from "../../../lib/report/monthlyReportInsights";
 import type { DayTypeFactorRow } from "../../../lib/report/brandReport";
 import { DAY_TYPE_FACTORS } from "../../../lib/report/brandReport";
 import { fmtFixed } from "../../../lib/format";
-import { DAY_TYPE_SHORT } from "./theme";
+import { useDayNames } from "./theme";
 import { type AttributionMonth } from "../../../lib/report/liveAttribution";
 import { numLocale, byLang, t } from "../../../lib/displayLang";
 import { PEAK_DAYS, type DayPart } from "../../../lib/report/dayPeaks";
@@ -434,6 +434,7 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
 };
 
 export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, peakRows = [], extra, insight }) => {
+  const DAY = useDayNames();
   const { lean } = useFlow();
   const c = (p: number | null, q: number | null) => pctOf(p, q);
   const gph = c(stats.prev.gmvPerHour, stats.cur.gmvPerHour), vph = c(stats.prev.viewsPerHour, stats.cur.viewsPerHour), err = c(stats.prev.err, stats.cur.err), ctor = c(stats.prev.ctor, stats.cur.ctor);
@@ -451,7 +452,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
         metric: METRIC.gmvPerHour,
         gmvPerHourChange: gph,
         parts: drivers.parts.map((x) => ({ key: x.key, label: DRIVER_LABEL[x.key], value: x.value, change: x.change })),
-        days: dayRows.filter((r) => r.significant && r.change.gmvPerHour != null).map((r) => ({ label: DAY_TYPE_SHORT[r.key], change: r.change.gmvPerHour! }))
+        days: dayRows.filter((r) => r.significant && r.change.gmvPerHour != null).map((r) => ({ label: DAY[r.key], change: r.change.gmvPerHour! }))
       })) ||
     fallbackHeadline;
 
@@ -473,7 +474,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
   const dayHtml = dayRows.length
     ? tbl(
         [t("Loại ngày", "Day type"), METRIC.liveHours, METRIC.viewsPerHour, METRIC.liveCtr, METRIC.ctor, METRIC.aov, METRIC.gmvPerHour, t("Đánh giá", "Assessment")],
-        withPeaks(dayRows, peakRows).map((r) => factorCells(r, DAY_TYPE_SHORT[r.key], FACTOR_ORDER.map((f) => r.change[f]), r.change.gmvPerHour)),
+        withPeaks(dayRows, peakRows).map((r) => factorCells(r, DAY[r.key], FACTOR_ORDER.map((f) => r.change[f]), r.change.gmvPerHour)),
         [7]
       )
     : "";

@@ -36,7 +36,7 @@ function ca(date: string, extra: Partial<LiveSession> = {}): LiveSession {
 }
 /** Ca đã chạy nhưng chưa có số (chưa up file, chưa đối soát). */
 const noData = (date: string, extra: Partial<LiveSession> = {}) => ca(date, { actualGmv: 0, totalViews: 0, totalOrders: 0, dataSource: "manual", ...extra });
-const fixed = (d: string) => resolveCampBucketType(d);
+const fixed = (d: string) => resolveCampBucketType(d, "TikTok");
 
 describe("dataCoverage — ngày đủ số (≥ 90% giờ ca có số)", () => {
   test("ngày 09/10 mới 6/21 ca có số ⇒ đủ số tới 08/10, không phải 09/10", () => {
@@ -91,7 +91,7 @@ describe("matchedPrevDays / likeForLike — so cùng loại ngày", () => {
   });
   test("khung D-Day nới 4 ngày theo kế hoạch: ngày thứ 4 không có cặp (không bịa)", () => {
     const camp = { dday: { start: "2026-10-08", end: "2026-10-11" } };
-    const cur = (d: string) => resolveCampBucketType(d, camp);
+    const cur = (d: string) => resolveCampBucketType(d, "TikTok", camp);
     const m = matchedPrevDays(["2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11"], cur, fixed);
     expect([...m.entries()]).toEqual([["2026-10-08", "2026-09-07"], ["2026-10-09", "2026-09-08"], ["2026-10-10", "2026-09-09"]]);
   });

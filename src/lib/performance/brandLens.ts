@@ -1,3 +1,4 @@
+import { platformOf } from "../reportPlatform";
 import type { LiveSession } from "../../types";
 import { addDays } from "../dateUtils";
 import { resolveCampBucketType, type CampDayBucket } from "../campaignDays";
@@ -158,7 +159,7 @@ export function lensScope(x: { sessions: LiveSession[]; month: string; asOf: str
   }
   if (pick.lens === "wave") {
     const w = pick.wave, name = w === "daily" ? "ngày Daily" : WAVE_NAME[w];
-    const cur = inR(m1, asOf).filter((s) => bucketOf(s.date) === w), base = inR(pa, pb).filter((s) => resolveCampBucketType(s.date) === w);
+    const cur = inR(m1, asOf).filter((s) => bucketOf(s.date) === w), base = inR(pa, pb).filter((s) => resolveCampBucketType(s.date, platformOf(s)) === w);
     const nd = (xs: LiveSession[]) => new Set(xs.map((s) => s.date)).size;
     const list = (xs: LiveSession[]) => span([...new Set(xs.map((s) => s.date))]);
     return {
@@ -170,7 +171,7 @@ export function lensScope(x: { sessions: LiveSession[]; month: string; asOf: str
   }
   const d = pick.day ?? asOf, t = bucketOf(d);
   if (pick.lens === "day") {
-    const base = inR(pa, pb).filter((s) => resolveCampBucketType(s.date) === t);
+    const base = inR(pa, pb).filter((s) => resolveCampBucketType(s.date, platformOf(s)) === t);
     const tName = t === "daily" ? "Daily" : WAVE_NAME[t];
     return { by: `Ngày · ${dm(d)}`, label: `ngày ${dm(d)} (${tName})`, baseLabel: `trung bình ${new Set(base.filter(isCountable).map((s) => s.date)).size} ngày ${tName} ${pmon}`, cur: inR(d, d), base, unit: "ngày" };
   }

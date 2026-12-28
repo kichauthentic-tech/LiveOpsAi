@@ -27,7 +27,7 @@ describe("Dự kiến cuối tháng — brand chưa có lịch sử 28 ngày (l�
     const plan = [planSlot("p1", "2026-10-05", 50e6), planSlot("p2", "2026-10-20", 50e6, "o2")];
     const s1 = ca("2026-10-05", 0, { totalViews: 0 }); // đã qua giờ, chưa có số
     const shifts = [openSlot("o2", "2026-10-20")];
-    const rr = planRunRate("2026-10", plan, shifts, [s1], "2026-10-07");
+    const rr = planRunRate("2026-10", plan, shifts, [s1], "2026-10-07", "TikTok");
     const target = monthTargetOf("2026-10", 100e6, plan.map((p) => ({ date: p.date, target: p.targetGmv })));
     const o = monthOutlook("2026-10", "2026-10-07", [s1], shifts, target, undefined);
     expect(o.rates).toBeNull();
@@ -40,7 +40,7 @@ describe("Dự kiến cuối tháng — brand chưa có lịch sử 28 ngày (l�
     const plan = [planSlot("p1", "2026-10-05", 50e6), planSlot("p2", "2026-10-20", 50e6, "o2")];
     const s1 = ca("2026-10-05", 40e6);
     const shifts = [openSlot("o2", "2026-10-20")];
-    const rr = planRunRate("2026-10", plan, shifts, [s1], "2026-10-07");
+    const rr = planRunRate("2026-10", plan, shifts, [s1], "2026-10-07", "TikTok");
     // Dashboard gọi monthOutlook KHÔNG kèm target; CEO kèm target từ kế hoạch chốt.
     const dash = projectMonthEnd(rr, monthOutlook("2026-10", "2026-10-07", [s1], shifts, null, undefined));
     const target = monthTargetOf("2026-10", 100e6, plan.map((p) => ({ date: p.date, target: p.targetGmv })));

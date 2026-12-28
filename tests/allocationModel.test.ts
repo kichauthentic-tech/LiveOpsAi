@@ -24,7 +24,7 @@ import { eachDay } from "../src/lib/dateUtils";
 import { LiveSession } from "../src/types";
 
 const P = DEFAULT_ENGINE_PARAMS;
-const bucketOf = (d: string) => resolveCampBucketType(d);
+const bucketOf = (d: string) => resolveCampBucketType(d, "TikTok");
 let seq = 0;
 function ca(date: string, startTime: string, hours: number, gmvPerHour: number, extra: Partial<LiveSession> = {}): LiveSession {
   seq++;
@@ -251,7 +251,7 @@ describe("hệ số T7–CN ngày Daily (allocUseWeekend, 08/11)", () => {
 
 // Sàn target ngày Campaign (15/11) — luật vận hành: ngày camp phải nhận target/giờ cao hơn ngày thường dù lịch sử nói ngược lại.
 describe("applyCampFloor", () => {
-  const bucketOf = (d: string) => resolveCampBucketType(d, {});
+  const bucketOf = (d: string) => resolveCampBucketType(d, "TikTok", {});
   const H = 3;
   const mk = (date: string) => ({ date, startTime: "18:00", endTime: "21:00" });
   // 2026-09: 7-9 là D-Day (9.9), 13-15 Mid-Month, 23-25 Pay Day.
@@ -300,7 +300,7 @@ describe("hồ sơ account", () => {
     let i = 0;
     for (const m of months) {
       for (const d of eachDay(`${m}-01`, `${m}-28`)) {
-        const info = resolveCampBucketType(d) === "dday" ? Number(d.slice(8)) - (Number(m.slice(5)) - 2) : -1;
+        const info = resolveCampBucketType(d, "TikTok") === "dday" ? Number(d.slice(8)) - (Number(m.slice(5)) - 2) : -1;
         const mult = info === 2 ? 3.5 : info >= 0 ? 1.2 : 1;
         i++;
         out.push(ca(d, "20:00", 3, 20e6 * mult * wob(i)));

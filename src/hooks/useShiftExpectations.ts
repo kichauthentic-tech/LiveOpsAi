@@ -61,7 +61,7 @@ export function useShiftExpectations(input: {
           const open = shiftSlots.filter((sl) => sl.brandId === b.id && platformOf(sl) === p);
           const camp = campOf(b.id, p);
           for (const m of [month, next]) {
-            const room = buildChannelRoom({ sessions: xs, month: m, today, target: null, bucketOf: m === month ? (d) => resolveCampBucketType(d, camp) : (d) => resolveCampBucketType(d), params, openSlots: open });
+            const room = buildChannelRoom({ sessions: xs, month: m, today, target: null, bucketOf: m === month ? (d) => resolveCampBucketType(d, p, camp) : (d) => resolveCampBucketType(d, p), params, openSlots: open });
             if (room) for (const [id, v] of room.expectedNowById) out.set(id, v);
           }
         }

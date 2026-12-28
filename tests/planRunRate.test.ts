@@ -34,7 +34,7 @@ function example() {
 describe("planRunRate — luật plan ban đầu", () => {
   test("ví dụ đã duyệt: (270 + 80) ÷ 400 = 88%", () => {
     const { sessions, shifts, plan } = example();
-    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07");
+    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07", "TikTok");
     expect(r.through).toBe("2026-10-06");
     expect(r.total.targetToDate).toBe(400e6);
     expect(r.total.actual).toBe(350e6);
@@ -46,14 +46,14 @@ describe("planRunRate — luật plan ban đầu", () => {
 
   test("ca huỷ giữ target — bỏ nó ra thì run-rate sẽ là 90% (sai)", () => {
     const { sessions, shifts, plan } = example();
-    const r = planRunRate("2026-10", plan, shifts, sessions.slice(0, 4), "2026-10-07");
+    const r = planRunRate("2026-10", plan, shifts, sessions.slice(0, 4), "2026-10-07", "TikTok");
     expect(r.total.runRate).toBeCloseTo(270 / 400);
     expect(r.slots.find((t) => t.planSlot.id === "p3")!.state).toBe("cancelled");
   });
 
   test("ca ngoài plan không có target, không có % Target ca", () => {
     const { sessions, shifts, plan } = example();
-    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07");
+    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07", "TikTok");
     expect(r.total.target).toBe(400e6);
     expect(r.slots.map((t) => t.pctTarget)).toEqual([0.9, 0.9, null, 0.9]);
   });
@@ -61,7 +61,7 @@ describe("planRunRate — luật plan ban đầu", () => {
   test("ca kế hoạch mất shift_slot (slot_id null) vẫn giữ target và khớp lại ca thật theo ngày giờ", () => {
     const { sessions, shifts, plan } = example();
     plan[0] = { ...plan[0], slotId: undefined };
-    const r = planRunRate("2026-10", plan, shifts.slice(1), sessions, "2026-10-07");
+    const r = planRunRate("2026-10", plan, shifts.slice(1), sessions, "2026-10-07", "TikTok");
     expect(r.total.targetToDate).toBe(400e6);
     expect(r.slots[0].state).toBe("done");
     expect(r.offPlan).toHaveLength(1); // vẫn chỉ có ca 5
@@ -72,7 +72,7 @@ describe("planRunRate — luật plan ban đầu", () => {
     const shifts = [shift("a", "2026-10-02", s1.id), shift("b", "2026-10-03", s2.id), shift("c", "2026-10-20")];
     const plan = [planSlot("p1", "2026-10-02", 100e6, "a"), planSlot("p2", "2026-10-02", 50e6, "b"), planSlot("p3", "2026-10-20", 100e6, "c")];
     plan[1] = { ...plan[1], date: "2026-10-02" };
-    const r = planRunRate("2026-10", plan, shifts, [s1, s2], "2026-10-05");
+    const r = planRunRate("2026-10", plan, shifts, [s1, s2], "2026-10-05", "TikTok");
     expect(r.through).toBe("2026-10-02");
     expect(r.total.targetToDate).toBe(150e6);
     expect(r.total.runRate).toBeCloseTo(0.6);
@@ -84,7 +84,7 @@ describe("planRunRate — luật plan ban đầu", () => {
     const d = ca("2026-10-10", 120e6), n = ca("2026-10-02", 50e6);
     const shifts = [shift("a", "2026-10-10", d.id), shift("b", "2026-10-02", n.id)];
     const plan = [planSlot("p1", "2026-10-10", 100e6, "a"), planSlot("p2", "2026-10-02", 100e6, "b")];
-    const r = planRunRate("2026-10", plan, shifts, [d, n], "2026-10-11");
+    const r = planRunRate("2026-10", plan, shifts, [d, n], "2026-10-11", "TikTok");
     const b = Object.fromEntries(r.buckets.map((x) => [x.bucket, x]));
     expect(b.dday.runRate).toBeCloseTo(1.2);
     expect(b.daily.runRate).toBeCloseTo(0.5);
@@ -94,7 +94,7 @@ describe("planRunRate — luật plan ban đầu", () => {
 
   test("khớp Bản Tin CEO (monthOutlook) khi cùng kế hoạch đã chốt", () => {
     const { sessions, shifts, plan } = example();
-    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07");
+    const r = planRunRate("2026-10", plan, shifts, sessions, "2026-10-07", "TikTok");
     const tgt = monthTargetOf("2026-10", 400e6, plan.map((p) => ({ date: p.date, target: p.targetGmv })));
     const o = monthOutlook("2026-10", "2026-10-07", sessions, [], tgt, undefined);
     expect(o.runRate).toBeCloseTo(r.total.runRate!);
@@ -114,7 +114,7 @@ describe("runRateLive — nhập tới đâu cập nhật tới đó, kể cả 
     const plan = [at("p1", "2026-10-08", "09:00", "12:00", 100e6, "a"), at("p2", "2026-10-08", "20:00", "23:00", 100e6, "b"), at("p3", "2026-10-09", "09:00", "12:00", 100e6, "c"), at("p4", "2026-10-09", "12:00", "15:00", 100e6, "d"), at("p5", "2026-10-09", "20:00", "23:00", 100e6, "e")];
     return { sessions: [d8a, d8b, d9a, d9b], shifts, plan };
   }
-  const rrOf = (b = build()) => planRunRate("2026-10", b.plan, b.shifts, b.sessions, "2026-10-10");
+  const rrOf = (b = build()) => planRunRate("2026-10", b.plan, b.shifts, b.sessions, "2026-10-10", "TikTok");
 
   test("ca đã có số của ngày chưa đủ số vào run-rate theo target đúng ca (không chia cho target cả ngày)", () => {
     const r = runRateLive(rrOf(), "2026-10-08");
@@ -146,7 +146,7 @@ describe("runRateLive — nhập tới đâu cập nhật tới đó, kể cả 
 
   test("ca bị loại khỏi report (không còn trong danh sách ca) ⇒ ra khỏi cả tử lẫn mẫu số của ngày sau mốc", () => {
     const b = build();
-    const without = planRunRate("2026-10", b.plan, b.shifts, b.sessions.filter((s) => s.startTime !== "09:00" || s.date !== "2026-10-09"), "2026-10-10");
+    const without = planRunRate("2026-10", b.plan, b.shifts, b.sessions.filter((s) => s.startTime !== "09:00" || s.date !== "2026-10-09"), "2026-10-10", "TikTok");
     const r = runRateLive(without, "2026-10-08");
     expect(r.actual).toBe(180e6);
     expect(r.expected).toBe(200e6);
@@ -157,7 +157,7 @@ describe("runRateLive — nhập tới đâu cập nhật tới đó, kể cả 
     const b = build();
     b.sessions[1] = { ...b.sessions[1], status: "Cancelled", actualGmv: 0, totalViews: 0 } as LiveSession; // ca 20h ngày 08 huỷ
     const off = ca("2026-10-09", 40e6, { startTime: "16:00", endTime: "18:00" });
-    const r = runRateLive(planRunRate("2026-10", b.plan, b.shifts, [...b.sessions, off], "2026-10-10"), "2026-10-08");
+    const r = runRateLive(planRunRate("2026-10", b.plan, b.shifts, [...b.sessions, off], "2026-10-10", "TikTok"), "2026-10-08");
     expect(r.expected).toBe(300e6); // 08: 100 + 100 (ca huỷ giữ target); 09: ca sáng 100; ca 16–18h ngoài plan target 0
     expect(r.actual).toBe(90e6 + 110e6 + 40e6);
   });

@@ -38,7 +38,7 @@ export function normalizeCampName(raw?: string | null): CampName | undefined {
 
 /** Tên camp gợi ý theo ngày — cùng luật với Kế Hoạch Tháng (khoảng ngày camp của tháng, thiếu thì lịch cố định). */
 export function suggestCampName(isoDate: string, overrides?: CampOverrides): CampName {
-  const b = resolveCampBucketType(isoDate, overrides);
+  const b = resolveCampBucketType(isoDate, "TikTok", overrides); // kế hoạch creator là của TikTok Shop
   return b === "dday" ? "D-Day" : b === "midmonth" ? "Mid-Month" : b === "payday" ? "Pay Day" : "Daily";
 }
 

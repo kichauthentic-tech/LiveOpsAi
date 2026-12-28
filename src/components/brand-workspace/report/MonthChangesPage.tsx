@@ -1,3 +1,4 @@
+import { LEGACY_PLATFORM } from "../../../lib/reportPlatform";
 import React, { useMemo } from "react";
 import { numLocale, t } from "../../../lib/displayLang";
 import { METRIC, SHOPEE_SHOP } from "../../../lib/metricGlossary";
@@ -148,7 +149,7 @@ function chartHtml(c: ReportChanges, stages: StageRow[], rows: ChartRow[]): stri
   out += TX(left - 10, base - 4, t("mỗi ngày", "per day"), { a: "end" });
   all.forEach((d, i) => {
     const v = at.get(d)?.gmv ?? 0, h = Math.max((v / max) * (barH - 18), v > 0 ? 1.5 : 0);
-    out += `<rect x="${X(d) + dw * 0.14}" y="${base - h}" width="${dw * 0.72}" height="${h}" rx="2" style="fill:${isCampDay(d, c.camps) ? "var(--gold)" : "var(--muted)"}"><title>${dm(d)}: ${fmtM(v)}</title></rect>`;
+    out += `<rect x="${X(d) + dw * 0.14}" y="${base - h}" width="${dw * 0.72}" height="${h}" rx="2" style="fill:${isCampDay(d, c.channel ?? LEGACY_PLATFORM, c.camps) ? "var(--gold)" : "var(--muted)"}"><title>${dm(d)}: ${fmtM(v)}</title></rect>`;
     if (d === peak) out += TX(X(d) + dw / 2, base - h - 5, fmtM(v), { c: "var(--cream)", w: 700 });
     if (all.length <= 16 || i % 2 === 0) out += TX(X(d) + dw / 2, base + 14, String(+d.slice(8)), { s: 10 });
   });

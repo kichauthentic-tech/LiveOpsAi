@@ -1,5 +1,6 @@
+import { channelPlatform, platformOf, type SchedulePlatform } from "../reportPlatform";
 import { LiveSession } from "../../types";
-import { CampDayBucket, ddayPosition, getCampaignDayInfo } from "../campaignDays";
+import { CampDayBucket, ddayPosition, getCampaignDayInfo, campPosition } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
 import { assertOnePlatform } from "../platforms/perf";
 import { fmtFixed } from "../format";
@@ -53,10 +54,7 @@ export const allocBand = (startTime: string): number => {
 };
 
 /** Lịch sử luôn xếp loại theo lịch cố định (quy ước 07/10: khung camp nhập tay của THÁNG ĐANG LẬP không áp lên tháng cũ). */
-const bucketOfFixed: BucketOf = (d) => {
-  const t = getCampaignDayInfo(d)?.type;
-  return t ?? "daily";
-};
+const bucketOfFixed = (platform: SchedulePlatform): BucketOf => (d) => getCampaignDayInfo(d, platform)?.type ?? "daily";
 
 const MIN_ROWS = 15;
 const POS = 3;
@@ -65,18 +63,20 @@ const isPosBucket = (b: CampDayBucket) => b === "midmonth" || b === "payday";
 interface Row { month: string; bucket: CampDayBucket; band: number; pos: number; dpos: number; wkd: boolean; hours: number; y: number }
 
 /** Vị trí D-Day (0 = D-2 … 2 = ngày đôi) — xem `ddayPosition` ở campaignDays. */
-const ddayPos = (date: string): number => Math.min(POS - 1, ddayPosition(date));
+const ddayPos = (date: string, platform: SchedulePlatform): number => Math.min(POS - 1, ddayPosition(date, platform));
 
 /** Vị trí 0..2 trong đợt từ lịch cố định; ngày camp tay (ngoài lịch) thì -1 và để caller xếp theo thứ tự ngày. */
-const calendarPos = (date: string, bucket: CampDayBucket): number => {
+const calendarPos = (date: string, bucket: CampDayBucket, platform: SchedulePlatform): number => {
   if (!isPosBucket(bucket)) return -1;
-  const info = getCampaignDayInfo(date);
-  return info && info.type === bucket ? Math.min(POS - 1, info.spanIndex) : -1;
+  const info = getCampaignDayInfo(date, platform);
+  return info && info.type === bucket ? Math.min(POS - 1, campPosition(info)) : -1;
 };
 
 const validHistory = (s: LiveSession) => !s.excludedFromReports && s.status === "Completed" && isCountable(s) && (s.actualGmv ?? 0) > 0 && sessionHours(s) > 0.5;
 
 export interface AllocationModel {
+  /** Sàn của lịch sử đã học — quyết định lịch Campaign khi chấm ca. */
+  platform: SchedulePlatform;
   /** Hệ số so với ngày thường (=1). */
   bucket: Record<CampDayBucket, number>;
   /** Hệ số từng khung, chuẩn hoá để trung bình theo giờ lịch sử = 1. Tắt khung ⇒ toàn 1. */
@@ -123,8 +123,9 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
   const rows: Row[] = history
     .filter((s) => s.date < `${month}-01` && validHistory(s))
     .map((s) => {
-      const bucket = bucketOfFixed(s.date);
-      return { month: s.date.slice(0, 7), bucket, band: allocBand(s.startTime), pos: Math.max(0, calendarPos(s.date, bucket)), dpos: bucket === "dday" ? ddayPos(s.date) : -1, wkd: bucket === "daily" && isWeekendDate(s.date), hours: sessionDurationHours(s.startTime, s.endTime), y: s.actualGmv / 1e6 };
+      const platform = platformOf(s);
+      const bucket = bucketOfFixed(platform)(s.date);
+      return { month: s.date.slice(0, 7), bucket, band: allocBand(s.startTime), pos: Math.max(0, calendarPos(s.date, bucket, platform)), dpos: bucket === "dday" ? ddayPos(s.date, platform) : -1, wkd: bucket === "daily" && isWeekendDate(s.date), hours: sessionDurationHours(s.startTime, s.endTime), y: s.actualGmv / 1e6 };
     })
     .filter((r) => r.hours > 0);
   const months = [...new Set(rows.map((r) => r.month))].sort();
@@ -195,6 +196,7 @@ export function fitAllocationModel(history: LiveSession[], month: string, params
   const coefDdayPosN = coefDdayPos.map((v) => v - Math.log(dMean));
   coefBucket.dday += Math.log(dMean);
   return {
+    platform: channelPlatform(history),
     bucket: { daily: 1, dday: Math.exp(coefBucket.dday), midmonth: Math.exp(coefBucket.midmonth), payday: Math.exp(coefBucket.payday) },
     band: coefBand.map((v) => Math.exp(v) / bandMean),
     bandSessions: Array.from({ length: BANDS }, (_, k) => rows.filter((r) => r.band === k).length),
@@ -219,7 +221,7 @@ export function glmWeights(slots: SlotLike[], model: AllocationModel, bucketOf: 
   const campDays = new Map<string, string[]>();
   for (const s of slots) {
     const b = bucketOf(s.date);
-    if (!isPosBucket(b) || calendarPos(s.date, b) >= 0) continue;
+    if (!isPosBucket(b) || calendarPos(s.date, b, model.platform) >= 0) continue;
     const l = campDays.get(b) ?? [];
     if (!l.includes(s.date)) l.push(s.date);
     campDays.set(b, l.sort());
@@ -229,13 +231,13 @@ export function glmWeights(slots: SlotLike[], model: AllocationModel, bucketOf: 
     let logw = model.coef.bucket[b] + model.coef.band[allocBand(s.startTime)];
     if (b === "daily" && model.coef.weekend && isWeekendDate(s.date)) logw += model.coef.weekend;
     if (isPosBucket(b)) {
-      const cal = calendarPos(s.date, b);
+      const cal = calendarPos(s.date, b, model.platform);
       const p = cal >= 0 ? cal : Math.min(POS - 1, Math.max(0, (campDays.get(b) ?? []).indexOf(s.date)));
       logw += model.coef.pos[p];
     }
     // D-Day: chỉ ngày thuộc lịch cố định mới có vị trí; khung D-Day nhập tay giữ hệ số trung bình (không đoán vị trí).
     if (b === "dday" && model.coef.ddayPos) {
-      const p = ddayPos(s.date);
+      const p = ddayPos(s.date, model.platform);
       if (p >= 0) logw += model.coef.ddayPos[p];
     }
     return sessionDurationHours(s.startTime, s.endTime) * Math.exp(Math.max(-5, Math.min(5, logw)));
@@ -255,6 +257,7 @@ export function glmWeights(slots: SlotLike[], model: AllocationModel, bucketOf: 
 // Quét giờ ảo (0/3/6/10/20): VERA Shopee 36,5/37,4/38,3/39,2/40,8% — chọn 5; ≥ 20 thì Franklin TikTok (chỉ 2 tháng thử) đổi quyết định ⇒ nhiễu.
 
 export interface AccountProfile {
+  platform: SchedulePlatform;
   /** Tổng GMV (đồng) và giờ của từng lớp ngày trong lịch sử. */
   cls: Record<string, { g: number; h: number }>;
   bucket: Partial<Record<CampDayBucket, { g: number; h: number }>>;
@@ -267,15 +270,15 @@ export interface AccountProfile {
 }
 
 const campClassKey = (bucket: CampDayBucket, pos: number): string => (bucket === "daily" ? "daily" : `${bucket}${Math.min(POS - 1, Math.max(0, pos))}`);
-const spanPos = (date: string, bucket: CampDayBucket): number => {
-  const info = getCampaignDayInfo(date);
-  return info && info.type === bucket ? info.spanIndex : -1;
+const spanPos = (date: string, bucket: CampDayBucket, platform: SchedulePlatform): number => {
+  const info = getCampaignDayInfo(date, platform);
+  return info && info.type === bucket ? campPosition(info) : -1;
 };
 
 export function fitAccountProfile(history: LiveSession[], month: string, params: AllocParams): AccountProfile | null {
   const rows = history
     .filter((s) => s.date < `${month}-01` && validHistory(s))
-    .map((s) => ({ month: s.date.slice(0, 7), bucket: bucketOfFixed(s.date), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), g: s.actualGmv }))
+    .map((s) => ({ month: s.date.slice(0, 7), bucket: bucketOfFixed(platformOf(s))(s.date), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), g: s.actualGmv }))
     .filter((r) => r.hours > 0);
   const months = [...new Set(rows.map((r) => r.month))].sort();
   if (months.length < Math.max(1, params.allocMinMonths) || rows.length < MIN_ROWS) return null;
@@ -284,7 +287,7 @@ export function fitAccountProfile(history: LiveSession[], month: string, params:
   let G = 0;
   let H = 0;
   for (const r of rows) {
-    const key = campClassKey(r.bucket, spanPos(r.date, r.bucket));
+    const key = campClassKey(r.bucket, spanPos(r.date, r.bucket, channelPlatform(history)));
     const c = (cls[key] ??= { g: 0, h: 0 });
     c.g += r.g; c.h += r.hours;
     const b = (bucket[r.bucket] ??= { g: 0, h: 0 });
@@ -292,7 +295,7 @@ export function fitAccountProfile(history: LiveSession[], month: string, params:
     G += r.g; H += r.hours;
   }
   if (!(H > 0) || !(G > 0)) return null;
-  return { cls, bucket, overall: G / H, months, sessions: rows.length, shrinkH: Math.max(0, params.allocProfileShrinkH ?? 5) };
+  return { platform: channelPlatform(history), cls, bucket, overall: G / H, months, sessions: rows.length, shrinkH: Math.max(0, params.allocProfileShrinkH ?? 5) };
 }
 
 /** GMV/giờ (đồng) kỳ vọng của lớp ngày — chỗ duy nhất tính, dùng cho cả trọng số và bảng hiển thị. */
@@ -309,14 +312,14 @@ export function profileWeights(slots: SlotLike[], profile: AccountProfile, bucke
   const campDays = new Map<string, string[]>();
   for (const s of slots) {
     const b = bucketOf(s.date);
-    if (b === "daily" || spanPos(s.date, b) >= 0) continue;
+    if (b === "daily" || spanPos(s.date, b, profile.platform) >= 0) continue;
     const l = campDays.get(b) ?? [];
     if (!l.includes(s.date)) l.push(s.date);
     campDays.set(b, l.sort());
   }
   return slots.map((s) => {
     const b = bucketOf(s.date);
-    const cal = b === "daily" ? 0 : spanPos(s.date, b);
+    const cal = b === "daily" ? 0 : spanPos(s.date, b, profile.platform);
     const pos = b === "daily" ? 0 : cal >= 0 ? cal : (campDays.get(b) ?? []).indexOf(s.date);
     return sessionDurationHours(s.startTime, s.endTime) * profileRate(profile, b, pos);
   });
@@ -413,7 +416,7 @@ export interface Allocator {
 /** `old` truyền vào (kể cả null) để backtest không dựng lại mô hình cũ mỗi lần vặn tham số. Không có gì để chia ⇒ null. */
 export function buildAllocator(history: LiveSession[], month: string, params: AllocParams, old?: TargetWeightModel | null): Allocator | null {
   assertOnePlatform(history, "buildAllocator");
-  const oldModel = old !== undefined ? old : targetWeightModel(history, month, bucketOfFixed);
+  const oldModel = old !== undefined ? old : targetWeightModel(history, month, bucketOfFixed(channelPlatform(history)));
   const glm = fitAllocationModel(history, month, params);
   if (!glm && !oldModel) return null;
   return {
@@ -534,7 +537,7 @@ export function prepareBacktest(channelSessions: LiveSession[], minMonths: numbe
     const test = valid.filter((s) => s.date.slice(0, 7) === m);
     const hist = valid.filter((s) => s.date < `${m}-01`);
     if (test.length < MIN_TEST_SESSIONS || new Set(hist.map((s) => s.date.slice(0, 7))).size < Math.max(1, minMonths)) continue;
-    out.push({ month: m, hist, test, old: targetWeightModel(hist, m, bucketOfFixed) });
+    out.push({ month: m, hist, test, old: targetWeightModel(hist, m, bucketOfFixed(channelPlatform(hist))) });
   }
   return out;
 }
@@ -543,15 +546,16 @@ export function scoreBacktest(prepared: PreparedFold[], params: AllocParams, tod
   const sumAbs: Record<AllocMethod, { slot: number; day: number; y: number } | null> = { hours: null, old: null, glm: null, v2: null, profile: null };
   const folds: BacktestFold[] = [];
   for (const f of prepared) {
+    const fixed = bucketOfFixed(channelPlatform(f.test));
     const slots = f.test.map((s) => ({ date: s.date, startTime: s.startTime, endTime: s.endTime }));
     const y = f.test.map((s) => s.actualGmv);
     const Y = y.reduce((a, b) => a + b, 0);
     const hours = normalize(slots.map((s) => sessionDurationHours(s.startTime, s.endTime)));
     const a = buildAllocator(f.hist, f.month, params, f.old);
-    const parts = a ? allocatorWeights(a, slots, bucketOfFixed) : null;
+    const parts = a ? allocatorWeights(a, slots, fixed) : null;
     const pm = fitAccountProfile(f.hist, f.month, params);
     const floors = { dday: params.allocFloorDday ?? 0, midmonth: params.allocFloorMidmonth ?? 0, payday: params.allocFloorPayday ?? 0 };
-    const profileW = pm ? applyCampFloor(normalize(profileWeights(slots, pm, bucketOfFixed)), slots, bucketOfFixed, floors) : null;
+    const profileW = pm ? applyCampFloor(normalize(profileWeights(slots, pm, fixed)), slots, fixed, floors) : null;
     const weights: Record<AllocMethod, number[] | null> = { hours, old: parts?.old ?? null, glm: parts?.glm ?? null, v2: parts?.blended ?? null, profile: profileW };
     const fold: BacktestFold = {
       month: f.month,

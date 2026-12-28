@@ -367,7 +367,7 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
     case "ads":
       return fetchAdsMonthSlice(brandId, start, end);
     case "changes":
-      return buildReportChanges(await loadTimeline("tiktok", brandId, [month]), month, sessions[0]?.brandName ?? "");
+      return buildReportChanges(await loadTimeline("tiktok", brandId, [month]), month, sessions[0]?.brandName ?? "", "TikTok");
     case "orders":
       return loadOrderBook("tiktok", brandId, month, sessions);
     case "traffic": {

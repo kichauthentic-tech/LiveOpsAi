@@ -1,5 +1,7 @@
 import { byLang, t } from "./displayLang";
-// Lịch camp cố định, áp dụng cho mọi brand/mọi tháng — không phụ thuộc dữ liệu, không đổi theo thời gian.
+import type { SchedulePlatform } from "./reportPlatform";
+// Lịch camp cố định, áp dụng cho mọi brand. Luật chung bên dưới, TRỪ các tháng sàn công bố lịch khác (CALENDAR_EXCEPTIONS).
+// Mọi hàm đọc lịch đều bắt buộc truyền `platform`: TikTok và Shopee có thể khác nhau trong cùng một ngày.
 // D-Day: ngày double-day (1-1, 2-2, ..., 12-12), kéo dài 3 ngày là D-Day, D-Day-1, D-Day-2.
 // Mid-Month: 13-14-15 hàng tháng. Pay Day: 23-24-25 hàng tháng.
 export type CampaignDayType = "dday" | "midmonth" | "payday";
@@ -12,7 +14,7 @@ export interface CampaignDayInfo {
   bannerLabel: string;
   /** Vị trí của ngày này trong dải camp: 0 = ngày mở màn, spanLength-1 = ngày chốt. */
   spanIndex: number;
-  /** Tổng số ngày của dải camp (luôn 3 với logic hiện tại). */
+  /** Tổng số ngày của dải camp (3 với luật chung; đợt ngoại lệ có thể dài hơn). */
   spanLength: number;
 }
 
@@ -20,10 +22,60 @@ const CAMP_SPAN_DAYS = 3;
 
 const toUTCms = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
 
+export interface CampaignWindow {
+  type: CampaignDayType;
+  /** Ngày đầu / ngày cuối trong tháng. */
+  from: number;
+  to: number;
+  /** Tên riêng của đợt (thay tên Mid-Month / Pay Day / D-Day). */
+  name?: string;
+  /** Đợt D-Day không kết thúc bằng ngày đôi (pre-sale): vị trí cố định thay cho thứ tự ngày — xem `ddayPosition`. */
+  ddayPosition?: number;
+}
+
+/**
+ * Tháng sàn công bố lịch riêng: danh sách đợt THAY CẢ THÁNG (ngày ngoài danh sách là ngày thường, kể cả ngày đôi).
+ * Nguồn: lịch chiến dịch TikTok Shop Quý 1/2027 (Tết). Shopee không đổi. Bản SQL: private.plan_camp_bucket (migration 0277) —
+ * sửa bảng này thì sửa cả ở đó.
+ */
+export const CALENDAR_EXCEPTIONS: Partial<Record<SchedulePlatform, Record<string, CampaignWindow[]>>> = {
+  TikTok: {
+    "2027-01": [{ type: "midmonth", from: 13, to: 25, name: "Sắm Tết" }],
+    "2027-02": [
+      { type: "payday", from: 24, to: 25 },
+      { type: "dday", from: 26, to: 28, name: "3.3 Pre-sale", ddayPosition: 0 }
+    ],
+    "2027-03": [
+      { type: "dday", from: 1, to: 3 },
+      { type: "midmonth", from: 13, to: 15 },
+      { type: "payday", from: 24, to: 25 }
+    ]
+  }
+};
+
+const exceptionWindows = (month: string, platform: SchedulePlatform): CampaignWindow[] | undefined => CALENDAR_EXCEPTIONS[platform]?.[month];
+
+const TYPE_NAME: Record<Exclude<CampaignDayType, "dday">, string> = { midmonth: "Mid-Month", payday: "Pay Day" };
+
+function exceptionInfo(w: CampaignWindow, m: number, d: number): CampaignDayInfo {
+  const range = `${w.from}-${w.to}`;
+  const base = { type: w.type, spanIndex: d - w.from, spanLength: w.to - w.from + 1 };
+  if (w.name) return { ...base, label: `${w.name} (${range})`, shortLabel: w.name, bannerLabel: `${w.name.toUpperCase()} · ${range}` };
+  if (w.type === "dday") return { ...base, label: `D-Day ${m}/${m}`, shortLabel: "D-Day", bannerLabel: `D-DAY ${m}.${m} · ${range}/${m}` };
+  const name = TYPE_NAME[w.type];
+  return { ...base, label: `${name} Sale (${range})`, shortLabel: name, bannerLabel: `${name.toUpperCase()} SALE · ${range}` };
+}
+
 // dateStr: "YYYY-MM-DD"
-export function getCampaignDayInfo(dateStr: string): CampaignDayInfo | null {
+export function getCampaignDayInfo(dateStr: string, platform: SchedulePlatform): CampaignDayInfo | null {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y || !m || !d) return null;
+
+  const windows = exceptionWindows(dateStr.slice(0, 7), platform);
+  if (windows) {
+    const w = windows.find((x) => d >= x.from && d <= x.to);
+    return w ? exceptionInfo(w, m, d) : null;
+  }
 
   if (d >= 13 && d <= 15) {
     return {
@@ -77,10 +129,17 @@ export function getCampaignDayInfo(dateStr: string): CampaignDayInfo | null {
  * 2.2), tháng 12 có 30–31/12 (D-2, D-1 của 1.1) ⇒ 31/1 bị chấm như ngày đôi. Đo thật T6–T11/2026 (GMV/giờ ÷ ngày thường):
  * VERA Shopee D-2 ×0,97 · D-1 ×4,3 · ngày đôi ×5,9; VERA TikTok 1,22 / 1,51 / 2,04; CROCS 1,40 / 1,47 / 1,43.
  */
-export function ddayPosition(dateStr: string): number {
-  const info = getCampaignDayInfo(dateStr);
-  return info && info.type === "dday" ? info.spanIndex : -1;
+export function ddayPosition(dateStr: string, platform: SchedulePlatform): number {
+  const info = getCampaignDayInfo(dateStr, platform);
+  if (!info || info.type !== "dday") return -1;
+  const day = Number(dateStr.slice(8, 10));
+  const fixed = exceptionWindows(dateStr.slice(0, 7), platform)?.find((w) => day >= w.from && day <= w.to)?.ddayPosition;
+  return fixed ?? info.spanIndex;
 }
+
+/** Vị trí 0..2 (mở màn / giữa / chốt) trong đợt — đợt dài hơn 3 ngày chia đều làm ba. */
+export const campPosition = (info: CampaignDayInfo): number =>
+  info.spanLength <= CAMP_SPAN_DAYS ? info.spanIndex : Math.floor((info.spanIndex * CAMP_SPAN_DAYS) / info.spanLength);
 export const DDAY_POSITION_LABEL = ["D-2", "D-1", "ngày đôi"] as const;
 
 export const CAMPAIGN_DAY_STYLES: Record<
@@ -128,6 +187,18 @@ export const CAMP_DAY_BUCKET_LABEL: Record<CampDayBucket, string> = byLang(() =>
   daily: t("Daily (ngày thường)", "Daily (regular days)")
 }));
 
+/** Nhãn nhóm ngày của một kênh trong một tháng ("YYYY-MM"): đợt có tên riêng thì dùng tên đó ("Sắm Tết (13-25)"). */
+export function campBucketLabel(bucket: CampDayBucket, month: string, platform: SchedulePlatform): string {
+  const w = exceptionWindows(month.slice(0, 7), platform)?.find((x) => x.type === bucket && x.name);
+  return w ? `${w.name} (${w.from}-${w.to})` : CAMP_DAY_BUCKET_LABEL[bucket];
+}
+
+/** Bảng tên loại ngày của một màn, thay tên nhóm có đợt đặt tên riêng trong tháng đó (TikTok 1/2027: Mid-Month → "Sắm Tết"). */
+export function campNames<T extends Partial<Record<CampDayBucket, string>>>(base: T, month: string, platform: SchedulePlatform): T {
+  const named = exceptionWindows(month.slice(0, 7), platform)?.filter((w) => w.name);
+  return named?.length ? { ...base, ...Object.fromEntries(named.map((w) => [w.type, w.name])) } : base;
+}
+
 // Chuyển từ dataraw/creatorLivePerfMetrics.ts (2026-09-18) để lib/performance/targetAllocation.ts
 // import được mà không kéo theo supabaseClient — module thuần phải chạy trong unit test không có
 // import.meta.env.
@@ -147,14 +218,14 @@ export type CampOverrides = Partial<Record<CampaignDayType, CampRangeOverride>>;
 
 const hasRange = (r?: CampRangeOverride): r is CampRangeOverride => !!(r?.start && r?.end);
 
-export function resolveCampBucketType(dateStr: string, overrides?: CampOverrides): CampDayBucket {
+export function resolveCampBucketType(dateStr: string, platform: SchedulePlatform, overrides?: CampOverrides): CampDayBucket {
   if (overrides) {
     for (const type of ["dday", "midmonth", "payday"] as CampaignDayType[]) {
       const range = overrides[type];
       if (hasRange(range) && dateStr >= range.start && dateStr <= range.end) return type;
     }
   }
-  const fixed = getCampaignDayInfo(dateStr)?.type;
+  const fixed = getCampaignDayInfo(dateStr, platform)?.type;
   // Ngày rơi vào lịch cố định của một camp đã bị ghi đè → không còn là camp đó nữa.
   if (fixed && overrides && hasRange(overrides[fixed])) return "daily";
   return fixed ?? "daily";

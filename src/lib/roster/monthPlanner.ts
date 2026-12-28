@@ -231,7 +231,7 @@ const isMale = (g: string | undefined) => ["nam", "male", "m"].includes((g ?? ""
 export type ShiftTier = "peak" | "regular";
 /** Ca Campaign (D-Day / Mid-Month / Pay Day) hoặc khung giờ GMV/giờ cao ⇒ "peak"; còn lại (Daily, thấp điểm) ⇒ "regular". */
 export function shiftTier(shift: RosterShift, tuning: PlanTuning | undefined): ShiftTier {
-  if (getCampaignDayInfo(shift.date)) return "peak";
+  if (getCampaignDayInfo(shift.date, shift.platform)) return "peak";
   const ratio = tuning?.bandStrength?.get(`${shift.channelKey}|${band(shift.startTime)}`);
   return ratio !== undefined && ratio >= (tuning?.params.rosterPeakBandRatio ?? 1.15) ? "peak" : "regular";
 }
@@ -659,7 +659,7 @@ export function planMonth(input: PlanInput): MonthPlan {
             }
           }
           const rule = input.tuning?.personRules?.[c.id];
-          if (rule && P.rosterRuleMissPenalty > 0 && !ruleFit(rule, { date: shift.date, brandId: shift.brandId, night: lateShift }).ok) extra -= P.rosterRuleMissPenalty;
+          if (rule && P.rosterRuleMissPenalty > 0 && !ruleFit(rule, { date: shift.date, platform: shift.platform, brandId: shift.brandId, night: lateShift }).ok) extra -= P.rosterRuleMissPenalty;
           const mRule = input.tuning?.monthRules?.[c.id]?.[role];
           if (mRule && P.rosterRuleMissPenalty > 0 && !softFit(mRule, { date: shift.date, brandId: shift.brandId, platform: shift.platform, night: lateShift }).ok) extra -= P.rosterRuleMissPenalty;
           if (castCap > 0 && c.cost / Math.max(hrs, 0.25) > castCap + 1) extra -= P.rosterCastOverPenalty;
@@ -824,7 +824,7 @@ function rebalance(
         if (holderLoad - h < holderMin - 1e-6 || holderLoad <= n.load + h) continue;
         if (brandRuleViolation(input.brandRules, s.brandId, n.t.id, a.role, s.platform)) continue;
         const nRule = input.tuning?.personRules?.[n.t.id];
-        if (nRule && (input.tuning?.params.rosterRuleMissPenalty ?? 0) > 0 && !ruleFit(nRule, { date: s.date, brandId: s.brandId, night: roster.isLate(absRange(s)[1], s.date) }).ok) continue;
+        if (nRule && (input.tuning?.params.rosterRuleMissPenalty ?? 0) > 0 && !ruleFit(nRule, { date: s.date, platform: s.platform, brandId: s.brandId, night: roster.isLate(absRange(s)[1], s.date) }).ok) continue;
         const nMonth = input.tuning?.monthRules?.[n.t.id]?.[a.role];
         if (nMonth && (input.tuning?.params.rosterRuleMissPenalty ?? 0) > 0 && !softFit(nMonth, { date: s.date, brandId: s.brandId, platform: s.platform, night: roster.isLate(absRange(s)[1], s.date) }).ok) continue;
         roster.remove(a.talentId, a.shiftKey, a.role);

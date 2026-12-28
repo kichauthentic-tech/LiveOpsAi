@@ -51,7 +51,7 @@ test("đọc khối dán: bỏ tiêu đề + dòng tổng, giữ ghi chú chữ,
 
 test("tháng: runrate cắt ở ngày cuối có số — sheet cộng cả target ngày chưa tới", () => {
   const rows = parseAdsTrackingPaste(PASTE, 2026).rows;
-  const oct = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d));
+  const oct = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d, "TikTok"));
   expect(oct.lastActual).toBe("2026-10-25");
   expect(oct.monthTarget).toBe(16_500_000 + 36_500_000 + 31_000_000 + 1_950_000 + 4_350_000);
   expect(oct.mtdTarget).toBe(84_000_000);
@@ -63,7 +63,7 @@ test("tháng: runrate cắt ở ngày cuối có số — sheet cộng cả targ
   expect(oct.ttsTargetDaily).toBe(7624285);
   // ROAS Live = LIVE GMV YFB ÷ Ads Live, chỉ các ngày đã có số thực (26/10 có GMV nhưng chưa có Ads ⇒ không cộng).
   const live = new Map([["2026-10-23", 300e6], ["2026-10-24", 700e6], ["2026-10-25", 500e6], ["2026-10-26", 90e6]]);
-  const withGmv = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d), live);
+  const withGmv = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d, "TikTok"), live);
   expect(withGmv.buckets.payday).toMatchObject({ liveAds: 72_568_576, liveGmv: 1_500e6 });
   expect(withGmv.liveRoas!).toBeCloseTo(1_500e6 / 72_568_576, 6);
   expect(oct.liveRoas).toBeNull();
@@ -85,8 +85,8 @@ test("trang Quảng cáo của report vẽ được khối kế hoạch Ads (CRO
   const { AdsPlanPanel } = await import("../src/components/brand-workspace/report/AdsPlanPanel");
   const rows = parseAdsTrackingPaste(PASTE, 2026).rows;
   const live = new Map([["2026-10-23", 300e6], ["2026-10-24", 700e6], ["2026-10-25", 500e6]]);
-  const s = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d), live);
-  const html = renderToStaticMarkup(React.createElement(AdsPlanPanel, { rows, s, month: "2026-10", bucketOf: (d: string) => resolveCampBucketType(d) })).replace(/ title="[^"]*"/g, "");
+  const s = adsTrackingMonth(rows, "2026-10", (d) => resolveCampBucketType(d, "TikTok"), live);
+  const html = renderToStaticMarkup(React.createElement(AdsPlanPanel, { rows, s, month: "2026-10", bucketOf: (d: string) => resolveCampBucketType(d, "TikTok") })).replace(/ title="[^"]*"/g, "");
   expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
   for (const w of ["Ads cost theo loại chi, 1–25/10", "TOTAL ADS", "Target cả tháng", "% Target tháng", "Ads cost theo giai đoạn", "% chi tháng", "Ads cost theo ngày", "chưa có số", "Pay Day", "ROAS Live theo loại ngày", "Creator"]) expect(html).toContain(w);
   for (const w of ["ca ", "agency", "Runrate"]) expect(html).not.toContain(w);

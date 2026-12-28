@@ -92,7 +92,7 @@ export function buildComplianceReport(input: ComplianceInput): ComplianceReport 
     if (half) allHalf += h;
     bump(s.hostId, h, half);
     bump(s.coHostId, h, half);
-    const shift = { date: s.date, startTime: s.startTime, endTime: s.endTime, channelKey: channelKeyOf(s.brandId, s.platform) } as RosterShift;
+    const shift = { date: s.date, startTime: s.startTime, endTime: s.endTime, platform: s.platform, channelKey: channelKeyOf(s.brandId, s.platform) } as RosterShift;
     const tier = shiftTier(shift, tuning);
 
     const host = s.hostId ? talentById.get(s.hostId) : undefined;

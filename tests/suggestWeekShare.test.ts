@@ -12,14 +12,14 @@ test("tuần lẻ đầu tháng không hút ca thừa: ngày thường không c�
   const hist: LiveSession[] = [];
   for (let d = new Date("2026-08-03T00:00:00"); d <= new Date("2026-11-30T00:00:00"); d.setDate(d.getDate() + 1)) {
     const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const f = getCampaignDayInfo(date) ? 1.5 : 1;
+    const f = getCampaignDayInfo(date, "TikTok") ? 1.5 : 1;
     hist.push(mk(`${date}a`, date, "11:00", "14:00", 50e6 * f), mk(`${date}b`, date, "18:00", "21:00", 59e6 * f), mk(`${date}c`, date, "21:00", "00:00", 62e6 * f));
     if (Number(date.slice(8)) % 9 === 0) hist.push(mk(`${date}d`, date, "14:00", "17:00", 45e6 * f));
   }
   const h = buildHistory(hist, "b", "2026-12-03", {});
   const r = suggestMonthPlan(h, { month: "2027-01", today: "2026-12-03", committedHours: 270, targetGmv: 0, liveWindowStart: "09:00", liveWindowEnd: "00:30", defaultSlotHours: 3, maxSlotsPerDay: 6 });
   const per = new Map<string, number>();
-  for (const s of r.slots) if (!getCampaignDayInfo(s.date)) per.set(s.date, (per.get(s.date) ?? 0) + 1);
+  for (const s of r.slots) if (!getCampaignDayInfo(s.date, "TikTok")) per.set(s.date, (per.get(s.date) ?? 0) + 1);
   const counts = [...per.values()];
   expect(counts.length).toBeGreaterThan(15);
   // Còn ngày thường chỉ 2 ca thì không ngày thường nào được 4 ca.

@@ -118,7 +118,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       const l = live.get(d.date);
       return { ...d, hours: l?.hours ?? 0, zeroHours: l?.zeroHours ?? 0, liveGmv: l ? l.liveGmv : null };
     });
-    const camps = campBars(start, end, (d) => data.camps[d.slice(0, 7)]);
+    const camps = campBars(start, end, platform, (d) => data.camps[d.slice(0, 7)]);
     const products = productStocks(data.stock, brandName);
     const stock = stockBars(products, data.sellers, wide ? 10 : 8, normalizeSkuName);
     const lanes: Partial<Record<LaneKey, LaneNote>> = { camp: { empty: "Không có đợt nào" } };
@@ -158,7 +158,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   }, [data, sessions, brandId, platform]);
   const traffic = useMemo(() => { const cur = data && mergeTraffic(data.traffic); return cur && { cur, prev: data.trafficBefore }; }, [data]);
   const who = data?.customers ?? [], lastWho = who[who.length - 1];
-  const isCamp = useCallback((d: string) => isCampDay(d, data?.camps[d.slice(0, 7)] ?? null), [data]);
+  const isCamp = useCallback((d: string) => isCampDay(d, platform, data?.camps[d.slice(0, 7)] ?? null), [data, platform]);
 
   // Hai cách xem của tab Toàn cảnh: biểu đồ, hoặc bảng đơn từng ngày (28/12/2026).
   const [byOrder, setByOrder] = useState(false);

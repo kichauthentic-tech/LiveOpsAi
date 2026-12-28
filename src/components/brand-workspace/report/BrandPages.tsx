@@ -20,7 +20,7 @@ import {
 } from "../../../lib/report/brandReport";
 import type { CampDayBucket } from "../../../lib/campaignDays";
 import { fmtFixed, fmtVndShort } from "../../../lib/format";
-import { DAY_TYPE_SHORT, PAL, alpha } from "./theme";
+import { DAY_TYPE_SHORT, PAL, alpha, useDayNames } from "./theme";
 import { fmtHours, fmtPct } from "./format";
 import { KpiTile, MethodNote, Panel, ReportTable } from "./ui";
 import { numLocale } from "../../../lib/displayLang";
@@ -58,7 +58,9 @@ export const ToneLegend: React.FC<{ extra?: string }> = ({ extra }) => (
 
 const SCORE_LABEL: Record<ScoreRow["key"], string> = { all: `${METRIC.liveGmv} (YFB vận hành)`, shop: METRIC.totalGmv, ...DAY_TYPE_SHORT };
 
-export const ScoreboardPanel: React.FC<{ rows: ScoreRow[]; campSpans: Partial<Record<CampDayBucket, string>>; footnote?: string }> = ({ rows, campSpans, footnote }) => (
+export const ScoreboardPanel: React.FC<{ rows: ScoreRow[]; campSpans: Partial<Record<CampDayBucket, string>>; footnote?: string }> = ({ rows, campSpans, footnote }) => {
+  const DAY = useDayNames();
+  return (
   <Panel title="Bảng điểm tháng" icon={<Gauge className="w-4 h-4" />} sub="Target theo Kế Hoạch Tháng đã chốt · tháng chưa kết thúc thì % tính trên target tới nay (cùng số run-rate Dashboard) · KPI toàn shop do brand giao · vạch = 100%">
     <ReportTable head={["", "Target", "Thực tế", METRIC.pctTarget, ""]}>
       {rows.map((r, idx) => {
@@ -68,7 +70,7 @@ export const ScoreboardPanel: React.FC<{ rows: ScoreRow[]; campSpans: Partial<Re
         return (
           <tr key={r.key} style={{ ...rowStyle(idx), borderTop: r.key === "shop" ? `1px solid ${alpha(PAL.muted, 33)}` : undefined }}>
             <td className={`py-2 px-3 whitespace-nowrap ${sub ? "pl-7 font-medium" : "font-bold"}`} style={{ color: sub ? PAL.cream : PAL.gold }}>
-              {SCORE_LABEL[r.key]}
+              {{ ...SCORE_LABEL, ...DAY }[r.key]}
               {sub && campSpans[r.key as CampDayBucket] && <span className="text-2xs font-normal" style={{ color: PAL.muted }}> · {campSpans[r.key as CampDayBucket]}</span>}
               {r.key === "shop" && <span className="text-2xs font-normal" style={{ color: PAL.muted }}> · KPI toàn shop, gồm các kênh ngoài livestream</span>}
             </td>
@@ -94,7 +96,8 @@ export const ScoreboardPanel: React.FC<{ rows: ScoreRow[]; campSpans: Partial<Re
     </ReportTable>
     {footnote && <p className="text-2xs mt-2" style={{ color: PAL.muted }}>{footnote}</p>}
   </Panel>
-);
+  );
+};
 
 // ---------- Trang 3: bảng nhiệt loại ngày × yếu tố ----------
 
@@ -107,13 +110,15 @@ const FACTOR_LABEL: Record<DayTypeFactor, string> = {
   gmvPerHour: METRIC.gmvPerHour
 };
 
-export const DayTypeHeatPanel: React.FC<{ rows: DayTypeFactorRow[]; windowLabel: string }> = ({ rows, windowLabel }) => (
+export const DayTypeHeatPanel: React.FC<{ rows: DayTypeFactorRow[]; windowLabel: string }> = ({ rows, windowLabel }) => {
+  const DAY = useDayNames();
+  return (
   <Panel title="Phân rã theo loại ngày" icon={<Flame className="w-4 h-4" />} sub={`% thay đổi · ${windowLabel} · mỗi loại ngày so với chính loại ngày đó, theo lịch campaign của từng tháng`}>
     <ReportTable head={["Loại ngày", ...DAY_TYPE_FACTORS.map((f) => FACTOR_LABEL[f]), "Đánh giá"]}>
       {rows.map((r, idx) => (
         <tr key={r.key} style={rowStyle(idx)}>
           <td className="py-2 px-3 font-semibold whitespace-nowrap" style={{ color: PAL.gold }}>
-            {DAY_TYPE_SHORT[r.key]} <span className="text-2xs font-normal" style={{ color: PAL.muted }}>· {r.sessionsPrev} → {r.sessionsCur} phiên</span>
+            {DAY[r.key]} <span className="text-2xs font-normal" style={{ color: PAL.muted }}>· {r.sessionsPrev} → {r.sessionsCur} phiên</span>
           </td>
           {DAY_TYPE_FACTORS.map((f) => {
             const tone = f === "hours" ? "noise" : changeTone(r.change[f], true);
@@ -135,7 +140,8 @@ export const DayTypeHeatPanel: React.FC<{ rows: DayTypeFactorRow[]; windowLabel:
       {METRIC.liveCtr} × {METRIC.ctor} × {METRIC.aov}.
     </MethodNote>
   </Panel>
-);
+  );
+};
 
 // ---------- Trang 10: Key Metrics 3 tháng × 5 bảng ----------
 
@@ -145,6 +151,7 @@ export const KeyMetricsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: 
   spans,
   windowNote
 }) => {
+  const DAY = useDayNames();
   const [tab, setTab] = useState<KeyMetricsTab>("all");
   const tables = Object.fromEntries(KEY_METRICS_TABS.map((t) => [t, keyMetricsTable(months, t)])) as Record<KeyMetricsTab, ReturnType<typeof keyMetricsTable>>;
   const cur = tables[tab];
@@ -164,7 +171,7 @@ export const KeyMetricsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: 
             className="min-h-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold"
             style={tab === t ? { color: PAL.cream, background: `${alpha(PAL.gold, 18)}`, border: `1px solid ${alpha(PAL.gold, 45)}` } : { color: PAL.muted, border: `1px solid ${PAL.line}` }}
           >
-            {TAB_LABEL[t]}
+            {{ ...TAB_LABEL, ...DAY }[t]}
             <span className="text-2xs font-black px-1.5 rounded-full" style={{ background: PAL.panel2, color: tables[t].downCount > 0 ? PAL.red : PAL.muted }}>
               {tables[t].downCount}
             </span>

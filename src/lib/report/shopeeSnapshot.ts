@@ -300,7 +300,7 @@ export function streamRow(s: ShopeeStream): ShopeeStreamRow {
 export function campDaysOf(month: string, overrides?: CampOverrides | null): Record<string, "dday" | "midmonth" | "payday"> {
   const out: Record<string, "dday" | "midmonth" | "payday"> = {};
   for (const d of monthDays(month)) {
-    const b = resolveCampBucketType(d, overrides ?? undefined);
+    const b = resolveCampBucketType(d, "Shopee", overrides ?? undefined);
     if (b !== "daily") out[d] = b;
   }
   return out;
@@ -358,7 +358,7 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
 
   // ---- loại ngày camp: khung của Kế Hoạch Tháng Shopee, không có thì lịch cố định (cùng hàm với report TikTok)
   const overrides = input.campOverrides ?? undefined;
-  const bucketOf = (date: string): ShopeeCampRow["key"] => resolveCampBucketType(date, overrides);
+  const bucketOf = (date: string): ShopeeCampRow["key"] => resolveCampBucketType(date, "Shopee", overrides);
   const campDays = campDaysOf(month, overrides);
   const campFromPlan = !!overrides && Object.values(overrides).some((r) => r?.start && r?.end);
   const campKeys: ShopeeCampRow["key"][] = ["daily", "dday", "midmonth", "payday"];

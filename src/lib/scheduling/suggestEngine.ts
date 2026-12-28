@@ -10,8 +10,9 @@
 //   trong khung; ràng buộc cứng: Σ giờ = cam kết, khung giờ, tối đa ca/ngày, không chồng, ngày cấm;
 //   mềm: tỷ trọng khung camp theo tab 05, rải đều tuần, thưởng khung neo lặp lại (đều đặn).
 // Lớp 4 — giải thích: lý do từng ca, đường cong biên, khả thi target, độ tin cậy.
+import { channelPlatform, type SchedulePlatform } from "../reportPlatform";
 import { LiveSession } from "../../types";
-import { CampDayBucket, CampOverrides, DDAY_POSITION_LABEL, ddayPosition, resolveCampBucketType } from "../campaignDays";
+import { CampDayBucket, CampOverrides, DDAY_POSITION_LABEL, ddayPosition, resolveCampBucketType, campNames } from "../campaignDays";
 import { DEFAULT_ENGINE_PARAMS, EngineParams } from "./engineParams";
 import { sessionDurationHours } from "../pnl";
 import { windowBounds } from "./monthPlanGrid";
@@ -52,6 +53,8 @@ export interface DateRange {
 }
 
 export interface HistorySummary {
+  /** Sàn của kênh — chọn lịch Campaign khi chấm ngày. */
+  platform: SchedulePlatform;
   sessions: number;
   months: number;
   firstDate?: string;
@@ -190,14 +193,14 @@ const DDAY_POS_MIN = 0.3;
 const DDAY_POS_MAX = 2.5;
 const ddayPosOf = (history: HistorySummary, bucket: CampDayBucket, date: string): number => {
   if (bucket !== "dday") return 1;
-  const p = ddayPosition(date);
+  const p = ddayPosition(date, history.platform);
   return p >= 0 ? history.ddayPosMultipliers?.[p] ?? 1 : 1;
 };
 /** Hệ số loại ngày của MỘT ngày: hệ số camp × vị trí trong đợt D-Day (ngày khác = 1). Mọi chỗ chấm ca dùng hàm này. */
 const campFactor = (history: HistorySummary, bucket: CampDayBucket, date: string): number => history.campMultipliers[bucket] * ddayPosOf(history, bucket, date);
 const ddayPosNote = (history: HistorySummary, bucket: CampDayBucket, date: string): string => {
   const f = ddayPosOf(history, bucket, date);
-  return Math.abs(f - 1) < 0.005 ? "" : ` · ${DDAY_POSITION_LABEL[ddayPosition(date)]} ×${fmtFixed(f, 2)}`;
+  return Math.abs(f - 1) < 0.005 ? "" : ` · ${DDAY_POSITION_LABEL[ddayPosition(date, history.platform)]} ×${fmtFixed(f, 2)}`;
 };
 const toHhmm = (min: number) => `${pad2(Math.floor(min / 60) % 24)}:${pad2(min % 60)}`;
 const monthsBetween = (fromDate: string, toDate: string) => {
@@ -231,7 +234,9 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
   );
   // Lịch sử của một brand là lịch sử của MỘT kênh: GMV/giờ hai sàn khác bản chất (07/10). Màn gọi phải lọc sàn trước.
   assertOnePlatform(usable, "buildHistory");
+  const platform = channelPlatform(usable.length ? usable : sessions.filter((s) => brandId === ALL_BRANDS || s.brandId === brandId));
   const empty: HistorySummary = {
+    platform,
     sessions: usable.length,
     months: 0,
     brandGmvPerHour: 0,
@@ -284,11 +289,11 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
     const w = weightOf(s);
     totalW += hours * w;
     totalGmvW += gmvCapped * w;
-    const b = resolveCampBucketType(s.date);
+    const b = resolveCampBucketType(s.date, platform);
     bucketAcc[b].h += hours * w;
     bucketAcc[b].g += gmvCapped * w;
     bucketAcc[b].n += 1;
-    const dp = b === "dday" ? ddayPosition(s.date) : -1;
+    const dp = b === "dday" ? ddayPosition(s.date, platform) : -1;
     if (dp >= 0) { ddayPosAcc[dp].h += hours * w; ddayPosAcc[dp].g += gmvCapped * w; }
     const ek = eventKindOf(s.date);
     if (ek) { eventAcc[ek].h += hours * w; eventAcc[ek].g += gmvCapped * w; eventAcc[ek].n += 1; }
@@ -319,8 +324,8 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
     P.allocUseDdayPos && ddayRate > 0 ? Math.min(DDAY_POS_MAX, Math.max(DDAY_POS_MIN, (a.g + DDAY_POS_SHRINK_H * ddayRate) / (a.h + DDAY_POS_SHRINK_H) / ddayRate)) : 1
   );
   const campOf = (date: string) => {
-    const b = resolveCampBucketType(date);
-    const dp = b === "dday" ? ddayPosition(date) : -1;
+    const b = resolveCampBucketType(date, platform);
+    const dp = b === "dday" ? ddayPosition(date, platform) : -1;
     return campMultipliers[b] * (dp >= 0 ? ddayPosMultipliers[dp] : 1);
   };
 
@@ -328,7 +333,7 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
   // không phải hiệu suất).
   const dayHoursByBucket: Record<CampDayBucket, number[]> = { daily: [], dday: [], midmonth: [], payday: [] };
   for (const [date, list] of byDate) {
-    dayHoursByBucket[resolveCampBucketType(date)].push(list.reduce((a, x) => a + sessionDurationHours(x.startTime, x.endTime), 0));
+    dayHoursByBucket[resolveCampBucketType(date, platform)].push(list.reduce((a, x) => a + sessionDurationHours(x.startTime, x.endTime), 0));
   }
   const campHoursPerDay = { ...empty.campHoursPerDay };
   const campHoursLearned = { ...empty.campHoursLearned };
@@ -387,7 +392,7 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
   const accDaily = new Map<number, { hours: number; gmv: number; views: number; orders: number; n: Set<string> }>();
   const habit = { daily: {} as Record<number, number>, camp: {} as Record<number, number> };
   for (const s of usable) {
-    const hk = resolveCampBucketType(s.date) === "daily" ? habit.daily : habit.camp;
+    const hk = resolveCampBucketType(s.date, platform) === "daily" ? habit.daily : habit.camp;
     const sh = Math.floor(toMin(s.startTime) / 60) % 24;
     hk[sh] = (hk[sh] ?? 0) + weightOf(s);
     const hours = sessionDurationHours(s.startTime, s.endTime);
@@ -419,7 +424,7 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
       // ô đó 1 phút (GMV/giờ của ô = GMV/giờ trung bình cả ca, nhưng độ tin theo số ca lại đếm đủ 6).
       if (seg >= MIN_CELL_MINUTES) c.n.add(s.id);
       acc.set(key, c);
-      if (resolveCampBucketType(s.date) === "daily") {
+      if (resolveCampBucketType(s.date, platform) === "daily") {
         const d = accDaily.get(block) ?? { hours: 0, gmv: 0, views: 0, orders: 0, n: new Set<string>() };
         d.hours += (seg / 60) * w;
         d.gmv += gmvCapped * frac * w;
@@ -455,6 +460,7 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
   }
 
   return {
+    platform,
     sessions: usable.length,
     months,
     firstDate,
@@ -473,7 +479,7 @@ export function buildHistory(sessions: LiveSession[], brandId: string, asOf: str
     frameEffects: learnFrameEffects(
       usable.map((s) => {
         const h = sessionDurationHours(s.startTime, s.endTime);
-        return { date: s.date, startMin: toMin(s.startTime), hours: h, gmv: Math.min(s.actualGmv / h, cap) * h, kind: resolveCampBucketType(s.date) === "daily" ? ("daily" as const) : ("camp" as const) };
+        return { date: s.date, startMin: toMin(s.startTime), hours: h, gmv: Math.min(s.actualGmv / h, cap) * h, kind: resolveCampBucketType(s.date, platform) === "daily" ? ("daily" as const) : ("camp" as const) };
       }),
       asOf,
       P.frameShrinkK,
@@ -746,8 +752,8 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     const rawEnd = toMin(f.endTime);
     const end = rawEnd < start || rawEnd === 0 ? 24 * 60 + rawEnd : rawEnd;
     if (end <= start) continue;
-    const { gph, cells } = expectedGphFor(start, end, history, look, resolveCampBucketType(f.date, c.camp));
-    chosen.push({ date: f.date, start, end, hours: (end - start) / 60, bucket: resolveCampBucketType(f.date, c.camp), baseGph: gph, cellRefs: cells });
+    const { gph, cells } = expectedGphFor(start, end, history, look, resolveCampBucketType(f.date, history.platform, c.camp));
+    chosen.push({ date: f.date, start, end, hours: (end - start) / 60, bucket: resolveCampBucketType(f.date, history.platform, c.camp), baseGph: gph, cellRefs: cells });
     fixedKeys.add(`${f.date}|${f.startTime}`);
   }
 
@@ -756,7 +762,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
   for (let d = 1; d <= daysInMonth; d++) {
     const date = `${y}-${pad2(m)}-${pad2(d)}`;
     if (date < c.today || blackout.has(date)) continue;
-    const bucket = resolveCampBucketType(date, c.camp);
+    const bucket = resolveCampBucketType(date, history.platform, c.camp);
     for (let start = winStart; start + slotMin <= winEnd; start += 60) {
       const end = start + slotMin;
       // Ca kết thúc SAU 00:00 chỉ TỰ gợi ý ở ngày Campaign (06/11, user: "campaign main live tới 00:30–01:00"; T6–T11 VERA TikTok
@@ -779,7 +785,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
   // Số ngày còn xếp được của mỗi tuần × loại ngày — mẫu số khi rải ca bằng điểm (xem `take`).
   const bucketDays = new Map<string, number>();
   for (const d of new Set(candidates.map((x) => x.date))) {
-    const key = `${weekOf(d)}|${resolveCampBucketType(d, c.camp)}`;
+    const key = `${weekOf(d)}|${resolveCampBucketType(d, history.platform, c.camp)}`;
     bucketDays.set(key, (bucketDays.get(key) ?? 0) + 1);
   }
   const overlaps = (a: Candidate, b: Candidate) => a.date === b.date && a.start < b.end && b.start < a.end;
@@ -905,7 +911,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     // Đó là cách vận hành, không phải hiệu suất, nên lấp ngày camp đủ giờ TRƯỚC — bằng bộ k ca có tổng GMV/giờ cao nhất trong khung —
     // rồi mới chia phần còn lại; nếu tổng giờ cam kết không đủ cho mọi ngày camp thì co đều các ngày camp lại.
     const campDates = [...new Set(candidates.filter((x) => x.bucket !== "daily" && history.campHoursPerDay[x.bucket] > 0).map((x) => x.date))].sort();
-    const campGoalTotal = campDates.reduce((a, d) => a + history.campHoursPerDay[resolveCampBucketType(d, c.camp)], 0);
+    const campGoalTotal = campDates.reduce((a, d) => a + history.campHoursPerDay[resolveCampBucketType(d, history.platform, c.camp)], 0);
     const campScale = campGoalTotal > 0 ? Math.min(1, Math.max(0, targetHours - hours) / campGoalTotal) : 0;
     // Dừng theo DỰ BÁO THẬT của cả lưới (tính lại thứ tự ca trong ngày), không theo `cum` cộng dồn —
     // ca thêm sau nhưng giờ sớm hơn làm ca trước tụt vị trí, cum hơi cao hơn thật, dễ hụt target vài chục triệu.
@@ -913,7 +919,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     const reached = () => stopAtTarget && trueForecast() >= c.targetGmv;
     for (const date of campDates) {
       if (hours + 0.01 >= targetHours || reached()) break;
-      const bucket = resolveCampBucketType(date, c.camp);
+      const bucket = resolveCampBucketType(date, history.platform, c.camp);
       const goal = history.campHoursPerDay[bucket] * campScale;
       const already = state.filter((x) => x.date === date);
       const k = Math.min(Math.round(goal / slotHoursEff), Math.floor((winEnd - winStart) / slotMin), dayCapOf(bucket)) - already.length;
@@ -972,7 +978,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     const raised = (["dday", "midmonth", "payday"] as CampDayBucket[]).filter((b) => dayCapOf(b) > maxPerDay);
     if (raised.length > 0) {
       const label: Record<CampDayBucket, string> = { daily: "Daily", dday: "D-Day", midmonth: "Mid-Month", payday: "Pay Day" };
-      notes.push(`Khuôn ngày Campaign học từ lịch sử: ${raised.map((b) => `${label[b]} ~${fmtFixed(history.campHoursPerDay[b], 0)}h/ngày`).join(", ")} → xếp đủ giờ ngày Campaign trước (tới ${raised.map((b) => `${dayCapOf(b)} ca`).join("/")}), phần còn lại mới chia cho ngày Daily (tối đa ${maxPerDay} ca); tối đa ca/ngày của kế hoạch được nâng theo khi áp gợi ý.`);
+      notes.push(`Khuôn ngày Campaign học từ lịch sử: ${raised.map((b) => `${campNames(label, candidates[0]?.date.slice(0, 7) ?? "", history.platform)[b]} ~${fmtFixed(history.campHoursPerDay[b], 0)}h/ngày`).join(", ")} → xếp đủ giờ ngày Campaign trước (tới ${raised.map((b) => `${dayCapOf(b)} ca`).join("/")}), phần còn lại mới chia cho ngày Daily (tối đa ${maxPerDay} ca); tối đa ca/ngày của kế hoạch được nâng theo khi áp gợi ý.`);
     }
   }
   if (c.calibration && c.calibration.size > 0) notes.push(`Đã hiệu chỉnh GMV/giờ theo kế hoạch và thực tế các tháng trước (${c.calibration.size} khung 2 giờ có dữ liệu, so với lệch chung của kênh).`);
@@ -999,7 +1005,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     const reasonParts = [
       `GMV/giờ kỳ vọng ${fmtM(s.baseGph)} (${top ? `${top.n} ca lịch sử` : "ô chưa có lịch sử"}, ${history.months} tháng)`,
       brandGph > 0 ? `${s.baseGph >= brandGph ? "+" : "−"}${Math.abs(Math.round((s.baseGph / brandGph - 1) * 100))}% so với trung bình brand` : "",
-      s.bucket !== "daily" ? `${s.bucket === "dday" ? "D-Day" : s.bucket === "midmonth" ? "Mid-Month" : "Pay Day"} ×${fmtFixed(history.campMultipliers[s.bucket], 2)}${history.campLearned[s.bucket] ? "" : " (mặc định)"}${ddayPosNote(history, s.bucket, s.date)}` : "",
+      s.bucket !== "daily" ? `${campNames({ daily: "Daily", dday: "D-Day", midmonth: "Mid-Month", payday: "Pay Day" }, s.date.slice(0, 7), history.platform)[s.bucket]} ×${fmtFixed(history.campMultipliers[s.bucket], 2)}${history.campLearned[s.bucket] ? "" : " (mặc định)"}${ddayPosNote(history, s.bucket, s.date)}` : "",
       frameNote(s),
       top?.tag === "traffic_low_cvr" ? "traffic cao, CVR thấp — ca tăng New followers / giới thiệu sản phẩm" : "",
       eventByDate.get(s.date) ? `${eventByDate.get(s.date)!.label} ×${fmtFixed(history.eventMultipliers[eventByDate.get(s.date)!.kind], 2)}${history.eventLearned[eventByDate.get(s.date)!.kind] ? "" : " (chưa có lịch sử, chỉ ghi nhãn)"}` : "",
@@ -1086,7 +1092,7 @@ export function estimateSlots(
     const start = toMin(s.startTime);
     let end = toMin(s.endTime);
     if (end <= start) end += 24 * 60;
-    return { ...s, start, end, bucket: resolveCampBucketType(s.date, ctx.camp) };
+    return { ...s, start, end, bucket: resolveCampBucketType(s.date, history.platform, ctx.camp) };
   });
   return parsed.map((s) => {
     const hours = (s.end - s.start) / 60;
