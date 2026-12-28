@@ -117,7 +117,7 @@ describe("report Shopee có phần cả shop", () => {
   test("đủ 5 file: 3 trang mới có số, hàng quà tặng được tách riêng", () => {
     const html = render(snap(full));
     expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
-    expect(html).toContain("Khách mua");
+    expect(html).toMatch(/id="mr-customers"[^]*?Khách hàng/);
     expect(html).toContain("Khuyến mãi &amp; voucher");
     expect(html).toContain("1,19B");
     expect(html).toContain("Bối cảnh cả shop");
@@ -137,13 +137,13 @@ describe("report Shopee có phần cả shop", () => {
     expect(at("products")).toBeLessThan(at("ads"));
     expect(html).toContain("Tăng trưởng &amp; khách hàng");
   });
-  test("flow mới: 7 trang và phụ lục, mỗi trang đúng một đầu trang; bản nháp và report phát hành sau đều dùng", () => {
+  test("flow mới: Key Metrics là trang 3, trước Nguyên nhân; mỗi trang đúng một đầu trang; bản nháp và report phát hành sau đều dùng", () => {
     for (const r of [null, { status: "published", publishedAt: "2026-12-30T00:00:00Z" }, { status: "draft", publishedAt: "2026-12-01T00:00:00Z" }]) {
       const html = render(snap(full), true, r as never);
       const pages = html.split("<section ").slice(1);
-      expect(pages.map((x) => /id="mr-(\w+)"/.exec(x)![1])).toEqual(["summary", "changes", "why", "people", "products", "ads", "next", "keymetrics"]);
+      expect(pages.map((x) => /id="mr-(\w+)"/.exec(x)![1])).toEqual(["summary", "changes", "keymetrics", "why", "people", "slots", "products", "customers", "ads", "next"]);
       for (const x of pages) expect(x.match(/class="pt"/g)).toHaveLength(1);
-      expect(pages[7]).toContain("Phụ lục · Key Metrics");
+      expect(pages[2]).toContain("3 · Key Metrics");
     }
   });
   test("chưa có file cả shop: vẫn đủ trang, ops thấy cần tải file nào, brand không thấy lời nhắc", () => {

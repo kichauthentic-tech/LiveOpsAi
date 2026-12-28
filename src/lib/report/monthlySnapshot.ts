@@ -25,7 +25,7 @@ import { liveMinutes, type OrderBook } from "../orders/orderView";
 import { loadAffBook } from "../affiliate/load";
 import { reportAffMonth, type ReportAffMonth } from "../affiliate/reportAffiliate";
 import { bookFromTikTok, type TrafficBook } from "../traffic/trafficBook";
-import { buildReportChanges, cutChanges, type ReportChanges } from "./monthChanges";
+import { buildReportChanges, cutChanges, lacksDaily, type ReportChanges } from "./monthChanges";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
 import { giftSliceFromAgg, type GiftSlice } from "./deepAnalysis";
@@ -153,7 +153,7 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   skuRank: ["product_list"],
   gifts: ["product_list"],
   ads: ["ads_campaign_overview"],
-  changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history", "tiktok_campaigns"],
+  changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history", "tiktok_campaigns", "tiktok_promo_days"],
   orders: ["tiktok_orders"],
   traffic: ["product_card_traffic_stats"],
   affiliate: ["tiktok_affiliate_orders", "transaction_analysis_creator_list"]
@@ -169,6 +169,7 @@ export const REPORT_TYPE_LABEL: Partial<Record<DataRawReportType, string>> = {
   tiktok_stock_history: "Tồn kho",
   tiktok_orders: "Đơn hàng",
   tiktok_campaigns: "Campaign sàn",
+  tiktok_promo_days: "Đơn từng ngày",
   product_card_traffic_stats: "Nguồn khách",
   tiktok_affiliate_orders: "Đơn affiliate",
   transaction_analysis_creator_list: "Creator affiliate"
@@ -200,6 +201,23 @@ function cutMark(kind: PieceKind, month: string, imports: DataRawImportStamp[], 
 }
 function stampOf(kind: PieceKind, month: string, imports: DataRawImportStamp[], cutoff: string | null): string {
   return `v${PIECE_VERSION}|` + PIECE_SOURCES[kind].map((t) => `${t}=${typeStamp(t, month, imports)}`).join(";") + cutMark(kind, month, imports, cutoff);
+}
+/** Bản chụp thiếu số mới thêm 28/12 (đơn từng ngày của trang Diễn biến, video tách Seller và Affiliate): chỉ phần đó dựng lại, không tăng PIECE_VERSION. */
+const oldShape = (kind: PieceKind, piece: SnapshotPiece): boolean =>
+  kind === "changes" ? lacksDaily(piece.data as ReportChanges | null) : kind === "shopDays" && lacksVideoSplit(piece.data as ShopDaysMonthSlice | null);
+const lacksVideoSplit = (s: ShopDaysMonthSlice | null): boolean => !!s?.days.some((d) => d.affVideo === undefined);
+
+/** Bản nháp dựng trước 28/12 chưa tách Video: đọc phần tách từ file để hiện ngay, KHÔNG ghi vào bản chụp. Ngày nào Video trong file khác
+ *  bản chụp (file đã tải đè) thì giữ nguyên ngày đó, chờ "Cập nhật số liệu". null = không có gì để lấp. */
+export async function fillVideoSplit(s: MonthlyReportSnapshot): Promise<MonthlyReportSnapshot | null> {
+  const pieces = { ...s.pieces };
+  const old = Object.entries(s.pieces).filter(([k, p]) => k.startsWith("shopDays|") && lacksVideoSplit(p?.data as ShopDaysMonthSlice | null));
+  await Promise.all(old.map(async ([k, p]) => {
+    const { start, end } = monthBounds(k.slice("shopDays|".length)), data = p!.data as ShopDaysMonthSlice;
+    const file = new Map((await fetchShopDaysMonthSlice(s.brandId, start, end)).days.map((d) => [d.date, d]));
+    pieces[k] = { ...p!, data: { ...data, days: data.days.map((d) => { const f = file.get(d.date); return f && Math.abs(f.video - d.video) < 1 ? { ...d, affVideo: f.affVideo } : d; }) } };
+  }));
+  return old.length ? { ...s, pieces } : null;
 }
 function stampTypes(stamp: string): Map<string, string> {
   const [, body = ""] = stamp.split("|");
@@ -382,7 +400,7 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
       const key = pieceKey(kind, m);
       const stamp = stampOf(kind, m, imports, cutoff);
       const hit = cache[key];
-      if (hit && hit.stamp === stamp) {
+      if (hit && hit.stamp === stamp && !oldShape(kind, hit)) {
         pieces[key] = hit;
         reused.push(key);
         return;
@@ -549,6 +567,7 @@ export function snapshotFreshness(
   for (const { kind, month } of requiredPieces(s.month, now, s.brandId)) {
     const piece = s.pieces[pieceKey(kind, month)];
     const want = stampOf(kind, month, live.imports, s.cutoff ?? null);
+    if (piece && oldShape(kind, piece)) formulaChanged = true;
     if (piece && piece.stamp === want) continue;
     if (piece && !piece.stamp.startsWith(`v${PIECE_VERSION}|`)) {
       formulaChanged = true;

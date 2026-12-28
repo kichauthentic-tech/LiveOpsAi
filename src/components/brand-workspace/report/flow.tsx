@@ -1,9 +1,10 @@
 import React, { createContext, useContext } from "react";
 import { byLang, t } from "../../../lib/displayLang";
 import type { InsightBlocks } from "../../../lib/report/pageInsights";
+import type { ReportSectionId } from "./theme";
 
-// Flow Report Tháng 7 trang + phụ lục (28/12/2026), chung cho TikTok và Shopee: mỗi trang trả lời một câu hỏi, ghép từ các phần của bản
-// 12–15 trang cũ. Phần nào của bản cũ thành phần con thì chỉ còn một dòng tiêu đề; khối bị cắt không vẽ khi `lean`.
+// Flow Report Tháng 11 trang (28/12/2026), chung cho TikTok và Shopee: mỗi trang một chủ đề, ghép từ các phần của bản
+// 12–15 trang cũ. User 28/12: khung giờ, hàng, khách, Ads, Affiliate mỗi thứ một tab, đừng gộp lại; Key Metrics đứng trước Nguyên nhân. Phần nào của bản cũ thành phần con thì chỉ còn một dòng tiêu đề; khối bị cắt không vẽ khi `lean`.
 // Report phát hành TRƯỚC mốc này giữ nguyên bố cục cũ (`isClassicReport`), vì brand đã đọc bản đó.
 
 /** Report phát hành trước lúc này vẫn mở bằng bố cục cũ. */
@@ -40,30 +41,34 @@ export const PartHead: React.FC<{ title: string; text?: React.ReactNode }> = ({ 
 /** Quan sát lặp lại tiêu đề trang, Tác động lặp lại ô số ⇒ bản tự sinh chỉ còn Nguyên nhân và Đề xuất. Câu đội sửa tay vẫn hiện. */
 export const leanBlocks = (b: InsightBlocks): InsightBlocks => ({ ...b, observe: "", impact: "" });
 
-export type FlowPageId = "summary" | "changes" | "why" | "people" | "products" | "ads" | "next" | "keymetrics";
+export type FlowPageId = "summary" | "changes" | "why" | "people" | "slots" | "products" | "customers" | "ads" | "affiliate" | "next" | "keymetrics";
+/** Trang trong thanh mục lục: bố cục cũ hoặc flow mới. */
+export type PageId = ReportSectionId | FlowPageId;
+// Nhãn ngắn để 11 mục nằm vừa một hàng.
 export const FLOW_PAGES: { id: FlowPageId; label: string; title: string }[] = byLang(
   () => [
     { id: "summary", label: t("Kết quả", "Results"), title: t("Kết quả", "Results") },
-    { id: "changes", label: t("Diễn biến tháng", "The month"), title: t("Diễn biến tháng", "How the month went") },
-    { id: "why", label: t("Vì sao tăng, giảm", "Why it moved"), title: t("Vì sao livestream tăng, giảm", "Why livestream moved") },
-    { id: "people", label: t("Host và khung giờ", "Hosts & hours"), title: t("Host và khung giờ", "Hosts and hours") },
-    { id: "products", label: t("Hàng và khách", "Products & customers"), title: t("Hàng và khách", "Products and customers") },
-    { id: "ads", label: t("Ads và Affiliate", "Ads & Affiliate"), title: t("Ads và Affiliate", "Ads and Affiliate") },
-    { id: "next", label: t("Tháng sau", "Next month"), title: t("Tháng sau", "Next month") },
-    { id: "keymetrics", label: t("Phụ lục", "Appendix"), title: "Key Metrics" }
+    { id: "changes", label: t("Diễn biến", "The month"), title: t("Diễn biến tháng", "How the month went") },
+    { id: "keymetrics", label: "Key Metrics", title: "Key Metrics" },
+    { id: "why", label: t("Nguyên nhân", "Why"), title: t("Vì sao livestream tăng, giảm", "Why livestream moved") },
+    { id: "people", label: "Host", title: "Host" },
+    { id: "slots", label: t("Khung giờ", "Hours"), title: t("Khung giờ", "Hours") },
+    { id: "products", label: t("Hàng", "Products"), title: t("Hàng bán", "Products") },
+    { id: "customers", label: t("Khách", "Customers"), title: t("Khách hàng", "Customers") },
+    { id: "ads", label: "Ads", title: "Ads" },
+    { id: "affiliate", label: "Affiliate", title: "Affiliate" },
+    { id: "next", label: t("Tháng sau", "Next month"), title: t("Tháng sau", "Next month") }
   ],
   []
 );
-/** Trang 6 theo phạm vi hợp đồng: chỉ gọi tên phần có mặt. */
-export const adsPageName = (ads: boolean, affiliate: boolean): string => (ads && affiliate ? t("Ads và Affiliate", "Ads and Affiliate") : ads ? "Ads" : "Affiliate");
 
 /** Link cũ `#mr-orders` mở đúng trang đang chứa phần đó. */
-const HOME: Record<string, FlowPageId> = { shop: "why", orders: "products", traffic: "products", nmv: "products", affiliate: "ads", growth: "summary", channels: "summary", promo: "changes" };
+const HOME: Record<string, FlowPageId> = { shop: "why", orders: "customers", traffic: "customers", nmv: "customers", growth: "customers", channels: "summary", promo: "products" };
 export const flowPageOf = (id: string): FlowPageId | null => (FLOW_PAGES.some((p) => p.id === id) ? (id as FlowPageId) : HOME[id] ?? null);
 
 export interface FlowNav { pages: { id: FlowPageId; label: string; title: string }[]; no: (id: string) => string; title: (id: string) => string }
-export function flowNav(shown: Record<FlowPageId, boolean>, scope: { ads: boolean; affiliate: boolean }): FlowNav {
-  const pages = FLOW_PAGES.filter((p) => shown[p.id]).map((p) => (p.id === "ads" ? { ...p, label: adsPageName(scope.ads, scope.affiliate), title: adsPageName(scope.ads, scope.affiliate) } : p));
+export function flowNav(shown: Record<FlowPageId, boolean>): FlowNav {
+  const pages = FLOW_PAGES.filter((p) => shown[p.id]);
   const at = (id: string) => { const home = flowPageOf(id); return pages.find((p) => p.id === home) ?? null; };
-  return { pages, no: (id) => { const p = at(id); return p?.id === "keymetrics" ? t("Phụ lục", "Appendix") : p ? String(pages.indexOf(p) + 1) : ""; }, title: (id) => at(id)?.title ?? "" };
+  return { pages, no: (id) => { const p = at(id); return p ? String(pages.indexOf(p) + 1) : ""; }, title: (id) => at(id)?.title ?? "" };
 }

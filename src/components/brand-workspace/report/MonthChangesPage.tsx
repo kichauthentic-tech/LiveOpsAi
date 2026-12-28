@@ -3,13 +3,15 @@ import { numLocale, t } from "../../../lib/displayLang";
 import { METRIC, SHOPEE_SHOP } from "../../../lib/metricGlossary";
 import { dm, span } from "../../../lib/timeline/dates";
 import { slotText } from "../../../lib/timeline/platform";
+import type { PromoDays } from "../../../lib/timeline/shopee";
 import type { LaneKey } from "../../../lib/timeline/types";
-import { addDays, eachDay } from "../../../lib/dateUtils";
-import { isCampDay, moneyLeft, moveOf, platformRows, programImpacts, programName, stageRows, stockImpact, type FlashRun, type PlatformRow, type ProgramImpact, type Rate, type ReportChanges, type StageRow, type StockImpact } from "../../../lib/report/monthChanges";
+import { addDays } from "../../../lib/dateUtils";
+import { isCampDay, lacksDaily, moneyLeft, moveOf, platformRows, programImpacts, programName, programRuns, stageRows, stockImpact, type FlashRun, type PlatformRow, type ProgramImpact, type Rate, type ReportChanges, type RunRow, type StageRow, type StockImpact } from "../../../lib/report/monthChanges";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, DemoTable, Html, type DemoKpi } from "./DemoBlocks";
 import { esc, fmtM, fmtP, hbars, svg, tbl, TX, waterfall, type Cell, type TableRow } from "./demoCharts";
 import { useFlow } from "./flow";
-import { FEW_ORDERS } from "../../../lib/report/dayPeaks";
+import { monthBoardHtml, type Lane, type LaneItem } from "./monthBoardHtml";
+import { boardOf, type BoardInput } from "../../../lib/report/monthBoard";
 
 // Trang "Thay đổi trong tháng" (27/12/2026), chung cho report TikTok và Shopee. User: "voucher bắt đầu ngày nào, kết thúc ngày nào, sản phẩm
 // ngày nào hết hàng, ngày nào về hàng, ảnh hưởng thế nào tới số". Chỉ nêu số, không khuyến nghị giá hay voucher (phần của brand).
@@ -36,9 +38,6 @@ const stageName = (s: StageRow) => (s.camp ? `${campLabel(s.camp)} (${span(s.sta
 
 /** "flat" mà lệch từ 10% trở lên = dao động ngày quá lớn so với số ngày có, không phải là không đổi. */
 const unsure = (c: number) => Math.abs(c) >= 10;
-/** Chương trình ít đơn dùng thì đơn cả shop đổi không nói được gì về nó. */
-const programSure = (p: ProgramImpact) => p.orders >= FEW_ORDERS && ((p.on != null && p.on !== "flat") || (p.off != null && p.off !== "flat"));
-const stockSure = (e: StockImpact) => e.kind === "idle" || (e.kind === "out" && !!e.toEnd) || (!e.fromStart && !!e.before && !!e.during && !e.thin);
 
 function programRead(p: ProgramImpact): string {
   if (p.endEstimated) return t("Đã tắt sớm, không rõ ngày tắt nên không so được", "Stopped early on an unknown date, cannot be compared");
@@ -125,7 +124,13 @@ const FlashPanel: React.FC<{ list: FlashRun[]; gmv: string }> = ({ list, gmv }) 
 
 const CHART_PROGRAMS = 8, CHART_STOCK = 6, CHART_PLATFORM = 4;
 
-function chartHtml(c: ReportChanges, programs: ProgramImpact[], stages: StageRow[], stock: StockImpact[]): string {
+interface ChartRow {
+  name: string;
+  color: string;
+  bars: { start: string; end: string; text?: string }[];
+}
+
+function chartHtml(c: ReportChanges, stages: StageRow[], rows: ChartRow[]): string {
   const Wd = 980, left = 218, right = 8, top = 24, barH = 130, rowH = 22;
   const first = c.days[0].date, last = c.days[c.days.length - 1].date;
   const all: string[] = [];
@@ -147,23 +152,76 @@ function chartHtml(c: ReportChanges, programs: ProgramImpact[], stages: StageRow
     if (d === peak) out += TX(X(d) + dw / 2, base - h - 5, fmtM(v), { c: "var(--cream)", w: 700 });
     if (all.length <= 16 || i % 2 === 0) out += TX(X(d) + dw / 2, base + 14, String(+d.slice(8)), { s: 10 });
   });
-  const rows = [
-    // Hàng đăng ký đã hết hạn cả thì campaign không còn chạy cho shop: chỉ ghi ở bảng, không vẽ.
-    ...platformRows(c).now.filter((p) => !p.expired).slice(0, CHART_PLATFORM).map((p) => ({ name: platName(p.name), start: p.start, end: p.end, color: PLATFORM_COLOR, text: p.orders == null ? "" : `${nf(p.orders)} ${t("đơn", "orders")}` })),
-    ...(c.flash ?? []).map((f) => ({ name: `Flash Sale${f.count > 1 ? ` ×${f.count}` : ""}`, start: f.start, end: f.end, color: FLASH_COLOR, text: f.orders == null ? "" : `${nf(f.orders)} ${t("đơn", "orders")}` })),
-    ...[...programs].slice(0, CHART_PROGRAMS).sort((a, b) => a.start.localeCompare(b.start)).map((p) => ({ name: programName(p.name), start: p.start, end: p.end, color: p.lane === "gift" ? "var(--gold-dim)" : "var(--blue)", text: `${nf(p.orders)} ${t("đơn", "orders")}${p.endEstimated ? t(", đã tắt sớm", ", stopped early") : ""}` })),
-    ...stock.filter((e) => e.kind !== "idle" && !(e.fromStart && e.toEnd)).slice(0, CHART_STOCK).map((e) => ({ name: itemName(e), start: e.start, end: e.end, color: e.kind === "out" ? "var(--red)" : "var(--green)", text: e.kind === "out" ? t("hết hàng", "out of stock") : t(`về ${nf(e.qty)}`, `+${nf(e.qty)}`) }))
-  ];
   rows.forEach((r, i) => {
-    const y = base + 28 + i * rowH, x0 = X(r.start) + 1, x1 = X(r.end) + dw - 1, w = Math.max(x1 - x0, 3), inside = w > 86;
-    out += TX(left - 10, y + 12, esc(cutText(r.name, 34)), { a: "end", c: "var(--cream)" });
-    out += `<rect x="${x0}" y="${y + 1}" width="${w}" height="${rowH - 7}" rx="3" style="fill:${r.color}"><title>${esc(r.name)}: ${span(r.start, r.end)}</title></rect>`;
-    const roomRight = x1 + 80 < Wd;
-    out += inside ? TX(x0 + 7, y + 12.5, r.text, { a: "start", c: "var(--bg)", w: 700 }) : roomRight ? TX(x1 + 5, y + 12.5, r.text, { a: "start" }) : TX(x0 - 5, y + 12.5, r.text, { a: "end" });
+    const y = base + 28 + i * rowH;
+    out += TX(left - 10, y + 12, esc(cutText(r.name, 34)), { a: "end", c: "var(--cream)" }).replace("</text>", `<title>${esc(r.name)}</title></text>`);
+    for (const b of r.bars) {
+      const x0 = X(b.start) + 1, x1 = X(b.end) + dw - 1, w = Math.max(x1 - x0, 3), text = b.text ?? "";
+      out += `<rect x="${x0}" y="${y + 1}" width="${w}" height="${rowH - 7}" rx="3" style="fill:${r.color}"><title>${esc(r.name)}: ${span(b.start, b.end)}</title></rect>`;
+      if (text) out += w > 86 ? TX(x0 + 7, y + 12.5, text, { a: "start", c: "var(--bg)", w: 700 }) : x1 + 80 < Wd - right ? TX(x1 + 5, y + 12.5, text, { a: "start" }) : TX(x0 - 5, y + 12.5, text, { a: "end" });
+    }
   });
   return svg(Wd, base + 32 + rows.length * rowH, out);
 }
 
+const LANE_COLOR = (k: LaneKey) => (k === "gift" ? "var(--gold-dim)" : "var(--blue)");
+const stockShown = (stock: StockImpact[]) => stock.filter((e) => e.kind !== "idle" && !(e.fromStart && e.toEnd)).slice(0, CHART_STOCK);
+const stockChart = (stock: StockImpact[]): ChartRow[] => stockShown(stock).map((e) => ({ name: itemName(e), color: e.kind === "out" ? "var(--red)" : "var(--green)", bars: [{ start: e.start, end: e.end, text: e.kind === "out" ? t("hết hàng", "out of stock") : t(`về ${nf(e.qty)}`, `+${nf(e.qty)}`) }] }));
+// Hàng đăng ký đã hết hạn cả thì campaign không còn chạy cho shop: chỉ ghi ở bảng, không vẽ.
+const platformNow = (c: ReportChanges) => platformRows(c).now.filter((p) => !p.expired).slice(0, CHART_PLATFORM);
+
+/** Report bố cục cũ: mỗi lần chạy một thanh, số đơn ghi trong thanh. */
+function classicRows(c: ReportChanges, programs: ProgramImpact[], stock: StockImpact[]): ChartRow[] {
+  const orders = (n: number | null) => (n == null ? "" : `${nf(n)} ${t("đơn", "orders")}`);
+  return [
+    ...platformNow(c).map((p) => ({ name: platName(p.name), color: PLATFORM_COLOR, bars: [{ start: p.start, end: p.end, text: orders(p.orders) }] })),
+    ...(c.flash ?? []).map((f) => ({ name: `Flash Sale${f.count > 1 ? ` ×${f.count}` : ""}`, color: FLASH_COLOR, bars: [{ start: f.start, end: f.end, text: orders(f.orders) }] })),
+    ...[...programs].slice(0, CHART_PROGRAMS).sort((a, b) => a.start.localeCompare(b.start)).map((p) => ({ name: programName(p.name), color: LANE_COLOR(p.lane), bars: [{ start: p.start, end: p.end, text: `${orders(p.orders)}${p.endEstimated ? t(", đã tắt sớm", ", stopped early") : ""}` }] })),
+    ...stockChart(stock)
+  ];
+}
+
+const PROMO_TYPE = (x: PromoDays): string => (x.lane === "voucher" ? t("Voucher, cả shop", "Vouchers, whole shop") : /mua kèm/i.test(x.type) ? t("Mua kèm deal sốc", "Add-on deals") : /combo/i.test(x.type) ? t("Combo, cả shop", "Combos, whole shop") : t("Giảm giá, cả shop", "Price cuts, whole shop"));
+const sumOf = (d: Record<string, number>, first: string, last: string) => Object.entries(d).reduce((a, [k, n]) => a + (k >= first && k <= last ? n : 0), 0);
+const runStart = (r: RunRow) => [...r.bars.map((b) => b.start), ...Object.keys(r.daily)].sort()[0] ?? "";
+
+const ordersText = (n: number | null) => (n == null ? undefined : `${nf(n)} ${t("đơn", "orders")}`);
+const SALE = /flash\s*sale/i;
+const VOUCHER_COLOR = "#dd8a3e", COMBO_COLOR = "#2fa999", GIFT_COLOR = "#6fae52", JOIN_COLOR = "#c2577a";
+
+/** Flow mới: chương trình xếp theo nhóm như Analytics, ngày nào biết số đơn thì ghi thẳng vào ô của ngày đó. */
+function flowLanes(c: ReportChanges, runs: RunRow[], stock: StockImpact[]): Lane[] {
+  const first = c.days[0].date, last = c.days[c.days.length - 1].date;
+  const flash = c.flash ?? [], known: Record<string, number> = {};
+  for (const f of flash) for (const [d, n] of Object.entries(f.daily ?? (f.start === f.end && f.orders != null ? { [f.start]: f.orders } : {}))) known[d] = (known[d] ?? 0) + n;
+  const flashSum = flash.some((f) => f.orders != null) ? flash.reduce((a, f) => a + (f.orders ?? 0), 0) : null;
+  const blind = flash.filter((f) => !f.daily && f.start !== f.end);
+  const undated = flashSum == null || blind.length ? 0 : Math.max(0, flashSum - Object.values(known).reduce((a, n) => a + n, 0));
+  const slots = flash.reduce((a, f) => a + f.count, 0);
+  const shown = runs.slice(0, CHART_PROGRAMS).sort((a, b) => runStart(a).localeCompare(runStart(b)));
+  // Flash Sale do TikTok mở: sàn đếm theo món và chung mọi campaign, nên một hàng thay cho các thanh không có số.
+  const items = Object.entries(c.saleItems ?? {}).filter(([d, n]) => d >= first && d <= last && n > 0), unit = t("món", "items");
+  const sale: LaneItem | null = items.length ? { name: t("Flash Sale của TikTok", "TikTok Flash Sale"), tail: `${nf(items.reduce((a, [, n]) => a + n, 0))} ${unit}`, bars: [], cells: Object.fromEntries(items), unit } : null;
+  const of = (lane: LaneKey): LaneItem[] => [
+    ...(c.promoDays ?? []).filter((p) => p.lane === lane).map((p) => ({ name: PROMO_TYPE(p), tail: ordersText(sumOf(p.daily, first, last)), bars: [], cells: Object.fromEntries(Object.entries(p.daily).filter(([, n]) => n > 0)) })),
+    ...shown.filter((r) => r.lane === lane).map((r) => ({
+      name: r.name, bars: r.bars, cells: r.daily,
+      tail: `${ordersText(r.orders)}${r.lifetime ? t(" từ lúc bật", " since it started") : ""}${r.bars.some((b) => b.endEstimated) ? t(", đã tắt sớm", ", stopped early") : ""}`
+    }))
+  ];
+  return [
+    { label: t("Campaign sàn", "Platform"), color: JOIN_COLOR, items: [...platformNow(c).filter((p) => !(sale && p.orders == null && SALE.test(p.name))).map((p): LaneItem => ({ name: platName(p.name), tail: ordersText(p.orders), ...(p.start === p.end && p.orders != null ? { bars: [], cells: { [p.start]: p.orders } } : { bars: [{ start: p.start, end: p.end }] }) })), ...(sale ? [sale] : [])] },
+    { label: LANE("price"), color: "var(--blue)", items: of("price") },
+    { label: LANE("voucher"), color: VOUCHER_COLOR, items: of("voucher") },
+    { label: LANE("combo"), color: COMBO_COLOR, items: of("combo") },
+    { label: LANE("gift"), color: GIFT_COLOR, items: of("gift") },
+    { label: "Flash Sale", color: FLASH_COLOR, items: flash.length ? [{ name: t(`${slots} khung giờ`, `${slots} slots`), tail: ordersText(flashSum), tip: undated > 0 ? t(`${nf(undated)} đơn không rõ ngày`, `${nf(undated)} orders have no clear date`) : undefined, bars: blind.map((f) => ({ start: f.start, end: f.end })), cells: known }] : [] },
+    ...(["out", "in"] as const).map((kind): Lane => ({
+      label: kind === "out" ? t("Hết hàng", "Out of stock") : t("Hàng về", "Restocked"), color: kind === "out" ? "var(--red)" : "var(--green)",
+      items: stockShown(stock).filter((e) => e.kind === kind).map((e) => ({ name: itemName(e), tail: kind === "in" ? t(`về ${nf(e.qty)} cái`, `${nf(e.qty)} units`) : undefined, bars: [{ start: e.start, end: e.end }] }))
+    }))
+  ];
+}
 const rateCell = (r: Rate | null): Cell => (r ? day1(r.perDay) : { t: "—", c: "nt" });
 const toneOf = (m: "up" | "down" | "flat" | null) => (m === "up" ? "up" : m === "down" ? "dn" : "");
 const runText = (p: ProgramImpact, first: string, last: string): string =>
@@ -176,47 +234,12 @@ const zeroNames = (names: string[]) => {
   return list.slice(0, 8).join(", ") + (list.length > 8 ? t(` và ${list.length - 8} chương trình khác`, ` and ${list.length - 8} more`) : "");
 };
 
-/** Một bảng cho mọi thay đổi trong tháng, chỉ dòng có kết luận; phần còn lại gói trong một câu. */
-const AllChangesPanel: React.FC<{ c: ReportChanges; prog: ReturnType<typeof programImpacts>; stock: StockImpact[]; runs: (p: ProgramImpact) => string; canManage: boolean; copy: (typeof COPY)[Platform] }> = ({ c, prog, stock, runs, canManage, copy }) => {
-  const none: Cell = { t: "—", c: "nt" };
-  const sure = prog.rows.filter(programSure), items = stock.filter(stockSure);
-  const plat = platformRows(c).now.filter((r) => r.orders != null), flash = (c.flash ?? []).filter((f) => f.orders != null);
-  const rows: TableRow[] = [
-    ...(sure.length ? [{ grp: t("Voucher, giảm giá: đơn cả shop mỗi ngày", "Vouchers and price cuts: whole-shop orders a day") }, ...sure.map((p): Cell[] => [
-      { t: `<b>${esc(programName(p.name))}</b><br><span class="nt">${LANE(p.lane)}, ${nf(p.orders)}${p.lifetime ? "*" : ""} ${t("đơn có dùng", "orders used it")}</span>`, c: "w" }, runs(p),
-      rateCell(p.before), p.during ? { t: day1(p.during.perDay), c: toneOf(p.on) } : none, p.after ? { t: day1(p.after.perDay), c: toneOf(p.off) } : none, { t: programRead(p), c: "w" }
-    ])] : []),
-    ...(plat.length || flash.length ? [{ grp: t("Campaign sàn và Flash Sale: đơn của riêng đợt đó mỗi ngày", "Platform campaigns and Flash Sale: the wave's own orders a day") },
-      ...plat.map((r): Cell[] => [{ t: `<b>${esc(platName(r.name))}</b>`, c: "w" }, span(r.start, r.end), none, day1(r.perDay!), none, { t: `${ordersIn(r)}${r.share == null ? "" : t(`, bằng ${pcText(r.share)} doanh số cả shop`, `, ${pcText(r.share)} of shop sales`)}`, c: "w" }]),
-      ...flash.map((f): Cell[] => [{ t: `<b>Flash Sale</b><br><span class="nt">${t(`${f.count} khung giờ`, `${f.count} time slots`)}</span>`, c: "w" }, span(f.start, f.end), none, day1(f.orders! / eachDay(f.start, f.end).length), none, { t: f.orders === 0 ? t("Không có đơn", "No orders") : t(`${nf(f.orders!)} đơn`, `${nf(f.orders!)} orders`) + (f.clicks != null ? t(`, ${nf(f.clicks)} lượt nhấp`, `, ${nf(f.clicks)} clicks`) : ""), c: "w" }])] : []),
-    ...(items.length ? [{ grp: t("Hàng hết, hàng về: số cái bán mỗi ngày", "Out of stock and restocked: units sold a day") }, ...items.map((e): Cell[] => [
-      { t: `<b>${esc(itemName(e))}</b>`, c: "w" },
-      e.fromStart ? t(`trước ${dm(e.start)}`, `before ${dm(e.start)}`) : `${t("từ", "from")} ${dm(e.start)}`,
-      e.kind === "idle" || e.fromStart ? none : rateCell(e.before), e.kind === "idle" || e.fromStart ? none : rateCell(e.during), none,
-      { t: `${e.kind === "in" ? t(`${nf(e.qty)} cái về kho. `, `${nf(e.qty)} units in. `) : e.kind === "idle" ? t(`Còn ${nf(e.qty)} cái. `, `${nf(e.qty)} units left. `) : ""}${stockRead(e)}`, c: "w" }
-    ])] : [])
-  ];
-  const open = prog.rows.filter((p) => !programSure(p)), openStock = stock.length - items.length;
-  const noFile = !c.hasPromo && !prog.rows.length && !prog.zero.length;
-  return (
-    <DemoPanel title={t("Những gì đã đổi trong tháng", "What changed in the month")} sub={sure.length ? t("Voucher, giảm giá so 7 ngày thường liền trước và liền sau. Nhiều chương trình chạy cùng lúc nên đây không phải đơn riêng nhờ một chương trình.", "Vouchers and price cuts compare 7 regular days before and after. Programmes overlap, so these are not orders caused by one programme.") : undefined}>
-      {rows.length > 0 && <DemoTable html={tbl([t("Thay đổi", "Change"), t("Khi nào", "When"), t("Trước", "Before"), t("Trong", "During"), t("Sau", "After"), t("Đọc ra", "Reading")], rows, [0, 5])} />}
-      {rows.length === 0 && !noFile && <p className="pns">{t("Chưa có thay đổi nào đủ số để kết luận.", "No change has enough data to conclude.")}</p>}
-      {sure.some((p) => p.lifetime) && <p className="pns" style={{ marginTop: 10 }}>{t("* Đơn tính từ lúc bật chương trình, gồm cả tháng trước.", "* Orders since the programme started, including earlier months.")}</p>}
-      {open.length > 0 && <p className="pns" style={{ marginTop: 10, marginBottom: 0 }}><b>{t(`${open.length} chương trình có đơn nhưng chưa kết luận được:`, `${open.length} programmes had orders but no conclusion yet:`)}</b> {zeroNames(open.map((p) => programName(p.name)))}.</p>}
-      {prog.zero.length > 0 && <p className="pns" style={{ marginTop: 10, marginBottom: 0 }}><b>{t(`${prog.zero.length} chương trình không ra đơn nào:`, `${prog.zero.length} programmes had no orders:`)}</b> {zeroNames(prog.zero.map((p) => programName(p.name)))}.</p>}
-      {openStock > 0 && <p className="pns" style={{ marginTop: 10, marginBottom: 0 }}>{t(`${openStock} mặt hàng khác có hết hoặc về hàng nhưng bán quá ít để so.`, `${openStock} other items ran out or came back but sold too little to compare.`)}</p>}
-      {noFile && <p className="pns">{canManage ? `Chưa có file ${copy.promoFile} của tháng này trong Dữ Liệu Gốc.` : t("Chưa có số liệu khuyến mãi.", "No promotion data yet.")}</p>}
-      {copy.stockFile && canManage && !c.stockCover && <p className="pns" data-export-hide>Chưa có số tồn kho của tháng này. TikTok chỉ giữ 30 ngày gần nhất.</p>}
-    </DemoPanel>
-  );
-};
+interface Props { no: string; title: string; platform: Platform; changes: ReportChanges | null; live: Live; canManage: boolean; /** Số từng ngày của bảng: kênh, Ads, đơn hàng. */ board?: BoardInput }
+const NO_BOARD: BoardInput = { parts: [], ads: null, book: null };
 
-interface Props { no: string; title: string; platform: Platform; changes: ReportChanges | null; live: Live; canManage: boolean; /** Flow 7 trang: khối campaign so ngày thường, đứng trước bảng thay đổi. */ children?: React.ReactNode }
-
-export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes: c, live, canManage, children }) => {
+export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes: c, live, canManage, board = NO_BOARD }) => {
   const { lean } = useFlow();
-  const v = useMemo(() => (c && c.days.length >= 2 ? { stages: stageRows(c, live), prog: programImpacts(c), stock: c.stock.map((e) => stockImpact(e, c)), money: moneyLeft(c) } : null), [c, live]);
+  const v = useMemo(() => (c && c.days.length >= 2 ? { stages: stageRows(c, live), prog: programImpacts(c), runs: programRuns(c), stock: c.stock.map((e) => stockImpact(e, c)), money: moneyLeft(c) } : null), [c, live]);
   const copy = COPY[platform];
   if (!c || !v) {
     return (
@@ -226,24 +249,35 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
       </DemoPage>
     );
   }
-  const { stages, prog, stock, money } = v;
+  const { stages, prog, runs, stock, money } = v;
   const gmv = copy.sales();
   const first = c.days[0].date, last = c.days[c.days.length - 1].date;
   const hi = stages.reduce((a, s) => (s.gmv > a.gmv ? s : a)), lo = stages.reduce((a, s) => (s.gmv < a.gmv ? s : a));
-  const total = prog.rows.length + prog.hidden + prog.zero.length;
+  // Flow mới đếm mỗi chương trình một lần dù bật nhiều buổi, khớp với số hàng trên biểu đồ.
+  const zero = lean ? runs.zero.length : prog.zero.length, total = lean ? runs.rows.length + zero : prog.rows.length + prog.hidden + zero;
   const outNow = stock.filter((e) => e.kind === "out" && e.toEnd);
   const perDay = t("mỗi ngày", "a day");
   const headline = `${t("Mạnh nhất", "Strongest")} ${stageName(hi)}, ${fmtM(hi.gmv)} ${perDay}. ${t("Yếu nhất", "Weakest")} ${stageName(lo)}, ${fmtM(lo.gmv)}`;
   const kpis: DemoKpi[] = [
     { lab: t("Giai đoạn mạnh nhất", "Strongest stage"), val: fmtM(hi.gmv), note: `${stageName(hi)}, ${gmv} ${perDay}` },
     { lab: t("Giai đoạn yếu nhất", "Weakest stage"), val: fmtM(lo.gmv), note: `${stageName(lo)}, ${gmv} ${perDay}` },
-    { lab: t("Chương trình không ra đơn", "Programmes with no orders"), val: total ? `${prog.zero.length}/${total}` : "—", note: total ? t("chương trình có chạy trong kỳ", "programmes that ran in the period") : t("chưa có file khuyến mãi", "no promotion file yet") },
+    { lab: t("Chương trình không ra đơn", "Programmes with no orders"), val: total ? `${zero}/${total}` : "—", note: total ? t("chương trình có chạy trong kỳ", "programmes that ran in the period") : t("chưa có file khuyến mãi", "no promotion file yet") },
     money
       ? { lab: t("Doanh số còn lại", "Sales kept"), val: fmtM(money.left), note: t(`trong ${fmtM(money.placed)} Shopee ghi`, `of ${fmtM(money.placed)} recorded by Shopee`) }
       : { lab: t("Hàng đang hết", "Out of stock now"), val: c.stockCover ? nf(outNow.length) : "—", note: c.stockCover ? t(`tính tới ${dm(c.stockCover.end)}`, `as of ${dm(c.stockCover.end)}`) : t("chưa có số tồn kho", "no stock data yet") }
   ];
 
   const offCamp = stages.filter((x) => x.tone === "high" && !x.camp);
+  const offCampNote = canManage && offCamp.length > 0 && (lean
+    ? <p className="pns" data-export-hide style={{ marginTop: 6, marginBottom: 0 }}><b>Chỉ OPS thấy:</b> {offCamp.map(stageName).join(", ")} cao hẳn nhưng chưa có khung campaign ở Kế Hoạch Tháng.</p>
+    : <p className="pns" data-export-hide style={{ marginTop: 10, marginBottom: 0 }}><b>Ngoài khung campaign:</b> {offCamp.map(stageName).join(", ")} cao hẳn nhưng đang tính là ngày thường. Nếu là đợt sale, đặt khung ở Kế Hoạch Tháng.</p>);
+  const lanes = lean ? flowLanes(c, runs.rows, stock) : null;
+  const more = runs.rows.slice(CHART_PROGRAMS);
+  const notes = lanes ? [
+    lanes.some((l) => l.items.some((x) => Object.keys(x.cells ?? {}).length > 0)) && t("Số trong ô là đơn của ngày đó.", "A number in a cell is that day's orders."),
+    !!c.saleItems && t("Flash Sale của TikTok đếm theo món.", "TikTok Flash Sale is counted in items."),
+    more.length > 0 && t(`${more.length} chương trình khác ra tổng ${nf(more.reduce((a, r) => a + r.orders, 0))} đơn.`, `${more.length} other programmes had ${nf(more.reduce((a, r) => a + r.orders, 0))} orders in total.`)
+  ].filter((x): x is string => !!x) : [];
   const hasLive = stages.some((s) => s.hours > 0);
   const stageCols: { h: string; cell: (s: StageRow) => Cell }[] = [
     { h: t("Giai đoạn", "Stage"), cell: (s) => ({ t: `<b>${stageName(s)}</b>` }) },
@@ -287,8 +321,8 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
       <DemoHead no={no} title={title} headline={headline} />
       <DemoKpis items={kpis} />
       <DemoPanel title={t(`${gmv} từng ngày và những gì đang chạy`, `Daily ${gmv} and what was running`)} sub={copy.chartSub?.()}>
-        <div style={{ overflowX: "auto" }}><Html html={chartHtml(c, prog.rows, stages, stock)} style={{ minWidth: 760 }} /></div>
-        <DemoLegend>
+        <div style={{ overflowX: "auto" }}><Html html={lanes ? monthBoardHtml(boardOf(c, live, board), stages.map((s) => ({ start: s.start, end: s.end, label: s.camp ? campLabel(s.camp) : span(s.start, s.end), camp: !!s.camp, avg: s.gmv, tone: s.tone })), lanes, gmv) : chartHtml(c, stages, classicRows(c, prog.rows, stock))} style={{ minWidth: 760 }} /></div>
+        {!lanes && <DemoLegend>
           <span><i style={{ background: "var(--gold)" }} />{t("Ngày campaign", "Campaign day")}</span>
           <span><i style={{ background: "var(--blue)" }} />{t("Giảm giá, voucher, combo", "Price cut, voucher, combo")}</span>
           <span><i style={{ background: "var(--gold-dim)" }} />{t("Quà tặng", "Free gift")}</span>
@@ -296,14 +330,20 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
           {c.flash && <span><i style={{ background: FLASH_COLOR }} />Flash Sale</span>}
           {stock.length > 0 && <span><i style={{ background: "var(--red)" }} />{t("Hết hàng", "Out of stock")}</span>}
           {stock.some((e) => e.kind === "in") && <span><i style={{ background: "var(--green)" }} />{t("Hàng về", "Restocked")}</span>}
-        </DemoLegend>
+        </DemoLegend>}
+        {lanes && <>
+          {notes.length > 0 && <p className="pns" style={{ marginTop: 10, marginBottom: 0 }}>{notes.join(" ")}</p>}
+          {canManage && !c.hasPromo && total === 0 && <p className="pns" data-export-hide style={{ marginTop: 6, marginBottom: 0 }}>Chưa có file {copy.promoFile} của tháng này trong Dữ Liệu Gốc.</p>}
+          {canManage && lacksDaily(c) && <p className="pns" data-export-hide style={{ marginTop: 6, marginBottom: 0 }}>Bấm "Cập nhật số liệu" ở trên để có đơn Flash Sale từng ngày.</p>}
+          {offCampNote}
+          {runs.zero.length > 0 && <details><summary>{t(`${runs.zero.length} chương trình không ra đơn`, `${runs.zero.length} programmes with no orders`)}</summary><p>{zeroNames(runs.zero.map((r) => r.name))}.</p></details>}
+        </>}
       </DemoPanel>
+      {!lean && <>
       <DemoPanel title={t("Từng giai đoạn trong tháng", "The month by stage")}>
         <DemoTable html={stageHtml} />
-        {canManage && offCamp.length > 0 && <p className="pns" data-export-hide style={{ marginTop: 10, marginBottom: 0 }}><b>Ngoài khung campaign:</b> {offCamp.map(stageName).join(", ")} cao hẳn nhưng đang tính là ngày thường. Nếu là đợt sale, đặt khung ở Kế Hoạch Tháng.</p>}
+        {offCampNote}
       </DemoPanel>
-      {children}
-      {lean ? <AllChangesPanel c={c} prog={prog} stock={stock} runs={(p) => runText(p, first, last)} canManage={canManage} copy={copy} /> : <>
       <DemoPanel title={t("Voucher, giảm giá: đơn mỗi ngày trước, trong và sau khi chạy", "Vouchers and price cuts: daily orders before, during and after")} sub={t("Chỉ so ngày thường với ngày thường: 7 ngày liền trước và 7 ngày liền sau. Nhiều chương trình chạy cùng lúc nên đây là đơn của cả shop, không phải đơn riêng nhờ một chương trình.", "Regular days only: 7 days before and 7 days after. Several programmes overlap, so these are whole-shop orders, not orders caused by one programme.")}>
         {progHtml ? <DemoTable html={progHtml} /> : <p className="pns">{canManage ? `Chưa có file ${copy.promoFile} của tháng này trong Dữ Liệu Gốc.` : t("Chưa có số liệu khuyến mãi.", "No promotion data yet.")}</p>}
         {prog.rows.some((p) => p.lifetime) && <p className="pns" style={{ marginTop: 10 }}>{t("* Đơn tính từ lúc bật chương trình, gồm cả tháng trước.", "* Orders since the programme started, including earlier months.")}</p>}
@@ -316,12 +356,12 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
           {stockHtml ? <DemoTable html={stockHtml} /> : <p className="pns" data-export-hide>Chưa có số tồn kho của tháng này. TikTok chỉ giữ 30 ngày gần nhất.</p>}
         </DemoPanel>
       )}
-      </>}
       {steps && (
         <DemoPanel title={t("Doanh số Shopee ghi và phần còn lại", "Sales recorded by Shopee and what is kept")} sub={c.gifts.length > 0 ? t(`Shopee vẫn ghi giá cho hàng "${c.gifts[0].name}".`, `Shopee still records a price for "${c.gifts[0].name}".`) : undefined}>
           <Html html={waterfall(steps, { max: money!.placed * 1.02, min: 0 })} style={{ maxWidth: 760 }} />
         </DemoPanel>
       )}
+      </>}
     </DemoPage>
   );
 };

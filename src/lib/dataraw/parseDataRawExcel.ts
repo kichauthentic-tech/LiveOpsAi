@@ -5,6 +5,7 @@ import { parseCsvRows, parseShopeeRows, type ShopeeFileType } from "./shopeeFile
 import { detectShopeeShopKind, parseShopeeShopSheets, SHOPEE_SHOP_KINDS, type ShopeeShopKind, type ShopeeSheets } from "./shopeeShop";
 import { parseStockHistory } from "./stockHistory";
 import { isCampaignFile, parseCampaigns } from "./platformCampaigns";
+import { parsePromoDays } from "./promoDays";
 import { translateShopeeSheets } from "./shopeeEnglish";
 import { parseAffiliateOrders } from "./affiliateOrders";
 import { parseCreatorList } from "./creatorList";
@@ -314,6 +315,7 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "tiktok_settlement": return parseTikTokSettlement(rows);
     case "product_card_traffic_stats": return parseTrafficSources(rows);
     case "tiktok_customers": return parseCustomers(rows);
+    case "tiktok_promo_days": return parsePromoDays(rows);
     case "shopee_orders": return parseShopeeOrders(await readAllSheets(buf), file.name);
     case "tiktok_affiliate_orders": return parseAffiliateOrders(rows, todayVn());
     case "transaction_analysis_creator_list": return parseCreatorList(rows, file.name);

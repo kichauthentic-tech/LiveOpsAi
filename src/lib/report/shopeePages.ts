@@ -6,7 +6,7 @@ import { vnDateOf } from "../dataraw/vnDate";
 import { isBigChange } from "./changeThreshold";
 import { byDay, dailyPeaks, dayVerdict, type DayPart } from "./dayPeaks";
 import { logShareBreakdown, type DriverBreakdown } from "./monthlyReportInsights";
-import { keyMetricsBlocks, nextBlocks, peopleBlocks, productsBlocks, summaryBlocks, whyBlocks, whyHeadline, type InsightBlocks } from "./pageInsights";
+import { keyMetricsBlocks, nextBlocks, peopleBlocks, productsBlocks, summaryBlocks, whyBlocks, whyHeadline, type InsightBlocks, type PeopleInsightInput } from "./pageInsights";
 import { keyMetricsHeadline, observeHeadline, summaryHeadline } from "./pageHeadlines";
 import { bridgePoints, targetBridge, type BridgePoint, type PlanHourRow } from "./reportVisuals";
 import { skuMoves, skuRankMoves, type SkuMoves } from "./monthlyReportInsights";
@@ -592,7 +592,7 @@ const kmTone = (t: ShopeeKmRow["tones"][number]): "up" | "down" | "shift" | "noi
 
 // ---------- Insight 4 khối + tiêu đề kết luận (chung hàm với report TikTok) ----------
 
-export type ShopeeInsightPage = "summary" | "keymetrics" | "nmv" | "why" | "products" | "people" | "ads" | "next";
+export type ShopeeInsightPage = "summary" | "keymetrics" | "nmv" | "why" | "products" | "people" | "slots" | "ads" | "next";
 
 export interface ShopeeInsightExtra {
   /** Host có live tháng này + kết luận so trung bình gộp nhiều tháng (hostReliability, như TikTok). */
@@ -606,6 +606,8 @@ export interface ShopeeInsightExtra {
   nextUnpriced?: { sessions: number; hours: number; achieved: number | null } | null;
   /** YFB chạy Ads Shopee cho brand (phạm vi 0190) — tắt thì Insight không khuyên chỉnh Ads. */
   withAds?: boolean;
+  /** Host và khung giờ là hai trang riêng (flow 28/12). */
+  splitHours?: boolean;
 }
 
 /** Insight dựng bằng hàm dùng chung với TikTok ⇒ đổi tên doanh số sang tên Shopee ở mọi chuỗi (deepPlatformText). */
@@ -637,6 +639,12 @@ function shopeeInsightsRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, x: Shope
   const top10 = skuRows.reduce((a, r) => a + r.gmv, 0);
   const slots = shopeeSlots(p);
   const shortP = (n: string) => shortName(n, 40);
+  const people: PeopleInsightInput = {
+    hosts: x.hosts,
+    months: x.relMonths,
+    monthChange: kmCell(km, "gmvPerHour")?.changes[last] ?? null,
+    slots: slots.filter((r) => r.cur.gmvPerHour != null).map((r) => ({ label: r.label.toLowerCase(), gmvPerHour: r.cur.gmvPerHour!, n: r.cur.n, index: r.cur.index ?? undefined, change: r.prev.gmvPerHour && r.cur.gmvPerHour != null ? (r.cur.gmvPerHour / r.prev.gmvPerHour - 1) * 100 : null }))
+  };
   return {
     summary: summaryBlocks({
       gmvLabel: SM.gmv,
@@ -676,12 +684,8 @@ function shopeeInsightsRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, x: Shope
           promoNote: s.promo && s.promo.coins > 0 ? `${METRIC.coinsClaimed} ${s.promo.coins.toLocaleString(numLocale())} (≈ ${money(s.promo.coins)}, ${s.headline.gmv > 0 ? pctTxt((s.promo.coins / s.headline.gmv) * 100, 2) : "—"} Sales); ${METRIC.shopVoucherClaimed} ${s.promo.vouchers.toLocaleString(numLocale())}.` : t("Chưa có số khuyến mãi (file overview) của tháng.", "No promotion figures (overview file) for the month yet.")
         }))
       : SHOPEE_EMPTY_BLOCKS,
-    people: peopleBlocks({
-      hosts: x.hosts,
-      months: x.relMonths,
-      monthChange: kmCell(km, "gmvPerHour")?.changes[last] ?? null,
-      slots: slots.filter((r) => r.cur.gmvPerHour != null).map((r) => ({ label: r.label.toLowerCase(), gmvPerHour: r.cur.gmvPerHour!, n: r.cur.n, index: r.cur.index ?? undefined, change: r.prev.gmvPerHour && r.cur.gmvPerHour != null ? (r.cur.gmvPerHour / r.prev.gmvPerHour - 1) * 100 : null }))
-    }),
+    people: peopleBlocks(people, x.splitHours ? "host" : undefined),
+    slots: peopleBlocks(people, "slots"),
     ads: shopeeAdsBlocks(s),
     next: nextBlocks({ nextLabel: x.nextLabel, hasLivePlan: x.hasNextPlan, hasCreatorPlan: false, withCreator: false, curLabel: monthLong(s.month), gaps: x.nextGaps, unpriced: x.nextUnpriced })
   };

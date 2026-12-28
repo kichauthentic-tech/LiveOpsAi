@@ -16,7 +16,7 @@ import { useFlow } from "./flow";
 // → Host PFM cả tháng → Host PFM theo loại ngày (tab) → phân bố GMV/giờ → Top phiên (bảng khung giờ bỏ 29/11, số nằm ở biểu đồ). Markup/class lấy nguyên từ demo.
 
 /** Tên chỉ số theo sàn của trang (Shopee: doanh số là "Sales"). */
-const metricOf = (d: { variant?: string }): typeof BASE_METRIC => (d.variant === "shopee" ? METRIC_SHOPEE : BASE_METRIC);
+export const metricOf = (d: { variant?: string }): typeof BASE_METRIC => (d.variant === "shopee" ? METRIC_SHOPEE : BASE_METRIC);
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c as "&" | "<" | ">" | '"']));
 const dec = (v: number, d: number) => v.toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 const M1 = (v: number) => dec(v / 1e6, 1) + "M";
@@ -268,7 +268,33 @@ function spreadHtml(s: SessionSpread): string {
   );
 }
 
-export const HostPageBody: React.FC<{ data: HostPageData; children?: React.ReactNode; /** Khối giờ khách đặt, đứng giữa khung giờ và bảng host. */ mid?: React.ReactNode }> = ({ data: d, children, mid }) => {
+/** GMV/giờ theo khung giờ bắt đầu phiên, tháng này cạnh tháng trước. Flow mới đặt ở trang Khung giờ, bố cục cũ ở trang Host. */
+export const SlotPanel: React.FC<{ data: HostPageData }> = ({ data: d }) => {
+  const METRIC = metricOf(d);
+  if (!d.slots.some((s) => s.cur != null || s.prev != null)) return null;
+  // Brand bán dưới 4M/giờ thì trục theo bước 0,5M, không thì cột lùn sát đáy.
+  const top = (Math.max(...d.slots.flatMap((s) => [s.prev ?? 0, s.cur ?? 0])) / 1e6) * 1.25;
+  const slotMax = top >= 4 ? Math.ceil(top / 5) * 5 : Math.max(0.5, Math.ceil(top * 2) / 2);
+  const slotChart = columns(
+    // Nhãn mang luôn số phiên hai tháng + % đổi (thay bảng khung giờ đã bỏ — gộp trùng 29/11).
+    d.slots.map((s) => ({ l: `${s.label}\n${s.prevN} → ${s.curN} ${tr("phiên", "sessions")}${s.change != null ? ` · ${pctSigned(s.change)}` : ""}`, v: [s.prev != null ? s.prev / 1e6 : null, s.cur != null ? s.cur / 1e6 : null] })),
+    [{ color: "var(--blue)" }, { color: "var(--gold)" }],
+    { min: 0, max: slotMax, h: 260, fmt: (v: number) => dec(v, 1) + "M" }
+  );
+  return (
+    <div className="pn">
+      <div className="pnh">{tr(`${METRIC.gmvPerHour} theo khung giờ bắt đầu phiên`, `${METRIC.gmvPerHour} by session start time`)}</div>
+      <div className="pns">{tr(`${d.prevPeriod} so với ${d.curPeriod}. Dưới cột: số phiên hai tháng · % đổi.`, `${d.prevPeriod} vs ${d.curPeriod}. Below each pair: sessions in both months · % change.`)}</div>
+      <div dangerouslySetInnerHTML={{ __html: slotChart }} />
+      <div className="legend">
+        <span><i style={{ background: "var(--blue)" }} />{d.prevPeriod}</span>
+        <span><i style={{ background: "var(--gold)" }} />{d.curPeriod}</span>
+      </div>
+    </div>
+  );
+};
+
+export const HostPageBody: React.FC<{ data: HostPageData; children?: React.ReactNode }> = ({ data: d, children }) => {
   const METRIC = metricOf(d);
   const { lean } = useFlow();
   const [pair, setPair] = useState<PairKey>("a");
@@ -285,13 +311,6 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
   const curPair = PAIR_KEYS.includes(pair) ? pair : PAIR_KEYS[0];
   const P = !lean && hs.length >= 3 ? pairHtml(curPair, hs, team, d.shortName, viewsLabel, METRIC) : null;
   const pairNames = PAIR_KEYS.map((k) => ({ k, name: hs.length >= 3 ? pairHtml(k, hs, team, d.shortName, viewsLabel, METRIC).name : "" }));
-  const slotMax = Math.max(5, Math.ceil((Math.max(...d.slots.flatMap((s) => [s.prev ?? 0, s.cur ?? 0])) / 1e6) * 1.25 / 5) * 5);
-  const slotChart = columns(
-    // Nhãn mang luôn số phiên hai tháng + % đổi (thay bảng khung giờ đã bỏ — gộp trùng 29/11).
-    d.slots.map((s) => ({ l: `${s.label}\n${s.prevN} → ${s.curN} ${tr("phiên", "sessions")}${s.change != null ? ` · ${pctSigned(s.change)}` : ""}`, v: [s.prev != null ? s.prev / 1e6 : null, s.cur != null ? s.cur / 1e6 : null] })),
-    [{ color: "var(--blue)" }, { color: "var(--gold)" }],
-    { min: 0, max: slotMax, h: 260, fmt: (v: number) => dec(v, 1) + "M" }
-  );
   return (
     <>
       {children}
@@ -309,19 +328,8 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
             <div className="legend"><span style={{ color: "var(--cream)" }}>{P.cap}</span></div>
           </div>
         )}
-        {d.slots.some((s) => s.cur != null || s.prev != null) && (
-          <div className="pn">
-            <div className="pnh">{tr(`${METRIC.gmvPerHour} theo khung giờ bắt đầu phiên`, `${METRIC.gmvPerHour} by session start time`)}</div>
-            <div className="pns">{tr(`${d.prevPeriod} so với ${d.curPeriod}. Dưới cột: số phiên hai tháng · % đổi.`, `${d.prevPeriod} vs ${d.curPeriod}. Below each pair: sessions in both months · % change.`)}</div>
-            <div dangerouslySetInnerHTML={{ __html: slotChart }} />
-            <div className="legend">
-              <span><i style={{ background: "var(--blue)" }} />{d.prevPeriod}</span>
-              <span><i style={{ background: "var(--gold)" }} />{d.curPeriod}</span>
-            </div>
-          </div>
-        )}
+        {!lean && <SlotPanel data={d} />}
       </div>
-      {mid}
       {hs.length > 0 && (
         <div className="pn">
           <div className="pnh">Host PFM · {tr("cả tháng", "full month")}</div>

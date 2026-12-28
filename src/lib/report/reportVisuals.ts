@@ -165,16 +165,3 @@ export function rankBadge(prevRank: number | null, rank: number): { text: string
   if (d < 0) return { text: `▼ ${-d}`, tone: "down" };
   return { text: "=", tone: "flat" };
 }
-
-/** Khoá lưu ảnh SKU trong ghi chú báo cáo: không dấu, chữ thường, tối đa 60 ký tự. */
-export function skuImageKey(name: string): string {
-  const s = name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/đ/gi, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 60);
-  return `skuimg_${s || "sku"}`;
-}

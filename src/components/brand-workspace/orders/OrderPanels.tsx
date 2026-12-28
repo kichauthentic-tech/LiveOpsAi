@@ -262,19 +262,19 @@ export function orderKpis(b: OrderBook, prev: OrderBook | null): DemoKpi[] {
     { lab: t("Giờ đặt nhiều nhất", "Busiest hours"), val: all.peak ? peakText(all.peak) : "—", note: all.peak ? t(`${pc(all.peak.share)} số đơn`, `${pc(all.peak.share)} of orders`) : t("ít đơn, chưa rõ", "too few orders") }
   ];
 }
-/** `pay` = chỉ phần khách trả và hủy (trang Hàng và khách; giờ đặt đã ở trang Host). */
-export function orderHeadline(b: OrderBook, only?: "pay"): string {
+/** `pay` = chỉ phần khách trả và hủy (trang Khách); `hours` = chỉ giờ đặt (trang Khung giờ). */
+export function orderHeadline(b: OrderBook, only?: "pay" | "hours"): string {
   const all = allHours(b), c = cancelView(b), p = priceAll(b);
   const s = [
-    !only && all.peak && t(`Khách đặt nhiều nhất ${peakText(all.peak)}`, `Customers order most ${peakText(all.peak)}`),
-    p && t(`thực trả ${priceText(p.paid)} một đơn`, `pay ${priceText(p.paid)} per order`),
-    c && t(`${pc(c.rate)} đơn bị hủy`, `${pc(c.rate)} of orders are cancelled`)
+    only !== "pay" && all.peak && t(`Khách đặt nhiều nhất ${peakText(all.peak)}`, `Customers order most ${peakText(all.peak)}`),
+    only !== "hours" && p && t(`thực trả ${priceText(p.paid)} một đơn`, `pay ${priceText(p.paid)} per order`),
+    only !== "hours" && c && t(`${pc(c.rate)} đơn bị hủy`, `${pc(c.rate)} of orders are cancelled`)
   ].filter(Boolean).join(", ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export const orderSpan = (b: OrderBook): string => t(`Đơn đặt từ ${dm(b.from)} đến ${dm(b.to)}`, `Orders placed ${dm(b.from)} to ${dm(b.to)}`);
 
-export type OrderPart = "hours" | "camp" | "pay" | "creators";
+export type OrderPart = "hours" | "pay" | "creators";
 export const OrderPanels: React.FC<{
   b: OrderBook; prev: OrderBook | null; isCamp: (d: string) => boolean; internal?: boolean;
   /** Chỉ vẽ các phần này (Report Tháng rải chúng ra nhiều trang). Bỏ trống = vẽ hết. */
@@ -298,7 +298,6 @@ export const OrderPanels: React.FC<{
       {has("hours") && <WeekPanel b={b} isCamp={odd} spikes={spikes} />}
       {!parts && <div className="g2"><CampPanel b={b} isCamp={isCamp} spikes={spikes} /><LivePanel b={b} isCamp={odd} /></div>}
       {parts && has("hours") && <LivePanel b={b} isCamp={odd} />}
-      {parts && has("camp") && <CampPanel b={b} isCamp={isCamp} spikes={spikes} />}
       {has("pay") && <PricePanels b={b} prev={prev} />}
       {has("pay") && <CancelPanels b={b} hideItems={hideItems} />}
       {(creators.length > 0 || (internal && !parts)) && (

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { PartHead, useFlow } from "./flow";
+import { PartHead, useFlow, type PageId } from "./flow";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } from "recharts";
 import { BarChart3, Lightbulb, ChevronDown, ChevronLeft, ChevronRight, Download, Loader2, Save } from "lucide-react";
 import { isBigChange } from "../../../lib/report/changeThreshold";
@@ -9,7 +9,6 @@ import { insightToText, parseInsightText, SectionInsight } from "../../../lib/re
 import { errorMessage } from "../../../lib/errorMessage";
 
 import { fmtFixed, fmtVndShort } from "../../../lib/format";
-import type { ReportSectionId } from "./theme";
 import { LINK_BTN, PAL, alpha, DRIVER_SHORT, chartTooltipStyle, usePal } from "./theme";
 import { chartNum } from "./format";
 import { STAT_LABEL_SHAPE } from "../../common/StatTile";
@@ -240,16 +239,16 @@ export const PageHead: React.FC<{ no: string; title: string; sub?: string; headl
   );
 };
 
-type RailItem = { id: ReportSectionId; label: string };
+type RailItem = { id: PageId; label: string };
 
 // Thanh trang: hàng tab ngang cuộn được, dính mép trên (user bỏ cột bên trái 28/10 vì chiếm diện tích). `forExport` (file gửi brand) không dùng
 // thành phần này — file xuất hiện đủ 10 trang nên dùng mục lục cuộn cũ (nút data-sec, script của exportStandaloneHtml.ts).
-export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; current: ReportSectionId; onSelect: (id: ReportSectionId) => void; onExcel: () => void }>(({ items, current, onSelect, onExcel }, ref) => (
+export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; current: PageId; onSelect: (id: PageId) => void; onExcel: () => void }>(({ items, current, onSelect, onExcel }, ref) => (
   <nav
     ref={ref}
     aria-label={t("Các trang của report", "Report pages")}
     data-report-rail
-    className="flex items-center gap-1 px-3 py-2 overflow-x-auto sticky -top-3 sm:-top-6 z-20 rounded-t-2xl"
+    className="flex items-center gap-0.5 px-3 py-2 overflow-x-auto sticky -top-3 sm:-top-6 z-20 rounded-t-2xl"
     style={{ background: PAL.bg, borderBottom: `1px solid ${PAL.line}` }}
   >
     {items.map((it, i) => (
@@ -258,10 +257,10 @@ export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; curre
         data-rail={it.id}
         onClick={() => onSelect(it.id)}
         aria-current={current === it.id ? "page" : undefined}
-        className="px-3 py-1.5 text-xs font-bold whitespace-nowrap rounded-lg text-left focus-visible:outline focus-visible:outline-2"
+        className="px-1.5 py-1.5 text-xs font-bold whitespace-nowrap rounded-lg text-left focus-visible:outline focus-visible:outline-2"
         style={current === it.id ? { color: PAL.gold, background: PAL.panel2 } : { color: PAL.muted }}
       >
-        <span className="font-mono mr-1.5">{i + 1}</span>
+        <span className="font-mono mr-1">{i + 1}</span>
         {it.label}
       </button>
     ))}
@@ -278,7 +277,7 @@ export const PageRail = React.forwardRef<HTMLElement, { items: RailItem[]; curre
 ));
 PageRail.displayName = "PageRail";
 
-export const PagePager: React.FC<{ prev: RailItem | null; next: RailItem | null; onSelect: (id: ReportSectionId) => void }> = ({ prev, next, onSelect }) => (
+export const PagePager: React.FC<{ prev: RailItem | null; next: RailItem | null; onSelect: (id: PageId) => void }> = ({ prev, next, onSelect }) => (
   <div className="flex items-center justify-between gap-3 pt-4" style={{ borderTop: `1px solid ${PAL.line}` }} data-export-hide>
     {prev ? (
       <button onClick={() => onSelect(prev.id)} className={`${LINK_BTN} no-underline gap-1`} style={{ color: PAL.gold }}>

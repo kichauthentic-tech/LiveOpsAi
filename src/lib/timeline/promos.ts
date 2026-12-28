@@ -1,7 +1,8 @@
 import type { DataRawColumn } from "../../types";
 import { SHOP_ORDERS_COL } from "../dataraw/shopAnalyticsDays";
 import { addDays } from "../dateUtils";
-import { flashSlot, mergeFlash } from "./platform";
+import type { PromoDayRow } from "../dataraw/promoDays";
+import { flashSlot, mergeDaily, mergeFlash } from "./platform";
 import type { FlashSlot, LaneKey, TimelineBar } from "./types";
 
 // File "Shop Promotion List" → thanh chương trình trên trục ngày. Bẫy của file:
@@ -101,7 +102,7 @@ export interface PromoResult { bars: TimelineBar[]; hiddenZero: number }
  * này trừ file tháng trước. Cùng phép trừ đó cho biết chương trình bị tắt đã ngừng ra đơn từ tháng nào (file chỉ ghi ngày kết thúc
  * theo lịch): vd Franklin "Voucher LIVE 100K" 328 đơn ở cả file T10 lẫn T11 ⇒ đã tắt trong T10.
  */
-export function promoBars(files: PromoFile[], months: string[]): PromoResult {
+export function promoBars(files: PromoFile[], months: string[], byDay: ProgramDays = new Map()): PromoResult {
   const rangeStart = `${months[0]}-01`, rangeEnd = monthLast(months[months.length - 1]);
   const sorted = [...files].sort((a, b) => a.month.localeCompare(b.month));
   const seen = new Map<string, { latest: PromoRecord; life: Map<string, PromoRecord> }>();
@@ -128,17 +129,38 @@ export function promoBars(files: PromoFile[], months: string[]): PromoResult {
       orders += Math.max(0, d); gmv += Math.max(0, cur.gmv - (prev?.gmv ?? 0));
       if (d > 0) lastActive = m;
     }
+    // File tháng trước tải muộn đã gồm cả đơn đầu tháng này ⇒ phép trừ ra 0 dù chương trình có ra đơn. File đơn từng ngày nói chắc hơn.
+    const own = byDay.get(p.pid), lastSold = own && Object.keys(own.daily).filter((d) => own.daily[d] > 0).sort().pop();
+    if (own && lastSold && !lastActive) { orders = Object.values(own.daily).reduce((a, x) => a + x, 0); gmv = own.sales; lastActive = lastSold.slice(0, 7); }
     if (p.off && !lastActive) { hiddenZero++; continue; }
     const end = p.off && monthLast(lastActive) < p.end ? monthLast(lastActive) : p.end;
     raw.push({ id: `p${n++}`, key: `${p.lane}|${p.name.toLowerCase()}`, lane: p.lane, name: p.name, start: p.start, end, 
       // Kỳ chưa có file khuyến mãi mà chương trình vẫn chạy theo lịch ⇒ chưa biết đơn, không được ghi 0.
-      orders: !counted ? null : known ? orders : p.orders, gmv: !counted ? null : known ? gmv : p.gmv, endEstimated: p.off || undefined, lifetime: known ? undefined : true, ...(p.slot ? { slots: [p.slot] } : {}) });
+      orders: !counted ? null : known ? orders : p.orders, gmv: !counted ? null : known ? gmv : p.gmv, endEstimated: p.off || undefined, lifetime: known ? undefined : true, ...(p.slot ? { slots: [p.slot] } : {}), ...(counted && known ? oneDay(p.slot?.date ?? p.start, p.slot?.date ?? end, orders) : {}), ...(own && p.lane !== "flash" ? { daily: own.daily, dailyTo: own.dailyTo } : {}) });
   }
   const flash = raw.filter((b) => b.lane === "flash").map(({ key: _key, ...b }) => b);
   return { bars: [...mergeSameName(raw.filter((b) => b.lane !== "flash")), ...mergeFlash(flash)], hiddenZero };
 }
 const prevMonth = (m: string): string => addDays(`${m}-01`, -1).slice(0, 7);
 
+/** Đơn từng ngày của mỗi chương trình theo mã, từ file đơn từng ngày (0273). Ngày chạy mà không ra đơn ghi 0. */
+export type ProgramDays = Map<string, { daily: Record<string, number>; dailyTo: string; sales: number }>;
+export function programDays(rows: PromoDayRow[], from: string, until: string): ProgramDays {
+  const by = new Map<string, PromoDayRow[]>(), out: ProgramDays = new Map();
+  for (const r of rows) if (r.t === "promo") by.set(r.id, [...(by.get(r.id) ?? []), r]);
+  for (const [id, list] of by) {
+    const b = promoBounds(`${list[0].start} - ${list[0].end}`), sold = list.filter((r) => r.d && r.n > 0), daily: Record<string, number> = {};
+    // Bị tắt giữa chừng: sàn không ghi ngày tắt, chỉ chắc còn chạy tới ngày cuối cùng có đơn.
+    const off = /vô hiệu|deactivat|hủy|huỷ|tắt/i.test(list[0].status), end = off ? sold.map((r) => r.d).sort().pop() ?? "" : b?.end ?? "";
+    if (b) for (let d = b.start > from ? b.start : from; d <= end && d <= until; d = addDays(d, 1)) daily[d] = 0;
+    for (const r of sold) daily[r.d] = (daily[r.d] ?? 0) + r.n;
+    out.set(id, { daily, dailyTo: until, sales: sold.reduce((a, r) => a + r.sales, 0) });
+  }
+  return out;
+}
+
+/** Chạy gọn trong một ngày thì tổng đơn của chương trình chính là đơn của ngày đó. */
+export const oneDay = (start: string, end: string, orders: number | null): Pick<TimelineBar, "daily"> => (start === end && orders != null ? { daily: { [start]: orders } } : {});
 const add = (a: number | null, b: number | null): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 
 /** Cùng làn, cùng tên, nối ngày (cách nhau ≤ 2 ngày) ⇒ một thanh "×n": đơn cộng dồn. */
@@ -155,6 +177,8 @@ export function mergeSameName(raw: (TimelineBar & { key: string })[]): TimelineB
         if (b.end > cur.end) { cur.end = b.end; cur.endEstimated = b.endEstimated; }
         cur.orders = add(cur.orders, b.orders);
         cur.gmv = add(cur.gmv, b.gmv);
+        cur.daily = mergeDaily(cur.daily, b.daily);
+        cur.dailyTo = [cur.dailyTo, b.dailyTo].filter(Boolean).sort()[0];
         cur.lifetime = cur.lifetime || b.lifetime;
         cur.undated = cur.undated && b.undated;
         cur.count = (cur.count ?? 1) + 1;

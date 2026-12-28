@@ -6813,3 +6813,19 @@ Bước 1 của P&L cả agency. Đề xuất https://claude.ai/artifact/RHsutJD
 **Bẫy gặp khi xem thật:** thêm cột vào Top SKU làm tràn khung (style `#skuTbl` có sẵn nhưng bảng thiếu id); bố cục cũ không truyền `extras` nên `Object.keys(undefined)` làm vỡ CROCS T7, test không bắt được cho tới khi mở trang. Kiểm bản gửi brand không tải file: chặn `HTMLAnchorElement.prototype.click`, đọc blob từ `URL.createObjectURL`.
 
 **Test:** `tests/reportFlow.test.ts`, cập nhật `shopeeShopReport`, `shopeeReportRender`, `layoutCalm`.
+
+## Report Tháng tách tab (2026-12-28)
+
+**User góp ý trên bản 7 trang:** từ "Từng giai đoạn trong tháng" trở xuống không cần trong report gửi brand, chỉ nên nằm ở phân tích; muốn thấy ngày nào mấy đơn trong từng chương trình, thiếu dữ liệu thì thôi; ads, khách, khung giờ, hàng tách mỗi cái một tab.
+
+**Chia đơn theo ngày được tới đâu:**
+- TikTok: file khuyến mãi chỉ có tổng đơn của cả chương trình. Chương trình chạy gọn trong một ngày thì tổng đó là đơn của ngày đó. Flash Sale mỗi khung giờ là một dòng nên chia được; khung kéo nhiều ngày thì ghi riêng là không rõ ngày.
+- Shopee: có đơn từng ngày theo LOẠI (Voucher, Giảm giá, Combo, Mua kèm), không theo từng chương trình.
+- Campaign sàn: chỉ có tổng, có chương trình không có cả tổng (hiện dấu —).
+- Không chia đều tổng cho số ngày.
+
+**Chuyển chỗ:** Shopee "Khuyến mãi & voucher" về trang Hàng (Analytics không có khối này). Khối campaign so ngày thường không còn trong report, còn ở Analytics. Khung giờ bắt đầu phiên tách khỏi trang Host.
+
+**Lỗi chỉ thấy khi mở số thật:** trang Khung giờ làm vỡ cả report TikTok vì `head()` không có mục "slots" (tsc và test không bắt); thanh tab tràn khi đủ 11 mục; trục cột khung giờ tối thiểu 5M làm cột FUJIWA lùn sát đáy.
+
+**Test:** `tests/reportFlow.test.ts`, `reportNewPages`, `shopeeReportRender`, `shopeeShopReport`.

@@ -4,7 +4,7 @@ import type { LaneKey, NumKey, SegKey } from "./types";
 // Mỗi sàn có gì để vẽ lên Analytics: cột chia theo kênh nào, làn số nào, nguồn nào, gọi tên ra sao. Màn và biểu đồ chỉ đọc bản
 // khai này (hồ sơ sàn `profileOf(...).monthTimeline`), không tự hỏi đang ở sàn nào. Hai sàn KHÔNG dùng chung khung: khai theo đúng số sàn đó có.
 
-export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees" | "traffic" | "customers" | "mix";
+export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees" | "traffic" | "customers" | "mix" | "promoDays";
 
 export interface Part { key: string; label: string; color: string }
 export interface NumLane {
