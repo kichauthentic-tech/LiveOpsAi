@@ -1864,7 +1864,7 @@ export default function App() {
         }`}
       >
         {/* Top Header Bar */}
-        <div className="flex items-center bg-[var(--surface)]/30">
+        <div className="flex items-center border-b border-[var(--border)] bg-[var(--surface)]/30 relative z-40">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Mở menu"

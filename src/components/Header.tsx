@@ -219,7 +219,7 @@ export const Header: React.FC<HeaderProps> = ({
   scopeControl
 }) => {
   return (
-    <header className="h-16 border-b border-[var(--border)]/80 px-2 sm:px-6 flex items-center justify-between bg-[var(--surface)]/40 backdrop-blur-md z-40 text-[var(--text)] gap-2 sm:gap-4">
+    <header className="h-16 px-2 sm:px-6 flex items-center justify-between bg-[var(--surface)]/40 backdrop-blur-md relative z-40 text-[var(--text)] gap-2 sm:gap-4">
       {/* Active Region & Live Status */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {workspace && onWorkspaceChange && (
