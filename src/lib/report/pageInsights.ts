@@ -264,8 +264,26 @@ export interface ShopInsightPageInput {
   inhouseLive?: boolean;
   /** YFB chỉ nhận livestream (không Ads, không Affiliate) ⇒ các kênh còn lại là đối chứng sạch; việc của kênh khác là thông tin cho brand. */
   liveOnly?: boolean;
+  /** Ngoài livestream, tháng này YFB có chạy Ads, có book creator không. Vắng = có cả hai. */
+  touch?: YfbTouch;
   /** Loại ngày có GMV/giờ giảm từ 10% (trang Nguyên nhân). Nhóm đối chứng so TỔNG GMV nên thêm giờ live có thể che mất. */
   weakDays?: { label: string; gphChange: number; hoursChange: number | null }[];
+}
+
+export interface YfbTouch { ads: boolean; creators: boolean }
+/** Nhóm đối chứng sạch tới đâu: chỉ kể việc YFB thật sự làm trong tháng. */
+export function controlBasis({ ads, creators }: YfbTouch = { ads: true, creators: true }): string {
+  if (ads && creators) return t("nhóm đối chứng gần đúng, YFB cũng tác động Affiliate và Ads", "an approximate control group, as YFB also influences Affiliate and Ads");
+  if (ads) return t("nhóm đối chứng gần đúng, YFB cũng chạy Ads", "an approximate control group, as YFB also runs Ads");
+  if (creators) return t("nhóm đối chứng gần đúng, YFB cũng đặt lịch creator", "an approximate control group, as YFB also books creators");
+  return t("nhóm đối chứng, tháng này YFB chỉ vận hành livestream", "the control group, as YFB only ran livestream this month");
+}
+/** Câu giải thích nhóm đối chứng trong "Cách đọc bảng" ở trang Toàn shop. */
+export function controlNote({ ads, creators }: YfbTouch = { ads: true, creators: true }): string {
+  const rest = t("Các kênh còn lại (Affiliate LIVE, Video, Product card)", "The other channels (Affiliate LIVE, Video, Product card)");
+  if (!ads && !creators) return t(`${rest} là nhóm đối chứng: tháng này YFB chỉ vận hành livestream.`, `${rest} are the control group: YFB only ran livestream this month.`);
+  const did = [creators && t("đặt lịch creator", "books creators"), ads && t("chạy Ads cho Product, Creator", "runs Product and Creator Ads")].filter(Boolean).join(t(" và ", " and "));
+  return t(`${rest} là nhóm đối chứng gần đúng: YFB không vận hành trực tiếp nhưng có ${did}.`, `${rest} are an approximate control group: YFB does not run them directly but ${did}.`);
 }
 
 export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
@@ -279,7 +297,7 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
   const ops = i.control.find((c) => c.verdict === "ops");
   const basis = i.liveOnly
     ? t("YFB chỉ vận hành livestream nên các kênh còn lại là nhóm đối chứng", "YFB runs livestream only, so the other channels form the control group")
-    : t("nhóm đối chứng gần đúng, YFB cũng tác động Affiliate và Ads", "an approximate control group, as YFB also influences Affiliate and Ads");
+    : controlBasis(i.touch);
   const inhouseNote = i.inhouseLive && i.control.length ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : "";
   const cause = ops
     ? t(

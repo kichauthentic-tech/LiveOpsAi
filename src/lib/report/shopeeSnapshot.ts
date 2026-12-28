@@ -1,6 +1,7 @@
 import type { ReportChanges } from "./monthChanges";
 import type { OrderBook } from "../orders/orderView";
 import type { ReportAffMonth } from "../affiliate/reportAffiliate";
+import type { ReportAffYfb } from "../affiliate/reportYfb";
 import type { TrafficBook } from "../traffic/trafficBook";
 import { METRIC_SHOPEE as SM } from "../metricGlossary";
 import type { LiveSession } from "../../types";
@@ -151,6 +152,8 @@ export interface ShopeeReportSnapshot {
   /** Trang "Nguồn khách" và "Affiliate". Thiếu = bản chụp cũ. */
   traffic?: { cur: TrafficBook | null; prev: TrafficBook | null };
   affiliate?: { cur: ReportAffMonth | null; prev: ReportAffMonth | null };
+  /** YFB có book KOL trong tháng không (28/12). Thiếu = bản chụp cũ hoặc lúc chốt không đọc được. */
+  yfb?: ReportAffYfb;
   /** Khuyến mãi từ file overview (bản 2): xu khách nhận (1 xu = 1đ), voucher shop / voucher live đã nhận. */
   promo?: { coins: number; vouchers: number; liveVouchers: number } | null;
   quality: DataQuality;

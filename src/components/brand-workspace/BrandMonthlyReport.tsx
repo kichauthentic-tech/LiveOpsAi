@@ -81,6 +81,8 @@ import { PageHeader } from "../common/PageHeader";
 import { dataSourceTier } from "../../lib/dataSource";
 import type { TermsPeriod } from "../../lib/commercial/terms";
 import { monthEndIso } from "../../lib/refundStatus";
+import { fetchYfbMarks } from "../../lib/db/affiliateYfbMarks";
+import { marksSig, yfbChanged, type ReportAffYfb } from "../../lib/affiliate/reportYfb";
 import { reportScopeOf, type ReportScope } from "../../lib/report/reportScope";
 import { publishClosesMonthNotice } from "../../lib/closedMonth";
 import { cutoffFileGaps, cutoffGapText, cutoffLabel, cutoffToday } from "../../lib/report/reportCutoff";
@@ -290,10 +292,22 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
 
   // Ca sống đã có sẵn trong app (0 egress), dấu batch nhỏ ⇒ biết ngay bản chụp cũ tới đâu mà không tải
   // lại file nào.
-  const freshness = useMemo(
-    () => (stored && importStamps ? engine.freshness(stored.snapshot as AnySnapshot, { sessions, planMonthTotals, brandPlatformRates, stamps: importStamps, month }) : null),
-    [engine, stored, importStamps, sessions, planMonthTotals, brandPlatformRates, month]
-  );
+  const isPublished = report?.status === "published";
+  // Dấu của danh sách creator YFB; null = chưa đọc được hoặc brand không làm Affiliate thì không xét.
+  const [yfbNow, setYfbNow] = useState<{ key: string; sig: string } | null>(null);
+  const withAffiliate = reportScope.affiliate;
+  useEffect(() => {
+    if (!canManage || !withAffiliate) return;
+    let cancelled = false;
+    fetchYfbMarks(brandId, platform).then((m) => !cancelled && setYfbNow(m && { key: `${brandId}|${platform}`, sig: marksSig(m) })).catch(() => !cancelled && setYfbNow(null));
+    return () => { cancelled = true; };
+  }, [brandId, platform, canManage, withAffiliate]);
+  const freshness = useMemo(() => {
+    if (!stored || !importStamps) return null;
+    const f = engine.freshness(stored.snapshot as AnySnapshot, { sessions, planMonthTotals, brandPlatformRates, stamps: importStamps, month });
+    const yfb = !loading && withAffiliate && yfbNow?.key === `${brandId}|${platform}` && yfbChanged((stored.snapshot as { yfb?: ReportAffYfb }).yfb, yfbNow.sig, isPublished);
+    return yfb ? { upToDate: false, changes: [...f.changes, "danh sách creator YFB"] } : f;
+  }, [engine, stored, importStamps, sessions, planMonthTotals, brandPlatformRates, month, yfbNow, withAffiliate, brandId, platform, isPublished, loading]);
   const upToDate = freshness?.upToDate;
 
   const buildSnapshot = async (cutoff?: string | null): Promise<{ snapshot: MonthlyReportSnapshot; fetched: string[]; reused: string[] }> => {
@@ -444,7 +458,6 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
   };
 
-  const isPublished = report?.status === "published";
   const [monthStartIso, monthEndIso2] = [`${month}-01`, end];
 
   // canManage && onOpenAdsReport: tab "Nhập Ads" bị ẩn khỏi sidebar với role brand

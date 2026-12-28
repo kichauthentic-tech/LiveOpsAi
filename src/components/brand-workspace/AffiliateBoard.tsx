@@ -11,12 +11,17 @@ import { fmtDateVn, fmtFixed, fmtMonth, fmtNum, fmtVndFull, fmtVndShort } from "
 import { profileOf } from "../../lib/platforms/profiles";
 import { monthEndIso } from "../../lib/refundStatus";
 import type { ReportPlatform } from "../../lib/reportPlatform";
+import { Pager, usePaged } from "../common/Pager";
 import { StatTile } from "../common/StatTile";
+import { FeatureOffNote } from "../common/FeatureOffNote";
+import { creatorKey, mergeMarks, pickBook, pickContents, yfbTest, type AffMark, type AffSide } from "../../lib/affiliate/yfbMarks";
+import { fetchYfbMarks, saveYfbMarks } from "../../lib/db/affiliateYfbMarks";
+import { AffiliateYfbPicker } from "./AffiliateYfbPicker";
 
 // Ba phần số liệu của màn Affiliate (27/12/2026): Tổng quan, Creator, Đơn và hoa hồng. Số từ file của sàn (lib/affiliate/affiliateBook.ts), ở đây chỉ vẽ.
 // Shopee tháng chưa có file đơn thì dùng file KOL (tổng tháng): không có ngày, kênh, trạng thái đơn ⇒ các phần cần thứ đó không hiện, không vẽ số 0.
 
-export type AffiliateDataTab = "overview" | "creators" | "content" | "orders";
+export type AffiliateDataTab = "overview" | "creators" | "content" | "orders" | "yfb";
 
 const CH_NAME: Record<AffChannel, string> = { video: "Video", live: "LIVE", card: "Trang trưng bày", external: "Quảng cáo ngoài TikTok", facebook: "Facebook", social: "Zalo, Instagram, TikTok, YouTube", web: "Website, app hoàn tiền", other: "Khác" };
 const CH_COLOR: Record<AffChannel, string> = { video: "#199e70", live: "#3987e5", card: "#c98500", external: "#9a6fd8", facebook: "#9a6fd8", social: "#d1608f", web: "#c98500", other: "#8d93a3" };
@@ -55,6 +60,17 @@ const Table: React.FC<{ cols: Col[]; rows: { key: string; cells: React.ReactNode
     </table>
   </div>
 );
+
+/** Bảng dài: chia trang trong ô, chỉ vẽ dòng của trang đang xem. */
+function PagedTable<T>({ cols, list, id, cells, label, size = 10 }: { cols: Col[]; list: T[]; id: (x: T, i: number) => string; cells: (x: T) => React.ReactNode[]; label: string; size?: number }) {
+  const n = list.length, paged = usePaged(list, size, n ? `${n}|${id(list[0], 0)}|${id(list[n - 1], n - 1)}` : "");
+  return (
+    <div className="space-y-2">
+      <Table cols={cols} rows={paged.rows.map((x, i) => ({ key: id(x, paged.page * size + i), cells: cells(x) }))} />
+      <Pager of={paged} label={label} />
+    </div>
+  );
+}
 
 const Dot: React.FC<{ ch: AffChannel }> = ({ ch }) => <span className="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" style={{ background: CH_COLOR[ch] }} />;
 
@@ -121,14 +137,29 @@ const Overview: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       </div>
       {lines && (
         <Card title={`Sản phẩm ${noun === "KOL" ? noun : "creator"} bán được`} note="Mỗi dòng là một sản phẩm trên shop, gộp mọi phân loại.">
-          <Table cols={[{ h: "Sản phẩm", left: true }, { h: "GMV" }, { h: "Hủy, trả" }, { h: "Số món" }]} rows={byProduct(lines).slice(0, 10).map((p) => ({ key: p.pid, cells: [p.name, fmtVndShort(p.s.gmv), pct(p.s.void, p.s.gmv), fmtNum(p.s.items, 0)] }))} />
+          <PagedTable label="sản phẩm" cols={[{ h: "Sản phẩm", left: true }, { h: "GMV" }, { h: "Hủy, trả" }, { h: "Số món" }]} list={byProduct(lines)} id={(p) => p.pid} cells={(p) => [p.name, fmtVndShort(p.s.gmv), pct(p.s.void, p.s.gmv), fmtNum(p.s.items, 0)]} />
         </Card>
       )}
     </div>
   );
 };
 
-const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; noun: string }> = ({ book, prev, prevLabel, noun }) => {
+/** Phần YFB đứng cạnh cả shop. Chỉ hiện khi đang xem toàn shop; chọn riêng một phần thì các ô bên dưới đã là số của phần đó. */
+const Compare: React.FC<Record<"whole" | "yfb" | "rest", AffBook> & { was: Record<"whole" | "yfb" | "rest", AffBook> | null; prevLabel: string; noun: string }> = ({ was, prevLabel, noun, ...books }) => {
+  const orders = !!books.whole.lines;
+  return (
+    <Card title="YFB campaign so với toàn shop">
+      <Table cols={[{ h: "Phần", left: true }, { h: "GMV" }, { h: "Tỷ trọng" }, ...(was ? [{ h: prevLabel }] : []), { h: "Đơn" }, { h: "GMV mỗi đơn" }, ...(orders ? [{ h: "Hủy, trả" }] : []), { h: `${noun} có đơn` }, { h: "Hoa hồng" }, { h: "% hoa hồng" }]}
+        rows={([["yfb", "YFB campaign"], ["rest", "Ngoài YFB"], ["whole", "Toàn shop"]] as const).map(([k, label]) => {
+          const { sum, creators } = books[k];
+          return { key: k, cells: [<b>{label}</b>, fmtVndShort(sum.gmv), pct(sum.gmv, books.whole.sum.gmv), ...(was ? [fmtVndShort(was[k].sum.gmv)] : []), fmtNum(sum.orders, 0), sum.orders ? fmtVndShort(sum.gmv / sum.orders) : "—", ...(orders ? [pct(sum.void, sum.gmv)] : []), fmtNum(creators.filter((c) => c.orders > 0).length, 0), fmtVndShort(sum.paid + sum.due), pct(sum.paid + sum.due, sum.kept, 1)] };
+        })} />
+    </Card>
+  );
+};
+
+const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; noun: string; /** Để gắn nhãn YFB; đang lọc rồi thì không truyền. */ marks?: AffMark[] }> = ({ book, prev, prevLabel, noun, marks = [] }) => {
+  const mine = yfbTest(marks);
   const [q, setQ] = useState("");
   const id = (c: AffCreator) => c.account ?? c.who, old = new Map((prev?.creators ?? []).map((c) => [id(c), c]));
   const orders = !!book.lines, traffic = !orders || !!book.trafficTo, views = book.creators.some((c) => c.views !== undefined), buyers = book.creators.some((c) => c.newBuyers !== undefined), find = q.trim().toLowerCase();
@@ -144,9 +175,8 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
         {book.trafficTo && book.trafficTo !== book.to && <p className="text-xs text-[var(--text-muted)]">{views ? "Lượt xem, lượt nhấp" : "Lượt nhấp"} tính đến {dm(book.trafficTo)}.</p>}
         {extra.length > 0 && <p className="text-xs text-[var(--text-muted)]">File {noun} có thêm {extra.map((c) => `${c.who} ${fmtVndShort(c.unmatched!.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Tìm ${noun}`} aria-label={`Tìm ${noun}`} className="w-full sm:w-64 min-h-8 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-sm text-[var(--text)]" />
-        <Table cols={cols} rows={list.map((c) => ({
-          key: id(c), cells: [
-            <><b>{c.who}</b>{c.account && <span className="text-[var(--text-muted)]"> {c.account}</span>}</>,
+        <PagedTable label={noun} cols={cols} list={list} id={id} cells={(c) => [
+            <><b>{c.who}</b>{c.account && <span className="text-[var(--text-muted)]"> {c.account}</span>}{mine({ who: creatorKey(c) }) && <span className="ml-1.5 px-1.5 py-0.5 rounded text-2xs font-bold border border-[var(--border)] text-[var(--accent-text)]">YFB</span>}</>,
             ...(orders ? [c.main ? <><Dot ch={c.main} />{CH_NAME[c.main]}</> : "—"] : []),
             fmtVndShort(c.gmv),
             ...(prev ? [old.has(id(c)) ? fmtVndShort(old.get(id(c))!.gmv) : "—"] : []),
@@ -156,18 +186,17 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
             fmtNum(c.orders, 0),
             ...(buyers ? [c.newBuyers === undefined ? "—" : fmtNum(c.newBuyers, 0)] : []),
             fmtVndShort(c.paid + c.due), pct(c.paid + c.due, c.kept, 1)
-          ]
-        }))} />
+          ]} />
         {list.length === 0 && <p className="text-xs text-[var(--text-muted)]">Không có {noun} nào khớp.</p>}
       </Card>
       {idle.length > 0 && (
         <Card title={`${fmtNum(idle.length, 0)} ${noun} có khách nhấp mà chưa ra đơn`}>
-          <Table cols={[{ h: noun, left: true }, { h: "Lượt nhấp" }, { h: "Lượt xem video" }, { h: "Video mới" }, { h: "Buổi LIVE" }]} rows={idle.slice(0, 10).map((c) => ({ key: id(c), cells: [c.who, fmtNum(c.clicks, 0), fmtNum(c.views, 0), fmtNum(c.videos, 0), fmtNum(c.lives, 0)] }))} />
+          <PagedTable cols={[{ h: noun, left: true }, { h: "Lượt nhấp" }, { h: "Lượt xem video" }, { h: "Video mới" }, { h: "Buổi LIVE" }]} label={`${noun} chưa ra đơn`} list={idle} id={id} cells={(c) => [c.who, fmtNum(c.clicks, 0), fmtNum(c.views, 0), fmtNum(c.videos, 0), fmtNum(c.lives, 0)]} />
         </Card>
       )}
       {gone.length > 0 && (
         <Card title={`${fmtNum(gone.length, 0)} ${noun} có đơn ở ${prevLabel}, kỳ này chưa có`}>
-          <Table cols={[{ h: noun, left: true }, { h: `GMV ${prevLabel}` }, { h: "Đơn" }]} rows={gone.slice(0, 10).map((c) => ({ key: id(c), cells: [c.who, fmtVndShort(c.gmv), fmtNum(c.orders, 0)] }))} />
+          <PagedTable label={`${noun} kỳ này chưa có đơn`} cols={[{ h: noun, left: true }, { h: `GMV ${prevLabel}` }, { h: "Đơn" }]} list={gone} id={id} cells={(c) => [c.who, fmtVndShort(c.gmv), fmtNum(c.orders, 0)]} />
         </Card>
       )}
     </div>
@@ -184,7 +213,7 @@ const VideoName: React.FC<{ who: string; id: string; title?: string }> = ({ who,
 const hours = (min: number) => (min < 60 ? `${min} phút` : `${fmtNum(min / 60, 1)} giờ`);
 
 /** Video, buổi live nào ra đơn (file đơn), và nội dung nào có người xem, nhấp mà chưa ra đơn (file Video, Live affiliate). */
-const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; brandId: string; types: { video: DataRawReportType; live: DataRawReportType } }> = ({ book, prev, prevLabel, brandId, types }) => {
+const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: string; brandId: string; types: { video: DataRawReportType; live: DataRawReportType }; /** Đang xem riêng phần YFB hoặc phần còn lại: file Video, Live cũng phải lọc theo. */ only?: (list: ContentStat[]) => ContentStat[] }> = ({ book, prev, prevLabel, brandId, types, only }) => {
   const month = book.from.slice(0, 7), key = `${brandId}|${month}`;
   const [loaded, setLoaded] = useState<{ key: string; video: ContentFile; live: ContentFile; error: string | null } | null>(null);
   useEffect(() => {
@@ -197,7 +226,7 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   if (loaded?.key !== key) return <p className="text-sm text-[var(--text-muted)]">Đang tải số liệu…</p>;
 
   const side = (ch: "video" | "live") => {
-    const file = loaded[ch], view = contentView(byContent(book.lines!, ch), file?.list ?? [], month), old = new Map((prev ? byContent(prev.lines ?? [], ch) : []).map((c) => [c.cid, c.s.gmv]));
+    const raw = loaded[ch], file = raw && only ? { ...raw, list: only(raw.list) } : raw, view = contentView(byContent(book.lines!, ch), file?.list ?? [], month), old = new Map((prev ? byContent(prev.lines ?? [], ch) : []).map((c) => [c.cid, c.s.gmv]));
     const made = file ? view.posted : book.trafficTo ? book.creators.reduce((a, c) => a + (c[ch === "video" ? "videos" : "lives"] ?? 0), 0) : null;
     return { file, view, old, both: view.sold.some((c) => old.has(c.cid)), made, gmv: view.sold.reduce((a, c) => a + c.s.gmv, 0) };
   };
@@ -214,7 +243,6 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       {s.view.unmatched.length > 0 && <p className="text-xs text-[var(--text-muted)]">File {name} có thêm {s.view.unmatched.map((c) => `${c.who} ${fmtVndShort(c.gmv)}`).join(", ")}, file đơn không có nên chưa cộng.</p>}
     </>
   );
-  const more = (n: number, unit: string) => n > 50 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 50 trong {fmtNum(n, 0)} {unit}.</p>;
   const lives = live.file ? liveByCreator(live.view, live.file.list) : [];
   return (
     <div className="space-y-4">
@@ -227,33 +255,31 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       </div>
       <Card title="Video ra đơn" note="Bấm tên để mở video trên TikTok.">
         {note(video, "Video affiliate")}
-        {video.view.sold.length > 0 && <Table cols={[{ h: video.file ? "Video" : "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: video.file ? "Ngày đăng" : "Ngày có đơn" }, ...(video.file ? [{ h: "Lượt xem" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(video.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
-          rows={video.view.sold.slice(0, 50).map((c) => ({ key: c.cid, cells: [
+        {video.view.sold.length > 0 && <PagedTable label="video ra đơn" cols={[{ h: video.file ? "Video" : "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: video.file ? "Ngày đăng" : "Ngày có đơn" }, ...(video.file ? [{ h: "Lượt xem" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(video.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+          list={video.view.sold} id={(c) => c.cid} cells={(c) => [
             <VideoName who={c.who} id={c.cid} title={c.stat?.title} />, products(c), video.file ? (day(c.stat)) : days(c), ...stat(video.file, c.stat),
             fmtVndShort(c.s.gmv), ...was(video, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
-          ] }))} />}
+          ]} />}
         {video.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ video.</p>}
-        {more(video.view.sold.length, "video")}
       </Card>
       {video.view.idle.length > 0 && (
         <Card title={`${fmtNum(video.view.idle.length, 0)} video có khách nhấp mà chưa ra đơn`} note={`Từ ${MIN_CLICKS} lượt nhấp trở lên.`}>
-          <Table cols={[{ h: "Video", left: true }, { h: "Ngày đăng" }, { h: "Lượt xem" }, { h: "Lượt nhấp" }]} rows={video.view.idle.slice(0, 10).map((c) => ({ key: c.id, cells: [<VideoName who={c.who} id={c.id} title={c.title} />, day(c), fmtNum(c.seen, 0), fmtNum(c.clicks, 0)] }))} />
+          <PagedTable label="video chưa ra đơn" cols={[{ h: "Video", left: true }, { h: "Ngày đăng" }, { h: "Lượt xem" }, { h: "Lượt nhấp" }]} list={video.view.idle} id={(c) => c.id} cells={(c) => [<VideoName who={c.who} id={c.id} title={c.title} />, day(c), fmtNum(c.seen, 0), fmtNum(c.clicks, 0)]} />
         </Card>
       )}
       <Card title="Buổi live ra đơn">
         {note(live, "Live affiliate")}
-        {live.view.sold.length > 0 && <Table cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: live.file ? "Bắt đầu" : "Ngày có đơn" }, ...(live.file ? [{ h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(live.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
-          rows={live.view.sold.slice(0, 50).map((c) => ({ key: c.cid, cells: [
+        {live.view.sold.length > 0 && <PagedTable label="buổi live ra đơn" cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: live.file ? "Bắt đầu" : "Ngày có đơn" }, ...(live.file ? [{ h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(live.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+          list={live.view.sold} id={(c) => c.cid} cells={(c) => [
             <b>{c.who}</b>, products(c), live.file ? (c.stat ? `${dm(c.stat.at.slice(0, 10))} ${c.stat.at.slice(11)}` : "—") : days(c), ...(live.file ? [c.stat ? hours(c.stat.minutes) : "—"] : []), ...stat(live.file, c.stat),
             fmtVndShort(c.s.gmv), ...was(live, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
-          ] }))} />}
+          ]} />}
         {live.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ buổi live.</p>}
-        {more(live.view.sold.length, "buổi live")}
       </Card>
       {lives.length > 0 && (
         <Card title="Creator nào live, ra được gì">
-          <Table cols={[{ h: "Creator", left: true }, { h: "Buổi live" }, { h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }, { h: "Buổi ra đơn" }, { h: "GMV" }]}
-            rows={lives.slice(0, 20).map((c) => ({ key: c.who, cells: [<b>{c.who}</b>, fmtNum(c.lives, 0), hours(c.minutes), fmtNum(c.seen, 0), fmtNum(c.clicks, 0), fmtNum(c.sold, 0), fmtVndShort(c.gmv)] }))} />
+          <PagedTable label="creator có live" cols={[{ h: "Creator", left: true }, { h: "Buổi live" }, { h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }, { h: "Buổi ra đơn" }, { h: "GMV" }]}
+            list={lives} id={(c) => c.who} cells={(c) => [<b>{c.who}</b>, fmtNum(c.lives, 0), hours(c.minutes), fmtNum(c.seen, 0), fmtNum(c.clicks, 0), fmtNum(c.sold, 0), fmtVndShort(c.gmv)]} />
         </Card>
       )}
     </div>
@@ -274,16 +300,15 @@ const Orders: React.FC<{ book: AffBook; noun: string }> = ({ book, noun }) => {
         <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Lọc trạng thái">
           {[null, ...stats.map((x) => x.st)].map((x) => <button key={x ?? "all"} aria-pressed={st === x} onClick={() => setSt(x)} className={seg(st === x)}>{x ? ST_NAME[x] : "Tất cả"}</button>)}
         </div>
-        <Table cols={[{ h: "Ngày", left: true }, { h: noun, left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số món" }, { h: "GMV" }, { h: "Hoa hồng" }]}
-          rows={list.slice(0, 300).map((l, i) => ({ key: `${i}`, cells: [dm(l.d), l.name || l.who, l.product, <span className="whitespace-nowrap"><Dot ch={l.ch} />{CH_NAME[l.ch]}</span>, ST_NAME[l.st], fmtNum(l.items, 0), fmtVndFull(l.gmv), l.st === "void" ? "—" : fmtVndFull(l.st === "settled" ? l.act : l.est)] }))} />
-        {list.length > 300 && <p className="text-xs text-[var(--text-muted)]">Đang hiện 300 dòng mới nhất trong {fmtNum(list.length, 0)} dòng.</p>}
+        <PagedTable key={st ?? "all"} label="chi tiết đơn" cols={[{ h: "Ngày", left: true }, { h: noun, left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số món" }, { h: "GMV" }, { h: "Hoa hồng" }]}
+          list={list} id={(l, i) => `${i}|${l.d}|${l.who}|${l.pid}`} cells={(l) => [dm(l.d), l.name || l.who, l.product, <span className="whitespace-nowrap"><Dot ch={l.ch} />{CH_NAME[l.ch]}</span>, ST_NAME[l.st], fmtNum(l.items, 0), fmtVndFull(l.gmv), l.st === "void" ? "—" : fmtVndFull(l.st === "settled" ? l.act : l.est)]} />
       </Card>
     </div>
   );
 };
 
-export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportPlatform; brandId: string; month: string; handles: string[]; onOpenDataRaw?: () => void }> = ({ tab, platform, brandId, month, handles, onOpenDataRaw }) => {
-  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint, contents } = profileOf(platform).affiliate;
+export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportPlatform; brandId: string; month: string; handles: string[]; onOpenDataRaw?: () => void; /** Mở tab đánh dấu creator của YFB. */ onOpenYfb?: () => void }> = ({ tab, platform, brandId, month, handles, onOpenDataRaw, onOpenYfb }) => {
+  const key = `${platform}|${brandId}|${month}`, { creatorNoun: noun, missingHint, contents, rateHints } = profileOf(platform).affiliate;
   const own = [...new Set(handles)].sort().join("|");
   const [loaded, setLoaded] = useState<{ key: string; book: AffBook | null; prev: AffBook | null; error: string | null } | null>(null);
   useEffect(() => {
@@ -293,28 +318,65 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
       .catch((e) => alive && setLoaded({ key, book: null, prev: null, error: errorMessage(e, "Không đọc được số liệu Affiliate") }));
     return () => { alive = false; };
   }, [platform, brandId, month, key, own]);
-  const ready = loaded?.key === key ? loaded : null, book = ready?.book ?? null;
-  const full = !!book && book.to === monthEndIso(month);
-  const prev = useMemo(() => (book ? comparable(ready!.prev, book, full) : null), [ready, book, full]);
+  const ready = loaded?.key === key ? loaded : null, whole = ready?.book ?? null;
+  const full = !!whole && whole.to === monthEndIso(month);
+  const before = useMemo(() => (whole ? comparable(ready!.prev, whole, full) : null), [ready, whole, full]);
+
+  // Phần YFB book: đánh dấu theo (brand, sàn), dùng chung mọi tháng. null = DB chưa có chỗ lưu.
+  const channel = `${platform}|${brandId}`;
+  const [marksAt, setMarksAt] = useState<{ channel: string; marks: AffMark[] | null; error: string | null } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetchYfbMarks(brandId, platform).then((marks) => alive && setMarksAt({ channel, marks, error: null }))
+      .catch((e) => alive && setMarksAt({ channel, marks: null, error: errorMessage(e, "Không đọc được danh sách creator YFB") }));
+    return () => { alive = false; };
+  }, [brandId, platform, channel]);
+  const at = marksAt?.channel === channel ? marksAt : null, marks = useMemo(() => at?.marks ?? [], [at]);
+  const [picked, setSide] = useState<AffSide | null>(null);
+  const any = marks.some((m) => m.yfb), side = any ? picked : null;
+  const parts = useMemo(() => (whole && any ? { yfb: pickBook(whole, marks, "yfb"), rest: pickBook(whole, marks, "rest") } : null), [whole, marks, any]);
+  const book = side && parts ? parts[side] : whole;
+  const prev = useMemo(() => (before && side ? pickBook(before, marks, side) : before), [before, marks, side]);
+  const save = async (add: AffMark[]) => {
+    await saveYfbMarks(brandId, platform, add);
+    setMarksAt((o) => (o?.channel === channel ? { ...o, marks: mergeMarks(o.marks ?? [], add) } : o));
+  };
 
   if (!ready) return <p className="text-sm text-[var(--text-muted)]">Đang tải số liệu…</p>;
   if (ready.error) return <p className="text-sm text-[var(--danger)]">{ready.error}</p>;
-  if (!book) return (
+  if (!book || !whole) return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)] space-y-3">
       <p className="font-bold text-[var(--text)]">Chưa có số Affiliate tháng {fmtMonth(month)}</p>
       <p>{missingHint}</p>
       {onOpenDataRaw && <button onClick={onOpenDataRaw} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-bold">Mở Dữ Liệu Gốc</button>}
     </div>
   );
+  const seg = (on: boolean) => `text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${on ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`;
   const pm = +shiftMonth(month, -1).slice(5), otherFile = " Hai tháng khác loại file nên chưa so.", prevLabel = full ? `Tháng ${pm}` : `Tháng ${pm} cùng kỳ`;
   return (
     <div className="space-y-4">
+      {at?.error && <p className="text-sm text-[var(--danger)]">{at.error}</p>}
+      {at?.marks && tab !== "yfb" && (
+        <div role="group" aria-label="Xem số của" className="flex items-center gap-1.5 overflow-x-auto">
+          <span className="text-xs text-[var(--text-muted)] whitespace-nowrap mr-1">Xem số của</span>
+          {([[null, "Toàn shop", whole], ["yfb", "YFB campaign", parts?.yfb], ["rest", "Ngoài YFB", parts?.rest]] as const).map(([id, label, b]) => (b ? (
+            <button key={label} aria-pressed={side === id} onClick={() => setSide(id)} className={seg(side === id)}>
+              {label} <span className="tabular-nums">{fmtVndShort(b.sum.gmv)}{id && ` (${pct(b.sum.gmv, whole.sum.gmv)})`}</span>
+            </button>
+          ) : id === "yfb" && <button key={label} onClick={onOpenYfb} className={seg(false)}>{label}: chọn {noun}</button>))}
+        </div>
+      )}
+      {side === "yfb" && tab !== "yfb" && book.sum.gmv === 0 && <p className="text-sm text-[var(--text)]">{noun} YFB chưa có đơn kỳ này.</p>}
       {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? (!ready.prev.lines !== !book.lines ? otherFile : " Chưa so được với tháng trước vì tháng này chưa hết.") : ""}</p>}
       {full && !prev && ready.prev && <p className="text-xs text-[var(--text-muted)]">{otherFile.trim()}</p>}
       {book.invalid && <p className="text-xs text-[var(--text-muted)]">Chưa cộng {fmtNum(book.invalid.orders, 0)} đơn Shopee ghi không hợp lệ ({fmtVndShort(book.invalid.gmv)}).</p>}
+      {tab === "yfb" && at && !at.error && (at.marks
+        ? <AffiliateYfbPicker key={key} book={whole} prev={ready.prev} marks={marks} noun={noun} byRate={rateHints} yfbGmv={parts?.yfb.sum.gmv ?? 0} onSave={save} />
+        : <FeatureOffNote what={`tách ${noun} do YFB book`} />)}
+      {tab === "overview" && parts && !side && <Compare whole={whole} yfb={parts.yfb} rest={parts.rest} prevLabel={prevLabel} noun={noun} was={before && { whole: before, yfb: pickBook(before, marks, "yfb"), rest: pickBook(before, marks, "rest") }} />}
       {tab === "overview" && <Overview book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
-      {tab === "creators" && <Creators book={book} prev={prev} prevLabel={prevLabel} noun={noun} />}
-      {tab === "content" && book.lines && contents && <Contents book={book} prev={prev} prevLabel={prevLabel} brandId={brandId} types={contents} />}
+      {tab === "creators" && <Creators book={book} prev={prev} prevLabel={prevLabel} noun={noun} marks={side ? undefined : marks} />}
+      {tab === "content" && book.lines && contents && <Contents book={book} prev={prev} prevLabel={prevLabel} brandId={brandId} types={contents} only={side ? (list) => pickContents(list, whole.lines ?? [], marks, side) : undefined} />}
       {tab === "orders" && book.lines && <Orders book={book} noun={noun} />}
       {tab === "orders" && !book.lines && <p className="text-sm text-[var(--text-muted)]">{missingHint}</p>}
     </div>
