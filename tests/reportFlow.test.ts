@@ -155,7 +155,7 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     const row = (id: string, a: string, z: string, d: string, n: number, o: { status?: string; t?: "promo" | "flash" } = {}): PromoDayRow => ({ t: o.t ?? "promo", id, name: id, type: "", start: `${a} 00:00`, end: `${z} 23:59`, status: o.status ?? "Đang diễn ra", d, n, sales: 0, cut: 0 });
     const file = [row("1", "2026-05-20", D(30), D(2), 4), row("1", "2026-05-20", D(30), D(4), 6), row("2", D(1), D(30), D(3), 5, { status: "Đã vô hiệu hoá" }), row("9", D(1), D(30), D(3), 8, { t: "flash" })];
     const days5 = programDays(file, D(1), D(5));
-    expect(days5.get("1")).toEqual({ daily: { [D(1)]: 0, [D(2)]: 4, [D(3)]: 0, [D(4)]: 6, [D(5)]: 0 }, dailyTo: D(5), sales: 0 });
+    expect(days5.get("1")).toEqual({ daily: { [D(1)]: 0, [D(2)]: 4, [D(3)]: 0, [D(4)]: 6, [D(5)]: 0 }, dailyTo: D(5), sales: { [D(2)]: 0, [D(4)]: 0 }, to: { "2026-06": D(5) } });
     expect(days5.get("2")!.daily).toEqual({ [D(1)]: 0, [D(2)]: 0, [D(3)]: 5 });
     expect(days5.has("9")).toBe(false);
     const promo = (pid: string, orders: number, start = D(1)) => ({ pid, lane: "voucher" as const, name: `Mã ${pid}`, start, end: D(30), off: false, orders, gmv: 1 });
@@ -168,6 +168,14 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     const late = { ...promo("2", 9, "2026-05-30"), off: true }, both = [{ month: "2026-05", promos: [late] }, { month: "2026-06", promos: [late] }];
     expect(promoBars(both, ["2026-06"])).toMatchObject({ bars: [], hiddenZero: 1 });
     expect(promoBars(both, ["2026-06"], programDays(file, D(1), D(30)))).toMatchObject({ bars: [{ name: "Mã 2", orders: 5, dailyTo: D(30) }], hiddenZero: 0 });
+    // Phép trừ ra 3 vì file tháng trước tải muộn, từng ngày cộng được 10: lấy 10. File khuyến mãi mới hơn file từng ngày thì giữ phép trừ.
+    const two = (last: number, now: number, until?: string) => [{ month: "2026-05", promos: [promo("1", last, "2026-05-20")] }, { month: "2026-06", until, promos: [promo("1", now, "2026-05-20")] }];
+    const total = (files: ReturnType<typeof two>, to: string, months = ["2026-06"]) => promoBars(files, months, programDays(file, D(1), to)).bars[0].orders;
+    expect([total(two(87, 90), D(30)), total(two(87, 90), D(5)), total(two(60, 90), D(5)), total(two(60, 90, D(5)), D(5))]).toEqual([10, 10, 30, 10]);
+    // Xem nhiều tháng: tháng không có file từng ngày vẫn tính như cũ.
+    expect(total(two(80, 90), D(30), ["2026-05", "2026-06"])).toBe(90);
+    // File tháng 5 đã gồm 7 đơn của tháng 6: tháng 5 bớt 7, cả hai tháng vẫn là 90, không đếm hai lần.
+    expect(total(two(87, 90), D(30), ["2026-05", "2026-06"])).toBe(90);
     const sale = { name: "Flash Sale Deal Chớp Nhoáng", start: D(1), end: D(30), orders: null, gmv: null };
     const h = flow(page(c({ programs: programs(D(30)), platform: [sale], saleItems: { [D(3)]: 8 } })));
     expect(h).toContain("Mã 1, 2/6: 4 đơn");

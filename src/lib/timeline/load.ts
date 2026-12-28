@@ -230,14 +230,14 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
       const info = sources.ads?.months.find((x) => x.month === m);
       if (info && got.length) info.until = got[got.length - 1].date;
     }
-    if (promo?.hasAnyBatch) promoFiles.push({ month: m, promos: readPromos(promo.columns, promo.rows) });
+    if (promo?.hasAnyBatch) promoFiles.push({ month: m, until: lastDay("shop_promotion", promo.periodEnd, promo.importedAt, m), promos: readPromos(promo.columns, promo.rows) });
     if (daily?.hasAnyBatch) {
       const rows = readPromoDays(daily.rows), until = lastDay("tiktok_promo_days", daily.periodEnd, daily.importedAt, m);
       promoDays.push({ month: m, until, rows });
       // Xem nhiều tháng: chương trình vắt tháng gộp ô của các tháng, mốc phủ là của tháng cuối.
       for (const [id, v] of programDays(rows, a, until)) {
         const old = byDay.get(id);
-        byDay.set(id, old ? { daily: { ...old.daily, ...v.daily }, dailyTo: old.dailyTo > v.dailyTo ? old.dailyTo : v.dailyTo, sales: old.sales + v.sales } : v);
+        byDay.set(id, old ? { daily: { ...old.daily, ...v.daily }, dailyTo: old.dailyTo > v.dailyTo ? old.dailyTo : v.dailyTo, sales: { ...old.sales, ...v.sales }, to: { ...old.to, ...v.to } } : v);
       }
       for (const r of rows) if (r.t === "flash" && r.d) saleItems[r.d] = (saleItems[r.d] ?? 0) + r.n;
     }

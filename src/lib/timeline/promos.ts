@@ -66,7 +66,7 @@ function periodSlot(period: string): FlashSlot | undefined {
 const find = (columns: DataRawColumn[], re: RegExp) => columns.find((c) => re.test(c.label.trim()))?.key;
 
 export interface PromoRecord { pid: string; lane: LaneKey; name: string; start: string; end: string; off: boolean; orders: number; gmv: number; /** Flash Sale: khung giờ. */ slot?: FlashSlot }
-export interface PromoFile { month: string; promos: PromoRecord[] }
+export interface PromoFile { month: string; promos: PromoRecord[]; /** Ngày cuối có trong file; vắng = hết tháng. */ until?: string }
 
 export function readPromos(columns: DataRawColumn[], rows: Record<string, unknown>[]): PromoRecord[] {
   const c = {
@@ -111,27 +111,40 @@ export function promoBars(files: PromoFile[], months: string[], byDay: ProgramDa
     e.latest = p; e.life.set(f.month, p);
     seen.set(p.pid, e);
   }
-  const has = new Set(sorted.map((f) => f.month));
+  const has = new Set(sorted.map((f) => f.month)), until = new Map(sorted.map((f) => [f.month, f.until] as const));
   let hiddenZero = 0;
   const raw: (TimelineBar & { key: string })[] = [];
   let n = 0;
   for (const { latest: p, life } of seen.values()) {
     if (p.start > rangeEnd || p.end < rangeStart) continue;
+    const own = byDay.get(p.pid);
+    const daysOf = (by: Record<string, number> | undefined, m: string, to = "9") => Object.entries(by ?? {}).reduce((t, [x, v]) => (x.startsWith(m) && x <= to ? t + v : t), 0);
     let orders = 0, gmv = 0, known = true, counted = false, lastActive = "";
+    /** Phần tháng liền trước vừa cộng bằng phép trừ, để bớt lại nếu file tháng đó đã gồm đơn của tháng này. */
+    let before = { orders: 0, gmv: 0 };
     for (const m of months) {
-      const cur = life.get(m);
+      const cur = life.get(m), prev = life.get(prevMonth(m)), to = own?.to[m], d = (cur?.orders ?? 0) - (prev?.orders ?? 0);
+      const sum = to ? daysOf(own!.daily, m) : 0, last = before;
+      before = { orders: 0, gmv: 0 };
+      // File đơn từng ngày phủ tới ngày cuối cần tính thì cộng từ đó: phép trừ thiếu đơn khi file tháng trước tải muộn (đã gồm đơn đầu tháng này).
+      const need = [p.end, monthLast(m), until.get(m) ?? monthLast(m)].sort()[0];
+      if (to && (!cur || to >= need || sum > d)) {
+        if (cur) {
+          orders -= Math.min(last.orders, Math.max(0, daysOf(own!.daily, m, until.get(m)) - d));
+          gmv -= Math.min(last.gmv, Math.max(0, daysOf(own!.sales, m, until.get(m)) - (cur.gmv - (prev?.gmv ?? 0))));
+        }
+        counted = true; orders += sum; gmv += daysOf(own!.sales, m);
+        if (sum > 0) lastActive = m;
+        continue;
+      }
       if (!cur) continue;
       counted = true;
-      const prev = life.get(prevMonth(m));
       // Không có file tháng trước mà chương trình bắt đầu từ trước ⇒ không tách được phần của tháng.
       if (!prev && cur.start < `${m}-01` && !has.has(prevMonth(m))) known = false;
-      const d = cur.orders - (prev?.orders ?? 0);
-      orders += Math.max(0, d); gmv += Math.max(0, cur.gmv - (prev?.gmv ?? 0));
+      before = { orders: Math.max(0, d), gmv: Math.max(0, cur.gmv - (prev?.gmv ?? 0)) };
+      orders += before.orders; gmv += before.gmv;
       if (d > 0) lastActive = m;
     }
-    // File tháng trước tải muộn đã gồm cả đơn đầu tháng này ⇒ phép trừ ra 0 dù chương trình có ra đơn. File đơn từng ngày nói chắc hơn.
-    const own = byDay.get(p.pid), lastSold = own && Object.keys(own.daily).filter((d) => own.daily[d] > 0).sort().pop();
-    if (own && lastSold && !lastActive) { orders = Object.values(own.daily).reduce((a, x) => a + x, 0); gmv = own.sales; lastActive = lastSold.slice(0, 7); }
     if (p.off && !lastActive) { hiddenZero++; continue; }
     const end = p.off && monthLast(lastActive) < p.end ? monthLast(lastActive) : p.end;
     raw.push({ id: `p${n++}`, key: `${p.lane}|${p.name.toLowerCase()}`, lane: p.lane, name: p.name, start: p.start, end, 
@@ -144,17 +157,17 @@ export function promoBars(files: PromoFile[], months: string[], byDay: ProgramDa
 const prevMonth = (m: string): string => addDays(`${m}-01`, -1).slice(0, 7);
 
 /** Đơn từng ngày của mỗi chương trình theo mã, từ file đơn từng ngày (0273). Ngày chạy mà không ra đơn ghi 0. */
-export type ProgramDays = Map<string, { daily: Record<string, number>; dailyTo: string; sales: number }>;
+export type ProgramDays = Map<string, { daily: Record<string, number>; dailyTo: string; /** Doanh số từng ngày. */ sales: Record<string, number>; /** Tháng có file → file có số tới ngày nào. */ to: Record<string, string> }>;
 export function programDays(rows: PromoDayRow[], from: string, until: string): ProgramDays {
   const by = new Map<string, PromoDayRow[]>(), out: ProgramDays = new Map();
   for (const r of rows) if (r.t === "promo") by.set(r.id, [...(by.get(r.id) ?? []), r]);
   for (const [id, list] of by) {
-    const b = promoBounds(`${list[0].start} - ${list[0].end}`), sold = list.filter((r) => r.d && r.n > 0), daily: Record<string, number> = {};
+    const b = promoBounds(`${list[0].start} - ${list[0].end}`), sold = list.filter((r) => r.d && r.n > 0), daily: Record<string, number> = {}, sales: Record<string, number> = {};
     // Bị tắt giữa chừng: sàn không ghi ngày tắt, chỉ chắc còn chạy tới ngày cuối cùng có đơn.
     const off = /vô hiệu|deactivat|hủy|huỷ|tắt/i.test(list[0].status), end = off ? sold.map((r) => r.d).sort().pop() ?? "" : b?.end ?? "";
     if (b) for (let d = b.start > from ? b.start : from; d <= end && d <= until; d = addDays(d, 1)) daily[d] = 0;
-    for (const r of sold) daily[r.d] = (daily[r.d] ?? 0) + r.n;
-    out.set(id, { daily, dailyTo: until, sales: sold.reduce((a, r) => a + r.sales, 0) });
+    for (const r of sold) { daily[r.d] = (daily[r.d] ?? 0) + r.n; sales[r.d] = (sales[r.d] ?? 0) + r.sales; }
+    out.set(id, { daily, dailyTo: until, sales, to: { [from.slice(0, 7)]: until } });
   }
   return out;
 }
