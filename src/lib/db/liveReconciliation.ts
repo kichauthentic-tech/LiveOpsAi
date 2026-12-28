@@ -211,6 +211,17 @@ export interface ReconWrite {
 }
 
 /** Bảng / hàm của 0271 chưa có trong DB. */
+/** GMV mỗi ca lúc giao ca (cộng các phòng của file giao ca, RPC 0276). Ca không có file thì không có khoá; DB chưa có 0276 thì rỗng. */
+export async function fetchHandoverGmv(sessionIds: string[]): Promise<Map<string, number>> {
+  if (sessionIds.length === 0) return new Map();
+  const { data, error } = await supabase.rpc("recon_handover_gmv", { p_session_ids: sessionIds });
+  if (error) {
+    if (error.code === "PGRST202") return new Map();
+    throw error;
+  }
+  return new Map(((data ?? []) as Array<{ session_id: string; gmv: number | null }>).map((r) => [r.session_id, Number(r.gmv) || 0]));
+}
+
 const missing0271 = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST202";
 
 /** Các lần ghi còn trả về được, mới nhất trước. null = DB chưa có 0271 (app không tự ghi, hỏi trước như cũ). */

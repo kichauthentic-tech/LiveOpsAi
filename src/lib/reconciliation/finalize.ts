@@ -7,15 +7,20 @@ import type { LiveSession } from "../../types";
 import { dataSourceTier } from "../dataSource";
 import { isScheduleOnly, platformOf, sessionBrandMonthKey, type ReportPlatform } from "../reportPlatform";
 import { sessionWindowMs } from "../sessionStatus";
+import { sessionMinutes } from "../staffSegments";
+import { fmtVndFull } from "../format";
 import type { ReconciliationRow, ReconShare } from "../db/liveReconciliation";
 import type { CheckIssue, ReconCheck } from "./groupCheck";
-import { classifyOutsideRow } from "./outsideRows";
 
 export const FINAL_AGE_DAYS = 7;
-/** Phiên bật sớm / tắt muộn hơn ca quá mức này mới hỏi (dưới đó là chuyện thường ngày). */
-export const OFF_HOURS_MIN = 30;
-/** Phiên sát giờ ca mà không thuộc ca nào: chỉ hỏi khi có tiền thật. */
-export const NEAR_GMV_MIN = 1_000_000;
+/** File sàn thấp hơn số lúc giao ca quá mức này (cả tỷ lệ lẫn số tiền) thì hỏi. */
+export const GMV_DROP_PCT = 2;
+export const GMV_DROP_MIN = 200_000;
+/** File sàn cao hơn số lúc giao ca quá mức này thì hỏi (đo T11: tăng 3–11% là bình thường). */
+export const GMV_RISE_PCT = 30;
+export const GMV_RISE_MIN = 1_000_000;
+/** Giờ live của ca ít hơn giờ lịch quá số phút này thì hỏi. */
+export const SHORT_MIN = 30;
 
 const DAY = 86_400_000;
 
@@ -100,10 +105,10 @@ export function dueByChannel(sessions: LiveSession[], months: string[], nowMs: n
 }
 
 // ---------------------------------------------------------------------------
-// Năm trường hợp phải hỏi người. Mọi thứ khác app tự ghi.
+// Chỗ phải hỏi người: mỗi ca chỉ so GMV và giờ live. Mọi thứ khác app tự ghi.
 // ---------------------------------------------------------------------------
 
-export type AskKind = "sum_mismatch" | "no_room" | "off_hours" | "near_shift" | "split_changed";
+export type AskKind = "sum_mismatch" | "split_changed" | "no_room" | "gmv_gap" | "short_hours";
 export interface AskLine {
   text: string;
   sessionId?: string;
@@ -116,20 +121,73 @@ export interface AskItem {
   lines: AskLine[];
 }
 
-const ASK_ORDER: AskKind[] = ["sum_mismatch", "split_changed", "no_room", "off_hours", "near_shift"];
+export interface ShiftTotal {
+  sessionId: string;
+  /** GMV theo file sàn. */
+  gmv: number;
+  liveMin: number;
+  /** GMV lúc giao ca; không có = ca không có file giao ca. */
+  handover?: number;
+}
 
-export function askItems(check: ReconCheck, rows: ReconciliationRow[], sessions: LiveSession[], gmvLabel = "GMV"): AskItem[] {
+/** Cộng phần của từng ca trên mọi phiên. Giờ live: phiên của riêng một ca tính trọn thời lượng, phiên chung nhiều ca tính phần nằm trong ca. */
+export function shiftTotals(shares: ReconShare[], rows: ReconciliationRow[], sessions: LiveSession[], handover: Map<string, number>): ShiftTotal[] {
+  const byRow = new Map(rows.map((r) => [r.id, r]));
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const perRow = new Map<string, number>();
+  for (const sh of shares) perRow.set(sh.rowId, (perRow.get(sh.rowId) ?? 0) + 1);
+  const m = new Map<string, ShiftTotal>();
+  for (const sh of shares) {
+    const t = m.get(sh.sessionId) ?? { sessionId: sh.sessionId, gmv: 0, liveMin: 0, handover: handover.get(sh.sessionId) };
+    const r = byRow.get(sh.rowId);
+    const s = byId.get(sh.sessionId);
+    t.gmv += sh.gmv;
+    if (r && s && (perRow.get(sh.rowId) ?? 0) > 1 && r.startedAt && r.endedAt) {
+      const [from, to] = sessionWindowMs(s);
+      t.liveMin += Math.max(0, Math.min(to, Date.parse(r.endedAt)) - Math.max(from, Date.parse(r.startedAt))) / 60_000;
+    } else t.liveMin += r?.durationMinutes ?? 0;
+    m.set(sh.sessionId, t);
+  }
+  return [...m.values()];
+}
+
+const hhmm = (min: number) => `${Math.floor(min / 60)}h${String(Math.round(min) % 60).padStart(2, "0")}`;
+const vnTime = (iso: string) => new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(11, 16);
+
+/** Phiên ngoài ca cách ca không quá 30 phút: chỉ nhắc kèm ca đang thiếu giờ hoặc không có phiên. */
+function nearbyOutside(s: LiveSession | undefined, rows: ReconciliationRow[]): string {
+  if (!s) return "";
+  const [from, to] = sessionWindowMs(s);
+  const near = rows.filter((r) => r.bucket === "unassigned" && r.startedAt && r.endedAt && Date.parse(r.startedAt) < to + 30 * 60_000 && Date.parse(r.endedAt) > from - 30 * 60_000);
+  return near.length ? `. Phiên ngoài ca sát giờ: ${near.map((r) => `${vnTime(r.startedAt!)}–${vnTime(r.endedAt!)} (${fmtVndFull(r.gmv)})`).join(", ")}` : "";
+}
+
+const ASK_ORDER: AskKind[] = ["sum_mismatch", "split_changed", "no_room", "gmv_gap", "short_hours"];
+
+export function askItems(check: ReconCheck, rows: ReconciliationRow[], sessions: LiveSession[], totals: ShiftTotal[], gmvLabel = "GMV"): AskItem[] {
   const by = (kind: CheckIssue["kind"]) => check.issues.filter((i) => i.kind === kind);
   const line = (i: CheckIssue): AskLine => ({ text: i.text, sessionId: i.sessionId, rowId: i.rowId });
-  const near = rows
-    .filter((r) => r.bucket === "unassigned" && r.gmv >= NEAR_GMV_MIN && classifyOutsideRow(r, sessions) === "near_shift")
-    .map((r): AskLine => ({ text: r.roomTitle || r.roomId, rowId: r.id }));
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const gaps = totals.flatMap((t) => {
+    if (!t.handover) return [];
+    const d = t.gmv - t.handover;
+    const off = (d < 0 && -d >= GMV_DROP_MIN && -d > (t.handover * GMV_DROP_PCT) / 100) || (d >= GMV_RISE_MIN && d > (t.handover * GMV_RISE_PCT) / 100);
+    return off ? [{ d: Math.abs(d), line: { sessionId: t.sessionId, text: `Lúc giao ca ${fmtVndFull(t.handover)}, theo file ${fmtVndFull(t.gmv)} (${d > 0 ? "+" : "-"}${fmtVndFull(Math.abs(d))})` } }] : [];
+  });
+  const short = totals.flatMap((t) => {
+    const s = byId.get(t.sessionId);
+    if (!s || t.liveMin <= 0) return [];
+    const plan = sessionMinutes(s);
+    const miss = plan - t.liveMin;
+    return miss > SHORT_MIN ? [{ d: miss, line: { sessionId: t.sessionId, text: `Live ${hhmm(t.liveMin)} trên ca ${hhmm(plan)}${nearbyOutside(s, rows)}` } }] : [];
+  });
+  const sorted = (x: { d: number; line: AskLine }[]) => x.sort((a, b) => b.d - a.d).map((g) => g.line);
   const items: Record<AskKind, AskItem> = {
     sum_mismatch: { kind: "sum_mismatch", title: "Tổng các ca khác tổng file", hint: "Chưa ghi vào ca. Xem lại giờ ca hoặc số đã nhập tay.", lines: by("sum_mismatch").map(line) },
     split_changed: { kind: "split_changed", title: "Ca đã ghi nhưng cách chia vừa đổi", hint: "Tổng không đổi. Bấm Ghi lại để lấy cách chia mới.", lines: by("chip_stale").map(line) },
-    no_room: { kind: "no_room", title: "Ca đã live nhưng file không có phiên", hint: "Ca có live thật không, hay file tải thiếu ngày?", lines: by("no_room").map(line) },
-    off_hours: { kind: "off_hours", title: `Phiên lệch giờ ca trên ${OFF_HOURS_MIN} phút`, hint: `${gmvLabel} phần lệch vẫn tính cho ca. Xem lại giờ ca nếu host đã live bù.`, lines: by("outside_shift").map(line) },
-    near_shift: { kind: "near_shift", title: "Phiên sát giờ ca nhưng không thuộc ca nào", hint: "Có thể ca bị lệch giờ hoặc thiếu ca trên lịch.", lines: near }
+    no_room: { kind: "no_room", title: "Ca đã live nhưng file không có phiên", hint: "Ca có live thật không, hay file tải thiếu ngày?", lines: by("no_room").map((i) => ({ ...line(i), text: i.text + nearbyOutside(i.sessionId ? byId.get(i.sessionId) : undefined, rows) })) },
+    gmv_gap: { kind: "gmv_gap", title: `${gmvLabel} file sàn lệch nhiều so với lúc giao ca`, hint: "Giảm thường do huỷ đơn. Tăng nhiều thì xem ca có thiếu phòng lúc giao ca không.", lines: sorted(gaps) },
+    short_hours: { kind: "short_hours", title: `Giờ live thiếu hơn ${SHORT_MIN} phút so với giờ ca`, hint: "Ca tắt sớm, hoặc còn phiên chưa được tính cho ca.", lines: sorted(short) }
   };
   return ASK_ORDER.map((k) => items[k]).filter((i) => i.lines.length > 0);
 }

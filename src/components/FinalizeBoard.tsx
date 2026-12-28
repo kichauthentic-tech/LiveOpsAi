@@ -3,7 +3,8 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, ClipboardCheck, Lo
 import type { Brand, BrandMonthlyReport, LiveSession, Talent } from "../types";
 import { applyReconciliation, fetchReconWrites, fetchReconciliationBatches, setReconGmvOverride, undoReconWrite, type ReconShare, type ReconWrite, type ReconciliationBatch } from "../lib/db/liveReconciliation";
 import { HOLD_TEXT, isOlderFile, loadBatchView, readFinalizeFile, saveFinalizeFile, writeFinalizeFile, type BatchView, type FinalizeResult, type ReadFile } from "../lib/reconciliation/finalizeFile";
-import { blocksWrite, channelKey, channelMonths, FINAL_AGE_DAYS, fileOnlyChannels, type AskLine, type ChannelMonth } from "../lib/reconciliation/finalize";
+import { blocksWrite, channelKey, channelMonths, FINAL_AGE_DAYS, fileOnlyChannels, type AskLine, type ChannelMonth, type ShiftTotal } from "../lib/reconciliation/finalize";
+import { sessionMinutes } from "../lib/staffSegments";
 import { preloadSpreadsheetReader } from "../lib/dataraw/parseDataRawExcel";
 import { isSessionMonthClosed } from "../lib/closedMonth";
 import { errorMessage } from "../lib/errorMessage";
@@ -322,6 +323,12 @@ export function FinalizeBoard({ focus, talents, brands, sessions, monthlyReports
   );
 }
 
+function liveOverPlan(t: ShiftTotal | undefined, s: LiveSession | undefined): string {
+  if (!t || !s || t.liveMin <= 0) return "";
+  const h = (min: number) => `${Math.floor(Math.round(min) / 60)}h${String(Math.round(min) % 60).padStart(2, "0")}`;
+  return `${h(t.liveMin)} / ${h(sessionMinutes(s))}`;
+}
+
 /** Ô chia sửa được của ca: phiên vắt nhiều ca, lấy phần lớn nhất. */
 function editableShare(v: BatchView, sessionId: string): ReconShare | undefined {
   const perRow = new Map<string, number>();
@@ -440,7 +447,9 @@ function ChannelRow({ c, view, loading, write, open, busy, sessions, talents, ba
 function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType }: Omit<RowProps, "loading" | "open" | "onToggle" | "view" | "talents" | "backfillOpen" | "onSessionsChanged"> & { view: BatchView }) {
   const [editing, setEditing] = useState<string | null>(null);
   const byId = useMemo(() => new Map(sessions.filter((s) => s.brandId === c.brandId && platformOf(s) === c.platform).map((s) => [s.id, s])), [sessions, c.brandId, c.platform]);
-  const { batch, rows, shares, asks } = view;
+  const { batch, rows, shares, asks, totals } = view;
+  const totalOf = useMemo(() => new Map(totals.map((t) => [t.sessionId, t])), [totals]);
+  const outside = rows.filter((r) => r.bucket === "unassigned");
   const blocked = blocksWrite(asks);
   const changed = asks.some((a) => a.kind === "split_changed");
   const shiftName = (id?: string) => {
@@ -487,8 +496,12 @@ function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType
         </div>
       ))}
 
+      {outside.length > 0 && (
+        <p className="text-2xs text-[var(--text-muted)]">{outside.length} phiên ngoài ca, {fmtVndShort(outside.reduce((s, r) => s + r.gmv, 0))}. Không tính cho ca nào.</p>
+      )}
+
       {perCa.length > 0 && (
-        <details>
+        <details open>
           <summary className="text-xs font-bold text-[var(--text)] cursor-pointer">Số từng ca · {perCa.length}</summary>
           <div className="overflow-x-auto mt-2">
             <table className="w-full text-2xs min-w-[540px]">
@@ -496,8 +509,10 @@ function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType
                 <tr className="text-left text-[var(--text-faint)]">
                   <th className="font-bold pb-1.5 pr-3">Ca</th>
                   <th className="font-bold pb-1.5 pr-3">Host</th>
+                  <th className="font-bold pb-1.5 pr-3 text-right">Lúc giao ca</th>
                   <th className="font-bold pb-1.5 pr-3 text-right">Đang ghi</th>
                   <th className="font-bold pb-1.5 pr-3 text-right">Theo file</th>
+                  <th className="font-bold pb-1.5 pr-3 text-right">Giờ live / ca</th>
                   <th className="font-bold pb-1.5">Cách chia</th>
                 </tr>
               </thead>
@@ -512,6 +527,7 @@ function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType
                     <tr key={id} className="border-t border-[var(--border)]/60">
                       <td className="py-1.5 pr-3 font-bold text-[var(--text)] whitespace-nowrap">{shiftName(id)}</td>
                       <td className="py-1.5 pr-3 text-[var(--text-muted)] whitespace-nowrap">{byId.get(id)?.hostName}</td>
+                      <td className="py-1.5 pr-3 text-right text-[var(--text-muted)] tabular-nums">{totalOf.get(id)?.handover ? fmtVndFull(totalOf.get(id)!.handover!) : ""}</td>
                       <td className="py-1.5 pr-3 text-right text-[var(--text-muted)] tabular-nums">{fmtVndFull(now)}</td>
                       <td className="py-1.5 pr-3 text-right font-bold text-[var(--text)] tabular-nums whitespace-nowrap">
                         {editing === id ? (
@@ -522,6 +538,7 @@ function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType
                           </button>
                         ) : fmtVndFull(next)}
                       </td>
+                      <td className="py-1.5 pr-3 text-right text-[var(--text-muted)] tabular-nums whitespace-nowrap">{liveOverPlan(totalOf.get(id), byId.get(id))}</td>
                       <td className={`py-1.5 whitespace-nowrap ${method === "time" ? "text-amber-300" : "text-[var(--text-muted)]"}`}>
                         {METHOD_TEXT[method]}
                         {typed && !c.closed && <button type="button" disabled={busy} onClick={() => onType(view, id, null)} className="ml-2 underline">bỏ số nhập</button>}
