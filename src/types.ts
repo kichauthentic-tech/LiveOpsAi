@@ -478,7 +478,10 @@ export type DataRawReportType =
   | "product_card_traffic_stats"
   // migration 0269 (2026-12-27) — khách mới, khách quen và thứ kéo họ vào, đọc từ trang Phân tích khách hàng TikTok, không có thông tin
   // từng người (lib/customers/customerBook.ts). Nguồn tab Khách hàng của Analytics.
-  | "tiktok_customers";
+  | "tiktok_customers"
+  // migration 0273 (2026-12-28) — đơn từng ngày của mỗi khuyến mãi và của Flash Sale TikTok (lib/dataraw/promoDays.ts). Nguồn nút
+  // "Đơn từng ngày" của Analytics.
+  | "tiktok_promo_days";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "transaction_analysis_creator_list" (migration 0074): gỡ vì hồi đó chỉ theo dõi creator có live. ĐƯA LẠI 27/12/2026 cho màn Affiliate.
 

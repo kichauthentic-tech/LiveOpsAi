@@ -2,7 +2,7 @@ import { effectiveCamp, type CampOverrides } from "../campaignDays";
 import { fetchAdsDaily } from "../db/adsDaily";
 import { fetchMonthCampRanges } from "../db/monthPlans";
 import { sideTotal } from "../ads/adsTracking";
-import { readAdsDays } from "../dataraw/adsCampaignOverview";
+import { readAdsDays, type AdsDay } from "../dataraw/adsCampaignOverview";
 import { lastDataDay } from "../dataraw/filePeriod";
 import { fetchOverlappingBatchRows, fetchProductListAgg, normalizeSkuName, topSkuFromAgg } from "../dataraw/monthlyProductSlice";
 import { readShopDays } from "../dataraw/shopAnalyticsDays";
@@ -13,6 +13,7 @@ import { daysBetween } from "./dates";
 import { promoBars, readPromos, type PromoFile, type PromoResult } from "./promos";
 import { shopeeAdsDay, shopeeDays, shopeePromoBars, type ShopeePromoFile } from "./shopee";
 import { readCampaignRows, type CampaignRow } from "../dataraw/platformCampaigns";
+import { readPromoDays, type PromoDayRow } from "../dataraw/promoDays";
 import { latestCampaigns, platformBars, shopeeFlashBars, type FlashDay } from "./platform";
 import type { SourceKey, TimelineSpec } from "./spec";
 import { ORDER_FILES, orderFileOf } from "../orders/load";
@@ -51,6 +52,9 @@ export interface TimelineData {
   /** Khách mới, khách quen theo tháng; và tháng liền trước khi xem một tháng. */
   customers: CustomerBook[];
   customersBefore: CustomerBook | null;
+  /** Đơn từng ngày của khuyến mãi và Ads. Sàn chưa có nguồn thì để trống. */
+  promoDays: { month: string; until: string; rows: PromoDayRow[] }[];
+  adsDays: AdsDay[];
 }
 
 /** Ngày cuối file có số, không quá cuối tháng `m`. */
@@ -175,7 +179,7 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   if (oldVoucher?.hasAnyBatch) files.push({ month: before, kind: "voucher", rows: oldVoucher.rows });
   const promos = shopeePromoBars(files, months);
   promos.bars.push(...shopeeFlashBars(campaigns.rows(), flashDays));
-  return { days: book.days(months), promos, ...campaigns.result(), gifts, stock: [], sellers: new Set(), camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
+  return { days: book.days(months), promos, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
 }
 
 async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {
@@ -188,11 +192,13 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const traffic: TrafficBook[] = [];
   const customers: CustomerBook[] = [];
   const campaigns = campaignBook();
+  const promoDays: TimelineData["promoDays"] = [];
+  const allAds: AdsDay[] = [];
 
   const [orders] = await Promise.all([loadOrders(batch, put, "tiktok", months), ...months.map(async (m) => {
     const a = `${m}-01`, z = monthEnd(m);
-    const [shop, promo, ads, st, campaign, src, who, campRanges] = await Promise.all([
-      batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m), batch("campaign", "tiktok_campaigns", m), batch("traffic", "product_card_traffic_stats", m), batch("customers", "tiktok_customers", m),
+    const [shop, promo, ads, st, campaign, src, who, daily, campRanges] = await Promise.all([
+      batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m), batch("campaign", "tiktok_campaigns", m), batch("traffic", "product_card_traffic_stats", m), batch("customers", "tiktok_customers", m), batch("promoDays", "tiktok_promo_days", m),
       fetchMonthCampRanges(brandId, m, "TikTok").catch(() => null)
     ]);
     camps[m] = effectiveCamp(campRanges);
@@ -208,11 +214,13 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
       }
     }
     const adsDays = ads ? readAdsDays(ads.columns, ads.rows).filter((d) => d.date >= a && d.date <= z) : [];
+    if (daily?.hasAnyBatch) promoDays.push({ month: m, until: lastDay("tiktok_promo_days", daily.periodEnd, daily.importedAt, m), rows: readPromoDays(daily.rows) });
+    allAds.push(...adsDays);
     if (adsDays.length) adsDays.forEach((d) => put(d.date, { ads: d.cost }));
     else {
       // Brand tự chạy Ads (CROCS): không có file TikTok, dùng bảng Ads theo ngày ở Nhập Ads.
-      const daily = await fetchAdsDaily(brandId, m).catch(() => []);
-      const got = daily.filter((d) => d.actual);
+      const byHand = await fetchAdsDaily(brandId, m).catch(() => []);
+      const got = byHand.filter((d) => d.actual);
       got.forEach((d) => put(d.date, { ads: sideTotal(d.actual!) }));
       const info = sources.ads?.months.find((x) => x.month === m);
       if (info && got.length) info.until = got[got.length - 1].date;
@@ -224,6 +232,9 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     if (t) traffic.push(t);
     if (k) customers.push(k);
   })]);
+  const sanBars = campaigns.result();
+  // TikTok có số đơn Flash Sale theo ngày, chỉ không tách theo từng campaign.
+  if (promoDays.length) for (const b of sanBars.platform) if (/flash sale/i.test(b.name) && !b.idle) b.detail = (b.detail ?? "").replace("Sàn không cho biết số đơn", "Số đơn chung của Flash Sale TikTok ở Đơn từng ngày");
   // File của tháng liền trước: để trừ ra đơn riêng của tháng (số trong file là luỹ kế).
   const before = shiftMonth(months[0], -1);
   const [prevPromo, ordersBefore, trafficBefore, customersBefore] = await Promise.all([fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null), orderBefore("tiktok", brandId, months),
@@ -236,5 +247,5 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     const aggs = await Promise.all(ms.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).catch(() => null)));
     for (const g of aggs) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
   }
-  return { days: book.days(months), promos: promoBars(promoFiles, months), ...campaigns.result(), gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore };
+  return { days: book.days(months), promos: promoBars(promoFiles, months), ...sanBars, gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore, promoDays, adsDays: allAds };
 }
