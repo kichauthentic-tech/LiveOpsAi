@@ -23,7 +23,7 @@ vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
   fetchProductListAggWithPeriod: async (_b: string, s: string, e: string) => (
     calls.push(`productAgg ${s}`), { agg: { v: 2, skus: [["Clog", 100, 60, 2, 2, 3, 1000, 50]], cardGmv: 40, hasSkuCols: true, hasCardCol: true, rowCount: 1 }, periodStart: s, periodEnd: e }
   ),
-  fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [{ date: s, gmv: 300, refunds: 30, orders: 3, visitors: 10, liveLinked: 150, affiliate: 50, video: 7 }], hasAnyBatch: true }),
+  fetchShopDaysMonthSlice: async (_b: string, s: string) => (calls.push(`shopDays ${s}`), { days: [{ date: s, gmv: 300, refunds: 30, orders: 3, visitors: 10, liveLinked: 150, affiliate: 50, video: 7, affVideo: 3 }], hasAnyBatch: true }),
   fetchCardGmvMonthSlice: async (_b: string, s: string) => (calls.push(`card ${s}`), { cardGmv: 40, hasAnyBatch: true }),
   fetchAdsMonthSlice: async (_b: string, s: string) => (calls.push(`ads ${s}`), { days: [{ date: s, cost: 10, orders: 1, revenue: 200 }], hasAnyBatch: true }),
   fetchTopPromotionsMonthSlice: async (_b: string, s: string) => (calls.push(`promo ${s}`), { items: [], hasAnyBatch: true, excludedMultiMonth: 0 }),
@@ -31,7 +31,7 @@ vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
   skuRankFromAgg: (src: { agg: { skus: [string, number][] } } | null) => ({ items: (src?.agg.skus ?? []).map(([name, gmv], i) => ({ name, gmv, rank: i + 1 })), sellingSkus: 1, limit: 30, hasAnyBatch: !!src })
 }));
 
-const { buildMonthlyReportSnapshot, hydrateSnapshotSessions, snapshotFreshness, snapshotHeadline } = await import("../src/lib/report/monthlySnapshot");
+const { fillVideoSplit, buildMonthlyReportSnapshot, hydrateSnapshotSessions, snapshotFreshness, snapshotHeadline } = await import("../src/lib/report/monthlySnapshot");
 const { buildProductListAgg, isCurrentProductAgg } = await import("../src/lib/dataraw/productListAgg");
 
 const B = "brand-crocs";
@@ -102,6 +102,30 @@ test("bấm cập nhật khi không có gì đổi: tái dùng mọi phần, 0 l
   expect(calls).toEqual([]);
   expect(again.fetched).toEqual([]);
   expect(snapshotFreshness(first.snapshot, live()).upToDate).toBe(true);
+});
+
+test("bản chụp chưa tách Video: báo cần cập nhật, chỉ dựng lại phần theo ngày của shop", async () => {
+  const first = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [] });
+  const old = JSON.parse(JSON.stringify(first.snapshot));
+  for (const [k, p] of Object.entries(old.pieces) as [string, { data: { days: { affVideo?: number }[] } }][]) if (k.startsWith("shopDays|")) p.data.days.forEach((d) => delete d.affVideo);
+  expect(snapshotFreshness(old, live()).upToDate).toBe(false);
+  const again = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [], previous: old });
+  expect(again.fetched.length).toBeGreaterThan(0);
+  expect(again.fetched.every((k) => k.startsWith("shopDays|"))).toBe(true);
+  expect(snapshotFreshness(again.snapshot, live()).upToDate).toBe(true);
+});
+
+test("bản nháp chưa tách Video: lấp từ file để xem, không đổi bản chụp gốc; ngày file đã khác thì để yên", async () => {
+  const { snapshot } = await buildMonthlyReportSnapshot({ brandId: B, month: M, sessions, brandPlatformRates: [] });
+  expect(await fillVideoSplit(snapshot)).toBeNull();
+  type P = { data: { days: { date: string; video: number; affVideo?: number }[] } };
+  const old = JSON.parse(JSON.stringify(snapshot)), key = `shopDays|${M}`, days = (s: { pieces: unknown }) => (s.pieces as Record<string, P>)[key].data.days;
+  days(old).forEach((d) => delete d.affVideo);
+  const filled = (await fillVideoSplit(old))!;
+  expect(days(filled)[0].affVideo).toBe(3);
+  expect(days(old)[0].affVideo).toBeUndefined();
+  days(old)[0].video = 99;
+  expect(days((await fillVideoSplit(old))!)[0].affVideo).toBeUndefined();
 });
 
 test("up đè file Sản Phẩm T9: chỉ tải lại phần dính product_list của T9, báo đúng loại file", async () => {

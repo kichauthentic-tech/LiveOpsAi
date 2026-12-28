@@ -37,6 +37,10 @@ export interface TimelineBar {
   slots?: FlashSlot[];
   views?: number;
   clicks?: number;
+  /** Đơn từng ngày, có khi mọi lần chạy trong thanh đều gọn trong một ngày (sàn chỉ cho tổng đơn của mỗi chương trình). Flash Sale giữ cả khi vài khung không rõ ngày. */
+  daily?: Record<string, number>;
+  /** `daily` đọc từ file đơn từng ngày: có số tới ngày này. */
+  dailyTo?: string;
 }
 
 export interface TimelineDay {

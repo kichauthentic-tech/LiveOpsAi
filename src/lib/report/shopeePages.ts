@@ -4,8 +4,9 @@ import { fmtVndShort } from "../format";
 import { METRIC } from "../metricGlossary";
 import { vnDateOf } from "../dataraw/vnDate";
 import { isBigChange } from "./changeThreshold";
+import { byDay, dailyPeaks, dayVerdict, type DayPart } from "./dayPeaks";
 import { logShareBreakdown, type DriverBreakdown } from "./monthlyReportInsights";
-import { keyMetricsBlocks, nextBlocks, peopleBlocks, productsBlocks, summaryBlocks, whyBlocks, whyHeadline, type InsightBlocks } from "./pageInsights";
+import { keyMetricsBlocks, nextBlocks, peopleBlocks, productsBlocks, summaryBlocks, whyBlocks, whyHeadline, type InsightBlocks, type PeopleInsightInput } from "./pageInsights";
 import { keyMetricsHeadline, observeHeadline, summaryHeadline } from "./pageHeadlines";
 import { bridgePoints, targetBridge, type BridgePoint, type PlanHourRow } from "./reportVisuals";
 import { skuMoves, skuRankMoves, type SkuMoves } from "./monthlyReportInsights";
@@ -236,10 +237,14 @@ export function shopeeDrivers(a: ShopeeCounts, b: ShopeeCounts): DriverBreakdown
 
 export interface ShopeeDayFactorRow {
   key: ShopeeBucket;
+  /** Dòng con của Daily: 3 ngày cao nhất, và các ngày còn lại. */
+  part?: DayPart;
   sessionsPrev: number;
   sessionsCur: number;
   change: Partial<Record<ShopeeFactor | "gmvPerHour", number | null>>;
   significant: boolean;
+  /** Một trong hai tháng dưới FEW_ORDERS đơn: hiện số, không tô màu, không kết luận. */
+  few: boolean;
 }
 
 /** Thay đổi các yếu tố theo loại ngày, tháng report so với tháng trước (cùng kỳ, mỗi tháng theo khung camp của nó). */
@@ -247,27 +252,41 @@ export function shopeeDayFactorRows(model: ShopeeMonthsModel): ShopeeDayFactorRo
   const n = model.months.length;
   if (n < 2) return [];
   const [pm, cm] = [model.months[n - 2], model.months[n - 1]];
-  return SHOPEE_BUCKETS.flatMap((k) => {
-    const a = shopeeCounts(streamsOf(pm, k, model.cutDay));
-    const b = shopeeCounts(streamsOf(cm, k, model.cutDay));
-    if (a.sessions === 0 || b.sessions === 0) return [];
-    const ra = (c: ShopeeCounts) => (c.rich.sessions === c.sessions && c.rich.atc > 0 ? c : null);
-    const ca = ra(a), cb = ra(b);
-    const gph = pctChange(ratio(a.gmv, a.hours), ratio(b.gmv, b.hours));
-    return [{
-      key: k,
-      sessionsPrev: a.sessions,
-      sessionsCur: b.sessions,
-      change: {
-        hours: pctChange(a.hours, b.hours),
-        viewersPerHour: pctChange(ratio(a.viewers, a.hours), ratio(b.viewers, b.hours)),
-        atcRate: ca && cb ? pctChange(ca.rich.atc / ca.viewers, cb.rich.atc / cb.viewers) : null,
-        gmvPerAtc: ca && cb ? pctChange(ca.gmv / ca.rich.atc, cb.gmv / cb.rich.atc) : null,
-        gmvPerHour: gph
-      },
-      significant: isBigChange(gph)
-    }];
-  });
+  return SHOPEE_BUCKETS.flatMap((k) => shopeeFactorRow(k, streamsOf(pm, k, model.cutDay), streamsOf(cm, k, model.cutDay)));
+}
+
+function shopeeFactorRow(key: ShopeeBucket, prev: ShopeeStreamRow[], cur: ShopeeStreamRow[], part?: DayPart): ShopeeDayFactorRow[] {
+  const a = shopeeCounts(prev), b = shopeeCounts(cur);
+  if (a.sessions === 0 || b.sessions === 0) return [];
+  const ra = (c: ShopeeCounts) => (c.rich.sessions === c.sessions && c.rich.atc > 0 ? c : null);
+  const ca = ra(a), cb = ra(b);
+  const gph = pctChange(ratio(a.gmv, a.hours), ratio(b.gmv, b.hours));
+  return [{
+    key,
+    ...(part ? { part } : {}),
+    sessionsPrev: a.sessions,
+    sessionsCur: b.sessions,
+    change: {
+      hours: pctChange(a.hours, b.hours),
+      viewersPerHour: pctChange(ratio(a.viewers, a.hours), ratio(b.viewers, b.hours)),
+      atcRate: ca && cb ? pctChange(ca.rich.atc / ca.viewers, cb.rich.atc / cb.viewers) : null,
+      gmvPerAtc: ca && cb ? pctChange(ca.gmv / ca.rich.atc, cb.gmv / cb.rich.atc) : null,
+      gmvPerHour: gph
+    },
+    ...dayVerdict(gph, a.orders, b.orders)
+  }];
+}
+
+/** Hai dòng con của Daily khi doanh số dồn vào vài ngày (lib/report/dayPeaks.ts); rỗng = không cần tách. */
+export function shopeeDailyPeakRows(model: ShopeeMonthsModel): ShopeeDayFactorRow[] {
+  const n = model.months.length;
+  if (n < 2) return [];
+  const p = streamsOf(model.months[n - 2], "daily", model.cutDay), c = streamsOf(model.months[n - 1], "daily", model.cutDay);
+  const peaks = dailyPeaks(byDay(c, (r) => r.date, (r) => r.gmv), byDay(p, (r) => r.date, (r) => r.gmv));
+  if (!peaks) return [];
+  // Cả hai phần đều ít đơn thì tách ra chỉ thêm nhiễu.
+  const rows = (["peak", "rest"] as const).flatMap((part) => shopeeFactorRow("daily", p.filter((r) => peaks.prev.has(r.date) === (part === "peak")), c.filter((r) => peaks.cur.has(r.date) === (part === "peak")), part));
+  return rows.every((r) => r.few) ? [] : rows;
 }
 
 // ---------- bảng điểm Target ----------
@@ -573,7 +592,7 @@ const kmTone = (t: ShopeeKmRow["tones"][number]): "up" | "down" | "shift" | "noi
 
 // ---------- Insight 4 khối + tiêu đề kết luận (chung hàm với report TikTok) ----------
 
-export type ShopeeInsightPage = "summary" | "keymetrics" | "nmv" | "why" | "products" | "people" | "ads" | "next";
+export type ShopeeInsightPage = "summary" | "keymetrics" | "nmv" | "why" | "products" | "people" | "slots" | "ads" | "next";
 
 export interface ShopeeInsightExtra {
   /** Host có live tháng này + kết luận so trung bình gộp nhiều tháng (hostReliability, như TikTok). */
@@ -587,6 +606,8 @@ export interface ShopeeInsightExtra {
   nextUnpriced?: { sessions: number; hours: number; achieved: number | null } | null;
   /** YFB chạy Ads Shopee cho brand (phạm vi 0190) — tắt thì Insight không khuyên chỉnh Ads. */
   withAds?: boolean;
+  /** Host và khung giờ là hai trang riêng (flow 28/12). */
+  splitHours?: boolean;
 }
 
 /** Insight dựng bằng hàm dùng chung với TikTok ⇒ đổi tên doanh số sang tên Shopee ở mọi chuỗi (deepPlatformText). */
@@ -618,6 +639,12 @@ function shopeeInsightsRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, x: Shope
   const top10 = skuRows.reduce((a, r) => a + r.gmv, 0);
   const slots = shopeeSlots(p);
   const shortP = (n: string) => shortName(n, 40);
+  const people: PeopleInsightInput = {
+    hosts: x.hosts,
+    months: x.relMonths,
+    monthChange: kmCell(km, "gmvPerHour")?.changes[last] ?? null,
+    slots: slots.filter((r) => r.cur.gmvPerHour != null).map((r) => ({ label: r.label.toLowerCase(), gmvPerHour: r.cur.gmvPerHour!, n: r.cur.n, index: r.cur.index ?? undefined, change: r.prev.gmvPerHour && r.cur.gmvPerHour != null ? (r.cur.gmvPerHour / r.prev.gmvPerHour - 1) * 100 : null }))
+  };
   return {
     summary: summaryBlocks({
       gmvLabel: SM.gmv,
@@ -657,12 +684,8 @@ function shopeeInsightsRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, x: Shope
           promoNote: s.promo && s.promo.coins > 0 ? `${METRIC.coinsClaimed} ${s.promo.coins.toLocaleString(numLocale())} (≈ ${money(s.promo.coins)}, ${s.headline.gmv > 0 ? pctTxt((s.promo.coins / s.headline.gmv) * 100, 2) : "—"} Sales); ${METRIC.shopVoucherClaimed} ${s.promo.vouchers.toLocaleString(numLocale())}.` : t("Chưa có số khuyến mãi (file overview) của tháng.", "No promotion figures (overview file) for the month yet.")
         }))
       : SHOPEE_EMPTY_BLOCKS,
-    people: peopleBlocks({
-      hosts: x.hosts,
-      months: x.relMonths,
-      monthChange: kmCell(km, "gmvPerHour")?.changes[last] ?? null,
-      slots: slots.filter((r) => r.cur.gmvPerHour != null).map((r) => ({ label: r.label.toLowerCase(), gmvPerHour: r.cur.gmvPerHour!, n: r.cur.n, index: r.cur.index ?? undefined, change: r.prev.gmvPerHour && r.cur.gmvPerHour != null ? (r.cur.gmvPerHour / r.prev.gmvPerHour - 1) * 100 : null }))
-    }),
+    people: peopleBlocks(people, x.splitHours ? "host" : undefined),
+    slots: peopleBlocks(people, "slots"),
     ads: shopeeAdsBlocks(s),
     next: nextBlocks({ nextLabel: x.nextLabel, hasLivePlan: x.hasNextPlan, hasCreatorPlan: false, withCreator: false, curLabel: monthLong(s.month), gaps: x.nextGaps, unpriced: x.nextUnpriced })
   };

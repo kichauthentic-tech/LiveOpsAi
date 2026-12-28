@@ -300,6 +300,8 @@ export interface ShopTotals {
   liveLinked: number;
   affiliate: number;
   video: number;
+  /** Phần của creator trong `video`; null khi có ngày không tách được. */
+  affVideo?: number | null;
   /** GMV thẻ sản phẩm cộng từ Shop Analytics; null khi có ngày không có cột này. */
   card?: number | null;
   days: number;
@@ -319,6 +321,7 @@ export function shopTotals(slice: ShopDaysMonthSlice | null | undefined, start: 
     liveLinked: sum("liveLinked"),
     affiliate: sum("affiliate"),
     video: sum("video"),
+    affVideo: days.every((d) => d.affVideo != null) ? sum("affVideo") : null,
     card: days.every((d) => d.card != null) ? sum("card") : null,
     days: days.length,
     through: days[days.length - 1].date
@@ -331,6 +334,7 @@ export interface ChannelMix {
   liveLinked: number;
   affiliate: number;
   video: number;
+  affVideo?: number | null;
   card: number | null;
   /** 4 kênh ÷ tổng shop — kiểm chéo; lệch xa 100% nghĩa là thiếu file hoặc TikTok đổi cột. */
   coverage: number | null;
@@ -346,6 +350,7 @@ export function channelMix(month: string, shop: ShopTotals | null, card: number 
     liveLinked: shop.liveLinked,
     affiliate: shop.affiliate,
     video: shop.video,
+    affVideo: shop.affVideo ?? null,
     card,
     coverage: card == null ? null : (sum / shop.gmv) * 100,
     refundRate: (shop.refunds / shop.gmv) * 100

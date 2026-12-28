@@ -15,7 +15,7 @@ vi.mock("../src/lib/db/monthlyReportSnapshots", () => ({ fetchSnapshotPieces: as
 vi.mock("../src/lib/dataraw/creatorLivePerfSlice", () => ({
   fetchCreatorLivePerfMonthSlice: async () => ({ rows: [], missingDays: [], hasAnyBatch: false })
 }));
-const day = (date: string) => ({ date, gmv: 100, refunds: 0, orders: 1, visitors: 10, liveLinked: 50, affiliate: 0, video: 5 });
+const day = (date: string) => ({ date, gmv: 100, refunds: 0, orders: 1, visitors: 10, liveLinked: 50, affiliate: 0, video: 5, affVideo: 2 });
 vi.mock("../src/lib/dataraw/monthlyProductSlice", () => ({
   fetchOverlappingBatchRows: async (_b: string, type: string, s: string) => {
     const none = { rows: [] as unknown[], columns: [], hasAnyBatch: false, importedAt: null, periodEnd: null as string | null };

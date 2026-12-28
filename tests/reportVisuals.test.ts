@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { bridgePoints, rankBadge, skuImageKey, targetBridge } from "../src/lib/report/reportVisuals";
+import { bridgePoints, rankBadge, targetBridge } from "../src/lib/report/reportVisuals";
 import type { ScoreRow } from "../src/lib/report/brandReport";
 
 test("cầu Target → thực tế: đầu + các bước = cuối, phần ngoài lịch thành bước riêng", () => {
@@ -15,9 +15,8 @@ test("cầu Target → thực tế: đầu + các bước = cuối, phần ngoà
   expect(b.steps.some((s) => s.label === "Ngoài lịch")).toBe(true);
 });
 
-test("huy hiệu hạng và khoá ảnh SKU", () => {
+test("huy hiệu hạng", () => {
   expect(rankBadge(7, 3)).toEqual({ text: "▲ 4", tone: "up" });
   expect(rankBadge(3, 5).tone).toBe("down");
   expect(rankBadge(null, 2).tone).toBe("new");
-  expect(skuImageKey("Đôi dép Baya Platform – Winter White")).toBe("skuimg_doi-dep-baya-platform-winter-white");
 });

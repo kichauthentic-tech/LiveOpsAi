@@ -386,6 +386,8 @@ export interface ShopDayLite {
   affiliate: number;
   /** Video: creator + tài khoản kết nối, đều "attributed". */
   video: number;
+  /** Phần của creator trong `video` (28/12). null = file không có đủ hai cột video; thiếu hẳn = bản chụp cũ, bấm Cập nhật là có. */
+  affVideo?: number | null;
   /** Tách `liveLinked` thành Direct (đơn chốt trong phiên) + Indirect (đơn về sau từ người đã xem) — 2026-10-28.
    *  Optional: bản chụp trước PIECE_VERSION 3 không có ⇒ khối Direct/Indirect hiện "bấm Cập nhật". */
   liveDirect?: number;
@@ -416,6 +418,7 @@ export async function fetchShopDaysMonthSlice(brandId: string, monthStart: strin
       liveLinked: d.linkedLiveAttr,
       affiliate: d.creatorLiveAttr,
       video: d.creatorVideoAttr + d.linkedVideoAttr,
+      affVideo: d.videoSplit ? d.creatorVideoAttr : null,
       liveDirect: d.sellerLiveDirect,
       liveIndirect: d.sellerLiveIndirect,
       ...(d.productCard != null ? { card: d.productCard } : {})
