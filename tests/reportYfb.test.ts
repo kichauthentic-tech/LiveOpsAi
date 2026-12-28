@@ -1,12 +1,14 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { AffiliateSales, AffiliateSalesPage, affHeadline } from "../src/components/brand-workspace/report/AffiliateSales";
 import { bookFromOrders, type AffLine } from "../src/lib/affiliate/affiliateBook";
 import { reportAffMonth } from "../src/lib/affiliate/reportAffiliate";
 import { marksSig, reportAffYfb, yfbChanged } from "../src/lib/affiliate/reportYfb";
 import type { AffMark } from "../src/lib/affiliate/yfbMarks";
 import { controlBasis, controlNote } from "../src/lib/report/pageInsights";
+
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 const line = (who: string, gmv: number, st: AffLine["st"] = "settled"): AffLine => ({ d: "2026-12-03", who, pid: "p", product: "Nước", ch: "video", st, n: 1, items: 1, gmv, est: 0, act: 0 }) as AffLine;
 const book = bookFromOrders([line("anle", 6_000_000), line("binh", 3_000_000), line("binh", 1_000_000, "void")], "2026-12-01", "2026-12-25");
