@@ -1,10 +1,11 @@
 import type { AnalyticsTab } from "../routes";
+import type { OrderGroup } from "./orderDays";
 import type { LaneKey, NumKey, SegKey } from "./types";
 
 // Mỗi sàn có gì để vẽ lên Analytics: cột chia theo kênh nào, làn số nào, nguồn nào, gọi tên ra sao. Màn và biểu đồ chỉ đọc bản
 // khai này (hồ sơ sàn `profileOf(...).monthTimeline`), không tự hỏi đang ở sàn nào. Hai sàn KHÔNG dùng chung khung: khai theo đúng số sàn đó có.
 
-export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees" | "traffic" | "customers" | "mix" | "promoDays";
+export type SourceKey = "shop" | "promo" | "voucher" | "ads" | "stock" | "flash" | "campaign" | "orders" | "fees" | "traffic" | "customers" | "mix" | "promoDays" | "kol";
 
 export interface Part { key: string; label: string; color: string }
 export interface NumLane {
@@ -47,6 +48,8 @@ export interface TimelineSpec {
   drivers?: boolean;
   /** Có nút "Đơn từng ngày" trên tab Toàn cảnh, và những nguồn bảng đó cần. */
   orderDays?: SourceKey[];
+  /** Tên nhóm của bảng đó khi sàn gọi khác. */
+  groupLabels?: Partial<Record<OrderGroup, string>>;
 }
 
 // Từ file đơn hàng, giống nhau ở hai sàn.
@@ -128,6 +131,10 @@ export const SHOPEE_TIMELINE: TimelineSpec = {
     { key: "voucher", short: "voucher" },
     { key: "campaign", short: "campaign sàn" },
     { key: "orders", short: "đơn hàng", tabs: ["orders"] },
-    { key: "mix", short: "Sales Composition", tabs: ["customers"] }
-  ]
+    { key: "mix", short: "Sales Composition", tabs: ["customers"] },
+    { key: "kol", short: "đơn affiliate", tabs: [] },
+    { key: "promoDays", short: "đơn từng ngày của khuyến mãi", tabs: [] }
+  ],
+  orderDays: ["shop", "promo", "voucher", "flash", "kol", "promoDays"],
+  groupLabels: { creator: "KOL", gift: "Quà và mua kèm" }
 };

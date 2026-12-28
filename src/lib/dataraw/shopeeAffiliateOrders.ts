@@ -51,6 +51,9 @@ export function shopeeAffStatus(status: string, valid: string, deduct: string): 
   return "other";
 }
 
+/** Đơn khách đặt qua KOL, gồm cả đơn hủy. "Không hợp lệ" không phải đơn affiliate. */
+export const shopeeAffStatusCounts = (st: unknown): boolean => st !== "invalid";
+
 export function parseShopeeAffiliateOrders(sheet: unknown[][], today: string, fileName = ""): ParsedDataRawImport {
   const head = (sheet[0] ?? []).map(s);
   const at = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => (names as readonly string[]).includes(h))])) as Record<Col, number>;

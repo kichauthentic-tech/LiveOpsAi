@@ -481,7 +481,9 @@ export type DataRawReportType =
   | "tiktok_customers"
   // migration 0273 (2026-12-28) — đơn từng ngày của mỗi khuyến mãi và của Flash Sale TikTok (lib/dataraw/promoDays.ts). Nguồn nút
   // "Đơn từng ngày" của Analytics.
-  | "tiktok_promo_days";
+  | "tiktok_promo_days"
+  // migration 0274 (2026-12-28) — cùng khuôn, của Shopee: từng mã voucher, giảm giá, combo, quà mua kèm.
+  | "shopee_promo_days";
 // Đã gỡ 2026-09-22 (quyết định của user):
 //   - "transaction_analysis_creator_list" (migration 0074): gỡ vì hồi đó chỉ theo dõi creator có live. ĐƯA LẠI 27/12/2026 cho màn Affiliate.
 

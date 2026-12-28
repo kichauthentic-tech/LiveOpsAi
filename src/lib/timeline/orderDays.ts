@@ -22,6 +22,8 @@ export interface OrderRow {
   perItem?: boolean;
   cells: DayOrders[];
   total: number;
+  /** Dòng "Tất cả" của một nhóm: đã gồm các dòng bên dưới. */
+  sum?: boolean;
   /** Doanh số và tiền giảm theo ngày, dòng nào sàn cho biết. */
   money?: (DayMoney | undefined)[];
 }
@@ -48,7 +50,7 @@ export const ORDER_GROUPS: { key: OrderGroup; label: string; color: string; max:
 ];
 
 const total = (cells: DayOrders[]): number => cells.reduce<number>((a, x) => a + (x ?? 0), 0);
-const row = (group: OrderGroup, name: string, cells: DayOrders[], more: Partial<OrderRow> = {}): OrderRow => ({ id: `${group}|${name.toLowerCase()}`, group, name, cells, total: total(cells), ...more });
+export const orderRow = (group: OrderGroup, name: string, cells: DayOrders[], more: Partial<OrderRow> = {}): OrderRow => ({ id: `${group}|${name.toLowerCase()}`, group, name, cells, total: total(cells), ...more });
 
 /** Bỏ thêm ngày giờ ops ghi trong ngoặc ("(LIVE 12/12) Quà tặng (10:00 - 22:00)"): cột ngày đã nói rồi, bỏ đi thì các lần cùng chương trình vào một dòng. */
 export const promoRowName = (name: string, lane: LaneKey): string =>
@@ -82,7 +84,7 @@ function promoRows(files: OrderDaysInput["promos"], dates: string[]): OrderRow[]
       }
     }
   }
-  return [...by.values()].map((e) => row(e.group, e.name, e.cells, { money: e.money, ...(e.group === "platform" ? { perItem: true } : {}) }))
+  return [...by.values()].map((e) => orderRow(e.group, e.name, e.cells, { money: e.money, ...(e.group === "platform" ? { perItem: true } : {}) }))
     // Cả kỳ không chạy ngày nào (đã tắt từ trước) thì không có gì để đọc.
     .filter((r) => r.cells.some((x) => typeof x === "number"));
 }
@@ -90,7 +92,7 @@ function promoRows(files: OrderDaysInput["promos"], dates: string[]): OrderRow[]
 const CHANNEL: [string, string][] = [["live", "Livestream"], ["video", "Video"], ["card", "Product card"], ["other", "Kênh khác"]];
 function orderRows(files: OrderFile[], handles: OrderDaysInput["handles"], days: TimelineDay[]): OrderRow[] {
   const dates = days.map((d) => d.date), at = new Map(dates.map((d, i) => [d, i]));
-  if (!files.length) return days.some((d) => d.orders != null) ? [row("all", "Đơn cả shop", days.map((d) => d.orders ?? undefined))] : [];
+  if (!files.length) return days.some((d) => d.orders != null) ? [orderRow("all", "Đơn cả shop", days.map((d) => d.orders ?? undefined))] : [];
   const blank = () => dates.map((d): DayOrders => (files.some((f) => d >= f.from && d <= f.to) ? 0 : undefined));
   const all = blank(), channel = new Map<string, DayOrders[]>(), creator = new Map<string, DayOrders[]>(), plat = blank();
   const own = new Set(files.flatMap((f) => [...ownHandles(f.rows, handles)]));
@@ -111,19 +113,19 @@ function orderRows(files: OrderFile[], handles: OrderDaysInput["handles"], days:
       if (who && !own.has(who)) add(into(creator, who === "*" ? "Các creator khác" : who), i, n);
     }
   }
-  const named = [...creator].map(([name, c]) => row("creator", name, c)).sort((a, b) => +(a.name === "Các creator khác") - +(b.name === "Các creator khác") || b.total - a.total);
+  const named = [...creator].map(([name, c]) => orderRow("creator", name, c)).sort((a, b) => +(a.name === "Các creator khác") - +(b.name === "Các creator khác") || b.total - a.total);
   return [
-    row("all", "Đơn khách đặt", all),
-    ...CHANNEL.filter(([k]) => channel.has(k)).map(([k, name]) => row("channel", name, channel.get(k)!)),
+    orderRow("all", "Đơn khách đặt", all),
+    ...CHANNEL.filter(([k]) => channel.has(k)).map(([k, name]) => orderRow("channel", name, channel.get(k)!)),
     ...named,
-    ...(hasPlat ? [row("platform", "Đơn được TikTok bù tiền", plat)] : [])
+    ...(hasPlat ? [orderRow("platform", "Đơn được TikTok bù tiền", plat)] : [])
   ];
 }
 
 function adsRows(ads: AdsDay[], dates: string[]): OrderRow[] {
   const by = new Map(ads.map((d) => [d.date, d]));
   const of = (name: string, pick: (d: AdsDay) => { orders: number; revenue: number } | undefined): OrderRow =>
-    row("ads", name, dates.map((d) => { const a = by.get(d); return a && pick(a)?.orders; }), { perItem: true, money: dates.map((d) => { const a = by.get(d), p = a && pick(a); return p && { sales: p.revenue, cut: 0 }; }) });
+    orderRow("ads", name, dates.map((d) => { const a = by.get(d); return a && pick(a)?.orders; }), { perItem: true, money: dates.map((d) => { const a = by.get(d), p = a && pick(a); return p && { sales: p.revenue, cut: 0 }; }) });
   if (!dates.some((d) => by.has(d))) return [];
   const split = ads.some((d) => d.live || d.product);
   return (split ? [of("LIVE GMV Max", (d) => d.live), of("Product GMV Max", (d) => d.product)] : [of("Đơn qua Ads", (d) => d)]).filter((r) => r.total > 0);
@@ -132,8 +134,9 @@ function adsRows(ads: AdsDay[], dates: string[]): OrderRow[] {
 /** Các dòng theo thứ tự nhóm; trong nhóm khuyến mãi, dòng nhiều đơn đứng trước. */
 export function orderDayRows({ days, orders, handles, promos, ads }: OrderDaysInput): OrderRow[] {
   const dates = days.map((d) => d.date), rows = [...orderRows(orders, handles, days), ...promoRows(promos, dates).sort((a, b) => b.total - a.total), ...adsRows(ads, dates)];
-  return ORDER_GROUPS.flatMap((g) => rows.filter((r) => r.group === g.key));
+  return inGroupOrder(rows);
 }
+export const inGroupOrder = (rows: OrderRow[]): OrderRow[] => ORDER_GROUPS.flatMap((g) => rows.filter((r) => r.group === g.key));
 
 /** Phần luôn hiện và phần gập lại của một nhóm: ít đơn hơn, hoặc cả kỳ không ra đơn. */
 export function foldRows(rows: OrderRow[], max: number): { shown: OrderRow[]; folded: OrderRow[] } {
@@ -153,6 +156,6 @@ export function topDay(rows: OrderRow[], dates: string[]): { date: string; order
   if (!all?.total) return null;
   const i = all.cells.reduce<number>((a, x, j) => ((x ?? -1) > (all.cells[a] ?? -1) ? j : a), 0), from = addDays(dates[i], -7);
   const usual = (r: OrderRow) => { const v = r.cells.filter((x, j): x is number => typeof x === "number" && dates[j] >= from && j < i); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : 0; };
-  const best = rows.filter((r) => r.group !== "all" && r.group !== "platform" && !r.perItem && r.cells[i]).map((r) => ({ r, up: r.cells[i]! - usual(r) })).sort((a, b) => b.up - a.up)[0];
+  const best = rows.filter((r) => r.group !== "all" && r.group !== "platform" && r.group !== "ads" && !r.perItem && !r.sum && r.cells[i]).map((r) => ({ r, up: r.cells[i]! - usual(r) })).sort((a, b) => b.up - a.up)[0];
   return { date: dates[i], orders: all.cells[i]!, by: best && best.up > 0 ? { name: best.r.name, n: best.r.cells[i]! } : null };
 }

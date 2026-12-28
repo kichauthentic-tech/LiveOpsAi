@@ -88,6 +88,7 @@ Gốc: `https://banhang.shopee.vn`. Bước chạy, luật và cách đối chi�
 | Discount (`discount_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/discount`) | Dữ Liệu Gốc → nhóm cả shop | Giảm giá, combo, quà |
 | Voucher (`voucher_…xlsx`) | Phân tích bán hàng → Marketing (`/datacenter/marketing/voucher`) | Dữ Liệu Gốc → nhóm cả shop | Voucher, tiền voucher |
 | Campaign sàn (`campaign-san_Shopee_…csv`) | `/portal/marketing/cmt/campaign?tab=2` rồi `/portal/marketing/shop-flash-sale/list`, chạy `scripts/campaign_san.js` ở cả hai | Dữ Liệu Gốc → nhóm cả shop | Campaign sàn, giờ của khung Flash Sale |
+| Đơn từng ngày (`don-tung-ngay_Shopee_…csv`) | `/datacenter/marketing/discount` rồi `/datacenter/marketing/voucher`, chạy `scripts/promo_days_shopee.js` | Dữ Liệu Gốc → File cả shop | Nút Đơn từng ngày: từng voucher, giảm giá, combo, quà mỗi ngày bao nhiêu đơn |
 | Đơn hàng (`Order.all.…xlsx`) | Quản Lý Đơn Hàng → Tất cả (`/portal/sale/order`) → Xuất, đúng một tháng (sàn cho tối đa 31 ngày) | Dữ Liệu Gốc → nhóm cả shop | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy, phí sàn |
 | Đơn affiliate (`SellerConversionReport_….csv`) | Tăng Đơn Cùng KOL → Báo cáo chuyển đổi (`/portal/web-seller-affiliate/conversion_report`), đúng một tháng → Xuất dữ liệu → Tải xuống (27/12 chỉ chọn được từ 1/10) | Dữ Liệu Gốc → nhóm cả shop | Màn Affiliate: GMV, đơn hủy, hoa hồng, kênh, từng ngày |
 | KOL affiliate (`AMSAffiliatePerformance_….csv`) | Tiếp thị liên kết → Phân tích → Tăng đơn cùng KOL (`/portal/web-seller-affiliate/affiliate_analytics`), Xuất, đúng một tháng | Dữ Liệu Gốc → nhóm cả shop, chọn đúng tháng trước khi thả | Màn Affiliate: lượt nhấp, khách mới theo KOL; GMV và đơn chỉ khi tháng chưa có file Đơn affiliate |
@@ -168,7 +169,8 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
 - File đơn TikTok quên chọn kỳ sẽ có nhiều tháng, app từ chối: tách theo cột `Created Time` thành mỗi tháng một file, giữ nguyên dòng, nhập xong thì xoá bản tách.
 - Đơn Shopee phải xuất ở tab "Tất cả" (`Order.all`), file tab Đơn hủy bị app từ chối.
 - Khuyến mãi: cột "Loại" trống với voucher, quà và flash sale. Đơn và GMV là **luỹ kế từ lúc bật**: app trừ file tháng trước để ra đơn của tháng, nên phải có đủ file từng tháng.
-- Đơn từng ngày: `tooltipTitle` trên biểu đồ TikTok lệch một ngày, script dùng `timestamp`. Flash Sale của TikTok đếm theo món, không theo đơn.
+- Đơn từng ngày Shopee: ở `/datacenter/marketing/discount` rồi `/datacenter/marketing/voucher`, **cùng một tab**, dán cả `scripts/promo_days_shopee.js`, gọi `shopeePromoDays.read("promo", "<tháng>")` / `read("voucher", "<tháng>")`, hỏi `status()` tới khi `done` (khoảng 2 phút mỗi trang), `bad` phải rỗng, rồi `shopeePromoDays.save()`. Thả vào Dữ Liệu Gốc → File cả shop. Lấy cùng lúc với file Voucher và Discount: app chỉ dùng khi cộng các ngày bằng số cả kỳ trong hai file đó.
+- Đơn từng ngày TikTok: `tooltipTitle` trên biểu đồ TikTok lệch một ngày, script dùng `timestamp`. Flash Sale của TikTok đếm theo món, không theo đơn.
 - Khuyến mãi bị tắt giữa chừng vẫn ghi ngày kết thúc theo lịch. App vẽ mờ dần.
 - "OpenAPI" trong lịch sử kho là kho của brand tự đồng bộ (thường do bán ở kênh khác), không phải nhập hàng.
 - Đơn hủy trả hàng về kho bằng dòng +1 trong "Lịch sử mua hàng".
