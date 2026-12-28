@@ -18,9 +18,9 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(briefToText(brief));
-      setMsg("Đã chép tin — dán vào nhóm Zalo của team live.");
+      setMsg("Đã copy tin — dán vào nhóm Zalo của team live.");
     } catch {
-      setMsg("Trình duyệt không cho chép — chụp màn hình khối này gửi nhóm.");
+      setMsg("Trình duyệt không cho copy — chụp màn hình khối này gửi nhóm.");
     }
   };
   const dm = `${date.slice(8, 10)}/${date.slice(5, 7)}`;
@@ -32,7 +32,7 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
         <div className="flex items-center gap-3">
           {msg && <span className="text-xs text-[var(--text-muted)]">{msg}</span>}
           <button type="button" onClick={copy} disabled={brief.totalSessions === 0} className="inline-flex items-center gap-1.5 min-h-[30px] px-3 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40">
-            <ClipboardCopy className="w-3.5 h-3.5" /> Chép tin Zalo
+            <ClipboardCopy className="w-3.5 h-3.5" /> Copy tin Zalo
           </button>
         </div>
       </div>
@@ -53,7 +53,7 @@ export const DailyTargetBriefCard: React.FC<{ sessions: LiveSession[]; date: str
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 min-w-0 text-sm font-bold text-[var(--text)]"><span className="truncate">{c.brandName}</span><PlatformChip platform={c.platform} /></span>
                     <span className="flex items-center gap-3 shrink-0">
-                      {be && <span className="text-right leading-tight" title={`GMV/giờ để doanh thu agency = công host + trợ + phí quản lý account (ước), bình quân ${be.n} ca của tháng theo lịch đã xếp. Mức tham chiếu, không phải target.`}><span className="block text-2xs text-[var(--text-muted)]">hoà vốn trung bình tháng</span><b className="text-sm font-black text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}/giờ</b></span>}
+                      {be && <span className="text-right leading-tight" title={`GMV/giờ để doanh thu agency = công host + trợ + phí quản lý account (ước), trung bình ${be.n} ca của tháng theo lịch đã xếp. Mức tham chiếu, không phải target.`}><span className="block text-2xs text-[var(--text-muted)]">hoà vốn trung bình tháng</span><b className="text-sm font-black text-[var(--text)] tabular-nums">{fmtVndShort(be.perHour)}/giờ</b></span>}
                       <span className="sc-brief-day"><span>target ngày</span><b>{fmtVndShort(c.dayTarget)}</b></span>
                     </span>
                   </div>

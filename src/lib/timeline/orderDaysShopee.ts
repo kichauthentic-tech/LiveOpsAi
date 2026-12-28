@@ -143,7 +143,7 @@ export function shopeeOrderDayRows({ days, orders, files }: ShopeeOrderDaysInput
       else if (CHANNEL.some(([block, head]) => r.block === block && source === head)) add(String(r.block), i, r);
     }
     const of = (group: OrderGroup, key: string, name: string) => (cells.has(key) ? [orderRow(group, name, cells.get(key)!, { money: money.get(key) })].filter((r) => r.total > 0) : []);
-    rows.push(orderRow("all", "Đơn cả shop", days.map((d) => (d.orders ?? undefined))), ...CHANNEL.flatMap(([k, , name]) => of("channel", k, name)), ...ADS.flatMap(([k, name]) => of("ads", `ads|${k}`, name)));
+    rows.push(orderRow("all", "Đơn toàn shop", days.map((d) => (d.orders ?? undefined))), ...CHANNEL.flatMap(([k, , name]) => of("channel", k, name)), ...ADS.flatMap(([k, name]) => of("ads", `ads|${k}`, name)));
   }
   if (files.kol.length) {
     const by = new Map<string, DayOrders[]>();

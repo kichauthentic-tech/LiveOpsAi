@@ -75,6 +75,6 @@ describe("ruleFit", () => {
   });
   it("describeRule đọc được", () => {
     const r: PersonRule = { talentId: "t", clauses: [{ days: ["weekend", "camp"] }, { brandId: "j", days: ["regular"] }], night: true };
-    expect(describeRule(r, (id) => brands.find((b) => b.id === id)!.name)).toBe("Thứ 6-7-CN + Campaign · JOCKEY: Ngày thường · chỉ ca đêm");
+    expect(describeRule(r, (id) => brands.find((b) => b.id === id)!.name)).toBe("Thứ 6-7-CN + Campaign · JOCKEY: Ngày Daily · chỉ ca đêm");
   });
 });

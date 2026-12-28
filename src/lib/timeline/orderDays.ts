@@ -37,7 +37,7 @@ export interface OrderDaysInput {
 }
 
 export const ORDER_GROUPS: { key: OrderGroup; label: string; color: string; max: number }[] = [
-  { key: "all", label: "Cả shop", color: "var(--accent)", max: 1 },
+  { key: "all", label: "Toàn shop", color: "var(--accent)", max: 1 },
   { key: "channel", label: "Kênh", color: "var(--accent)", max: 6 },
   { key: "creator", label: "Creator", color: "var(--tl-card)", max: 5 },
   { key: "voucher", label: "Voucher shop", color: "var(--tl-voucher)", max: 5 },
@@ -92,7 +92,7 @@ function promoRows(files: OrderDaysInput["promos"], dates: string[]): OrderRow[]
 const CHANNEL: [string, string][] = [["live", "Livestream"], ["video", "Video"], ["card", "Product card"], ["other", "Kênh khác"]];
 function orderRows(files: OrderFile[], handles: OrderDaysInput["handles"], days: TimelineDay[]): OrderRow[] {
   const dates = days.map((d) => d.date), at = new Map(dates.map((d, i) => [d, i]));
-  if (!files.length) return days.some((d) => d.orders != null) ? [orderRow("all", "Đơn cả shop", days.map((d) => d.orders ?? undefined))] : [];
+  if (!files.length) return days.some((d) => d.orders != null) ? [orderRow("all", "Đơn toàn shop", days.map((d) => d.orders ?? undefined))] : [];
   const blank = () => dates.map((d): DayOrders => (files.some((f) => d >= f.from && d <= f.to) ? 0 : undefined));
   const all = blank(), channel = new Map<string, DayOrders[]>(), creator = new Map<string, DayOrders[]>(), plat = blank();
   const own = new Set(files.flatMap((f) => [...ownHandles(f.rows, handles)]));

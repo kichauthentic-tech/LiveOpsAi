@@ -119,7 +119,7 @@ const TimelineChartInner: React.FC<Props> = ({ spec, days, stages, bars, points,
     let z = n;
     while (z > a && vals[z - 1] == null) z--;
     const gap = a === n ? [0, n] : n - z > 3 ? [z, n] : a > 3 ? [0, a] : null;
-    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={none ? y + 21 : B - 14}>Chưa có số</text>);
+    if (gap) laneEls.push(<text key={`${key}g`} x={gap[0] * w + 8} y={none ? y + 21 : B - 14}>Chưa có số liệu</text>);
     y += H;
   };
   nums.filter((l) => l.top).forEach(drawNum);

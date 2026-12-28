@@ -255,7 +255,7 @@ export function programRuns(c: ReportChanges): { rows: RunRow[]; zero: RunRow[] 
   return { rows: all.filter((r) => r.orders > 0), zero: all.filter((r) => r.orders === 0) };
 }
 
-export interface PlatformRow extends PlatformRun { days: number; perDay: number | null; /** % doanh số cả shop trong đúng những ngày đó. */ share: number | null }
+export interface PlatformRow extends PlatformRun { days: number; perDay: number | null; /** % doanh số toàn shop trong đúng những ngày đó. */ share: number | null }
 /** Campaign sàn chạy trong kỳ, và các đợt trước có số đơn. Đơn, doanh số là của cả đợt, sàn không tách theo ngày. */
 export function platformRows(c: ReportChanges): { now: PlatformRow[]; before: PlatformRow[] } {
   if (!c.platform?.length || !c.days.length) return { now: [], before: [] };

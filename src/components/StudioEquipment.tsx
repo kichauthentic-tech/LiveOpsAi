@@ -134,7 +134,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
   };
 
   const handleDeleteStudio = async (id: string, name: string) => {
-    if (await confirm(`Bạn có chắc chắn muốn xóa Studio "${name}"?`, { danger: true })) {
+    if (await confirm(`Bạn có chắc chắn muốn xoá Studio "${name}"?`, { danger: true })) {
       if (onDeleteStudio) onDeleteStudio(id);
     }
   };
@@ -201,7 +201,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
   };
 
   const handleDeleteEquipment = async (id: string, name: string) => {
-    if (await confirm(`Bạn có chắc muốn xóa thiết bị "${name}"?`, { danger: true })) {
+    if (await confirm(`Bạn có chắc muốn xoá thiết bị "${name}"?`, { danger: true })) {
       if (onDeleteEquipment) onDeleteEquipment(id);
     }
   };
@@ -311,7 +311,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
                       <button
                         onClick={() => handleDeleteStudio(s.id, s.name)}
                         className="p-1.5 text-[var(--text-muted)] hover:text-red-400 hover:bg-[var(--surface-hover)] rounded transition-all"
-                        title="Xóa Studio"
+                        title="Xoá Studio"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -328,7 +328,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
                   </div>
 
                   <div className="flex justify-between items-center text-xs text-[var(--text-muted)]">
-                    <span>Thiết bị: <strong className="text-[var(--text)]">{equipments.filter((e) => e.assignedStudioId === s.id).length} món</strong></span>
+                    <span>Thiết bị: <strong className="text-[var(--text)]">{equipments.filter((e) => e.assignedStudioId === s.id).length} thiết bị</strong></span>
                     <span>Sức chứa: <strong className="text-[var(--text)]">{s.capacity > 0 ? `${s.capacity} người` : "chưa nhập"}</strong></span>
                   </div>
                 </div>
@@ -419,7 +419,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
                       <button
                         onClick={() => handleDeleteEquipment(eq.id, eq.name)}
                         className="p-1.5 text-[var(--text-muted)] hover:text-red-400 rounded transition-all"
-                        title="Xóa thiết bị"
+                        title="Xoá thiết bị"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -523,7 +523,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
                   onClick={() => setIsStudioModalOpen(false)}
                   className="px-4 py-2 text-[var(--text-muted)] font-bold hover:bg-[var(--surface-elevated)] rounded-xl transition-all"
                 >
-                  Hủy Bỏ
+                  Huỷ Bỏ
                 </button>
                 <button
                   type="submit"
@@ -651,7 +651,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
                   onClick={() => setIsEquipmentModalOpen(false)}
                   className="px-4 py-2 text-[var(--text-muted)] font-bold hover:bg-[var(--surface-elevated)] rounded-xl transition-all"
                 >
-                  Hủy Bỏ
+                  Huỷ Bỏ
                 </button>
                 <button
                   type="submit"

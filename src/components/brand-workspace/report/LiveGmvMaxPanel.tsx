@@ -38,9 +38,9 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
 
   return (
     <Panel
-      title={t("LIVE GMV Max riêng", "LIVE GMV Max on its own")}
+      title={t("Riêng LIVE GMV Max", "LIVE GMV Max on its own")}
       icon={<Radio className="w-4 h-4" />}
-      sub={t(`Tách từ 2 file Live + Product campaign data · so ${prevLabel}`, `Split from the Live + Product campaign data files · vs ${prevLabel}`)}
+      sub={t(`Tách từ 2 file Live + Product campaign data · so với ${prevLabel}`, `Split from the Live + Product campaign data files · vs ${prevLabel}`)}
     >
       {/* (1) LIVE so với Product */}
       <ReportTable head={["", t("Chi phí", "Cost"), t("% chi Ads", "% of Ads cost"), t("Doanh thu gộp", "Gross revenue"), "ROI", `ROI ${prevLabel}`, t("Chi phí / đơn SKU", "Cost / SKU order"), t("Lượt xem phiên LIVE", "LIVE views")]}>
@@ -79,17 +79,17 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
           <ChartLegend
             items={[
               [t("Chi phí LIVE GMV Max theo ngày", "Daily LIVE GMV Max cost"), PAL.blue],
-              [t("Ngày chi đậm, ROI thấp", "Heavy spend, low ROI"), PAL.red],
+              [t("Ngày chi cao, ROI thấp", "Heavy spend, low ROI"), PAL.red],
               [t("ROI theo ngày (trục phải)", "Daily ROI (right axis)"), PAL.gold]
             ]}
           />
           <p className="mt-2 text-xs" style={{ color: PAL.cream }}>
             {hl
               ? t(
-                  `${hl.dates.length} ngày chi đậm nhưng ROI thấp (${hl.dates.map(dm).join(", ")}): ${fmtVndShort(hl.cost)} = ${fmtFixed(hl.costShare, 0)}% chi LIVE, ROI ${roiX(hl.roi)} — các ngày còn lại ${roiX(hl.restRoi)}.`,
+                  `${hl.dates.length} ngày chi cao nhưng ROI thấp (${hl.dates.map(dm).join(", ")}): ${fmtVndShort(hl.cost)} = ${fmtFixed(hl.costShare, 0)}% chi LIVE, ROI ${roiX(hl.roi)} — các ngày còn lại ${roiX(hl.restRoi)}.`,
                   `${hl.dates.length} heavy-spend days with low ROI (${hl.dates.map(dm).join(", ")}): ${fmtVndShort(hl.cost)} = ${fmtFixed(hl.costShare, 0)}% of LIVE cost, ROI ${roiX(hl.roi)} — other days ${roiX(hl.restRoi)}.`
                 )
-              : t("Không ngày nào vừa chi đậm vừa có ROI thấp hơn ROI LIVE cả tháng quá 10%.", "No day combined heavy spend with ROI more than 10% below the month's LIVE ROI.")}
+              : t("Không ngày nào vừa chi cao vừa có ROI thấp hơn ROI LIVE cả tháng quá 10%.", "No day combined heavy spend with ROI more than 10% below the month's LIVE ROI.")}
           </p>
         </>
       )}
@@ -116,14 +116,14 @@ export const LiveGmvMaxPanel: React.FC<Props> = ({ cur, prev, prevLabel, coverag
           <p className="mt-2 text-xs" style={{ color: PAL.cream }}>
             {coverage.verdict === "most"
               ? t(
-                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% toàn bộ LIVE GMV của shop (tài khoản shop ${fmtVndShort(coverage.sellerLive)} + creator affiliate ${fmtVndShort(coverage.affiliateLive)}) — TikTok ghi gần như mọi doanh thu live vào Ads, cả phiên của creator affiliate. ROI LIVE GMV Max là GMV live ÷ chi phí, không đo được Ads mang thêm bao nhiêu.`,
+                  `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% toàn bộ LIVE GMV của shop (tài khoản shop ${fmtVndShort(coverage.sellerLive)} + creator affiliate ${fmtVndShort(coverage.affiliateLive)}) — TikTok ghi gần như mọi doanh thu live vào Ads, cả phiên của creator affiliate. ROI LIVE GMV Max là GMV live ÷ chi phí, không đo được phần doanh thu tăng thêm nhờ Ads.`,
                   `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of all shop LIVE GMV (shop account ${fmtVndShort(coverage.sellerLive)} + affiliate creators ${fmtVndShort(coverage.affiliateLive)}) — TikTok credits almost all LIVE revenue to Ads, affiliate sessions included. LIVE GMV Max ROI is LIVE GMV ÷ cost; it cannot show how much Ads added.`
                 )
               : t(
                   `${coverage.days.length} ngày có cả hai số: doanh thu gộp LIVE GMV Max ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% toàn bộ LIVE GMV của shop (${fmtVndShort(coverage.live)}); ${coverage.nearAllDays} ngày Ads ghi ≥ 90% doanh thu live.`,
                   `${coverage.days.length} days with both figures: LIVE GMV Max gross revenue ${fmtVndShort(coverage.ads)} = ${fmtFixed(coverage.pct, 0)}% of all shop LIVE GMV (${fmtVndShort(coverage.live)}); on ${coverage.nearAllDays} days Ads recorded ≥ 90% of LIVE revenue.`
                 )}
-            {coverage.shopPct != null && t(` Cả LIVE + Product GMV Max ghi ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% Total GMV cùng các ngày.`, ` LIVE + Product GMV Max together recorded ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% of shop GMV on the same days.`)}
+            {coverage.shopPct != null && t(` Cả LIVE + Product GMV Max ghi nhận ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% Total GMV cùng các ngày.`, ` LIVE + Product GMV Max together recorded ${fmtVndShort(coverage.adsAll)} = ${fmtFixed(coverage.shopPct, 0)}% of shop GMV on the same days.`)}
             {coverage.yfb > 0 && t(` Phiên YFB cùng các ngày: ${fmtVndShort(coverage.yfb)}.`, ` YFB sessions on the same days: ${fmtVndShort(coverage.yfb)}.`)}
           </p>
         </div>

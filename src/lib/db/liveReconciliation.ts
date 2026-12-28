@@ -244,7 +244,7 @@ export async function fetchReconWrites(from: string, to: string): Promise<ReconW
 export async function undoReconWrite(writeId: string): Promise<number> {
   const { data, error } = await supabase.rpc("undo_live_reconciliation_write", { p_write_id: writeId });
   if (error) {
-    if (missing0271(error.code)) throw featureOffError("trả về số trước đó", "migration 0271");
+    if (missing0271(error.code)) throw featureOffError("khôi phục số trước đó", "migration 0271");
     throw error;
   }
   return (data as number) ?? 0;

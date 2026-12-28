@@ -27,10 +27,10 @@ export const SHOPEE_SHOP_KIND_LABEL: Record<ShopeeShopKind, string> = {
   shopee_voucher: "Voucher",
   shopee_discount: "Discount",
   shopee_composition: "Sales Composition",
-  shopee_shop_products: "Sản phẩm cả shop"
+  shopee_shop_products: "Sản phẩm toàn shop"
 };
 export const SHOPEE_SHOP_KIND_HINT: Record<ShopeeShopKind, string> = {
-  shopee_shop_stats: 'File "…shopee-shop-stats…xlsx" — Phân tích kinh doanh → Tổng quan: doanh số theo ngày, theo kênh, đơn hủy, người mua mới.',
+  shopee_shop_stats: 'File "…shopee-shop-stats…xlsx" — Phân tích kinh doanh → Tổng quan: doanh số theo ngày, theo kênh, đơn huỷ, người mua mới.',
   shopee_voucher: 'File "voucher_…xlsx" — Marketing → Voucher → Hiệu suất.',
   shopee_discount: 'File "discount_…xlsx" — Marketing → Khuyến mãi → Hiệu suất (Combo, Deal Sốc, Chương trình khuyến mãi).',
   shopee_composition: 'File "sales_composition_…xlsx" — Phân tích → Doanh số → Thành phần doanh số.',

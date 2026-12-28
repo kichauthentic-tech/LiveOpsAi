@@ -50,7 +50,7 @@ const MISSING_LABEL: Record<MissingStep, string> = { snapshot: "chưa tải lên
 // trong BrandWeeklyReport thì mỗi render tạo ra một component KHÁC (identity mới), React coi như
 // unmount/remount toàn bộ 8 ô KPI thay vì chỉ update props.
 const KPI_TONE = { good: "text-emerald-400", bad: "text-rose-400", warn: "text-amber-300" } as const;
-const Kpi: React.FC<{ label: string; value: string; delta?: number | null; hint?: string; tone?: "good" | "bad" | "warn"; vsLabel?: string }> = ({ label, value, delta, hint, tone, vsLabel = "so tuần trước" }) => (
+const Kpi: React.FC<{ label: string; value: string; delta?: number | null; hint?: string; tone?: "good" | "bad" | "warn"; vsLabel?: string }> = ({ label, value, delta, hint, tone, vsLabel = "so với tuần trước" }) => (
   <StatTile frame="card" label={label} value={value} tone={tone ? KPI_TONE[tone] : undefined}>
     {delta !== undefined && (
       <p className={`text-2xs font-bold mt-0.5 flex items-center gap-1 ${delta === null ? "text-[var(--text-faint)]" : delta >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
@@ -173,7 +173,7 @@ export const BrandWeeklyReport: React.FC<BrandWeeklyReportProps> = ({ brandId, b
   const prevCut = addDays(prevStart, eachDay(weekStart, curCut).length - 1);
   const partialWeek = curCut < weekEnd;
   const prev = useMemo(() => totals(prevSessions.filter((s) => s.date <= prevCut), prevStart, prevCut), [prevSessions, prevStart, prevCut, planTargetByDate, lockedMonths, through]); // eslint-disable-line react-hooks/exhaustive-deps
-  const vsLabel = partialWeek ? `so cùng kỳ tuần trước (tới ${fmtDay(prevCut)})` : "so tuần trước";
+  const vsLabel = partialWeek ? `so với cùng kỳ tuần trước (tới ${fmtDay(prevCut)})` : "so với tuần trước";
   const wow = (a: number, b: number) => (b > 0 ? a / b - 1 : null);
 
   const monthRr = useMemo(() => {
@@ -283,7 +283,7 @@ export const BrandWeeklyReport: React.FC<BrandWeeklyReportProps> = ({ brandId, b
             <button onClick={() => setWeekStart(addDays(weekStart, 7))} className="p-2 rounded-xl bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]" title="Tuần sau"><ChevronRight className="w-4 h-4" /></button>
             <button
               onClick={handleExport}
-              title="Xuất Theo Ngày + Host Tuần Này ra Excel"
+              title="Xuất số liệu theo ngày và theo host của tuần này ra Excel"
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--surface-base)] border border-[var(--border)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]"
             >
               <Download className="w-3.5 h-3.5" /> Xuất Excel
@@ -438,7 +438,7 @@ export const BrandWeeklyReport: React.FC<BrandWeeklyReportProps> = ({ brandId, b
             </tbody>
           </table>
         </div>
-        <p className="text-2xs text-[var(--text-faint)]">± so tuần trước: xanh = tốt lên, đỏ = xấu đi, {prof.metricsLegend}</p>
+        <p className="text-2xs text-[var(--text-faint)]">± so với tuần trước: xanh = tốt lên, đỏ = xấu đi, {prof.metricsLegend}</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

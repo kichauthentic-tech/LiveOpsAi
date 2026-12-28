@@ -133,8 +133,8 @@ test("kết luận trước: kết quả, nguyên nhân quy ra tiền, thị tr�
 
   const next = autoNextSteps(input).join("\n");
   expect(next).toContain("Views/giờ −19% so với cùng kỳ. Điểm nghẽn ở traffic");
-  expect(next).toContain("Daily là chỗ giảm của riêng livestream");
-  expect(next).toContain("Hỏi brand về chương trình quà tặng");
+  expect(next).toContain("Daily: livestream kém hơn các kênh còn lại của shop");
+  expect(next).toContain("Trao đổi với brand về chương trình quà tặng");
   // Target + số ca tháng sau đã ở 2 ô ngay dưới danh sách — không viết lại thành 1 việc.
   expect(next).not.toContain("5,5B");
   expect(autoNextSteps({ ...input, nextPlan: null }).join("\n")).toContain("Chốt target và lịch live tháng 10.");

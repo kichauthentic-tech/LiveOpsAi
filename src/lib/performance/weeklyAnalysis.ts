@@ -274,31 +274,31 @@ export function diagnose(part: Pick<DriverPart, "key" | "change">, cur: Agg, exp
     case "hours":
       return up
         ? { reason: "Live dài hơn lịch", action: "Ghi nhận OT nếu có" }
-        : { reason: `Giờ live thực ít hơn lịch (${sp(part.change)})`, action: "Kiểm tra lên trễ / nghỉ sớm / gián đoạn phòng" };
+        : { reason: `Giờ live thực ít hơn lịch (${sp(part.change)})`, action: "Kiểm tra vào trễ / kết thúc sớm / gián đoạn phòng" };
     case "viewsPerHour": {
-      if (!WEEK_SPEC[platform].hasImpressions) return up ? { reason: "Kéo người xem tốt", action: "Giữ khung giờ, cách mở phiên" } : { reason: "Ít người xem mỗi giờ", action: "Kiểm tra khung giờ, thông báo phiên, voucher live" };
-      if (!up && errCh != null && errCh <= -0.1) return { reason: `${METRIC.err} ${sp(errCh)}: người lướt thấy phiên nhưng không vào`, action: "Ảnh bìa, tiêu đề, cảnh mở đầu, ưu đãi treo" };
-      if (!up && impCh != null && impCh <= -0.1) return { reason: `${METRIC.liveImpressions}/giờ ${sp(impCh)}: TikTok đẩy phiên ít hơn`, action: "Ngân sách Ads, giữ chân người xem (Avg. view)" };
-      if (up && errCh != null && errCh >= 0.1) return { reason: `${METRIC.err} ${sp(errCh)}: hút người lướt vào phòng tốt`, action: "Giữ ảnh bìa / cảnh mở, áp cho ca khác" };
-      if (up && impCh != null && impCh >= 0.1) return { reason: `${METRIC.liveImpressions}/giờ ${sp(impCh)}: phiên được đẩy rộng hơn`, action: "Xem Ads / giữ chân đã làm gì để lặp lại" };
+      if (!WEEK_SPEC[platform].hasImpressions) return up ? { reason: "Thu hút người xem tốt", action: "Giữ khung giờ, cách mở phiên" } : { reason: "Ít người xem mỗi giờ", action: "Kiểm tra khung giờ, thông báo phiên, voucher live" };
+      if (!up && errCh != null && errCh <= -0.1) return { reason: `${METRIC.err} ${sp(errCh)}: phiên được hiển thị nhưng ít người vào`, action: "Ảnh bìa, tiêu đề, cảnh mở đầu, ưu đãi treo" };
+      if (!up && impCh != null && impCh <= -0.1) return { reason: `${METRIC.liveImpressions}/giờ ${sp(impCh)}: TikTok phân phối phiên ít hơn`, action: "Ngân sách Ads, giữ chân người xem (Avg. view)" };
+      if (up && errCh != null && errCh >= 0.1) return { reason: `${METRIC.err} ${sp(errCh)}: thu hút người xem vào phiên tốt`, action: "Giữ ảnh bìa / cảnh mở, áp cho ca khác" };
+      if (up && impCh != null && impCh >= 0.1) return { reason: `${METRIC.liveImpressions}/giờ ${sp(impCh)}: phiên được phân phối rộng hơn`, action: "Xem Ads / giữ chân đã làm gì để lặp lại" };
       return up ? { reason: "Traffic vào phòng cao hơn thường", action: "Giữ khung giờ và cách mở phiên" } : { reason: "Traffic vào phòng thấp hơn thường", action: "Kiểm tra Ads, ảnh bìa, giữ chân" };
     }
     case "liveCtr":
       return up
-        ? { reason: "Người xem bấm sản phẩm nhiều hơn", action: "Giữ cách ghim / CTA, nhân rộng" }
-        : { reason: "Người xem ít bấm sản phẩm", action: "Ghim đúng sản phẩm đang nói, CTA rõ, deal treo" };
+        ? { reason: "Tỷ lệ click sản phẩm cao hơn", action: "Giữ cách ghim / CTA, nhân rộng" }
+        : { reason: "Tỷ lệ click sản phẩm thấp", action: "Ghim đúng sản phẩm đang nói, CTA rõ, deal treo" };
     case "ctor": {
       const ctrUp = cur.views > 0 && exp.views > 0 && cur.clicks / cur.views > (exp.clicks / exp.views) * 1.05;
       return up
-        ? { reason: "Bấm vào là chốt đơn tốt", action: "Giữ giá cuối / voucher / SKU đang ghim" }
-        : { reason: ctrUp ? "Bấm nhiều nhưng không mua" : "Bấm vào nhưng ít chốt đơn", action: "Giá cuối sau voucher, size / tồn kho SKU ghim" };
+        ? { reason: "Tỷ lệ chốt đơn sau click tốt", action: "Giữ giá cuối / voucher / SKU đang ghim" }
+        : { reason: ctrUp ? "Click nhiều nhưng ít chốt đơn" : "Tỷ lệ chốt đơn sau click thấp", action: "Giá cuối sau voucher, size / tồn kho SKU ghim" };
     }
     case "ordersPerViewer":
-      return up ? { reason: "Người xem ra đơn tốt", action: "Giữ voucher / SKU chủ lực" } : { reason: "Người xem ít ra đơn", action: "Giá cuối, voucher live, tồn kho SKU ghim" };
+      return up ? { reason: "Tỷ lệ chốt đơn tốt", action: "Giữ voucher / SKU chủ lực" } : { reason: "Tỷ lệ chốt đơn thấp", action: "Giá cuối, voucher live, tồn kho SKU ghim" };
     case "aov":
-      return up ? { reason: "Đơn lớn hơn (combo / SKU giá cao)", action: "Giữ combo, ngưỡng voucher" } : { reason: "Đơn nhỏ hơn", action: "Cơ cấu SKU rẻ, ngưỡng voucher / combo quá thấp" };
+      return up ? { reason: "Đơn lớn hơn (combo / SKU giá cao)", action: "Giữ combo, ngưỡng voucher" } : { reason: "Đơn nhỏ hơn", action: "Quá nhiều SKU giá thấp, ngưỡng voucher / combo quá thấp" };
     case "gmvPerView":
-      return up ? { reason: "Mỗi lượt xem ra tiền nhiều hơn", action: "Giữ cách bán" } : { reason: "Mỗi lượt xem ra ít tiền hơn", action: "Thiếu số click / đơn để tách sâu hơn" };
+      return up ? { reason: `${METRIC.gmvPerView} cao hơn`, action: "Giữ cách bán" } : { reason: `${METRIC.gmvPerView} thấp hơn`, action: "Thiếu số click / đơn để tách sâu hơn" };
   }
 }
 
@@ -584,7 +584,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
         .filter((t) => t.planSlot.date >= w.from && t.planSlot.date <= w.to && upTo(t.planSlot.date) && (t.state === "no_data" || t.state === "cancelled") && t.target > 0)
         .map((t) => {
           const s = t.session ?? ({ id: `plan-${t.planSlot.id}`, date: t.planSlot.date, startTime: t.planSlot.startTime, endTime: t.planSlot.endTime, hostName: "", status: "Cancelled" } as LiveSession);
-          return { session: s, bucket: t.bucket, target: t.target, pct: null, hours: 0, plannedHours: plannedHoursOf(t.planSlot), agg: { ...EMPTY }, expected: null, fallback: false, ratio: null, delta: {}, parts: null, verdict: "nodata" as const, reason: t.state === "cancelled" ? "Ca huỷ" : "Đã qua, chưa có số", action: null, targetHigh: false, state: t.state as "no_data" | "cancelled", offPlan: false };
+          return { session: s, bucket: t.bucket, target: t.target, pct: null, hours: 0, plannedHours: plannedHoursOf(t.planSlot), agg: { ...EMPTY }, expected: null, fallback: false, ratio: null, delta: {}, parts: null, verdict: "nodata" as const, reason: t.state === "cancelled" ? "Ca huỷ" : "Đã qua, chưa có số liệu", action: null, targetHigh: false, state: t.state as "no_data" | "cancelled", offPlan: false };
         })
     : [];
   const allRows = [...ws, ...extra].sort((a, b) => (a.session.date + a.session.startTime).localeCompare(b.session.date + b.session.startTime));
@@ -605,7 +605,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
     const lostN = extra.length;
     gap = [
       { key: "target", label: "Target tới nay", value: T, kind: "total" },
-      { key: "lost", label: "Ca huỷ / chưa có số", value: tRun - T, kind: "delta", note: lostN ? `${lostN} ca` : undefined },
+      { key: "lost", label: "Ca huỷ / chưa có số liệu", value: tRun - T, kind: "delta", note: lostN ? `${lostN} ca` : undefined },
       { key: "level", label: "Mức target", value: planExpected.gmv - tRun, kind: "delta", note: "target so năng suất thường" },
       ...perf.map((p) => ({ key: p.key, label: p.label, value: p.value, kind: "delta" as const, note: sp(p.change) })),
       ...(offPlanGmv > 0 ? [{ key: "offplan" as const, label: "Ca mở thêm", value: offPlanGmv, kind: "delta" as const }] : []),
@@ -749,7 +749,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
       if (g.kind !== "delta" || Math.abs(g.value) < minAmt) continue;
       const good = g.value > 0;
       const money = `${good ? "+" : "−"}${fmtVndShort(Math.abs(g.value))}`;
-      if (g.key === "lost") findings.push({ tone: "bad", title: `Mất ${fmtVndShort(-g.value)} target vì ca không chạy / chưa có số`, evidence: g.note ?? "", reason: "Lịch, không phải hiệu suất", action: "Nhập số ca thiếu; ca huỷ thì dời target sang ca khác", amount: g.value });
+      if (g.key === "lost") findings.push({ tone: "bad", title: `Mất ${fmtVndShort(-g.value)} target vì ca không live / chưa có số liệu`, evidence: g.note ?? "", reason: "Lịch, không phải hiệu suất", action: "Nhập số ca thiếu; ca huỷ thì dời target sang ca khác", amount: g.value });
       else if (g.key === "level") {
         const usual = planExpected && planAgg.plannedHours > 0 ? planExpected.gmv / planAgg.plannedHours : null;
         const need = planAgg.plannedHours > 0 ? planRows.reduce((a, r) => a + r.target, 0) / planAgg.plannedHours : null;
@@ -766,7 +766,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
         const p = perf.find((q) => q.key === g.key);
         if (!p || Math.abs(p.change) < 0.05) continue;
         const dg = diagnose(p, planAgg, p.key === "hours" ? planExpected : scale(planExpected, planAgg.hours / (planExpected.hours || 1)), platform);
-        findings.push({ tone: good ? "good" : "bad", title: `${p.label} ${sp(p.change)} so mức thường (${money})`, evidence: `${planRows.length} ca trong kế hoạch, so ${baseLabelOf(month)} cùng loại ngày`, reason: dg.reason, action: dg.action, amount: g.value });
+        findings.push({ tone: good ? "good" : "bad", title: `${p.label} ${sp(p.change)} so với mức thường (${money})`, evidence: `${planRows.length} ca trong kế hoạch, so ${baseLabelOf(month)} cùng loại ngày`, reason: dg.reason, action: dg.action, amount: g.value });
       }
     }
   }
@@ -838,7 +838,7 @@ export function analyzeWeek(x: { w: WeeklyChannel; card: ChannelCard; sessions: 
 
   // ---- một dòng cho bảng account ----
   const worst = improvements.find((f) => !f.headline) ?? improvements[0], best = highlights.find((f) => !f.headline) ?? highlights[0];
-  const oneLine = worst ? worst.title : best ? best.title : w.range.sessions ? "Không có gì lệch rõ so mức thường" : "Chưa có ca có số trong kỳ";
+  const oneLine = worst ? worst.title : best ? best.title : w.range.sessions ? "Không có chỉ số nào lệch rõ so với mức thường" : "Chưa có ca có số liệu trong kỳ";
 
   return {
     platform, growth, prevMonthGmv, productivity, expectedGmv: planExpected?.gmv ?? null, gap, baseline: base,

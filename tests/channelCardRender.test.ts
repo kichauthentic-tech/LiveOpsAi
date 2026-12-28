@@ -61,8 +61,8 @@ describe("Dashboard agency = trang Tất cả account (06/12)", () => {
     })));
     expect(html).toMatch(/Run-rate tới nay/);
     expect(html).toMatch(/Dự báo cuối tháng/);
-    expect(html).toMatch(/Đang thiếu vì đâu/);
-    expect(html).toMatch(/Target so với sức bán/);
+    expect(html).toMatch(/Nguyên nhân hụt target/);
+    expect(html).toMatch(/Target so với năng suất/);
     expect(html).toMatch(/Giờ live (thiếu|thêm)|Target (cao|thấp)|Năng suất|Vượt/);
     expect(html).not.toMatch(/Hành động đề xuất|Nguồn số liệu|NaN|undefined|Infinity/);
   });
@@ -72,7 +72,7 @@ describe("bản tin + cổng brand", () => {
   test("tin Zalo không có nhãn/xác suất; có số tới nay, nhịp, cuối tháng", () => {
     const t = bulletinText(bulletinFromCard(world()), "Đẩy Ads cho Pay Day", "https://x/brand/franklin/dashboard?san=tiktok");
     expect(t).toMatch(/Franklin · tháng 10\/2026/);
-    expect(t).toMatch(/so kế hoạch tới nay/);
+    expect(t).toMatch(/so với kế hoạch tới nay/);
     expect(t).toMatch(/Dự báo cuối tháng ~/);
     expect(t).toContain("Đẩy Ads cho Pay Day");
     expect(t).not.toMatch(/Khó đạt|Sẽ hụt|Chắc đạt|Có thể đạt|khả năng|NaN|undefined/);
@@ -82,7 +82,7 @@ describe("bản tin + cổng brand", () => {
     const html = renderToStaticMarkup(React.createElement(BrandPortal, { brandId: "fr", brandName: "Franklin", platform: "TikTok", platforms: ["TikTok"], sessions: [ca(today, 0, { status: "Upcoming" })] }));
     expect(html).toContain("Lịch 7 ngày tới · 1 ca");
     expect(html).toContain("Lê Quang An");
-    expect(html).toContain("Chưa có báo cáo tháng nào được phát hành");
+    expect(html).toContain("Chưa có Report Tháng nào được phát hành");
     expect(html).not.toMatch(/Khó đạt|Sẽ hụt|khả năng|NaN|undefined/);
   });
 });

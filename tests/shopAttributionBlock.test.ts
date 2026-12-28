@@ -16,7 +16,7 @@ describe("khối Direct vs Indirect ở trang Toàn shop", () => {
   it("liệt kê từng tháng: Direct, Indirect, Attributed, Indirect %, chênh so tháng trước", () => {
     const html = render([m(3413, 1194), m(3786, 1384), m(4170, 1729), null]);
     expect(html).toContain("Direct GMV và Indirect GMV qua các tháng");
-    expect(html).toContain("So tháng trước");
+    expect(html).toContain("So với tháng trước");
     expect(html).not.toContain("Affiliate LIVE)");
     expect(html).not.toContain("<svg viewBox=\"0 0 640 240\"");
   });

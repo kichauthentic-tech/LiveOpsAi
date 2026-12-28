@@ -73,7 +73,7 @@ export const AiTrainingCenter: React.FC<AiTrainingCenterProps> = ({ prompts, loa
             <p className="font-bold">Không tải được AI Training Center.</p>
             <p className="text-xs mt-1">{error}</p>
             <p className="text-xs mt-1 text-red-400">
-              Tài khoản này có thể chưa có quyền admin, hoặc hệ thống chưa cập nhật — nhắn admin.
+              Tài khoản này có thể chưa có quyền admin, hoặc hệ thống chưa cập nhật — liên hệ admin.
             </p>
           </div>
         </div>
@@ -81,7 +81,7 @@ export const AiTrainingCenter: React.FC<AiTrainingCenterProps> = ({ prompts, loa
 
       {!loading && !error && prompts.length === 0 && (
         <div className="bg-[var(--surface)] p-8 rounded-2xl border border-[var(--border)] text-center text-[var(--text-muted)] text-sm">
-          Chưa có Agent nào — nhắn admin cập nhật hệ thống.
+          Chưa có Agent nào — liên hệ admin để cập nhật hệ thống.
         </div>
       )}
 

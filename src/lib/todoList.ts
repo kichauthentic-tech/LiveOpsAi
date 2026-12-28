@@ -130,7 +130,7 @@ export function buildTodos(input: TodoInput): Todo[] {
     // Kênh đang chạy của brand (0149) — kênh tạm dừng không bị nhắc kế hoạch/cam kết/giá.
     const platforms = platformsOfBrand(input.channels, b.id, false);
     if (platforms.length === 0) {
-      out.push({ id: `channel-${b.id}`, level: "high", title: `${b.name} chưa có kênh nào đang chạy`, detail: "Thêm kênh TikTok / Shopee của brand ở CRM thì mới lập kế hoạch, mở ca, nhập giá được.", tab: "crm", rememberBrandId: b.id, action: "Thêm kênh ở CRM" });
+      out.push({ id: `channel-${b.id}`, level: "high", title: `${b.name} chưa có kênh nào đang hoạt động`, detail: "Thêm kênh TikTok / Shopee của brand ở CRM thì mới lập kế hoạch, mở ca, nhập giá được.", tab: "crm", rememberBrandId: b.id, action: "Thêm kênh ở CRM" });
     }
     for (const p of platforms) {
       const name = platforms.length > 1 ? `${b.name} ${p}` : b.name;
@@ -310,7 +310,7 @@ export function buildTodos(input: TodoInput): Todo[] {
     out.push({
       id: "person-clash",
       level: first <= addDays(today, 1) ? "high" : "medium",
-      title: `${clashes.length} chỗ trùng người, sớm nhất ${fmtDateVn(first, false)}`,
+      title: `${clashes.length} lượt trùng người, sớm nhất ${fmtDateVn(first, false)}`,
       detail: `${people.slice(0, 4).join(", ")}${people.length > 4 ? ` và ${people.length - 4} người khác` : ""} đang được xếp hai ca cùng giờ (hoặc vừa host vừa trợ một ca).`,
       tab: "calendar",
       view: `day:${first}`,
@@ -415,7 +415,7 @@ const MONTH_GROUPS: { key: string; label: string; match: (id: string) => boolean
   { key: "plan-next", label: "Kế hoạch tháng sau chưa chốt", match: (id) => id.startsWith("plan-next-") },
   { key: "plan-now", label: "Kế hoạch tháng này còn nháp / chưa có", match: (id) => id.startsWith("plan-draft-") || id.startsWith("plan-none-") },
   { key: "plan-fix", label: "Ca chưa có target (ngoài kế hoạch / tăng cường)", match: (id) => id.startsWith("plan-outside-") || id.startsWith("plan-boost-") },
-  { key: "finalize", label: "Tới lúc chốt số ca", match: (id) => id.startsWith("recon-") },
+  { key: "finalize", label: "Đến hạn chốt số ca", match: (id) => id.startsWith("recon-") },
   { key: "report", label: "Report tháng trước chưa phát hành", match: (id) => id.startsWith("report-") },
   { key: "price", label: "Chưa có giá ở CRM", match: (id) => id.startsWith("rate-") },
   { key: "commit", label: "Chưa có cam kết giờ", match: (id) => id.startsWith("commit-") },

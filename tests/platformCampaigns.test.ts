@@ -57,7 +57,7 @@ describe("dòng Campaign sàn", () => {
   it("nhận xét: so với đợt trước, campaign hết sản phẩm, lời mời chờ xác nhận", () => {
     const f = platformFindings(DAYS, bars(), [], "GMV", 7);
     expect(f[0].title).toBe("Voucher sàn 12.12 chỉ ra 6 đơn trong 14 ngày, đợt 10.10 ra 30 đơn trong 5 ngày");
-    expect(f[0].body).toContain("Bán được 6,0M, bằng 4,3% GMV cả shop những ngày đó.");
+    expect(f[0].body).toContain("Bán được 6,0M, bằng 4,3% GMV toàn shop những ngày đó.");
     expect(f[1].title).toBe("1 campaign sàn còn mở mà shop hết sản phẩm");
     expect(f[1].body).toContain("7 lời mời");
     expect([f[1].start, f[1].end]).toEqual(["2026-12-01", "2026-12-26"]);
@@ -84,14 +84,14 @@ describe("khung Flash Sale", () => {
     expect(b.map((x) => [x.lane, x.start, x.end, x.orders, x.count])).toEqual([["flash", "2026-12-12", "2026-12-13", 0, 3], ["flash", "2026-12-15", "2026-12-15", 0, undefined]]);
     expect(b[0].detail).toBe("12/12: 12h–14h, 20h–22h; 13/12: 20h–22h");
     const f = platformFindings(DAYS, [], b, "GMV");
-    expect(f.map((x) => x.title)).toEqual(["4 khung Flash Sale không ra đơn nào"]);
+    expect(f.map((x) => x.title)).toEqual(["4 khung Flash Sale không có đơn nào"]);
   });
   it("Shopee: giờ từ danh sách khung, đơn từ file theo ngày; ngày chưa có file thì không ghi 0", () => {
     const rows = readCampaignRows(parseCampaigns(file([["Flash sale", "F", "2026-12-12 21:00", "2026-12-12 21:30", "", 10, "", "", ""], ["Flash sale", "F", "2026-12-20 12:00", "2026-12-20 13:00", "", 10, "", "", ""]])).rows);
     const b = shopeeFlashBars(rows, new Map([["2026-12-11", { orders: 0, sales: 0, views: 10, clicks: 1 }], ["2026-12-12", { orders: 0, sales: 0, views: 40, clicks: 3 }]]));
     expect(b.map((x) => x.orders)).toEqual([0, null]);
     const f = platformFindings(DAYS, [], b, "doanh số");
-    expect(f[0].title).toBe("1 khung Flash Sale không ra đơn nào");
+    expect(f[0].title).toBe("1 khung Flash Sale không có đơn nào");
     expect(f[0].body).toBe("12/12: 21h–21h30. 50 lượt xem, 4 lượt nhấp.");
   });
   it("khung ra đơn thì không bị nói là 0", () => {

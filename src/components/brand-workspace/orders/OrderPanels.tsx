@@ -17,8 +17,8 @@ import "./orders.css";
 const COLOR: Record<OrderChannel, string> = { live: "var(--od-live)", affLive: "var(--od-afflive)", card: "var(--od-card)", video: "var(--od-video)", affVideo: "var(--od-affvideo)", other: "var(--muted)", all: "var(--gold)" };
 const chName = (c: OrderChannel): string => ({ live: CHANNEL.sellerLive, affLive: CHANNEL.affiliateLive, card: CHANNEL.productCard, video: CHANNEL.sellerVideo, affVideo: CHANNEL.affiliateVideo, other: t("Kênh khác", "Other"), all: t("Tất cả đơn", "All orders") })[c];
 const whyName = (w: CancelWhy): string => ({
-  mind: t("Không còn nhu cầu", "No longer needed"), cheaper: t("Tìm được giá tốt hơn", "Found a better price"), change: t("Đổi món, màu, size", "Changing item, colour or size"), voucher: t("Muốn đổi mã giảm giá", "Changing the voucher"),
-  address: t("Đổi địa chỉ", "Changing the address"), payway: t("Đổi cách thanh toán", "Changing payment method"), unpaid: t("Không thanh toán kịp", "Not paid in time"), shipfee: t("Phí ship cao", "Shipping fee too high"),
+  mind: t("Không còn nhu cầu", "No longer needed"), cheaper: t("Tìm được giá tốt hơn", "Found a better price"), change: t("Đổi sản phẩm, màu, size", "Changing item, colour or size"), voucher: t("Muốn đổi mã giảm giá", "Changing the voucher"),
+  address: t("Đổi địa chỉ", "Changing the address"), payway: t("Đổi cách thanh toán", "Changing payment method"), unpaid: t("Không thanh toán kịp", "Not paid in time"), shipfee: t("Phí vận chuyển cao", "Shipping fee too high"),
   delivery: t("Giao không thành công", "Delivery failed"), late: t("Giao hàng trễ", "Late shipment"), stock: t("Hết hàng", "Out of stock"), noreply: t("Shop không trả lời", "Seller did not reply"), other: t("Lý do khác", "Other reasons")
 })[w];
 const lagName = (l: CancelLag): string => ({ "1h": t("Trong 1 giờ", "Within 1 hour"), "1d": t("1 đến 24 giờ", "1 to 24 hours"), "3d": t("1 đến 3 ngày", "1 to 3 days"), more: t("Sau 3 ngày", "After 3 days"), "": "" })[l];
@@ -76,7 +76,7 @@ function hoursRead(b: OrderBook): string {
   const chs = hoursByChannel(b).filter((c) => c.peak);
   if (!chs.length) return t("Ít đơn, chưa thấy khung giờ rõ rệt.", "Too few orders to show a clear pattern.");
   const all = allHours(b), sure = (p: Peak) => p.share >= 30;
-  const said = chs.filter((c) => c.ch !== "all").map((c) => (sure(c.peak!) ? t(`${chName(c.ch)} dồn vào ${peakText(c.peak!)}`, `${chName(c.ch)} peaks ${peakText(c.peak!)}`) : t(`${chName(c.ch)} rải cả ngày, nhiều nhất ${peakText(c.peak!)}`, `${chName(c.ch)} is spread out, highest ${peakText(c.peak!)}`)));
+  const said = chs.filter((c) => c.ch !== "all").map((c) => (sure(c.peak!) ? t(`${chName(c.ch)} tập trung vào ${peakText(c.peak!)}`, `${chName(c.ch)} peaks ${peakText(c.peak!)}`) : t(`${chName(c.ch)} phân bổ cả ngày, nhiều nhất ${peakText(c.peak!)}`, `${chName(c.ch)} is spread out, highest ${peakText(c.peak!)}`)));
   return said.length ? `${said.join(". ")}.` : t(`Nhiều đơn nhất ${peakText(all.peak!)}, ${pc(all.peak!.share)} số đơn.`, `Most orders come ${peakText(all.peak!)}, ${pc(all.peak!.share)} of the total.`);
 }
 
@@ -99,9 +99,9 @@ const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes
   const without = spikes.length ? t(`không tính ngày campaign và ${spikeText(spikes)}`, `excluding campaign days and ${spikeText(spikes)}`) : t("không tính ngày campaign", "campaign days excluded");
   return (
     <DemoPanel
-      title={t("Ngày nào trong tuần, giờ nào", "Which weekday, which hour")}
+      title={t("Đơn theo thứ và khung giờ", "Orders by weekday and hour")}
       sub={few ? t(`Số đơn trung bình mỗi ngày, ${without}. Ít đơn, chỉ để tham khảo.`, `Average orders a day, ${without}. Few orders, for reference only.`)
-        : t(`Số đơn trung bình mỗi ngày, ${without}. ${DAYS()[bestDay]} nhiều đơn nhất, ${nf(g.perDay[bestDay], 1)} đơn mỗi ngày. Ô đông nhất: ${DAYS()[cells.d]}, ${hh(cells.h * 2)} đến ${hh(cells.h * 2 + 2)}.${short ? " Có thứ mới được 2 ngày thường trở xuống, đọc để tham khảo." : ""}`, `Average orders a day, ${without}. ${DAYS()[bestDay]} is the busiest at ${nf(g.perDay[bestDay], 1)} orders a day. Busiest slot: ${DAYS()[cells.d]} ${hh(cells.h * 2)} to ${hh(cells.h * 2 + 2)}.${short ? " Some weekdays have two regular days or fewer, for reference only." : ""}`)}
+        : t(`Số đơn trung bình mỗi ngày, ${without}. ${DAYS()[bestDay]} nhiều đơn nhất, ${nf(g.perDay[bestDay], 1)} đơn mỗi ngày. Khung nhiều đơn nhất: ${DAYS()[cells.d]}, ${hh(cells.h * 2)} đến ${hh(cells.h * 2 + 2)}.${short ? " Một số thứ trong tuần chỉ có 1–2 ngày Daily nên chỉ để tham khảo." : ""}`, `Average orders a day, ${without}. ${DAYS()[bestDay]} is the busiest at ${nf(g.perDay[bestDay], 1)} orders a day. Busiest slot: ${DAYS()[cells.d]} ${hh(cells.h * 2)} to ${hh(cells.h * 2 + 2)}.${short ? " Some weekdays have two regular days or fewer, for reference only." : ""}`)}
     >
       {tabs.length > 2 && (
         <div className="tabs" role="tablist" aria-label={t("Kênh", "Channel")}>
@@ -115,7 +115,7 @@ const WeekPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes
 
 // ---------- 3. ngày campaign, có live hay không ----------
 
-const spikeText = (s: string[]) => t(`${s.length > 1 ? `${s.length} ngày` : "ngày"} đơn tăng vọt (${s.map(dm).join(", ")})`, `the order spike${s.length > 1 ? "s" : ""} on ${s.map(dm).join(", ")}`);
+const spikeText = (s: string[]) => t(`${s.length > 1 ? `${s.length} ngày` : "ngày"} đơn tăng đột biến (${s.map(dm).join(", ")})`, `the order spike${s.length > 1 ? "s" : ""} on ${s.map(dm).join(", ")}`);
 const CampPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes: string[] }> = ({ b, isCamp, spikes }) => {
   const c = campSplit(b, isCamp, spikes);
   if (!c) return null;
@@ -125,10 +125,10 @@ const CampPanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean; spikes
   const moved = c.campPeak && c.normalPeak && Math.abs(c.campPeak.from - c.normalPeak.from) >= 2;
   return (
     <DemoPanel
-      title={t("Ngày campaign so với ngày thường", "Campaign days versus regular days")}
-      sub={`${t(`Đơn mỗi ngày, ${c.campDays} ngày campaign và ${c.normalDays} ngày thường${spikes.length ? `, không tính ${spikeText(spikes)}` : ""}.`, `Orders a day, ${c.campDays} campaign days and ${c.normalDays} regular days${spikes.length ? `, excluding ${spikeText(spikes)}` : ""}.`)}${c.campPeak && c.normalPeak ? ` ${moved ? t(`Ngày campaign khách đặt nhiều nhất ${peakText(c.campPeak)}, ngày thường ${peakText(c.normalPeak)}.`, `Campaign days peak ${peakText(c.campPeak)}, regular days ${peakText(c.normalPeak)}.`) : t(`Cả hai loại ngày đều đông nhất quanh ${peakText(c.campPeak)}.`, `Both peak around ${peakText(c.campPeak)}.`)}` : ""}`}
+      title={t("Ngày campaign so với ngày Daily", "Campaign days versus regular days")}
+      sub={`${t(`Đơn mỗi ngày, ${c.campDays} ngày campaign và ${c.normalDays} ngày Daily${spikes.length ? `, không tính ${spikeText(spikes)}` : ""}.`, `Orders a day, ${c.campDays} campaign days and ${c.normalDays} regular days${spikes.length ? `, excluding ${spikeText(spikes)}` : ""}.`)}${c.campPeak && c.normalPeak ? ` ${moved ? t(`Ngày campaign khách đặt nhiều nhất ${peakText(c.campPeak)}, ngày Daily ${peakText(c.normalPeak)}.`, `Campaign days peak ${peakText(c.campPeak)}, regular days ${peakText(c.normalPeak)}.`) : t(`Cả hai loại ngày đều có nhiều đơn nhất quanh ${peakText(c.campPeak)}.`, `Both peak around ${peakText(c.campPeak)}.`)}` : ""}`}
     >
-      <DemoTable html={tbl([t("Kênh", "Channel"), t("Ngày thường", "Regular"), t("Ngày campaign", "Campaign"), t("Gấp", "Multiple")], [...c.rows.map((r) => line(chName(r.ch), r)), ...(c.rows.length > 1 ? [{ hl: true, c: line(t("Tất cả đơn", "All orders"), total) }] : [])])} />
+      <DemoTable html={tbl([t("Kênh", "Channel"), t("Ngày Daily", "Daily"), t("Ngày campaign", "Campaign"), t("Gấp", "Multiple")], [...c.rows.map((r) => line(chName(r.ch), r)), ...(c.rows.length > 1 ? [{ hl: true, c: line(t("Tất cả đơn", "All orders"), total) }] : [])])} />
     </DemoPanel>
   );
 };
@@ -138,14 +138,14 @@ const LivePanel: React.FC<{ b: OrderBook; isCamp: (d: string) => boolean }> = ({
   const x = e.off > 0 ? e.on / e.off : null;
   return (
     <DemoPanel
-      title={t("Lúc shop live và lúc không live", "While live and while not live")}
-      sub={t("Đơn mọi kênh mỗi giờ, so trong cùng khung giờ của ngày thường.", "Orders from every channel per hour, compared within the same hours on regular days.")}
+      title={t("Đơn khi shop live và khi không live", "Orders while live and while not live")}
+      sub={t("Đơn mọi kênh mỗi giờ, so trong cùng khung giờ của ngày Daily.", "Orders from every channel per hour, compared within the same hours on regular days.")}
     >
       <div className="hb"><Html style={{ display: "contents" }} html={hbars([
         { name: t("Đang live", "Live"), sub: t(`${nf(e.onHours)} giờ`, `${nf(e.onHours)} hours`), value: e.on, text: nf(e.on, 2) },
         { name: t("Không live", "Not live"), sub: t(`${nf(e.offHours)} giờ`, `${nf(e.offHours)} hours`), value: e.off, text: nf(e.off, 2), dim: true }
       ])} /></div>
-      <p className="pns" style={{ margin: "12px 0 0" }}>{x != null && (x >= 1.1 ? t(`Có live thì đơn cả shop gấp ${nf(x, 1)} lần. `, `Orders are ${nf(x, 1)}x while live. `) : x <= 0.9 ? t("Có live chưa kéo thêm đơn ở cùng khung giờ. ", "Going live did not add orders in the same hours. ") : t("Có live hay không, số đơn gần như nhau. ", "Orders are about the same either way. "))}{t(`${pc(e.share)} số đơn cả kỳ được đặt lúc shop đang live.`, `${pc(e.share)} of all orders were placed while the shop was live.`)}{e.others && ` ${t(`Riêng các kênh ngoài ${CHANNEL.sellerLive}: ${nf(e.others.on, 2)} đơn mỗi giờ khi live, ${nf(e.others.off, 2)} khi không live.`, `Channels other than ${CHANNEL.sellerLive}: ${nf(e.others.on, 2)} orders an hour while live, ${nf(e.others.off, 2)} when not.`)}`}</p>
+      <p className="pns" style={{ margin: "12px 0 0" }}>{x != null && (x >= 1.1 ? t(`Khi live, đơn toàn shop gấp ${nf(x, 1)} lần. `, `Orders are ${nf(x, 1)}x while live. `) : x <= 0.9 ? t("Livestream chưa làm tăng đơn trong cùng khung giờ. ", "Going live did not add orders in the same hours. ") : t("Số đơn khi live và khi không live gần như nhau. ", "Orders are about the same either way. "))}{t(`${pc(e.share)} số đơn cả kỳ được đặt lúc shop đang live.`, `${pc(e.share)} of all orders were placed while the shop was live.`)}{e.others && ` ${t(`Riêng các kênh ngoài ${CHANNEL.sellerLive}: ${nf(e.others.on, 2)} đơn mỗi giờ khi live, ${nf(e.others.off, 2)} khi không live.`, `Channels other than ${CHANNEL.sellerLive}: ${nf(e.others.on, 2)} orders an hour while live, ${nf(e.others.off, 2)} when not.`)}`}</p>
     </DemoPanel>
   );
 };
@@ -160,10 +160,10 @@ const PricePanels: React.FC<{ b: OrderBook; prev: OrderBook | null }> = ({ b, pr
   const shipBig = p.ship >= p.paid * 0.01;
   const steps = [
     { l: t("Giá niêm yết", "List price"), v: p.list, t: "total", txt: priceText(p.list) },
-    { l: t("Shop giảm", "Shop discount"), v: -(p.shop + (shipBig ? 0 : -p.ship)), txt: `−${priceText(p.shop)}` },
-    { l: t("Sàn giảm", "Platform discount"), v: -p.plat, txt: `−${priceText(p.plat)}` },
-    ...(shipBig ? [{ l: t("Phí ship", "Shipping"), v: p.ship, txt: `+${priceText(p.ship)}` }] : []),
-    { l: t("Khách trả", "Customer pays"), v: p.paid, t: "total", txt: priceText(p.paid) }
+    { l: t("Shop giảm giá", "Shop discount"), v: -(p.shop + (shipBig ? 0 : -p.ship)), txt: `−${priceText(p.shop)}` },
+    { l: t("Sàn giảm giá", "Platform discount"), v: -p.plat, txt: `−${priceText(p.plat)}` },
+    ...(shipBig ? [{ l: t("Phí vận chuyển", "Shipping"), v: p.ship, txt: `+${priceText(p.ship)}` }] : []),
+    { l: t("Khách thực trả", "Customer pays"), v: p.paid, t: "total", txt: priceText(p.paid) }
   ];
   const line = (name: string, x: PriceView): Cell[] => [name, nf(x.n), priceText(x.list), off(x.shop, x), off(x.plat, x), { t: `<b>${priceText(x.paid)}</b>` }];
   const label = (from: number, i: number) => { const to = sizes[i + 1]?.from; return from === 0 ? t("Dưới 200K", "Under 200K") : to ? `${priceText(from).replace(/[.,]00M/, "M")} ${t("đến", "to")} ${priceText(to).replace(/[.,]00M/, "M")}` : t(`Từ ${priceText(from).replace(/[.,]00M/, "M")}`, `${priceText(from).replace(/[.,]00M/, "M")} and up`); };
@@ -171,16 +171,16 @@ const PricePanels: React.FC<{ b: OrderBook; prev: OrderBook | null }> = ({ b, pr
   return (
     <>
       <div className="g2">
-        <DemoPanel title={t("Một đơn khách thực trả bao nhiêu", "What a customer actually pays per order")} sub={t(`Trung bình ${nf(p.n)} đơn khách giữ lại. Khách trả ${pc((p.paid / p.list) * 100)} giá niêm yết${pp ? `, tháng trước trả ${priceText(pp.paid)} một đơn` : ""}.`, `Average of ${nf(p.n)} kept orders. Customers pay ${pc((p.paid / p.list) * 100)} of the list price${pp ? `; last month ${priceText(pp.paid)} per order` : ""}.`)}>
+        <DemoPanel title={t("Số tiền khách thực trả mỗi đơn", "What customers actually pay per order")} sub={t(`Trung bình ${nf(p.n)} đơn khách giữ lại. Khách trả ${pc((p.paid / p.list) * 100)} giá niêm yết${pp ? `, tháng trước trả ${priceText(pp.paid)} mỗi đơn` : ""}.`, `Average of ${nf(p.n)} kept orders. Customers pay ${pc((p.paid / p.list) * 100)} of the list price${pp ? `; last month ${priceText(pp.paid)} per order` : ""}.`)}>
           <Html html={waterfall(steps, { max: p.list * 1.05, min: 0, h: 250 })} />
         </DemoPanel>
-        <DemoPanel title={t("Khách trả ở mức nào nhiều nhất", "Most common order values")} sub={t(`${pc((big.n / sn) * 100)} đơn trả ${low(label(big.from, sizes.indexOf(big)))}.`, `${pc((big.n / sn) * 100)} of orders: ${low(label(big.from, sizes.indexOf(big)))}.`)}>
+        <DemoPanel title={t("Khoảng giá trị đơn phổ biến nhất", "Most common order values")} sub={t(`${pc((big.n / sn) * 100)} đơn trả ${low(label(big.from, sizes.indexOf(big)))}.`, `${pc((big.n / sn) * 100)} of orders: ${low(label(big.from, sizes.indexOf(big)))}.`)}>
           <div className="hb"><Html style={{ display: "contents" }} html={hbars(sizes.map((s, i) => ({ name: label(s.from, i), value: s.n, text: `${nf(s.n)} <small>${pc((s.n / sn) * 100)}</small>`, dim: s !== big })))} /></div>
         </DemoPanel>
       </div>
       {(by.length > 0 || pp) && (
-        <DemoPanel title={by.length ? t("Khách trả theo kênh", "What customers pay by channel") : t("Khách trả so với tháng trước", "What customers pay versus last month")}>
-          <DemoTable html={tbl([t("Kênh", "Channel"), t("Đơn giữ lại", "Kept orders"), t("Giá niêm yết", "List price"), t("Shop giảm", "Shop discount"), t("Sàn giảm", "Platform discount"), t("Khách trả", "Customer pays")], [
+        <DemoPanel title={by.length ? t("Khách thực trả theo kênh", "What customers pay by channel") : t("Khách thực trả so với tháng trước", "What customers pay versus last month")}>
+          <DemoTable html={tbl([t("Kênh", "Channel"), t("Đơn giữ lại", "Kept orders"), t("Giá niêm yết", "List price"), t("Shop giảm giá", "Shop discount"), t("Sàn giảm giá", "Platform discount"), t("Khách thực trả", "Customer pays")], [
             ...by.map((x) => line(chName(x.ch), x.p)), { hl: true, c: line(t("Tất cả đơn", "All orders"), p) }, ...(pp ? [line(t("Tháng trước", "Last month"), pp)] : [])
           ])} />
         </DemoPanel>
@@ -206,32 +206,32 @@ const CancelPanels: React.FC<{ b: OrderBook; hideItems?: boolean }> = ({ b, hide
   return (
     <>
       <div className="g2">
-        <DemoPanel title={t("Vì sao hủy", "Why orders are cancelled")} sub={t(`${nf(c.n)} đơn hủy, ${pc(c.rate)} số đơn đặt, trị giá ${fmtM(c.value)}. Nhiều nhất: ${whyName(top.why).toLowerCase()}. ${nf(c.back)} đơn khách đặt lại đơn khác và giữ.`, `${nf(c.n)} cancelled, ${pc(c.rate)} of orders placed, worth ${fmtM(c.value)}. Top reason: ${whyName(top.why).toLowerCase()}. In ${nf(c.back)} cases the customer reordered and kept it.`)}>
+        <DemoPanel title={t("Lý do huỷ đơn", "Cancellation reasons")} sub={t(`${nf(c.n)} đơn huỷ, ${pc(c.rate)} số đơn đặt, trị giá ${fmtM(c.value)}. Nhiều nhất: ${whyName(top.why).toLowerCase()}. ${nf(c.back)} đơn khách đặt lại đơn khác và giữ.`, `${nf(c.n)} cancelled, ${pc(c.rate)} of orders placed, worth ${fmtM(c.value)}. Top reason: ${whyName(top.why).toLowerCase()}. In ${nf(c.back)} cases the customer reordered and kept it.`)}>
           <div className="hb"><Html style={{ display: "contents" }} html={hbars(c.reasons.slice(0, 9).map((r) => ({ name: whyName(r.why), sub: r.back ? t(`${nf(r.back)} đặt lại`, `${nf(r.back)} reordered`) : undefined, value: r.n, text: `${nf(r.n)} <small>${pc((r.n / c.n) * 100)}</small>`, cls: "red" })))} /></div>
         </DemoPanel>
         {c.lags ? (
-          <DemoPanel title={t("Hủy lúc nào", "When they cancel")} sub={t(`${pc((early / c.n) * 100)} hủy ngay trong giờ đầu. ${nf(c.shipped)} đơn hủy khi hàng đã rời kho.`, `${pc((early / c.n) * 100)} cancel within the first hour. ${nf(c.shipped)} were cancelled after shipping.`)}>
+          <DemoPanel title={t("Thời điểm huỷ", "Time to cancellation")} sub={t(`${pc((early / c.n) * 100)} huỷ ngay trong giờ đầu. ${nf(c.shipped)} đơn huỷ sau khi hàng đã xuất kho.`, `${pc((early / c.n) * 100)} cancel within the first hour. ${nf(c.shipped)} were cancelled after shipping.`)}>
             <div className="hb"><Html style={{ display: "contents" }} html={hbars(c.lags.map((l) => ({ name: lagName(l.lag), sub: t("sau khi đặt", "after ordering"), value: l.n, text: `${nf(l.n)} <small>${pc((l.n / c.n) * 100)}</small>`, cls: "red" })))} /></div>
-            <p className="pns" style={{ margin: "16px 0 4px" }}>{t("Giờ trong ngày đơn bị hủy", "Hour of day orders are cancelled")}</p>
+            <p className="pns" style={{ margin: "16px 0 4px" }}>{t("Giờ huỷ đơn trong ngày", "Hour of day orders are cancelled")}</p>
             <Html html={hourSvg()} />
           </DemoPanel>
         ) : (
-          <DemoPanel title={t("Đơn đặt giờ nào hay bị hủy", "Which order times get cancelled more")} sub={t("Theo giờ khách đặt. Shopee không ghi giờ hủy.", "By the hour the order was placed. Shopee does not record the cancellation hour.")}>
+          <DemoPanel title={t("Tỷ lệ huỷ theo giờ đặt đơn", "Which order times get cancelled more")} sub={t("Theo giờ khách đặt. Shopee không ghi giờ huỷ.", "By the hour the order was placed. Shopee does not record the cancellation hour.")}>
             <div className="hb"><Html style={{ display: "contents" }} html={hbars(parts.map((p) => ({ name: partName(p.from), sub: `${nf(p.n)} ${t("đơn đặt", "orders")}`, value: p.rate, text: pc(p.rate), cls: "red" })))} /></div>
           </DemoPanel>
         )}
       </div>
       <div className="g2">
-        <DemoPanel title={t("Tỷ lệ hủy theo nhóm đơn", "Cancellation rate by group")}>
-          <DemoTable html={tbl([t("Nhóm", "Group"), t("Đơn đặt", "Placed"), t("Đơn hủy", "Cancelled"), t("Tỷ lệ hủy", "Rate")], [
+        <DemoPanel title={t("Tỷ lệ huỷ theo nhóm đơn", "Cancellation rate by group")}>
+          <DemoTable html={tbl([t("Nhóm", "Group"), t("Đơn đặt", "Placed"), t("Đơn huỷ", "Cancelled"), t("Tỷ lệ huỷ", "Rate")], [
             ...(chs.length > 1 ? [{ grp: t("Theo kênh", "By channel") }, ...chs.map((x) => rateRow(chName(x.ch), x.n, x.x))] : []),
             { grp: t("Theo cách thanh toán", "By payment") }, rateRow(t("Thanh toán khi nhận hàng", "Cash on delivery"), ...b.pay.cod), rateRow(t("Trả trước", "Prepaid"), ...b.pay.other),
             ...(c.lags ? [{ grp: t("Theo giờ đặt", "By order time") }, ...parts.map((p) => rateRow(partName(p.from), p.n, Math.round((p.rate * p.n) / 100)))] : [])
           ])} />
         </DemoPanel>
         {items.length > 0 && (
-          <DemoPanel title={t("Sản phẩm bị hủy nhiều nhất", "Most cancelled products")}>
-            <DemoTable html={tbl([t("Sản phẩm", "Product"), t("Đơn đặt", "Placed"), t("Đơn hủy", "Cancelled"), t("Tỷ lệ hủy", "Rate")], items.map((i) => { const r = rateRow("", i.n, i.x); return [{ t: esc(i.name.length > 100 ? `${i.name.slice(0, 99).trimEnd()}…` : i.name), c: "w" }, ...r.slice(1)]; }), [0])} />
+          <DemoPanel title={t("Sản phẩm bị huỷ nhiều nhất", "Most cancelled products")}>
+            <DemoTable html={tbl([t("Sản phẩm", "Product"), t("Đơn đặt", "Placed"), t("Đơn huỷ", "Cancelled"), t("Tỷ lệ huỷ", "Rate")], items.map((i) => { const r = rateRow("", i.n, i.x); return [{ t: esc(i.name.length > 100 ? `${i.name.slice(0, 99).trimEnd()}…` : i.name), c: "w" }, ...r.slice(1)]; }), [0])} />
           </DemoPanel>
         )}
       </div>
@@ -245,7 +245,7 @@ const FeePanel: React.FC<{ b: OrderBook }> = ({ b }) => {
   if (!b.feeBase || !b.fees.length) return null;
   const total = b.fees.reduce((a, f) => a + f.amount, 0), base = b.feeBase;
   return (
-    <DemoPanel title="Phí sàn giữ lại" sub={`${pc((total / base.sales) * 100, 1)} doanh thu, khoảng ${priceText(total / base.orders)} một đơn. Tính trên ${nf(base.orders)} đơn, doanh thu ${fmtM(base.sales)} gồm cả phần sàn trả thay khách.`}>
+    <DemoPanel title="Phí sàn giữ lại" sub={`${pc((total / base.sales) * 100, 1)} doanh thu, khoảng ${priceText(total / base.orders)} mỗi đơn. Tính trên ${nf(base.orders)} đơn, doanh thu ${fmtM(base.sales)} gồm cả phần sàn trả thay khách.`}>
       <div className="hb"><Html style={{ display: "contents" }} html={hbars([...b.fees].sort((a, c) => c.amount - a.amount).map((f) => ({ name: f.name, value: Math.max(0, f.amount), text: `${fmtM(f.amount)} <small>${pc((f.amount / base.sales) * 100, 1)}</small>` })))} /></div>
     </DemoPanel>
   );
@@ -257,7 +257,7 @@ export function orderKpis(b: OrderBook, prev: OrderBook | null): DemoKpi[] {
   const all = allHours(b), c = cancelView(b), p = priceAll(b), pa = prev ? allHours(prev) : null, pp = prev ? priceAll(prev) : null, n = daysOf(b).length;
   return [
     { lab: t("Đơn khách đặt", "Orders placed"), val: nf(all.n), note: `${nf(all.n / n, 1)} ${t("đơn mỗi ngày", "a day")}${pa && prev ? `, ${t("tháng trước", "last month")} ${nf(pa.n / daysOf(prev).length, 1)}` : ""}` },
-    { lab: t("Đơn bị hủy", "Cancelled orders"), val: c ? pc(c.rate) : "—", note: `${nf(all.x)} ${t("đơn", "orders")}${pa ? `, ${t("tháng trước", "last month")} ${pc((pa.x / pa.n) * 100)}` : ""}${b.returned ? `. ${t(`Thêm ${nf(b.returned)} đơn trả hàng`, `Plus ${nf(b.returned)} returned`)}` : ""}` },
+    { lab: t("Đơn bị huỷ", "Cancelled orders"), val: c ? pc(c.rate) : "—", note: `${nf(all.x)} ${t("đơn", "orders")}${pa ? `, ${t("tháng trước", "last month")} ${pc((pa.x / pa.n) * 100)}` : ""}${b.returned ? `. ${t(`Thêm ${nf(b.returned)} đơn trả hàng`, `Plus ${nf(b.returned)} returned`)}` : ""}` },
     { lab: t("Khách thực trả mỗi đơn", "Customer pays per order"), val: p ? priceText(p.paid) : "—", note: pp ? `${t("tháng trước", "last month")} ${priceText(pp.paid)}` : t("sau mọi khoản giảm", "after all discounts") },
     { lab: t("Giờ đặt nhiều nhất", "Busiest hours"), val: all.peak ? peakText(all.peak) : "—", note: all.peak ? t(`${pc(all.peak.share)} số đơn`, `${pc(all.peak.share)} of orders`) : t("ít đơn, chưa rõ", "too few orders") }
   ];
@@ -267,8 +267,8 @@ export function orderHeadline(b: OrderBook, only?: "pay" | "hours"): string {
   const all = allHours(b), c = cancelView(b), p = priceAll(b);
   const s = [
     only !== "pay" && all.peak && t(`Khách đặt nhiều nhất ${peakText(all.peak)}`, `Customers order most ${peakText(all.peak)}`),
-    only !== "hours" && p && t(`thực trả ${priceText(p.paid)} một đơn`, `pay ${priceText(p.paid)} per order`),
-    only !== "hours" && c && t(`${pc(c.rate)} đơn bị hủy`, `${pc(c.rate)} of orders are cancelled`)
+    only !== "hours" && p && t(`thực trả ${priceText(p.paid)} mỗi đơn`, `pay ${priceText(p.paid)} per order`),
+    only !== "hours" && c && t(`${pc(c.rate)} đơn bị huỷ`, `${pc(c.rate)} of orders are cancelled`)
   ].filter(Boolean).join(", ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
@@ -290,9 +290,9 @@ export const OrderPanels: React.FC<{
   return (
     <>
       {has("hours") && (
-        <DemoPanel title={t("Khách đặt hàng vào giờ nào", "What time customers order")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ""}`}>
+        <DemoPanel title={t("Giờ khách đặt hàng", "Order times")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ""}`}>
           <Html html={hoursSvg(b)} />
-          <DemoLegend><span>{t("Cột đậm: ba giờ liền nhiều đơn nhất", "Solid bars: the three busiest hours in a row")}</span></DemoLegend>
+          <DemoLegend><span>{t("Cột đậm: ba giờ liên tiếp có nhiều đơn nhất", "Solid bars: the three busiest hours in a row")}</span></DemoLegend>
         </DemoPanel>
       )}
       {has("hours") && <WeekPanel b={b} isCamp={odd} spikes={spikes} />}
@@ -303,7 +303,7 @@ export const OrderPanels: React.FC<{
       {(creators.length > 0 || (internal && !parts)) && (
         <div className="g2">
           {creators.length > 0 && (
-            <DemoPanel title={t("Creator mang đơn về", "Creators bringing orders")}>
+            <DemoPanel title={t("Creator có đơn", "Creators with orders")}>
               <DemoTable html={tbl(["Creator", t("Đơn đặt", "Orders"), t("Từ livestream", "From livestream")], creators.map((c) => [esc(c.name), nf(c.n), nf(c.live)]))} />
             </DemoPanel>
           )}
@@ -321,7 +321,7 @@ export function orderSheets(b: OrderBook | null): { name: string; rows: Record<s
   const price = [...priceByChannel(b).map((x) => ({ name: chName(x.ch), p: x.p })), ...(all ? [{ name: "Tất cả đơn", p: all }] : [])];
   return [
     { name: "Don theo gio", rows: Array.from({ length: 24 }, (_, h) => ({ "Giờ": hh(h), ...Object.fromEntries(chs.map((x) => [chName(x.ch), x.hours[h]])) })) },
-    ...(price.length ? [{ name: "Khach thuc tra", rows: price.map(({ name, p }) => ({ "Kênh": name, "Đơn giữ lại": p.n, "Giá niêm yết": Math.round(p.list), "Shop giảm": Math.round(p.shop), "Sàn giảm": Math.round(p.plat), "Phí ship": Math.round(p.ship), "Khách trả": Math.round(p.paid) })) }] : []),
+    ...(price.length ? [{ name: "Khach thuc tra", rows: price.map(({ name, p }) => ({ "Kênh": name, "Đơn giữ lại": p.n, "Giá niêm yết": Math.round(p.list), "Shop giảm giá": Math.round(p.shop), "Sàn giảm giá": Math.round(p.plat), "Phí vận chuyển": Math.round(p.ship), "Khách thực trả": Math.round(p.paid) })) }] : []),
     ...(c?.n ? [{ name: "Don huy", rows: c.reasons.map((r) => ({ "Lý do": whyName(r.why), "Số đơn": r.n, "Khách đặt lại": r.back })) }] : [])
   ];
 }

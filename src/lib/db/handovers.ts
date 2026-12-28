@@ -57,7 +57,7 @@ export async function applySegmentCheckpointFile(sessionId: string, atMin: numbe
 export async function setSegmentCheckpointGmv(sessionId: string, atMin: number, gmv: number): Promise<LiveSession> {
   const { error } = await supabase.rpc("set_segment_checkpoint_gmv", { p_session_id: sessionId, p_at_min: atMin, p_gmv: gmv });
   if (error) {
-    if (error.code === "PGRST202") throw featureOffError("gõ tay GMV lúc đổi host", "migration 0215 — rpc set_segment_checkpoint_gmv");
+    if (error.code === "PGRST202") throw featureOffError("nhập tay GMV lúc đổi host", "migration 0215 — rpc set_segment_checkpoint_gmv");
     throw error;
   }
   return fetchSessionById(sessionId);

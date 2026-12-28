@@ -85,7 +85,7 @@ export const TabUsagePanel: React.FC = () => {
               Lượt mở từng tab
             </h3>
             <p className="text-xs text-[var(--text-muted)] mt-1">
-              Mỗi lần ai đó mở một tab là 1 lượt. Dùng để quyết gộp hay bỏ mục menu — tab nhiều tuần không ai mở là ứng viên.
+              Mỗi lần ai đó mở một tab là 1 lượt. Dùng để quyết định gộp hay bỏ mục menu — tab nhiều tuần không ai mở là ứng viên.
               {since && <> Bắt đầu đếm từ {new Date(since).toLocaleDateString("vi-VN")}.</>}
             </p>
           </div>

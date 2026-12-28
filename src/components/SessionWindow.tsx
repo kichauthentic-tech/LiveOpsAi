@@ -542,7 +542,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               {viaRoster ? (
                 <div className="space-y-1.5"><span className="font-bold text-amber-300 block">Lý do {changePlan.peopleChanged && changePlan.timeChanged ? "đổi người và dời giờ" : changePlan.peopleChanged ? "đổi người" : "dời giờ"} <span className="font-normal text-[var(--text-faint)]">— ghi vào nhật ký đổi lịch chung với Điều Phối Lịch Live; host/trợ được báo</span></span>
                   <ReasonChips choices={changeReasonChoices(changePlan.peopleChanged, changePlan.timeChanged)} value={changeReason} onChange={setChangeReason} />
-                  <input type="text" aria-label="Lý do khác" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} placeholder="Hoặc gõ lý do khác" className={inputCls} />
+                  <input type="text" aria-label="Lý do khác" value={changeReason} onChange={(e) => setChangeReason(e.target.value)} placeholder="Hoặc nhập lý do khác" className={inputCls} />
                 </div>
               ) : peopleChanged && (
                 <label className="block"><span className="font-bold text-amber-300 block mb-1">Lý do đổi người <span className="font-normal text-[var(--text-faint)]">({changePlan.directWhy || "báo bận, đổi ca…"}) — ghi vào nhật ký</span></span>
@@ -674,7 +674,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                         </>
                       )}
                     </div>
-                    <p className="text-2xs text-[var(--text-faint)]">Tỷ lệ tính lại từ số đã tách theo ca<InfoDot label="Vì sao không lấy cột của file">Cột tỷ lệ trong file là số cộng dồn của cả phiên, không phải của riêng ca này.</InfoDot></p>
+                    <p className="text-2xs text-[var(--text-faint)]">Tỷ lệ tính lại từ số đã tách theo ca<InfoDot label="Vì sao không lấy cột của file">Cột tỷ lệ trong file là số luỹ kế của cả phiên, không phải của riêng ca này.</InfoDot></p>
                   </>
                 )}
                 <button type="button" onClick={() => setShowAllMetrics((v) => !v)} className="text-xs font-bold text-[var(--accent-text)] hover:underline">
@@ -688,7 +688,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                   <KV label={prof.viewsLabel} value={fmtInt(s.totalViews)} />
                   {prof.showsTikTokCounters && <KV label="PCU" value={fmtInt(s.peakViewers)} />}
                 </div>
-                <p className="text-2xs text-amber-300">Số tự khai tay — chưa có file nên chưa có phễu.</p>
+                <p className="text-2xs text-amber-300">Số tự khai — chưa có file nên chưa có phễu.</p>
               </>
             ) : null}
           </section> : null}
@@ -716,7 +716,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
               {dropoutSent ? (
                 <p className="text-2xs text-emerald-300 flex items-start gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-px" />
-                  Đã báo cho vận hành. <b>Lịch chưa đổi</b> — chờ OPS xác nhận người thay, và nhớ theo dõi chuông.
+                  Đã báo cho vận hành. <b>Lịch chưa đổi</b> — chờ OPS xác nhận người thay, và theo dõi thông báo ở chuông.
                 </p>
               ) : !dropoutOpen ? (
                 <button onClick={() => setDropoutOpen(true)} className="inline-flex items-center gap-1.5 text-2xs font-bold text-amber-300 hover:text-amber-200 transition-colors">
@@ -747,7 +747,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                   <p className="text-xs text-amber-200">Huỷ ca {fmtDate(s.date)} {s.startTime}–{s.endTime}: ca về "Đã huỷ", host/trợ được báo nếu ca chưa diễn ra. Chọn tiếp ca chờ đăng ký đi đâu:</p>
                   <input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Lý do (vd: brand đổi lịch, host bận không thay được)" className={inputCls} />
                   {/* Đ2 (0113): trước đây chỉ có một đường và nó luôn đóng luôn ca chờ đăng ký, mà
-                      slot 'cancelled' thì KHÔNG có cách nào mở lại — ops mất cả đăng ký rảnh cũ lẫn
+                      slot 'cancelled' thì KHÔNG có cách nào mở lại — ops mất cả lượt đăng ký cũ lẫn
                       liên kết với ca kế hoạch. Đặt lựa chọn ngay ở đây vì đây đúng là lúc ops biết
                       mình đang bỏ hẳn ca hay chỉ cần đổi người. */}
                   <div className="flex flex-wrap gap-2 justify-end">
@@ -755,7 +755,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                     <button onClick={() => doCancel(false)} disabled={cancelling} className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white font-bold text-2xs" title="Ca chờ đăng ký cũng đóng luôn — không live khung này nữa">
                       {cancelling ? "Đang huỷ..." : "Huỷ hẳn ca"}
                     </button>
-                    <button onClick={() => doCancel(true)} disabled={cancelling} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-bold text-2xs" title="Ca chờ đăng ký về 'mở' — giữ nguyên đăng ký rảnh cũ và liên kết với Kế Hoạch Tháng">
+                    <button onClick={() => doCancel(true)} disabled={cancelling} className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-bold text-2xs" title="Ca chờ đăng ký về 'mở' — giữ nguyên lượt đăng ký cũ và liên kết với Kế Hoạch Tháng">
                       {cancelling ? "Đang huỷ..." : "Huỷ ca, mở lại tìm người khác"}
                     </button>
                   </div>
@@ -768,7 +768,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                 <div className="rounded-xl border border-violet-800 bg-violet-950/40 p-3 space-y-2">
                   <p className="text-xs text-violet-200">
                     Ca {fmtDate(s.date)} {s.startTime}–{s.endTime} sẽ <b>không được tính vào bất kỳ con số nào</b> nữa, và brand
-                    không còn thấy ca. Dòng + số liệu vẫn ở lại đây làm lịch sử, bỏ cờ lúc nào cũng được.
+                    không còn thấy ca. Ca và số liệu vẫn được giữ ở đây làm lịch sử, có thể đưa trở lại báo cáo bất cứ lúc nào.
                   </p>
                   <input value={excludeReason} onChange={(e) => setExcludeReason(e.target.value)} placeholder="Lý do (bắt buộc — vd: nhập nhầm brand, ca test, trùng room với ca 12/09)" className={inputCls} />
                   <div className="flex flex-wrap gap-2 justify-end">

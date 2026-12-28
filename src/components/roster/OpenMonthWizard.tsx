@@ -219,7 +219,7 @@ export const OpenMonthWizard: React.FC<{
           if (!isRosterBackendMissing(e)) throw e;
           // DB chưa chạy 0200: chỉ đặt được MỘT hạn cho cả tháng — lấy hạn đợt 1.
           d = await setRosterMonthDeadline(month, pl.deadline1);
-          note = " (chưa đặt được hạn theo đợt, nhắn admin cập nhật hệ thống: hạn đợt 1 áp cả tháng)";
+          note = " (chưa đặt được hạn theo đợt, liên hệ admin để cập nhật hệ thống: hạn đợt 1 áp cả tháng)";
         }
         res.push({ key: "deadline", ok: true, text: `Hạn đăng ký ${ms.d1Time} ${ddmm(ms.d1Date)} (ca 1–15) · ${ms.d2Time} ${ddmm(ms.d2Date)} (ca 16–cuối); chốt lịch ${ddmm(ms.p1)} / ${ddmm(ms.p2)} — đã báo ${d.notified} host/trợ${note}` });
       }
@@ -258,7 +258,7 @@ export const OpenMonthWizard: React.FC<{
 
           {rows && step === 1 && (
             <>
-              <p className="text-xs text-[var(--text-muted)]">Giờ live cam kết với brand trong tháng {m}. Mặc định lấy từ hợp đồng ở CRM; gõ số khác là cam kết riêng của tháng. {platformText("Target GMV", "all")} vẫn đặt ở Kế Hoạch Tháng.</p>
+              <p className="text-xs text-[var(--text-muted)]">Giờ live cam kết với brand trong tháng {m}. Mặc định lấy từ hợp đồng ở CRM; nhập số khác là cam kết riêng của tháng. {platformText("Target GMV", "all")} vẫn đặt ở Kế Hoạch Tháng.</p>
               <div className="overflow-x-auto rounded-xl border border-[var(--border)]">
                 <table className="w-full text-sm">
                   <thead>
@@ -304,7 +304,7 @@ export const OpenMonthWizard: React.FC<{
                   </tbody>
                 </table>
               </div>
-              {hourErr && <p className="text-xs text-rose-400">Giờ {hourErr.brandName} {hourErr.platform} không hợp lệ (0–2.000 giờ; số lớn hơn thường là tiền gõ nhầm ô).</p>}
+              {hourErr && <p className="text-xs text-rose-400">Giờ {hourErr.brandName} {hourErr.platform} không hợp lệ (0–2.000 giờ; số lớn hơn thường là tiền nhập nhầm ô).</p>}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -320,7 +320,7 @@ export const OpenMonthWizard: React.FC<{
           {rows && step === 2 && (
             <>
               <p className="text-xs text-[var(--text-muted)]">
-                Mỗi kênh chọn nguồn khung giờ. "Chép tuần mẫu" lấy mọi ca của tuần gần nhất đông ca nhất rồi trải theo thứ ra cả tháng; "Dán từ Sheet" dán mỗi dòng "ngày/tháng giờ-giờ". Chỉ chép giờ, không chép người — người do talent đăng ký + Tự xếp.
+                Mỗi kênh chọn nguồn khung giờ. "Copy tuần mẫu" lấy mọi ca của tuần gần nhất đông ca nhất rồi trải theo thứ ra cả tháng; "Dán từ Sheet" dán mỗi dòng "ngày/tháng giờ-giờ". Chỉ copy giờ, không copy người — người do talent đăng ký + Tự xếp.
               </p>
               <label className="flex items-center gap-2 text-xs text-[var(--text)]">
                 <input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} /> Khớp vừa giờ cần mở (bỏ bớt ở ngày đông ca / thêm khung hay dùng vào ngày ít ca)
@@ -344,7 +344,7 @@ export const OpenMonthWizard: React.FC<{
                             </button>
                           )}
                           <button type="button" aria-pressed={r.src === "copy"} onClick={() => patch(r.key, { src: "copy" })} className={`px-2.5 py-1 rounded-lg ${r.src === "copy" ? "seg-on" : "text-[var(--text-muted)]"}`}>
-                            {p?.weekStart ? `Chép tuần ${ddmm(p.weekStart)}` : "Khung mặc định"}
+                            {p?.weekStart ? `Copy tuần ${ddmm(p.weekStart)}` : "Khung mặc định"}
                           </button>
                           <button type="button" aria-pressed={r.src === "paste"} onClick={() => patch(r.key, { src: "paste" })} className={`px-2.5 py-1 rounded-lg ${r.src === "paste" ? "seg-on" : "text-[var(--text-muted)]"}`}>
                             Dán từ Sheet

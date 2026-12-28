@@ -33,7 +33,7 @@ export const LIVE_TONE_LABEL: Record<LiveRequirementTone, string> = byLang(() =>
   reach: t("thấp hơn mức đã đạt", "below the level achieved"),
   stretch: t("cao hơn dưới 10%", "less than 10% higher"),
   beyond: t("cao hơn từ 10%", "10% or more higher"),
-  nodata: t("chưa đủ số", "not enough data")
+  nodata: t("chưa đủ số liệu", "not enough data")
 }));
 
 export interface PlanGapRow {

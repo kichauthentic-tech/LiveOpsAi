@@ -24,7 +24,7 @@ const VERDICT_UI: Record<Verdict, { text: string; cls: string }> = {
   ok: { text: "Đúng dự kiến", cls: "text-emerald-700" },
   low: { text: "Thấp hơn dự kiến", cls: "text-rose-700 font-semibold" },
   high: { text: "Cao hơn dự kiến", cls: "text-amber-700 font-semibold" },
-  few: { text: `Mới bán dưới ${MIN_ITEMS_FOR_FLAG} món — chưa kết luận`, cls: "text-[var(--text-muted)]" },
+  few: { text: `Mới bán dưới ${MIN_ITEMS_FOR_FLAG} sản phẩm — chưa kết luận`, cls: "text-[var(--text-muted)]" },
   none: { text: "Chưa có số bán", cls: "text-[var(--text-muted)]" }
 };
 
@@ -246,7 +246,7 @@ export const BrandPricePlan: React.FC<Props> = ({ brandId, currentRole, platform
 
       {plans && !plan && !loadError && (
         <div className="rounded border border-dashed border-[var(--border)] p-6 text-sm text-[var(--text-muted)]">
-          Chưa có bảng giá {platform} nào. {canEdit ? "Bấm “File mẫu” để lấy khuôn, điền giá bày từng ngày và các lớp sàn giảm, rồi “Nhập bảng giá”." : "Nhờ vận hành nhập bảng giá."}
+          Chưa có bảng giá {platform} nào. {canEdit ? "Bấm “File mẫu” để lấy khuôn, điền giá bày từng ngày và các lớp sàn giảm, rồi “Nhập bảng giá”." : "Liên hệ vận hành để nhập bảng giá."}
         </div>
       )}
 
@@ -303,7 +303,7 @@ export const BrandPricePlan: React.FC<Props> = ({ brandId, currentRole, platform
                       {actual && actual.items > 0 ? (
                         <span>
                           {fmtVndFull(actual.avg)}
-                          <span className="text-xs text-[var(--text-muted)]"> · {fmtNum(actual.items, 0)} món</span>
+                          <span className="text-xs text-[var(--text-muted)]"> · {fmtNum(actual.items, 0)} sản phẩm</span>
                         </span>
                       ) : (
                         "—"
@@ -318,7 +318,7 @@ export const BrandPricePlan: React.FC<Props> = ({ brandId, currentRole, platform
             </table>
           </div>
           <p className="text-xs text-[var(--text-muted)]">
-            Chưa tính: combo mua 2–3 món, voucher shop theo đơn và quà tặng — các lớp này kéo giá thực tế thấp hơn dự kiến ở một số đơn. Giá thực tế = doanh số ÷ số món trong kỳ của file.
+            Chưa tính: combo mua 2–3 sản phẩm, voucher shop theo đơn và quà tặng — các lớp này kéo giá thực tế thấp hơn dự kiến ở một số đơn. Giá thực tế = doanh số ÷ số sản phẩm trong kỳ của file.
           </p>
         </>
       )}

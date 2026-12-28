@@ -131,7 +131,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
           </div>
 
           <div className="text-xs space-y-1">
-            <p className="font-bold text-[var(--text-muted)]">Tháng {Number(nextMonth.slice(5))} engine đang nghĩ gì</p>
+            <p className="font-bold text-[var(--text-muted)]">Tháng {Number(nextMonth.slice(5))} cách engine tính</p>
             {!fc ? (
               <p className="text-[var(--text-muted)]">Chưa đủ lịch sử (cần ≥ 15 ca có số liệu) — Kế Hoạch Tháng dùng engine cũ, Dashboard dùng {platformText("GMV/giờ", platform)} 28 ngày.</p>
             ) : (
@@ -209,7 +209,7 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
                   <tbody>
                     {ledgerMonths.map((r) => (
                       <tr key={r.month} className="border-t border-[var(--border)] text-right">
-                        <td className="text-left py-1 text-[var(--text)]">T{Number(r.month.slice(5))}/{r.month.slice(2, 4)}{r.done ? "" : <span className="text-[var(--text-faint)]"> (đang chạy)</span>}</td>
+                        <td className="text-left py-1 text-[var(--text)]">T{Number(r.month.slice(5))}/{r.month.slice(2, 4)}{r.done ? "" : <span className="text-[var(--text-faint)]"> (chưa hết tháng)</span>}</td>
                         <td className={`px-1.5 ${tone(r.planErr, 0.1)}`}>{r.plan ? (r.done ? pct(r.planErr, true) : fmtVndShort(r.plan.p50)) : "—"}</td>
                         {BACKTEST_DAYS.map((d) => <td key={d} className={`px-1.5 ${tone(r.at[d], 0.05)}`}>{r.done ? pct(r.at[d], true) : "—"}</td>)}
                         <td className="px-1.5 text-[var(--text-muted)]">{r.days}{!r.done && r.last ? ` · gần nhất ${fmtVndShort(r.last.p50)}` : ""}</td>
@@ -218,8 +218,8 @@ export const ForecastTrainingCard: React.FC<Props> = ({ brandId, sessions, param
                   </tbody>
                 </table>
                 <p className="mt-1 text-2xs text-[var(--text-faint)] leading-snug">
-                  Hết tháng mới chấm lệch.
-                  <InfoDot label="Chấm lệch thế nào">Tháng đang chạy chỉ hiện dự báo đã ghi. Hết tháng so với {platformText("GMV", platform)} cuối tháng, lấy từ ca nên đối soát lại vẫn đúng.</InfoDot>
+                  Hết tháng mới đánh giá sai lệch.
+                  <InfoDot label="Chấm lệch thế nào">Tháng hiện tại chỉ hiện dự báo đã ghi. Hết tháng so với {platformText("GMV", platform)} cuối tháng, lấy từ ca nên đối soát lại vẫn đúng.</InfoDot>
                 </p>
               </div>
             )}

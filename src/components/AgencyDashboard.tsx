@@ -167,7 +167,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
         </>}>
         {view === "history" ? <p role="status" className="text-xs text-[var(--text-faint)]">% KPI thực đạt của từng account qua các tháng · mỗi sàn tính riêng, không cộng chéo</p> : <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--text-faint)]">
           <span>Tháng <b className="text-[var(--text-muted)]">{fmtMonth(month)}</b>{isCur ? "" : " (đã qua)"}{view === "all" && allPlatforms.length > 1 ? " · mỗi sàn tính riêng, không cộng chéo" : ""}</span>
-          {isCur && <span>· Số đủ tới {shown.map((p) => `${shown.length > 1 ? `${p} ` : ""}${coverageOf.get(p) ? ddmm(coverageOf.get(p)!) : "—"}`).join(" · ")}</span>}
+          {isCur && <span>· Số liệu đủ tới {shown.map((p) => `${shown.length > 1 ? `${p} ` : ""}${coverageOf.get(p) ? ddmm(coverageOf.get(p)!) : "—"}`).join(" · ")}</span>}
           {waiting.length > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="min-h-[24px] font-bold text-amber-300 hover:underline">· ca chưa có số liệu: {waiting.map(([p, n]) => (shown.length > 1 ? `${p} ${n}` : String(n))).join(" · ")} →</button>}
         </p>}
       </PageHeader>
@@ -179,7 +179,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
       ) : view === "all" ? (
         <AllAccounts cards={allCards} platforms={allPlatforms} brands={allBrands} sessions={sessions} loading={loading} month={month} today={today} periodOf={periodOf} onOpen={openAccount} />
       ) : brands.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Chưa có brand nào chạy {platform}. Thêm kênh cho brand ở CRM.</div>
+        <div className="rounded-2xl border border-dashed border-[var(--border)] p-8 text-center text-sm text-[var(--text-muted)]">Chưa có brand nào đang vận hành {platform}. Thêm kênh cho brand ở CRM.</div>
       ) : pickedBrand ? (
         <BrandTab
           brands={brands}

@@ -29,8 +29,8 @@ describe("FileHandover — một luồng, tên file theo sàn", () => {
     expect(html).toMatch(new RegExp(`1 · </span>Tải lên file ${file}`));
     expect(html).toContain("Tải lên file ở bước 1 trước để giao ca");
     expect(html).toContain("2 · </span>Xem dòng thời gian");
-    expect(html).toContain("3 · </span>Ca có gì khác?");
-    expect(html).not.toMatch(/Link dashboard|link dashboard|gõ số/);
+    expect(html).toContain("3 · </span>Ca có phát sinh gì không?");
+    expect(html).not.toMatch(/Link dashboard|link dashboard|(gõ|nhập) số/);
     noBad(html);
   });
 });

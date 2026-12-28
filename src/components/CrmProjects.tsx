@@ -199,7 +199,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
   };
 
   const handleDeleteBrand = async (id: string, name: string) => {
-    if (await confirm(`Bạn có chắc chắn muốn xóa thương hiệu "${name}"?`, { danger: true })) {
+    if (await confirm(`Bạn có chắc chắn muốn xoá thương hiệu "${name}"?`, { danger: true })) {
       if (onDeleteBrand) onDeleteBrand(id);
     }
   };
@@ -312,7 +312,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
                   <button
                     onClick={() => handleDeleteBrand(b.id, b.name)}
                     className="p-1.5 text-[var(--text-muted)] hover:text-red-400 rounded transition-all"
-                    title="Xóa Brand"
+                    title="Xoá Brand"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -419,7 +419,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
                     onChange={(e) => setBrandContractStatus(e.target.value as "Active" | "Pending" | "Completed")}
                     className="w-full p-2.5 border border-[var(--border)] rounded-xl font-semibold bg-[var(--surface-base)] text-[var(--text)]"
                   >
-                    <option value="Active">Đang chạy</option>
+                    <option value="Active">Đang hoạt động</option>
                     <option value="Pending">Đang đàm phán</option>
                     <option value="Completed">Đã dừng</option>
                   </select>

@@ -108,7 +108,7 @@ export function parseAdsCampaignOverview(rows: unknown[][]): ParsedDataRawImport
       throw new Error(
         perDay
           ? 'Đây là 1 trong 2 file theo chiến dịch từng ngày ("Live campaign data" / "Product campaign data"). Thả CẢ 2 file cùng lúc — app cộng LIVE + Product theo ngày. Hoặc dùng 1 file "Campaign overview data" xem Theo ngày.'
-          : 'Đây là file theo CHIẾN DỊCH gộp cả kỳ ("Live campaign data" / "Product campaign data") — không có số từng ngày. Tải lại 2 file này ở chế độ xem Theo ngày (có cột "Theo ngày") rồi thả cả 2 file cùng lúc, hoặc dùng 1 file "Campaign overview data" xem Theo ngày.'
+          : 'Đây là file theo CHIẾN DỊCH gộp cả kỳ ("Live campaign data" / "Product campaign data") — không có số liệu từng ngày. Tải lại 2 file này ở chế độ xem Theo ngày (có cột "Theo ngày") rồi thả cả 2 file cùng lúc, hoặc dùng 1 file "Campaign overview data" xem Theo ngày.'
       );
     }
     throw new Error('Không thấy dòng tiêu đề ("By Day / Cost" hoặc "Theo ngày / Chi phí") — file có đúng là "Campaign overview data" tải từ TikTok Ads (GMV Max) không?');

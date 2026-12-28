@@ -296,7 +296,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (await confirm(`Bạn có chắc chắn muốn xóa Talent "${name}" khỏi hệ thống?`, { danger: true })) {
+    if (await confirm(`Bạn có chắc chắn muốn xoá Talent "${name}" khỏi hệ thống?`, { danger: true })) {
       if (onDeleteTalent) onDeleteTalent(id);
     }
   };
@@ -447,7 +447,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
               title="Điền vai theo lịch sử ca cho các kênh chưa cài"
               className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-amber-400/60 text-amber-300 hover:bg-amber-400/10 disabled:opacity-50"
             >
-              Cài vai tự động cho tất cả ({bulkRows.length} kênh)
+              Đặt vai trò tự động cho tất cả ({bulkRows.length} kênh)
             </button>
           )}
           <button
@@ -606,8 +606,8 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                   <button
                     onClick={() => handleDelete(selected.t.id, selected.t.name)}
                     className="p-1.5 text-[var(--text-muted)] hover:text-red-400 hover:bg-red-950/80 rounded-lg transition-all"
-                    title="Xóa Talent"
-                    aria-label="Xóa Talent"
+                    title="Xoá Talent"
+                    aria-label="Xoá Talent"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -666,7 +666,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
               </div>
               {selected.real.sessionCount === 0 && selected.real.assistSessionCount > 0 && (
                 <p className="text-2xs text-[var(--text-faint)]">
-                  {platformText("GMV", "all")} của ca tính cho host, nên người chỉ chạy vai trợ không có {platformText("GMV", "all")} lũy kế — không phải chưa làm ca nào.
+                  {platformText("GMV", "all")} của ca tính cho host, nên người chỉ làm trợ live không có {platformText("GMV", "all")} luỹ kế — không phải chưa làm ca nào.
                 </p>
               )}
 
@@ -797,7 +797,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                 disabled={isMatching}
                 className="w-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold p-2.5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow"
               >
-                <Sparkles className="w-4 h-4" /> {isMatching ? "Đang Phân Tích..." : "AI Tìm Top Host Phù Hợp"}
+                <Sparkles className="w-4 h-4" /> {isMatching ? "Đang Phân Tích..." : "AI gợi ý host phù hợp"}
               </button>
             </div>
           </div>
@@ -823,11 +823,11 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                     <div className="flex justify-between items-center">
                       <span className="font-black text-sm text-[var(--text)]">{r.name}</span>
                       <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-bold">
-                        Match Score: {r.matchScore}%
+                        Độ phù hợp: {r.matchScore}%
                       </span>
                     </div>
                     <p className="text-[var(--text-muted)] text-2xs leading-relaxed">{r.reasoning}</p>
-                    <div className="text-right text-2xs text-emerald-400 font-mono font-bold">Dự đoán {platformText("GMV", "all")}: {r.predictedGmv}</div>
+                    <div className="text-right text-2xs text-emerald-400 font-mono font-bold">Dự báo {platformText("GMV", "all")}: {r.predictedGmv}</div>
                   </div>
                 ))}
               </div>
@@ -943,7 +943,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
               </div>
 
               {/* Ô GMV trung bình mỗi ca, GMV luỹ kế, CVR gõ tay đã bỏ (audit người mới 2026-10-04): bảng và chi tiết luôn hiện số TỰ CỘNG
-                  từ ca, còn ô gõ tay vẫn lưu và còn được gửi cho AI ghép host — hai con số cho một người. */}
+                  từ ca, còn ô nhập tay vẫn lưu và còn được gửi cho AI ghép host — hai con số cho một người. */}
               <div className={`grid grid-cols-1 gap-3 ${canSeeRate ? "sm:grid-cols-2" : "sm:grid-cols-1"}`}>
                 {/* Rate Card/Hoa hồng — trường bảo mật, chỉ ceo/admin sửa được (xem talents_secure). */}
                 {canSeeRate && (
@@ -1004,7 +1004,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 text-[var(--text-muted)] font-bold hover:bg-[var(--surface-elevated)] rounded-xl transition-all"
                 >
-                  Hủy Bỏ
+                  Huỷ Bỏ
                 </button>
                 <button
                   type="submit"
@@ -1035,8 +1035,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
             <div className="p-6 space-y-4 text-xs">
               <div className="rounded-lg border border-amber-500/30 bg-amber-950/40 text-amber-200 px-3 py-2">
                 Mật khẩu này chỉ hiện <strong>đúng 1 lần</strong>, ngay tại đây — không lưu lại được
-                nữa. Copy/giao ngay cho talent trước khi đóng. Họ sẽ bị bắt đổi mật khẩu khi đăng
-                nhập lần đầu.
+                nữa. Copy gửi talent trước khi đóng. Talent phải đổi mật khẩu khi đăng nhập lần đầu.
               </div>
               <div>
                 <label className="font-bold text-[var(--text-muted)] block mb-1">Email đăng nhập</label>

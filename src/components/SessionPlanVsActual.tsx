@@ -70,7 +70,7 @@ export function SessionPlanVsActual({ session: s, planHours, liveHours, hideMetr
   const gmvValue = gmv.trim() === "" ? 0 : parseCount(gmv);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (gmvValue == null) { setError(`${platformText("GMV", platformOf(s))} chưa đúng — gõ số, không có chữ.`); return; }
+    if (gmvValue == null) { setError(`${platformText("GMV", platformOf(s))} chưa đúng — nhập số, không có chữ.`); return; }
     setSaving(true);
     setError(null);
     try {
@@ -143,7 +143,7 @@ export function SessionPlanVsActual({ session: s, planHours, liveHours, hideMetr
             </div>
           </div>
           {splitEstimate && !isBrandView && (
-            <p className="text-2xs text-amber-300">≈ File tải trễ khi room còn live: số chia tạm theo giờ tới giờ hết ca — gõ số đúng ở bước tải file hoặc chờ đối soát.</p>
+            <p className="text-2xs text-amber-300">≈ File tải trễ khi room còn live: số chia tạm theo giờ tới giờ hết ca — nhập số đúng ở bước tải file hoặc chờ đối soát.</p>
           )}
         </>
       )}
@@ -173,7 +173,7 @@ export function SessionPlanVsActual({ session: s, planHours, liveHours, hideMetr
             </label>
           </div>
           <p className="text-2xs text-[var(--text-faint)]">
-            Số gõ tay là tạm tính. Khi tải lên file số liệu (Creator-Live-Performance / Live List) hoặc giao ca, số trong file tự thay các ô này. Giờ live để trống nếu chưa biết.
+            Số nhập tay là tạm tính. Khi tải lên file số liệu (Creator-Live-Performance / Live List) hoặc giao ca, số trong file tự thay các ô này. Giờ live để trống nếu chưa biết.
           </p>
           {error && <p className="text-2xs text-rose-300">{error}</p>}
           <div className="flex justify-end gap-2">

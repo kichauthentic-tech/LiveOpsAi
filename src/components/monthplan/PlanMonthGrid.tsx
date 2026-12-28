@@ -157,7 +157,7 @@ function DayCell({ day, p, onEdit, editingKey }: { day: string; p: Props; onEdit
           )}
         </span>
       </div>
-      {fc.length > 0 && <div className="text-2xs text-sky-300 tabular-nums" title="Tổng dự báo các ca chưa chạy trong ngày">dự báo ngày {fmtVndShort(fcSum)}</div>}
+      {fc.length > 0 && <div className="text-2xs text-sky-300 tabular-nums" title="Tổng dự báo các ca chưa live trong ngày">dự báo ngày {fmtVndShort(fcSum)}</div>}
       {label && <div className="text-2xs text-[var(--accent-text)] truncate" title={label}>{label}</div>}
       {isBlackout && <div className="text-2xs text-rose-400 font-bold">cấm live</div>}
       {list.map((d) => <SlotChip key={d.key} d={d} p={p} active={d.key === editingKey} onEdit={onEdit} />)}
@@ -354,7 +354,7 @@ const SlotEditor = ({ d, x, y, p, onClose, ref }: { d: PlanDraftSlot; x: number;
       {o?.state === "done" && <p className="text-[var(--text-muted)]">Thực đạt <b className={VERDICT_TEXT[verdictOf(o.actual, d.targetGmv, p.slotBand)]}>{fmtVndShort(o.actual)}</b>{d.targetGmv > 0 ? ` · ${Math.round((o.actual / d.targetGmv) * 100)}% target` : ""}</p>}
       {p.slotBand && d.targetGmv > 0 && (
         <p className="text-2xs text-[var(--text-faint)] tabular-nums">
-          Khoảng bình thường {fmtVndShort(d.targetGmv * p.slotBand.lo)}–{fmtVndShort(d.targetGmv * p.slotBand.hi)} (8/10 ca của kênh rơi trong khoảng này) — ca lẻ trong khoảng là may rủi; đạt/hụt xem theo ngày, tuần, đợt.
+          Khoảng bình thường {fmtVndShort(d.targetGmv * p.slotBand.lo)}–{fmtVndShort(d.targetGmv * p.slotBand.hi)} (8/10 ca của kênh rơi trong khoảng này) — ca lẻ trong khoảng là biến động ngẫu nhiên; đạt/hụt xem theo ngày, tuần, đợt.
         </p>
       )}
       {targetReason && <p className="text-2xs text-[var(--text-faint)]">{targetReason}</p>}

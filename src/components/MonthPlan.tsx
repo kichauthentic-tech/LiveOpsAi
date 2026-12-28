@@ -587,7 +587,7 @@ export default function MonthPlan({
     // Bỏ ca khỏi kế hoạch đã chốt = bỏ luôn target của nó khỏi target tháng. Còn HUỶ ca (0236, 01/12): huỷ trước ngày live thì target
     // tự dồn sang ca sắp tới, tổng tháng giữ nguyên — muốn vậy thì huỷ ca, đừng bỏ khỏi lưới. Nói rõ trước khi bỏ.
     if (locked && d?.id && d.targetGmv > 0 && !(await confirm(
-      `Bỏ ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${d.startTime}–${d.endTime} khỏi kế hoạch đã chốt?\n\nTarget ${fmtVndShort(d.targetGmv)} của ca này sẽ bị trừ khỏi target tháng. Ca không chạy được thì huỷ ở Bảng Vận Hành — target tự dồn sang ca sau.`,
+      `Bỏ ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${d.startTime}–${d.endTime} khỏi kế hoạch đã chốt?\n\nTarget ${fmtVndShort(d.targetGmv)} của ca này sẽ bị trừ khỏi target tháng. Ca không live được thì huỷ ở Bảng Vận Hành — target tự dồn sang ca sau.`,
       { danger: true }
     ))) return;
     setDrafts((prev) => withForecast(prev.filter((x) => x.key !== key)));
@@ -612,7 +612,7 @@ export default function MonthPlan({
     const next = { date: session.date, startTime, endTime, studioId: session.studioId, hostId: session.hostId, coHostId: session.coHostId };
     let ok: boolean;
     if (planScheduledChange(session, next, todayVn()).viaRoster && sessionActions.reschedule) {
-      const reason = await prompt(`Lý do dời ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${session.startTime}–${session.endTime} sang ${startTime}–${endTime} (host/trợ được báo)`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc gõ lý do khác" });
+      const reason = await prompt(`Lý do dời ca ${d.date.slice(8)}/${d.date.slice(5, 7)} ${session.startTime}–${session.endTime} sang ${startTime}–${endTime} (host/trợ được báo)`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc nhập lý do khác" });
       if (!reason?.trim()) return false;
       ok = await sessionActions.reschedule(session, next, reason);
     } else ok = await onUpdateSession({ ...session, startTime, endTime }, session);
@@ -918,7 +918,7 @@ export default function MonthPlan({
     if (!rebaseSet) return;
     const act = activeDrafts(rebaseSet);
     if (act.length === 0) {
-      setMsg("Không có ca nào còn chạy trên lịch để chia target.");
+      setMsg("Lịch không còn ca nào để chia target.");
       return;
     }
     const w = forecastsFor(act);
@@ -934,7 +934,7 @@ export default function MonthPlan({
       return;
     }
     if (!(await confirm(
-      `Chia lại target ${brandLabel(brand?.name)} tháng ${fmtMonth(month)} theo lịch hiện có: ${pv.activeSlots} ca còn chạy, tổng ${fmtVndShort(pv.oldTotal)} → ${fmtVndShort(pv.newTotal)}.\n\n` +
+      `Chia lại target ${brandLabel(brand?.name)} tháng ${fmtMonth(month)} theo lịch hiện có: ${pv.activeSlots} ca còn hiệu lực, tổng ${fmtVndShort(pv.oldTotal)} → ${fmtVndShort(pv.newTotal)}.\n\n` +
         `• ${pv.changed} ca trong kế hoạch đổi target (${pv.pastChanged} ca ĐÃ QUA)\n` +
         `• ${pv.added} ca trên lịch chưa có trong kế hoạch được THÊM vào kế hoạch (${pv.addedPast} ca đã qua)\n` +
         `• ${pv.zeroed} ca huỷ / không có ca thật về target 0\n\n` +
@@ -1006,10 +1006,10 @@ export default function MonthPlan({
       setMsg("Lưới trống — chưa có gì để chốt.");
       return;
     }
-    if (drafts.length === 0 && locked && !(await confirm(`Lưới trống — chốt lại sẽ HUỶ toàn bộ ca đang mở của kế hoạch ${brandLabel(brand?.name)} tháng ${fmtMonth(month)}. Ca đã có người báo rảnh cũng huỷ — hộp xác nhận cuối nêu số lượng. Tiếp tục?`, { danger: true }))) return;
+    if (drafts.length === 0 && locked && !(await confirm(`Lưới trống — chốt lại sẽ HUỶ toàn bộ ca đang mở của kế hoạch ${brandLabel(brand?.name)} tháng ${fmtMonth(month)}. Ca đã có người đăng ký cũng huỷ. Tiếp tục?`, { danger: true }))) return;
     const gap = planHours - totals.hours;
     const warn = planHours > 0 && Math.abs(gap) > 0.01 ? `\n\nGiờ kế hoạch ${fmtH(totals.hours)}h ${gap > 0 ? "THIẾU" : "VƯỢT"} ${fmtH(Math.abs(gap))}h so với ${fmtH(planHours)}h cam kết tháng này.` : "";
-    const relockNote = locked ? "\n\nChốt lại sẽ mở thêm ca mới và HUỶ ca đang mở đã bị bỏ khỏi kế hoạch. Ca đã có người báo rảnh cũng huỷ — hộp xác nhận cuối nêu số lượng." : "";
+    const relockNote = locked ? "\n\nChốt lại sẽ mở thêm ca mới và HUỶ ca đang mở đã bị bỏ khỏi kế hoạch. Ca đã có người đăng ký cũng huỷ." : "";
     const targetWarn = targetGap && targetGap.pct > engineParams.targetGapWarnPct ? `\n\nDự báo lưới ${fmtVndShort(targetGap.forecast)} THIẾU ${fmtVndShort(targetGap.gap)} (${Math.round(targetGap.pct * 100)}%) so với target ${fmtVndShort(targetTotal)}${targetGap.fill ? ` — cần bù ~${fmtH(targetGap.extraHours)}h.` : "."} Chốt xong target/ca không chia lại.` : "";
     const sumDelta = Math.round(totals.target) - targetTotal;
     const sumNote = Math.abs(sumDelta) >= 1
@@ -1029,7 +1029,7 @@ export default function MonthPlan({
     const clashNote = crossBrand.clashes.length > 0
       ? `\n\n⚠ ${crossBrand.clashes.length} ca TRÙNG PHÒNG với brand khác (vd ${crossBrand.clashes[0].date.slice(8)}/${crossBrand.clashes[0].date.slice(5, 7)} ${crossBrand.clashes[0].startTime}: ${crossBrand.clashes[0].roomTakenBy}). Chốt vẫn gắn phòng này.`
       : "";
-    const capNote = overCapacity ? `\n\n⚠ Ngày ${overCapacity.date.slice(8)}/${overCapacity.date.slice(5, 7)} ${overCapacity.startTime} có ${overCapacity.concurrent} ca chạy cùng lúc toàn agency — có ${studios.length} phòng, ${hostCapacity} người host.` : "";
+    const capNote = overCapacity ? `\n\n⚠ Ngày ${overCapacity.date.slice(8)}/${overCapacity.date.slice(5, 7)} ${overCapacity.startTime} có ${overCapacity.concurrent} ca live cùng lúc toàn agency — có ${studios.length} phòng, ${hostCapacity} người host.` : "";
     // 09/11 (audit mở lịch): chốt kế hoạch THÁNG SAU lần đầu ⇒ mỗi talent nhận một tin "đã mở đăng ký" cho TỪNG kênh chốt lẻ. Mở nhiều kênh
     // cùng lúc nên dùng "Mở lịch tháng sau" (Điều Phối Lịch Live): chốt một giao dịch, một tin. Hạn đăng ký không bắt buộc — chỉ nhắc, không chặn.
     const signupNote = !locked && month > today.slice(0, 7) ? "\n\nTalent nhận tin đã mở đăng ký cho kênh này." : "";
@@ -1046,10 +1046,10 @@ export default function MonthPlan({
           const totalRegs = [...regs.values()].reduce((a, b) => a + b, 0);
           if (slotsWithRegs > 0) {
             dropRegistered = true;
-            regNote = `\n\n⚠ ${slotsWithRegs} ca bị bỏ đã có ${totalRegs} lượt báo rảnh. Chốt lại sẽ HUỶ các ca này, gỡ lượt báo rảnh và báo từng người liên quan. Ca đã chốt người không bị đụng.`;
+            regNote = `\n\n⚠ ${slotsWithRegs} ca bị bỏ đã có ${totalRegs} lượt đăng ký. Chốt lại sẽ HUỶ các ca này, gỡ lượt đăng ký và báo từng người liên quan. Ca đã chốt người giữ nguyên.`;
           }
         } catch (e) {
-          setMsg(`Không kiểm tra được lượt báo rảnh của ca bị bỏ: ${errorMessage(e)}`);
+          setMsg(`Không kiểm tra được lượt đăng ký của ca bị bỏ: ${errorMessage(e)}`);
           return;
         }
       }
@@ -1079,7 +1079,7 @@ export default function MonthPlan({
       refreshMissing();
       setLockedSlotsTick((t) => t + 1);
       setMsg(
-        `Đã chốt: mở ${r.created} ca mới${(r.linked_sessions ?? 0) > 0 ? `, gắn ${r.linked_sessions} ca đã nhập` : ""}${r.linked > 0 ? `, gắn ${r.linked} ca đã có sẵn` : ""}${r.cancelled > 0 ? `, huỷ ${r.cancelled} ca bị bỏ` : ""}${(r.dropped_registrations ?? 0) > 0 ? ` (${r.dropped_registered_slots} ca đã có ${r.dropped_registrations} lượt báo rảnh, đã gỡ và báo người liên quan)` : ""}` +
+        `Đã chốt: mở ${r.created} ca mới${(r.linked_sessions ?? 0) > 0 ? `, gắn ${r.linked_sessions} ca đã nhập` : ""}${r.linked > 0 ? `, gắn ${r.linked} ca đã có sẵn` : ""}${r.cancelled > 0 ? `, huỷ ${r.cancelled} ca bị bỏ` : ""}${(r.dropped_registrations ?? 0) > 0 ? ` (${r.dropped_registered_slots} ca đã có ${r.dropped_registrations} lượt đăng ký, đã gỡ và báo người liên quan)` : ""}` +
           `${r.kept_registered > 0 ? `, GIỮ ${r.kept_registered} ca bị bỏ nhưng đã có người đăng ký (không xử lý được tự động)` : ""}${(r.kept_cancelled ?? 0) > 0 ? `, giữ huỷ ${r.kept_cancelled} ca đã huỷ (không mở lại)` : ""}${(r.skipped_past ?? 0) > 0 ? `, bỏ qua ${r.skipped_past} ca ngày đã qua (ca nào đã live: mở ca đúng giờ ở Lịch & Studio rồi bấm Chốt lại để gắn target)` : ""} — ${r.total_slots} ca kế hoạch đã có ca thật/ca chờ${r.created > 0 ? ` (${r.created} ca đang chờ đăng ký)` : ""}.`
       );
     } catch (e) {
@@ -1104,7 +1104,7 @@ export default function MonthPlan({
 ` +
           `• Ca chờ đăng ký đã sinh ra từ kế hoạch này (khoảng ${openFromPlan} ca đang mở) sẽ bị HUỶ.
 ` +
-          `• Ca đã chốt người thì KHÔNG xoá được — nếu có, app sẽ chặn và bạn phải xử từng ca ở Bảng Vận Hành trước.
+          `• Ca đã chốt người thì KHÔNG xoá được — xử lý từng ca ở Bảng Vận Hành trước.
 
 ` +
           `Không hoàn tác được.`,
@@ -1123,7 +1123,7 @@ export default function MonthPlan({
       setLockedSlotsTick((t) => t + 1);
       setMsg(
         `Đã xoá kế hoạch: ${r.plan_slots_deleted} ca kế hoạch, huỷ ${r.slots_cancelled} ca chờ đăng ký` +
-          `${r.slots_had_registrations > 0 ? ` (trong đó ${r.slots_had_registrations} ca đã có người đăng ký rảnh — nhớ báo họ)` : ""}.`
+          `${r.slots_had_registrations > 0 ? ` (trong đó ${r.slots_had_registrations} ca đã có người đăng ký — cần báo lại)` : ""}.`
       );
     } catch (e: unknown) {
       setMsg(`Không xoá được kế hoạch: ${errorMessage(e)}`);
@@ -1216,12 +1216,12 @@ export default function MonthPlan({
   const hourCost = useMemo(() => (brandId ? channelHourCost(platformSessions, talents, brandId, platform, today) : null), [platformSessions, talents, brandId, platform, today]);
   const costLine = (hours: number, gain?: number) =>
     hourCost?.perHour != null && hours > 0
-      ? ` Chi phí host + trợ ~${fmtVndShort(hours * hourCost.perHour)} (≈ ${fmtVndShort(hourCost.perHour)}/giờ)${gain && gain > 0 ? ` · mỗi 1 đồng lương ≈ ${fmtFixed(gain / (hours * hourCost.perHour), 0)} đồng GMV dự báo` : ""}.`
+      ? ` Chi phí host + trợ ~${fmtVndShort(hours * hourCost.perHour)} (≈ ${fmtVndShort(hourCost.perHour)}/giờ)${gain && gain > 0 ? ` · mỗi 1 đồng cast ≈ ${fmtFixed(gain / (hours * hourCost.perHour), 0)} đồng GMV dự báo` : ""}.`
       : "";
   const reliability = forecaster ? forecastReliability(forecaster.pastErrors) : null;
   const reliabilityText = reliability && reliability.level !== "unknown"
-    ? `Độ tin dự báo kênh: ${RELIABILITY_LABEL[reliability.level]} · lệch trung bình ${Math.round(reliability.meanAbs! * 100)}% (${reliability.months} tháng)${reliability.bias !== null ? ` · thường ${reliability.bias > 0 ? "cao" : "thấp"} hơn thực tế ~${Math.round(Math.abs(reliability.bias) * 100)}%` : ""}`
-    : reliability ? "Độ tin dự báo kênh: chưa đủ tháng để chấm" : null;
+    ? `Độ tin cậy dự báo kênh: ${RELIABILITY_LABEL[reliability.level]} · lệch trung bình ${Math.round(reliability.meanAbs! * 100)}% (${reliability.months} tháng)${reliability.bias !== null ? ` · thường ${reliability.bias > 0 ? "cao" : "thấp"} hơn thực tế ~${Math.round(Math.abs(reliability.bias) * 100)}%` : ""}`
+    : reliability ? "Độ tin cậy dự báo kênh: chưa đủ tháng để đánh giá" : null;
   const reliabilityTone = reliability?.level === "high" ? "text-emerald-400" : reliability?.level === "mid" ? "text-sky-400" : reliability?.level === "low" ? "text-amber-300" : "text-[var(--text-faint)]";
   const pastErrorsText = forecaster && forecaster.pastErrors.length > 0
     ? ` Dự báo lúc lập các tháng trước lệch: ${forecaster.pastErrors.map((e) => `T${Number(e.month.slice(5))} ${e.error > 0 ? "+" : ""}${Math.round(e.error * 100)}%`).join(" · ")}${forecaster.biasFactor !== 1 ? ` — đã tự hiệu chỉnh ×${fmtFixed(forecaster.biasFactor, 2)}` : ""}.`
@@ -1425,7 +1425,7 @@ export default function MonthPlan({
                 </label>
                 <label className="block">
                   <span className="font-medium text-[var(--text-muted)] block mb-1">đến{windowBounds(settings).end > 24 * 60 ? " (rạng sáng hôm sau)" : ""}</span>
-                  <input type="time" title="Ca main campaign live qua 0h: gõ giờ rạng sáng (vd 01:00) — engine hiểu là hôm sau và gợi ý được ca vắt qua 0h" disabled={!editable} value={settings.liveWindowEnd} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowEnd: e.target.value })); setDirty(true); }} className={FIELD} />
+                  <input type="time" title="Ca main campaign live qua 0h: nhập giờ rạng sáng (vd 01:00) — engine hiểu là hôm sau và gợi ý được ca vắt qua 0h" disabled={!editable} value={settings.liveWindowEnd} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowEnd: e.target.value })); setDirty(true); }} className={FIELD} />
                 </label>
               </div>
               <p className="text-[var(--text-muted)]">
@@ -1663,7 +1663,7 @@ export default function MonthPlan({
             return (
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3 space-y-2">
                 <p className="text-[var(--text)]">
-                  <b>{pv.activeSlots}</b> ca còn chạy chia target · tổng <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> · chia theo <b>{retargetPreview.basis === "v2" ? "trộn 2 cách (học hệ số và đơn giản)" : "dự báo engine"}</b>
+                  <b>{pv.activeSlots}</b> ca còn hiệu lực chia target · tổng <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> · chia theo <b>{retargetPreview.basis === "v2" ? "trộn 2 cách (học hệ số và đơn giản)" : "dự báo engine"}</b>
                 </p>
                 <ul className="text-2xs text-[var(--text-muted)] space-y-0.5 list-disc pl-4">
                   <li><b className="text-[var(--text)]">{pv.changed}</b> ca trong kế hoạch đổi target (<b className={pv.pastChanged > 0 ? "text-amber-300" : "text-[var(--text)]"}>{pv.pastChanged} ca đã qua</b>)</li>
@@ -1734,7 +1734,7 @@ export default function MonthPlan({
             <p className="flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>
-                Đỉnh {overCapacity.concurrent} ca chạy cùng lúc toàn agency ({overCapacity.date.slice(8)}/{overCapacity.date.slice(5, 7)} {overCapacity.startTime}) — có {studios.length} phòng, {hostCapacity} host.
+                Đỉnh {overCapacity.concurrent} ca live cùng lúc toàn agency ({overCapacity.date.slice(8)}/{overCapacity.date.slice(5, 7)} {overCapacity.startTime}) — có {studios.length} phòng, {hostCapacity} host.
               </span>
             </p>
           )}
@@ -1746,12 +1746,12 @@ export default function MonthPlan({
       {editable && coldStart && (
         <div className="bg-sky-950/30 border border-sky-900/60 rounded-2xl p-3 space-y-2">
           <p className="text-xs text-sky-200 font-bold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> {brand?.name ?? "Brand"} chưa có ca đối soát nào — engine không có lịch sử riêng để học
+            <Sparkles className="w-3.5 h-3.5" /> {brand?.name ?? "Brand"} chưa có ca đối soát nào — engine chưa có lịch sử riêng
           </p>
           <p className="text-2xs text-[var(--text-muted)] leading-relaxed">
-            Có thể mượn <b>hình dạng</b> lịch sử toàn agency: khung giờ/thứ nào hiệu quả hơn, hệ số D-Day · lễ · khuyến mãi,
-            lợi suất giảm dần khi live nhiều ca trong ngày. Đó là hành vi xem của người dùng TikTok, dùng chung giữa brand được.
-            Riêng <b>mức {platformText("GMV/giờ", platform)}</b> thì không mượn được — brand khác ngành hàng, giá khác, tệp khác — nên phải là con số của bạn.
+            Có thể tham khảo <b>phân bổ</b> lịch sử toàn agency: khung giờ/thứ nào hiệu quả hơn, hệ số D-Day · lễ · khuyến mãi,
+            lợi suất giảm dần khi live nhiều ca trong ngày.
+            Riêng <b>mức {platformText("GMV/giờ", platform)}</b> phải tự nhập, vì mỗi brand khác ngành hàng, giá và tệp khách.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="text-2xs font-bold text-[var(--text-muted)]">{platformText("GMV/giờ", platform)} kỳ vọng</label>
@@ -1765,7 +1765,7 @@ export default function MonthPlan({
             <span className="text-2xs text-[var(--text-faint)]">
               {borrowLevel > 0
                 ? <>đang dùng <b className="text-sky-300">{fmtVndFull(borrowLevel)}/giờ</b> {borrowLevelSource}</>
-                : <span className="text-amber-300">Chưa có mức — nhập {platformText("Target GMV", platform)} tháng + giờ cần xếp ở Tham số, hoặc gõ thẳng vào đây.</span>}
+                : <span className="text-amber-300">Chưa có mức — nhập {platformText("Target GMV", platform)} tháng + giờ cần xếp ở Tham số, hoặc nhập thẳng vào đây.</span>}
             </span>
             {levelOverride > 0 && (
               <button onClick={() => setLevelOverride(0)} className="text-2xs font-bold text-[var(--text-muted)] underline">về mức app tự tính</button>
@@ -1776,8 +1776,8 @@ export default function MonthPlan({
           )}
           {borrowedHistory && (
             <p className="text-2xs text-[var(--text-faint)]">
-              Mượn của {borrowedHistory.borrowedFrom!.brands} brand · {borrowedHistory.borrowedFrom!.sessions} ca · {borrowedHistory.borrowedFrom!.months} tháng.
-              Bấm "Gợi ý phân bổ" như bình thường. Mọi con số {platformText("GMV", platform)} sẽ tỷ lệ thuận với mức trên, và độ tin cậy luôn hiện là <b>thấp</b>.
+              Tham khảo từ {borrowedHistory.borrowedFrom!.brands} brand · {borrowedHistory.borrowedFrom!.sessions} ca · {borrowedHistory.borrowedFrom!.months} tháng.
+              Bấm "Gợi ý phân bổ". Số {platformText("GMV", platform)} đều tỷ lệ thuận với mức trên, và độ tin cậy luôn hiện là <b>thấp</b>.
             </p>
           )}
         </div>
@@ -1816,7 +1816,7 @@ export default function MonthPlan({
         {locked ? (
           <>
             {forecaster?.slotBand ? (
-              <span title="Một ca chỉ ~20 đơn nên riêng may rủi đã lệch ±16%. Khoảng = p10–p90 thực tế ÷ kỳ vọng ca của kênh 3 tháng gần nhất.">
+              <span title="Một ca chỉ ~20 đơn nên riêng biến động ngẫu nhiên đã lệch ±16%. Khoảng = p10–p90 thực tế ÷ kỳ vọng ca của kênh 3 tháng gần nhất.">
                 ca: <span className="text-rose-400">■</span> dưới khoảng bình thường ({Math.round(forecaster.slotBand.lo * 100)}% target) · chữ thường = trong khoảng · <span className="text-emerald-400">■</span> trên khoảng ({Math.round(forecaster.slotBand.hi * 100)}%)
               </span>
             ) : (

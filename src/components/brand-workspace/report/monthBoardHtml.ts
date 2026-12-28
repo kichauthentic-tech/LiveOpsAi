@@ -112,16 +112,16 @@ export function monthBoardHtml(b: Board, stages: StageBand[], lanes: Lane[], sal
       if (v == null || v <= 0) continue;
       const h = Math.max(1.5, ((H - 22) * v) / top), r = red ? (h * red(d)) / v : 0, x = x0(d.date) + dw * 0.1;
       out += `<rect x="${x}" y="${B - h}" width="${dw * 0.8}" height="${h - r}" rx="1.5" style="fill:${color}"><title>${dm(d.date)}: ${esc(title)} ${esc(fmt(v))}</title></rect>`;
-      if (r > 0) out += `<rect x="${x}" y="${B - r}" width="${dw * 0.8}" height="${r}" style="fill:var(--red)"><title>${dm(d.date)}: ${nf(red!(d))} ${t("đơn hủy", "cancelled")}</title></rect>`;
+      if (r > 0) out += `<rect x="${x}" y="${B - r}" width="${dw * 0.8}" height="${r}" style="fill:var(--red)"><title>${dm(d.date)}: ${nf(red!(d))} ${t("đơn huỷ", "cancelled")}</title></rect>`;
       out += TX(x0(d.date) + dw / 2, B - h - 3, esc(fmt(v)), { s: 9.5 });
     }
     // File dừng giữa kỳ: nói ra, không để trống như thể bằng 0.
     const end = vals.reduce((a, [, v], i) => (v != null ? i : a), -1);
-    if (b.days.length - 1 - end > 2) out += TX(x0(b.days[end + 1].date) + 6, B - 12, t("Chưa có số", "No data yet"), { a: "start", s: 10 });
+    if (b.days.length - 1 - end > 2) out += TX(x0(b.days[end + 1].date) + 6, B - 12, t("Chưa có số liệu", "No data yet"), { a: "start", s: 10 });
     y += H;
   };
-  if (b.days.some((d) => d.placed != null)) bars(t("Đơn đặt", "Orders placed"), t("đỏ: đơn hủy", "red: cancelled"), OTHER, (d) => d.placed, nf, (d) => d.cancelled);
-  bars(t("Khách trả", "Customer paid"), t("mỗi đơn", "per order"), "#6fae52", (d) => d.paid, fmtM);
+  if (b.days.some((d) => d.placed != null)) bars(t("Đơn đặt", "Orders placed"), t("đỏ: đơn huỷ", "red: cancelled"), OTHER, (d) => d.placed, nf, (d) => d.cancelled);
+  bars(t("Khách thực trả", "Customer paid"), t("mỗi đơn", "per order"), "#6fae52", (d) => d.paid, fmtM);
   bars("Ads", t("mỗi ngày", "per day"), "#5b8def", (d) => d.ads, (v) => (v < 1000 ? "<1K" : fmtM(v)));
   bars(t("Giờ live", "Live hours"), undefined, OTHER, (d) => d.hours, (v) => nf(v, v < 10 && Math.abs(v - Math.round(v)) >= 0.05 ? 1 : 0));
   out += rule(y);

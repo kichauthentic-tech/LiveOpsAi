@@ -53,12 +53,12 @@ const NUM = `${TD} text-right tabular-nums`;
 function basisLabel(b: RevenueBasis): string {
   if (b.kind === "hourly") return `Theo giờ · ${fmtVndFull(b.ratePerHour)}/giờ`;
   if (b.kind === "terms") {
-    const nmv = b.state === "none" || b.returnRate == null ? "" : b.state === "final" ? ` · NMV chính thức (hoàn ${fmtFixed(b.returnRate, 1)}% cả shop)` : ` · NMV ước tính (hoàn dự kiến ${fmtFixed(b.returnRate, 1)}%)`;
+    const nmv = b.state === "none" || b.returnRate == null ? "" : b.state === "final" ? ` · NMV chính thức (hoàn ${fmtFixed(b.returnRate, 1)}% toàn shop)` : ` · NMV ước tính (hoàn dự kiến ${fmtFixed(b.returnRate, 1)}%)`;
     return `${b.label}${nmv}`;
   }
   const rate = `${fmtFixed(b.commissionRate, 1)}% NMV`;
   return b.kind === "nmv_final"
-    ? `${rate} · chính thức (hoàn ${fmtFixed(b.returnRate, 1)}% cả shop)`
+    ? `${rate} · chính thức (hoàn ${fmtFixed(b.returnRate, 1)}% toàn shop)`
     : `${rate} · ước tính (hoàn dự kiến ${fmtFixed(b.returnRate, 1)}%)`;
 }
 
@@ -345,7 +345,7 @@ export const Accounting: React.FC<AccountingProps> = ({
         tone: "amber",
         text: (
           <>
-            <b>{close.unconfirmed.length} ca đã qua giờ nhưng chưa có bằng chứng diễn ra</b> (không số, không report, không giờ live) — chưa tính lương và doanh thu.
+            <b>{close.unconfirmed.length} ca đã qua giờ nhưng chưa có dữ liệu xác nhận đã live</b> (không có số liệu, report hay giờ live) — chưa tính lương và doanh thu.
           </>
         )
       });
@@ -354,7 +354,7 @@ export const Accounting: React.FC<AccountingProps> = ({
     for (const t of close.definitionWarnings) notices.push({ tone: "amber", text: t });
     for (const t of close.estimateNotes) notices.push({ tone: "slate", text: t });
     if (close.contracts.some((c) => c.basis.kind === "nmv_final" || (c.basis.kind === "terms" && c.basis.state === "final")))
-      notices.push({ tone: "slate", text: "NMV chính thức suy từ % hoàn thật của cả shop (file Shop Analytics), không riêng live — là số xấp xỉ." });
+      notices.push({ tone: "slate", text: "NMV chính thức tính theo tỷ lệ hoàn thực tế của toàn shop (file Shop Analytics), không riêng live — là số xấp xỉ." });
   }
   const DOT = { rose: "bg-rose-500", amber: "bg-amber-500", slate: "bg-[var(--text-faint)]" };
 
@@ -399,7 +399,7 @@ export const Accounting: React.FC<AccountingProps> = ({
 
           {notices.length > 0 && (
             <div className="text-2xs rounded-xl border border-[var(--border)] bg-[var(--surface-base)] divide-y divide-[var(--border-muted)]">
-              <p className="px-3 py-1.5 font-semibold text-[var(--text-muted)]">Cần biết trước khi đối chiếu</p>
+              <p className="px-3 py-1.5 font-semibold text-[var(--text-muted)]">Lưu ý trước khi đối chiếu</p>
               {notices.map((n, i) => (
                 <div key={i} className="px-3 py-2 flex gap-2">
                   <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${DOT[n.tone]}`} aria-hidden />
@@ -538,7 +538,7 @@ export const Accounting: React.FC<AccountingProps> = ({
 
           <PeopleTable
             title="Host"
-            hint="Ai có làm host trong tháng thì nằm ở đây (kể cả giờ trợ live của họ, ở cột riêng). Bấm một dòng để xem giờ từ brand nào."
+            hint="Gồm mọi người có làm host trong tháng (kể cả giờ trợ live của họ, ở cột riêng). Bấm một dòng để xem giờ từ brand nào."
             people={close.hosts}
             showAssistCols
             empty="Tháng này chưa có công host."

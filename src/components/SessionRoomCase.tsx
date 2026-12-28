@@ -342,7 +342,7 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
       {handoverTime !== null && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-2.5 space-y-2">
           <p className="text-2xs text-[var(--text-muted)]">
-            Giờ giao ca thực = lúc host này thôi và ca sau nhận. Chỉ cần nhập khi app tính chưa đúng (vd room chạy liên tục, chỉ đổi người). Giờ này quyết định phần số liệu và giờ live của mỗi ca.
+            Giờ giao ca thực = lúc host này kết thúc và ca sau nhận. Chỉ cần nhập khi app tính chưa đúng (vd room chạy liên tục, chỉ đổi người). Giờ này quyết định phần số liệu và giờ live của mỗi ca.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input type="time" value={handoverTime} onChange={(e) => setHandoverTime(e.target.value)} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-sm tabular-nums" />
@@ -399,7 +399,7 @@ export function SessionRoomCase({ session: s, canEdit, isOps, allSessions, onSes
 
       {showLinkBtn && (
         <div>
-          <button onClick={() => void openChooser()} disabled={busy} className={btnGhost} title={`${Unit} chạy tiếp sang ca sau (khỏi phải mở ⋯)`}>
+          <button onClick={() => void openChooser()} disabled={busy} className={btnGhost} title={`${Unit} chạy tiếp sang ca sau (không cần mở ⋯)`}>
             <Link2 className="w-3.5 h-3.5" /> Nối sang ca sau ({unit} chạy tiếp)
           </button>
         </div>

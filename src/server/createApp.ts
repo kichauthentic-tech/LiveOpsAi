@@ -388,12 +388,12 @@ export function createApp() {
       }
       const caller = await requireCeoCaller(req);
       if (!caller.userId) {
-        return denyCaller(res, caller, "Chỉ tài khoản CEO/Admin mới được xóa tài khoản.");
+        return denyCaller(res, caller, "Chỉ tài khoản CEO/Admin mới được xoá tài khoản.");
       }
       const callerId = caller.userId;
       const { id } = req.params;
       if (id === callerId) {
-        return res.status(400).json({ error: "Không thể tự xóa tài khoản của chính mình." });
+        return res.status(400).json({ error: "Không thể tự xoá tài khoản của chính mình." });
       }
       if (caller.role !== "admin") {
         const { data: target } = await supabaseAdmin.from("profiles").select("role").eq("id", id).maybeSingle();
@@ -408,7 +408,7 @@ export function createApp() {
       res.json({ success: true });
     } catch (err) {
       console.error("Delete user error:", err);
-      res.status(500).json({ error: "Lỗi hệ thống khi xóa tài khoản." });
+      res.status(500).json({ error: "Lỗi hệ thống khi xoá tài khoản." });
     }
   });
 
@@ -522,7 +522,7 @@ export function createApp() {
       return next();
     }
     if (bucket.count >= max) {
-      return res.status(429).json({ error: "Quá nhiều request, thử lại sau." });
+      return res.status(429).json({ error: "Quá nhiều yêu cầu, thử lại sau." });
     }
     bucket.count += 1;
     next();
@@ -786,7 +786,7 @@ export function createApp() {
   const MAX_AI_PAYLOAD_CHARS = 50_000;
   const rejectIfPayloadTooLarge = (req: express.Request, res: express.Response): boolean => {
     if (JSON.stringify(req.body || {}).length > MAX_AI_PAYLOAD_CHARS) {
-      res.status(413).json({ error: `Payload quá lớn cho AI request (giới hạn ${MAX_AI_PAYLOAD_CHARS.toLocaleString()} ký tự).` });
+      res.status(413).json({ error: `Nội dung gửi AI quá dài (giới hạn ${MAX_AI_PAYLOAD_CHARS.toLocaleString()} ký tự).` });
       return true;
     }
     return false;
@@ -863,7 +863,7 @@ Sàn livestream của ca: ${platformLabel} (mọi số GMV bên dưới chỉ t�
 Danh sách Talent hiện có (dữ liệu thật từ hệ thống):
 ${JSON.stringify(sanitizeTalentsForAi(talents))}
 
-Hãy chấm điểm mức độ phù hợp (matchScore, 0-100) cho MỖI talent trong danh sách trên dựa trên: mức độ khớp ngành hàng (niches) với ngành của Brand/SKU, CVR, GMV trung bình mỗi phiên, GMV tích lũy. Đưa ra lý do (reasoning) ngắn gọn, cụ thể dựa trên số liệu thật đã cho — không bịa số liệu không có trong dữ liệu.
+Hãy chấm điểm mức độ phù hợp (matchScore, 0-100) cho MỖI talent trong danh sách trên dựa trên: mức độ khớp ngành hàng (niches) với ngành của Brand/SKU, CVR, GMV trung bình mỗi phiên, GMV tích luỹ. Đưa ra lý do (reasoning) ngắn gọn, cụ thể dựa trên số liệu thật đã cho — không bịa số liệu không có trong dữ liệu.
 
 Định dạng JSON trả về (mảng, giữ nguyên thứ tự talentId đầu vào):
 {

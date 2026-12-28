@@ -147,7 +147,7 @@ export const OpenSlotModal: React.FC<OpenSlotModalProps> = ({
       return;
     }
     if (!platform) {
-      showToast("Brand chưa có kênh nào đang chạy — thêm kênh ở CRM trước.");
+      showToast("Brand chưa có kênh nào đang hoạt động — thêm kênh ở CRM trước.");
       return;
     }
     if (studioClash && !(await confirm(`Phòng ${studio?.name ?? ""} đang trùng với ${studioClash}. Vẫn mở ca?`))) return;

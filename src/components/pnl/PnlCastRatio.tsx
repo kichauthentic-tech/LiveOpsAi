@@ -123,7 +123,7 @@ export const PnlCastRatio: React.FC<{ data: PnlData; f: PnlFilter }> = ({ data, 
       </Table>
 
       {drivers.length > 0 && (
-        <Table title={`Tỷ lệ đổi vì đâu · ${tLabel(pm)} → ${tLabel(f.month)}${live ? " dự báo" : ""}`} head={["Account", "Tổng công", "Doanh thu/giờ", "Công/giờ", "Do doanh thu/giờ", "Do công/giờ", "Đổi (điểm %)"]}>
+        <Table title={`Nguyên nhân thay đổi tỷ lệ · ${tLabel(pm)} → ${tLabel(f.month)}${live ? " dự báo" : ""}`} head={["Account", "Tổng công", "Doanh thu/giờ", "Công/giờ", "Do doanh thu/giờ", "Do công/giờ", "Đổi (điểm %)"]}>
           {drivers.map(({ r, d }) => (
             <tr key={r.key ?? "all"} className={`${line} ${r.key ? "" : "font-bold"}`}>
               <td className="px-2 py-2">{label(r.key)}</td>

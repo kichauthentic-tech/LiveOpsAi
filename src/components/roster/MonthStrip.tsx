@@ -47,21 +47,21 @@ function describe(c: MonthCard): { tone: keyof typeof PILL; label: string; text:
       return {
         tone: "off",
         label: "Đang nhận đăng ký",
-        text: `${s.openSlots} ca mở · ${s.slotsWithSignup} ca có người báo rảnh · ${s.signedPeople} người đã đăng ký · chưa đặt hạn`,
+        text: `${s.openSlots} ca mở · ${s.slotsWithSignup} ca có người đăng ký · ${s.signedPeople} người đã đăng ký · chưa đặt hạn`,
         action: { kind: "next", label: "Đặt hạn (không bắt buộc)" }
       };
     case "signup":
       return {
         tone: "warn",
         label: "Đang nhận đăng ký",
-        text: `Tới ${fmtWhen(s.deadline!)} · ${s.slotsWithSignup}/${s.openSlots} ca có người báo rảnh · ${s.signedPeople} người đã đăng ký`,
-        action: { kind: "nudge", label: "Chép tin nhắc người chưa đăng ký" }
+        text: `Tới ${fmtWhen(s.deadline!)} · ${s.slotsWithSignup}/${s.openSlots} ca có người đăng ký · ${s.signedPeople} người đã đăng ký`,
+        action: { kind: "nudge", label: "Copy tin nhắc người chưa đăng ký" }
       };
     case "staff":
       return {
         tone: "warn",
         label: s.deadline ? "Đã đóng · đang xếp người" : "Đang xếp người",
-        text: [s.noHost > 0 ? `Còn ${s.noHost} ca chưa có host (${s.noHostWithSignup} ca có người báo rảnh)` : "", s.needCo > 0 ? `${s.needCo} ca có host, chờ trợ / No Asst` : ""].filter(Boolean).join(" · "),
+        text: [s.noHost > 0 ? `Còn ${s.noHost} ca chưa có host (${s.noHostWithSignup} ca có người đăng ký)` : "", s.needCo > 0 ? `${s.needCo} ca có host, chờ trợ / No Asst` : ""].filter(Boolean).join(" · "),
         action: { kind: "staff", label: "Tới tuần còn trống" }
       };
     case "publish":

@@ -51,7 +51,7 @@ export const SwapInbox: React.FC<{ sessions: LiveSession[]; myTalentId?: string 
               {r.reason ? <span className="text-[var(--text-muted)]"> — {r.reason}</span> : null}
             </p>
             {problems.length > 0 && <p className="text-2xs text-red-300">{problems[0]} Không đồng ý được.</p>}
-            <p className="text-2xs text-[var(--text-muted)]">Bạn đồng ý rồi trainer/OPS duyệt mới đổi — lịch chưa đổi.</p>
+            <p className="text-2xs text-[var(--text-muted)]">Lịch chưa đổi. Sau khi bạn đồng ý, trainer/OPS duyệt thì ca mới đổi.</p>
             <div className="flex gap-2 justify-end">
               <button type="button" disabled={busyId === r.id} onClick={() => void run(r.id, () => swap.respond(r.id, false))} className="px-3 py-1.5 min-h-8 rounded-lg border border-[var(--border)] text-2xs font-bold text-[var(--text-muted)] disabled:opacity-60">
                 Không nhận

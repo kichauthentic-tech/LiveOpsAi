@@ -16,7 +16,7 @@ const LABELS: Record<string, string> = {
   "In Use": "Đang dùng",
   Damaged: "Hỏng",
   // Hợp đồng brand (CRM) + tài khoản
-  Active: "Đang chạy",
+  Active: "Đang hoạt động",
   Pending: "Đang đàm phán",
   Completed: "Đã xong",
   Inactive: "Tạm khoá"

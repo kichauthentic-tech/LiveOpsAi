@@ -396,7 +396,7 @@ export function funnelViews(x: {
   const cvs = estimateFunnelCv(x.sessions);
   const bucket = (d: string) => (d.slice(0, 7) === x.month ? x.bucketOf(d) : resolveCampBucketType(d));
   const camps = (ds: Iterable<string>) => [...ds].filter((d) => bucket(d) !== "daily").length;
-  const thin = (l: LikeForLike) => (l.pairs.size === 0 ? "Chưa có ngày đủ số để so." : `Mới ${l.cur.length} ca kỳ này và ${l.prev.length} ca kỳ so — cần ≥ ${MIN_COMPARE_SESSIONS} ca có số ở mỗi kỳ.`);
+  const thin = (l: LikeForLike) => (l.pairs.size === 0 ? "Chưa có ngày đủ số liệu để so." : `Mới ${l.cur.length} ca kỳ này và ${l.prev.length} ca kỳ so — cần ≥ ${MIN_COMPARE_SESSIONS} ca có số liệu ở mỗi kỳ.`);
   const mk = (key: FunnelView["key"], tab: string, sub: string, l: LikeForLike): FunnelView => {
     const raw = x.funnelOf(l, cvs);
     const funnel = raw ? { ...raw, windowTab: tab } : null;
@@ -410,8 +410,8 @@ export function funnelViews(x: {
   const week = E ? weekdayPairedLikeForLike(x.sessions, E, 7, bucket, false) : none;
   const mtdDays = [...mtd.pairs.keys()].sort(), mtdPrev = [...mtd.pairs.values()].sort();
   return [
-    mk("mtd", "Luỹ kế tháng", mtdDays.length ? `${ddmm(mtdDays[0])}–${ddmm(mtdDays[mtdDays.length - 1])} so với ${ddmm(mtdPrev[0])}–${ddmm(mtdPrev[mtdPrev.length - 1])}` : "chưa có ngày đủ số", mtd),
-    mk("week", "7 ngày", E ? `${ddmm(addDays(E, -6))}–${ddmm(E)} so với 7 ngày liền trước, ghép cùng thứ` : "chưa có ngày đủ số", week)
+    mk("mtd", "Luỹ kế tháng", mtdDays.length ? `${ddmm(mtdDays[0])}–${ddmm(mtdDays[mtdDays.length - 1])} so với ${ddmm(mtdPrev[0])}–${ddmm(mtdPrev[mtdPrev.length - 1])}` : "chưa có ngày đủ số liệu", mtd),
+    mk("week", "7 ngày", E ? `${ddmm(addDays(E, -6))}–${ddmm(E)} so với 7 ngày liền trước, ghép cùng thứ` : "chưa có ngày đủ số liệu", week)
   ];
 }
 

@@ -228,10 +228,10 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
             <div className="space-y-1">
               <p className="text-2xs text-[var(--text-muted)]">
                 {snapshot.autoSplit
-                  ? `Room vẫn live sau giờ hết ca ${fmtClock(snapshot.boundaryAt)} khi tải file — số trên đang chia tạm theo giờ. Có số trên dashboard lúc giao ca thì gõ vào:`
+                  ? `Room vẫn live sau giờ hết ca ${fmtClock(snapshot.boundaryAt)} khi tải file — số trên đang chia tạm theo giờ. Có số trên dashboard lúc giao ca thì nhập vào:`
                   : runsPastBoundary(snapshot)
-                    ? `Room vẫn live sau giờ hết ca ${fmtClock(snapshot.boundaryAt)} khi tải file — số trên có thể lẫn phần của ca sau. Gõ ${platformText("GMV", prof.id)} đúng của ca (số trên dashboard lúc giao ca):`
-                    : `Gõ ${platformText("GMV", prof.id)} đúng của ca:`}
+                    ? `Room vẫn live sau giờ hết ca ${fmtClock(snapshot.boundaryAt)} khi tải file — số trên có thể lẫn phần của ca sau. Nhập ${platformText("GMV", prof.id)} đúng của ca (số trên dashboard lúc giao ca):`
+                    : `Nhập ${platformText("GMV", prof.id)} đúng của ca:`}
               </p>
               <GmvEditor initial={snapshot.typedGmv ?? session.actualGmv} busy={busy} onSave={(v) => void saveGmv(v)} onCancel={() => setEditingGmv(false)} />
               <p className="text-2xs text-[var(--text-faint)]">Đơn, lượt xem… tự chia theo % {platformText("GMV", prof.id)}; phần dư tự sang ca sau.</p>
@@ -239,9 +239,9 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
           ) : snapshot.typedGmv != null ? (
             <p className="text-2xs text-violet-300 flex items-center gap-1.5 flex-wrap">
               <Pencil className="w-3.5 h-3.5 shrink-0" />
-              {platformText("GMV", prof.id)} gõ tay {fmtVndFull(snapshot.typedGmv)} — đơn, lượt xem theo % {platformText("GMV", prof.id)}, phần dư đã sang ca sau.
+              {platformText("GMV", prof.id)} nhập tay {fmtVndFull(snapshot.typedGmv)} — đơn, lượt xem theo % {platformText("GMV", prof.id)}, phần dư đã sang ca sau.
               <button onClick={() => setEditingGmv(true)} disabled={busy} className="underline hover:text-violet-200 disabled:opacity-40">Sửa</button>
-              <button onClick={() => void saveGmv(null)} disabled={busy} className="underline text-[var(--text-faint)] hover:text-[var(--text)] disabled:opacity-40">Bỏ số gõ</button>
+              <button onClick={() => void saveGmv(null)} disabled={busy} className="underline text-[var(--text-faint)] hover:text-[var(--text)] disabled:opacity-40">Bỏ số nhập</button>
             </p>
           ) : snapshot.autoSplit ? (
             <div className="space-y-1">
@@ -249,7 +249,7 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
                 <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
                 <span>
                   File tải lúc {fmtClock(lateFileInfo(snapshot).fileAt ?? snapshot.capturedAt)} khi room vẫn live sang ca nối — app cắt ca về {fmtClock(snapshot.boundaryAt)} và
-                  chia tạm theo giờ: ca này ≈ {fmtVndFull(session.actualGmv ?? 0)} (file ghi {fmtVndFull(lateFileInfo(snapshot).fileGmv)} cộng dồn). Phần còn lại tự sang ca sau.
+                  chia tạm theo giờ: ca này ≈ {fmtVndFull(session.actualGmv ?? 0)} (file ghi {fmtVndFull(lateFileInfo(snapshot).fileGmv)} luỹ kế). Phần còn lại tự sang ca sau.
                 </span>
               </p>
               <div className="flex items-center gap-3 flex-wrap">
@@ -258,9 +258,9 @@ export function SessionLiveSnapshotUpload({ session, onApplied }: SessionLiveSna
                   disabled={busy}
                   className="inline-flex items-center gap-1 text-2xs font-bold text-violet-300 hover:text-violet-200 disabled:opacity-40"
                 >
-                  <Pencil className="w-3 h-3" /> Gõ {platformText("GMV", prof.id)} đúng lúc giao ca
+                  <Pencil className="w-3 h-3" /> Nhập {platformText("GMV", prof.id)} đúng lúc giao ca
                 </button>
-                <span className="text-2xs text-[var(--text-faint)]">Không có số thì để nguyên — đối soát bằng file sàn sẽ chia lại.</span>
+                <span className="text-2xs text-[var(--text-faint)]">Không có số liệu thì để nguyên — đối soát bằng file sàn sẽ chia lại.</span>
               </div>
             </div>
           ) : (

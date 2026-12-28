@@ -111,7 +111,7 @@ export function giftLine(prev: GiftStats | null, cur: GiftStats | null, prevLabe
   const down = cur.giftPerOrder < prev.giftPerOrder;
   const dir = down ? "giảm" : "tăng";
   return t(
-    `Quà tặng kèm (sản phẩm giá dưới ${fmtVndShort(GIFT_MAX_PRICE)}) ${dir} từ ${dec2(prev.giftPerOrder)} ${down ? "xuống" : "lên"} ${dec2(cur.giftPerOrder)} món mỗi đơn toàn shop (${prevLabel} → nay)` +
+    `Quà tặng kèm (sản phẩm giá dưới ${fmtVndShort(GIFT_MAX_PRICE)}) ${dir} từ ${dec2(prev.giftPerOrder)} ${down ? "xuống" : "lên"} ${dec2(cur.giftPerOrder)} sản phẩm mỗi đơn toàn shop (${prevLabel} → nay)` +
       ` — đây là lý do chính UPT ${dir}; không tính quà tặng, UPT toàn shop ${dec2(prev.uptExGift)} → ${dec2(cur.uptExGift)}.`,
     // "fell from" là dấu hiệu autoNextSteps dò để gợi ý hỏi brand về quà tặng.
     `Free gifts (items priced under ${fmtVndShort(GIFT_MAX_PRICE)}) ${down ? "fell" : "rose"} from ${dec2(prev.giftPerOrder)} to ${dec2(cur.giftPerOrder)} per order shop-wide (${prevLabel} → now)` +
@@ -316,9 +316,9 @@ export function controlLabel(key: ControlRow["key"]): string {
 }
 
 export const VERDICT_TEXT: Record<ControlVerdict, string> = byLang(() => ({
-  ops: t("livestream YFB giảm mạnh hơn các kênh còn lại, cần kiểm tra vận hành livestream", "YFB livestream fell more than the other channels; livestream operations need review"),
-  agency_better: t("các kênh còn lại giảm mạnh hơn, livestream YFB giữ tốt hơn", "the other channels fell more; YFB livestream held up better"),
-  market: t("livestream đi cùng các kênh còn lại", "livestream moved in line with the other channels")
+  ops: t("livestream YFB kém hơn các kênh còn lại, cần kiểm tra vận hành livestream", "YFB livestream did worse than the other channels; livestream operations need review"),
+  agency_better: t("livestream YFB tốt hơn các kênh còn lại", "YFB livestream did better than the other channels"),
+  market: t("livestream biến động cùng chiều với các kênh còn lại", "livestream moved in line with the other channels")
 }));
 
 /** Một câu cho phần Kết luận: ưu tiên nhóm ngày có kết luận "vận hành" (việc agency tự sửa được), rồi tới cả kỳ. */

@@ -12,17 +12,17 @@ const pct = (v: number) => fmtP(v, 0, false);
 const money = (v: number | null) => (v == null ? "—" : fmtM(v));
 
 export const customerHeadline = (b: CustomerBook): string => { const s = freshShare(b); return s == null ? "Chưa có người mua" : `${pct(s)} người mua là khách mới`; };
-export const customerSpan = (b: CustomerBook): string => `Số từ ${dm(b.from)} đến ${dm(b.to)}`;
+export const customerSpan = (b: CustomerBook): string => `Số liệu từ ${dm(b.from)} đến ${dm(b.to)}`;
 
 export function customerKpis(b: CustomerBook, prev: CustomerBook | null): DemoKpi[] {
   // Người mua là số không trùng trong kỳ, không chia đều theo ngày được ⇒ nêu số tháng trước kèm số ngày của nó.
   const was = (n: (p: CustomerBook) => string) => (prev ? `Tháng trước ${n(prev)}${prev.days !== b.days ? `, đủ ${prev.days} ngày` : ""}` : "");
-  const spend = (side: Side) => { const v = spendEach(b, side); return { val: money(v), note: v != null ? (prev && spendEach(prev, side) != null ? `Tháng trước ${money(spendEach(prev, side))}` : "") : b[side].gmv == null ? "Chưa có Sales Composition" : "Lẫn quà tặng ghi giá, chưa tính được" }; };
+  const spend = (side: Side) => { const v = spendEach(b, side); return { val: money(v), note: v != null ? (prev && spendEach(prev, side) != null ? `Tháng trước ${money(spendEach(prev, side))}` : "") : b[side].gmv == null ? "Chưa có Sales Composition" : "Có quà tặng bị ghi giá, chưa tính được" }; };
   return [
     { lab: "Khách mới", val: vn(b.fresh.n), note: was((p) => vn(p.fresh.n)) },
     { lab: "Khách quen quay lại", val: vn(b.back.n), note: was((p) => vn(p.back.n)) },
-    { lab: "Mỗi khách mới chi", ...spend("fresh") },
-    { lab: "Mỗi khách quen chi", ...spend("back") }
+    { lab: "Chi tiêu mỗi khách mới", ...spend("fresh") },
+    { lab: "Chi tiêu mỗi khách quen", ...spend("back") }
   ];
 }
 
@@ -37,7 +37,7 @@ const DayPanel: React.FC<{ b: CustomerBook; isCamp: (date: string) => boolean }>
       + (d.fresh + d.back ? TX(cx, bot - f - k - 6, vn(d.fresh + d.back), { c: "var(--cream)", w: 700, s: 12 }) : "") + TX(cx, H - 8, dm(d.date), camp ? { c: "var(--cream)", w: 700, s: 12 } : { s: 12 });
   }).join("");
   return (
-    <DemoPanel title="Người mua mỗi ngày" sub={peak ? `Riêng ${dm(peak.date)} có ${vn(peak.n)} khách mới, ${pct(peak.share)} cả kỳ.` : c ? `Ngày campaign ${vn(c.camp, 1)} khách mới, ngày thường ${vn(c.normal, 1)}.` : undefined}>
+    <DemoPanel title="Người mua mỗi ngày" sub={peak ? `Riêng ${dm(peak.date)} có ${vn(peak.n)} khách mới, ${pct(peak.share)} cả kỳ.` : c ? `Ngày campaign ${vn(c.camp, 1)} khách mới, ngày Daily ${vn(c.normal, 1)}.` : undefined}>
       <Legend camp={!!c} />
       <Html html={svg(W, H, `<line x1="0" x2="${W}" y1="${bot}" y2="${bot}" style="stroke:var(--muted)"/>${bars}`)} />
     </DemoPanel>
@@ -65,7 +65,7 @@ const FollowPanel: React.FC<{ b: CustomerBook; word: string }> = ({ b, word }) =
   const all = (b.fresh.gmv ?? 0) + (b.back.gmv ?? 0), rest = Math.max(0, all - (f.fresh.gmv ?? 0) - (f.old.gmv ?? 0));
   const row = (name: string, n: number | null, gmv: number) => [name, n == null ? "—" : vn(n), fmtM(gmv), pct((gmv / all) * 100)];
   return (
-    <DemoPanel title="Người theo dõi shop có mua không" sub={`Người theo dõi mang về ${pct(share)} ${word}.`}>
+    <DemoPanel title="Mức mua của người theo dõi shop" sub={`Người theo dõi mang về ${pct(share)} ${word}.`}>
       <DemoTable html={tbl(["Nhóm", "Số người", word, "Tỷ trọng"], [row("Theo dõi từ trước", f.old.n, f.old.gmv ?? 0), row("Mới theo dõi trong kỳ", f.fresh.n, f.fresh.gmv ?? 0), row("Còn lại", null, rest)])} />
     </DemoPanel>
   );
@@ -75,7 +75,7 @@ const PricePanel: React.FC<{ b: CustomerBook }> = ({ b }) => {
   if (!b.prices.length) return null;
   const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0];
   return (
-    <DemoPanel title="Khách mua tầm giá nào" sub={`Đông nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`}>
+    <DemoPanel title="Khoảng giá khách mua" sub={`Nhiều nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`}>
       <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: bandLabel(p.band), value: p.buyers, text: `${vn(p.buyers)} khách` })))} /></div>
     </DemoPanel>
   );
@@ -89,17 +89,17 @@ export const CustomerPanels: React.FC<{ b: CustomerBook; brand: string; word: st
       {b.pulls.length > 0 && (
         <>
           <div className="g2">
-            <PullPanel title="Khách mới mua gì" b={b} kind="product" side="fresh" names={names} />
-            <PullPanel title="Khách quen mua gì" b={b} kind="product" side="back" names={names} />
+            <PullPanel title="Sản phẩm khách mới mua" b={b} kind="product" side="fresh" names={names} />
+            <PullPanel title="Sản phẩm khách quen mua" b={b} kind="product" side="back" names={names} />
           </div>
           <div className="g2">
-            <PullPanel title="Phiên live kéo khách mới" b={b} kind="live" side="fresh" />
-            <PullPanel title="Phiên live kéo khách quen" b={b} kind="live" side="back" />
+            <PullPanel title="Phiên live có nhiều khách mới" b={b} kind="live" side="fresh" />
+            <PullPanel title="Phiên live có nhiều khách quen" b={b} kind="live" side="back" />
           </div>
         </>
       )}
       <div className="g2">
-        <PullPanel title="Video kéo khách mới" b={b} kind="video" side="fresh" />
+        <PullPanel title="Video có nhiều khách mới" b={b} kind="video" side="fresh" />
         <FollowPanel b={b} word={word} />
         <PricePanel b={b} />
       </div>
@@ -113,7 +113,7 @@ export const CustomerMonths: React.FC<{ books: CustomerBook[] }> = ({ books }) =
   return (
     <div className="g2">
       <DemoPanel title="Khách mới và khách quen từng tháng"><Legend /><Html html={columns(books.map((b) => ({ l: name(b), v: [b.fresh.n, b.back.n] })), [{ color: FRESH }, { color: BACK }], { max, min: 0, fmt: (v) => vn(v) })} /></DemoPanel>
-      <DemoPanel title="Mỗi khách chi bao nhiêu">
+      <DemoPanel title="Chi tiêu mỗi khách">
         <DemoTable html={tbl(["Tháng", "Đến ngày", "Khách mới", "Khách quen"], books.map((b) => [esc(name(b)), dm(b.to), money(spendEach(b, "fresh")), money(spendEach(b, "back"))]))} />
       </DemoPanel>
     </div>

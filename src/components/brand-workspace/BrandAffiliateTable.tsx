@@ -201,7 +201,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
   if (view === "plan" || view === "track") return <BrandAffiliateTable {...props} mode={view} tabs={tabs} onDirty={setDirty} />;
   return (
     <div className="space-y-4">
-      <PageHeader icon={Users} title={`Affiliate — ${brandName}`} description={`Doanh số ${aff.creatorNoun} mang về trên ${platform}, đơn hủy và hoa hồng. Số từ file của sàn ở Dữ Liệu Gốc, tải lại file thì thay số cả tháng.`} tabs={tabs}
+      <PageHeader icon={Users} title={`Affiliate — ${brandName}`} description={`Doanh số ${aff.creatorNoun} mang về trên ${platform}, đơn huỷ và hoa hồng. Số từ file của sàn ở Dữ Liệu Gốc, tải lại file sẽ thay số của cả tháng.`} tabs={tabs}
         actions={<MonthPicker value={month} max={thisMonth()} onChange={setMonth} ariaLabel="Tháng" />} />
       <AffiliateBoard tab={view} platform={platform} brandId={brandId} month={month} handles={props.sessions.flatMap((s) => s.shopTikTokHandle || [])} onOpenDataRaw={onOpenDataRaw} onOpenYfb={() => void go("yfb")} />
     </div>
@@ -559,7 +559,7 @@ function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRo
       const { end } = monthRange(importMonths[importMonths.length - 1]);
       const slice = await fetchAffiliateLiveSessions(brandId, start, end, shopHandle);
       if (!slice.hasAnyBatch) {
-        setErrorMsg('Chưa có batch "Live Analysis" nào phủ dải tháng này trong Dữ Liệu Gốc. Export ở Seller Center với chế độ xem creator affiliate rồi import vào tab "Live Analysis — Affiliate".');
+        setErrorMsg('Chưa có file "Live Analysis" nào phủ tháng này trong Dữ Liệu Gốc. Export ở Seller Center với chế độ xem creator affiliate rồi import vào tab "Live Analysis — Affiliate".');
         setMissingDataraw(true);
         return;
       }
@@ -671,7 +671,7 @@ function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRo
     return (
       <input
         className={`${inputCls} ${override != null ? "font-bold" : ""}`}
-        title={override != null ? "Số riêng đã gõ — xoá hết để quay về số tự tính" : "Số tự tính — gõ để đặt số riêng"}
+        title={override != null ? "Số riêng đã nhập — xoá hết để quay về số tự tính" : "Số tự tính — nhập để đặt số riêng"}
         aria-label={cellLabel(e, label)}
         value={focusedCell === cellId ? override ?? "" : override != null ? fmt(override) : derived != null ? fmt(derived) : ""}
         inputMode="decimal"
@@ -770,7 +770,7 @@ function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRo
       )}
       {metaMissing && canManage && (
         <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
-          Chưa bật lưu kế hoạch Affiliate — nhắn admin cập nhật hệ thống. Lưu bây giờ sẽ báo lỗi.
+          Chưa bật lưu kế hoạch Affiliate — liên hệ admin để cập nhật hệ thống. Lưu bây giờ sẽ báo lỗi.
         </div>
       )}
       {savedAt && !unsaved && <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-700">Đã lưu lúc {savedAt}.</div>}
@@ -991,7 +991,7 @@ function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRo
             ) : (
               <>
                 Kế hoạch Affiliate {fmtMonth(planMonth)} chưa được chốt.
-                <span className="block mt-1 text-2xs">Kế hoạch từng tháng hiện ở đây sau khi agency chốt và gửi cho brand.</span>
+                <span className="block mt-1 text-2xs">Kế hoạch từng tháng hiện ở đây sau khi YFB chốt và gửi cho brand.</span>
               </>
             )}
           </div>
@@ -1034,7 +1034,7 @@ function BrandAffiliateTable({ brandId, brandName, platform, sessions, currentRo
             <>
               Chưa có dữ liệu affiliate nào được chốt cho dải tháng này.
               <span className="block mt-1 text-2xs">
-                Số liệu từng tháng hiện ở đây sau khi agency chốt và gửi cho brand.
+                Số liệu từng tháng hiện ở đây sau khi YFB chốt và gửi cho brand.
               </span>
             </>
           ) : (

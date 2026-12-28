@@ -275,15 +275,15 @@ export function adviseAds(bench: ShiftBenchmark, hist: AdsHistory | null, hours:
   const lifts = hist != null && hist.rho >= 0.3; // ads có dấu hiệu kéo GMV trong dữ liệu của brand
   let advice = "";
   if (zone === "ot") advice = level === "high" ? "GMV đã vào vùng xin OT nhưng ads cao hơn mức thường: tính lại ROAS trước khi xin OT." : "GMV đã vào vùng xin OT với mức ads này: có thể xin OT, giữ ads.";
-  else if (zone === "ok") advice = level === "high" ? "Đúng target nhưng ads cao hơn mức thường: giữ nhịp, đừng tăng thêm." : "Đúng target với mức ads này: giữ nhịp.";
+  else if (zone === "ok") advice = level === "high" ? "Đúng target nhưng ads cao hơn mức thường: giữ nguyên, đừng tăng thêm." : "Đúng target với mức ads này: giữ nguyên.";
   else if (zone === "act") advice = level === "high"
     ? "Ads đã cao hơn mức thường mà GMV vẫn dưới target: đừng tăng thêm ads, kiểm tra sản phẩm gắn giỏ và kịch bản host trước."
     : lifts
       ? "GMV dưới target và ads chưa cao: có cơ sở thử nâng ads về mức thường, theo dõi 30 phút."
-      : "GMV dưới target: ads không phải cách xử lý rõ ở brand này (chưa thấy ads kéo GMV), kiểm tra sản phẩm gắn giỏ và kịch bản host trước.";
+      : "GMV dưới target: ở brand này tăng ads chưa chắc hiệu quả (chưa thấy ads làm tăng GMV), kiểm tra sản phẩm gắn giỏ và kịch bản host trước.";
   else if (zone === "off") advice = level === "high"
     ? "GMV thuộc nhóm yếu nhất dù ads cao: cân nhắc kết thúc sớm và cắt ads."
-    : "GMV thuộc nhóm yếu nhất: cân nhắc kết thúc sớm; thêm ads không phải lối thoát nếu chưa thấy ads kéo GMV.";
+    : "GMV thuộc nhóm yếu nhất: cân nhắc kết thúc sớm; không nên thêm ads nếu chưa thấy ads làm tăng GMV.";
   return { adsPerHour, level, need, roas, zone, advice };
 }
 
@@ -444,7 +444,7 @@ export function checkShift(bench: ShiftBenchmark, input: ShiftSnapshotInput, his
     verdict === "ot" ? "Phễu không yếu bậc nào và kết quả vượt trung bình ca cùng loại: có thể xin OT." :
     verdict === "ok" ? "Phễu quanh mức trung bình ca cùng loại, không có chỗ yếu." :
     verdict === "act" ? (breaks.length ? `Yếu ở ${names}.` : `Phễu không yếu bậc nào nhưng ${OUTCOME_LABEL} dưới trung bình.`) :
-    verdict === "off" ? `Yếu ở nhiều bậc (${names}) và ${OUTCOME_LABEL} thuộc nhóm yếu nhất: cân nhắc kết thúc sớm nếu xử lý xong mà chưa lên.` :
+    verdict === "off" ? `Yếu ở nhiều bậc (${names}) và ${OUTCOME_LABEL} thuộc nhóm yếu nhất: cân nhắc kết thúc sớm nếu xử lý xong mà chưa cải thiện.` :
     "";
 
   const ads = input.ads != null && input.ads > 0 ? adviseAds(bench, hist, hours, input.ads, g) : null;

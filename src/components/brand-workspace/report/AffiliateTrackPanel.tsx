@@ -64,7 +64,7 @@ export const AffiliateTrackPanel: React.FC<{
       {compare && (
         <div className="pn">
           <div className="pnh">{t("So với tháng trước", "Versus last month")}</div>
-          <div className="pns">{t(`Tổng phiên creator, ${compare.prevPeriod} so với tháng này. Ô đổi từ 10% trở lên được tô; % Target đổi tính theo điểm phần trăm.`, `Creator session totals, ${compare.prevPeriod} vs this month. Cells that changed 10% or more are coloured; the % of Target change is in percentage points.`)}</div>
+          <div className="pns">{t(`Tổng phiên creator, ${compare.prevPeriod} so với tháng này. Ô thay đổi từ 10% trở lên được tô; % Target đổi tính theo điểm phần trăm.`, `Creator session totals, ${compare.prevPeriod} vs this month. Cells that changed 10% or more are coloured; the % of Target change is in percentage points.`)}</div>
           <div className="tw"><table dangerouslySetInnerHTML={{ __html: compareHtml(compare) }} /></div>
         </div>
       )}
@@ -77,7 +77,7 @@ export const AffiliateTrackPanel: React.FC<{
       )}
       <div className="pn">
         <div className="pnh">{t("Theo dõi phiên Affiliate", "Affiliate session tracking")}</div>
-        <div className="pns">{t(`Mỗi phiên là một cột, cùng định dạng tab Theo dõi của app. Tháng ${monthLabel}, ${cols.length} phiên, lấy từ tab Affiliate trong app.`, `One column per session. ${monthLong(Number(monthLabel))}, ${cols.length} sessions.`)}</div>
+        <div className="pns">{t(`Mỗi phiên là một cột. Tháng ${monthLabel}, ${cols.length} phiên.`, `One column per session. ${monthLong(Number(monthLabel))}, ${cols.length} sessions.`)}</div>
         <div className="tw">
           <table id="affTrack">
             <thead>

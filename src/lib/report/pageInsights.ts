@@ -2,7 +2,7 @@ import { isBigChange } from "./changeThreshold";
 import { fmtVndShort } from "../format";
 import { METRIC } from "../metricGlossary";
 import { pctTxt, signed } from "./monthlyReportInsights";
-import { byLang, numLocale, t } from "../displayLang";
+import { byLang, enCount, numLocale, t } from "../displayLang";
 import type { PlanGaps } from "./nextMonthPlan";
 
 // "Insight tổng hợp" cuối mỗi trang Report Tháng (2026-10-28, demo scratchpad/report_t10_v3.html): 4 khối cố định
@@ -141,7 +141,7 @@ export function summaryBlocks(i: SummaryInsightInput): InsightBlocks {
             `${wf.dayLabel}: GMV/hour ${signed(wf.dayChange, 0)}; the biggest decline is ${wf.factorLabel} ${signed(wf.change, 0)}${wfSig ? "" : ", under 10%, so it cannot be attributed to a single factor yet"}.`
           )
         : t(`${wf.dayLabel}: ${wf.factorLabel} ${signed(wf.change, 0)} so với cùng loại ngày tháng trước.`, `${wf.dayLabel}: ${wf.factorLabel} ${signed(wf.change, 0)} vs the same day type last month.`)
-      : t("Không loại ngày nào có GMV/giờ đổi từ 10% so với tháng trước; chênh lệch so với Target chưa quy được cho một yếu tố cụ thể.", "No day type moved GMV/hour by 10% or more vs last month; the gap to Target cannot be attributed to a specific factor yet.");
+      : t("Không loại ngày nào có GMV/giờ thay đổi từ 10% trở lên so với tháng trước; chênh lệch so với Target chưa quy được cho một yếu tố cụ thể.", "No day type moved GMV/hour by 10% or more vs last month; the gap to Target cannot be attributed to a specific factor yet.");
   const k = i.shopKpi;
   // Không có KPI toàn shop ⇒ bỏ khối (câu "chưa có KPI GMV trong Kế Hoạch Tháng" là việc của ops, không phải tác động).
   const impact =
@@ -184,16 +184,16 @@ export function keyMetricsBlocks(i: KeyMetricsInsightInput): InsightBlocks {
   return {
     observe: join(
       t(`Cả tháng so với ${i.prevLabel}:`, `Full month vs ${i.prevLabel}:`),
-      down.length ? t(`suy giảm từ 10%: ${list(down)}.`, `declines of 10% or more: ${list(down)}.`) : t("không chỉ số nào suy giảm từ 10%.", "no metric declined by 10% or more."),
+      down.length ? t(`giảm từ 10% trở lên: ${list(down)}.`, `declines of 10% or more: ${list(down)}.`) : t("không chỉ số nào giảm từ 10% trở lên.", "no metric declined by 10% or more."),
       up.length ? t(`Cải thiện từ 10%: ${list(up)}.`, `Improvements of 10% or more: ${list(up)}.`) : ""
     ),
     cause: first
-      ? t(`${first.label} là chỉ số phễu đầu tiên suy giảm từ 10% (không tính chỉ số kết quả) (${signed(first.change!, 0)}); các chỉ số phía sau trong phễu thay đổi theo.`, `${first.label} is the first funnel metric to decline by 10% or more (excluding result metrics) (${signed(first.change!, 0)}); metrics further down the funnel follow.`)
+      ? t(`${first.label} là chỉ số phễu đầu tiên giảm từ 10% trở lên (không tính chỉ số kết quả) (${signed(first.change!, 0)}); các chỉ số phía sau trong phễu thay đổi theo.`, `${first.label} is the first funnel metric to decline by 10% or more (excluding result metrics) (${signed(first.change!, 0)}); metrics further down the funnel follow.`)
       : NONE,
     // Tác động của chỉ số giảm đọc ở trang Phân tích nguyên nhân (cầu 5 yếu tố) — ô này từng chỉ trỏ sang trang đó.
     impact: NONE,
     advise: i.mainMetric
-      ? t(`Chỉ số theo dõi chính của tháng sau: ${i.mainMetric} (yếu tố kéo GMV/giờ nhiều nhất, trang Phân tích nguyên nhân)${first && first.label !== i.mainMetric ? `; ${first.label} theo dõi kèm, chỉ tiêu bằng mức ${i.prevLabel}` : ""}.`, `Main tracking metric for next month: ${i.mainMetric} (the factor moving GMV/hour the most, Root-cause page)${first && first.label !== i.mainMetric ? `; also track ${first.label} with a goal at the ${i.prevLabel} level` : ""}.`)
+      ? t(`Chỉ số theo dõi chính của tháng sau: ${i.mainMetric} (yếu tố tác động nhiều nhất đến GMV/giờ, trang Phân tích nguyên nhân)${first && first.label !== i.mainMetric ? `; ${first.label} theo dõi kèm, chỉ tiêu bằng mức ${i.prevLabel}` : ""}.`, `Main tracking metric for next month: ${i.mainMetric} (the factor moving GMV/hour the most, Root-cause page)${first && first.label !== i.mainMetric ? `; also track ${first.label} with a goal at the ${i.prevLabel} level` : ""}.`)
       : first
         ? t(`Dùng ${first.label} làm chỉ số theo dõi chính của tháng sau, theo từng loại ngày, với chỉ tiêu bằng mức ${i.prevLabel}.`, `Use ${first.label} as next month's main tracking metric, by day type, with a goal at the ${i.prevLabel} level.`)
         : NONE
@@ -244,11 +244,11 @@ export function nmvBlocks(i: NmvInsightInput): InsightBlocks {
     // Câu cách tính lặp y hệt mỗi tháng ⇒ để ở "Phương pháp" của trang, không chiếm ô Nguyên nhân.
     cause: NONE,
     impact: t(
-      `NMV là số ước tính theo ${(i.nmvSource ?? "Refund rate thực của cả shop").replace(/^ước tính\s*[—-]\s*/, "").replace(/^theo\s+/, "")}${i.nmvSource && /mặc định/.test(i.nmvSource) && i.refundCur != null ? `, khác Refund rate thực ${pctTxt(i.refundCur)}` : ""} và có thể đổi khi hết thời gian hoàn trả${why ? "; không so chênh trực tiếp hai tháng" : ""}.${atPrevRate != null ? ` Nếu áp tỷ lệ ${pctTxt(i.refundPrev!)} của ${i.prevLabel}, NMV kỳ này khoảng ${money(atPrevRate)} thay vì ${money(i.nmvBase!.liveGmv * (1 - i.nmvBase!.rate / 100))}.` : ""}`,
+      `NMV là số ước tính theo ${(i.nmvSource ?? "Refund rate thực của toàn shop").replace(/^ước tính\s*[—-]\s*/, "").replace(/^theo\s+/, "")}${i.nmvSource && /mặc định/.test(i.nmvSource) && i.refundCur != null ? `, khác Refund rate thực ${pctTxt(i.refundCur)}` : ""} và có thể đổi khi hết thời gian hoàn trả${why ? "; không so sánh trực tiếp hai tháng" : ""}.${atPrevRate != null ? ` Nếu áp tỷ lệ ${pctTxt(i.refundPrev!)} của ${i.prevLabel}, NMV kỳ này khoảng ${money(atPrevRate)} thay vì ${money(i.nmvBase!.liveGmv * (1 - i.nmvBase!.rate / 100))}.` : ""}`,
       `NMV is an estimate based on ${(i.nmvSource ?? "the shop's actual refund rate").replace(/^estimated\s*[—-]\s*/i, "").replace(/^(based on|using)\s+/i, "")}${i.nmvSource && /default/i.test(i.nmvSource) && i.refundCur != null ? `, which differs from the actual refund rate of ${pctTxt(i.refundCur)}` : ""} and may change once the return window closes${why ? "; the two months are not compared directly" : ""}.${atPrevRate != null ? ` At the ${i.prevLabel} rate of ${pctTxt(i.refundPrev!)}, this period's NMV would be about ${money(atPrevRate)} instead of ${money(i.nmvBase!.liveGmv * (1 - i.nmvBase!.rate / 100))}.` : ""}`
     ),
     // Bỏ việc nội bộ của ops (ghi ngày xuất file); giữ phần brand cần biết.
-    advise: t("Cần file Order (lý do hoàn/hủy theo SKU) để tách hoàn và hủy; Refund rate tháng này cập nhật lại sau khi hết thời gian hoàn trả.", "The Order file (return/cancel reasons by SKU) is needed to separate returns from cancellations; this month's refund rate is updated after the return window closes.")
+    advise: t("Cần file Order (lý do hoàn/huỷ theo SKU) để tách hoàn và huỷ; Refund rate tháng này cập nhật lại sau khi hết thời gian hoàn trả.", "The Order file (return/cancel reasons by SKU) is needed to separate returns from cancellations; this month's refund rate is updated after the return window closes.")
   };
 }
 
@@ -299,7 +299,7 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
   const basis = i.liveOnly
     ? t("YFB chỉ vận hành livestream nên các kênh còn lại là nhóm đối chứng", "YFB runs livestream only, so the other channels form the control group")
     : controlBasis(i.touch);
-  const inhouseNote = i.inhouseLive && i.control.length ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : "";
+  const inhouseNote = i.inhouseLive && i.control.length ? t(" Phiên brand tự live không tính vào nhóm nào.", " Brand in-house live sessions are counted on neither side.") : "";
   const cause = ops
     ? t(
         `${ops.label}: livestream YFB ${signed(ops.liveChg, 0)}, các kênh còn lại ${signed(ops.restChg, 0)} — livestream ${ops.liveChg >= 0 ? "tăng chậm hơn" : "giảm mạnh hơn"} phần còn lại của shop (${basis}) nên cần kiểm tra vận hành livestream.${inhouseNote}`,
@@ -307,14 +307,14 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
       )
     : i.control.length
       ? t(
-          `${i.control.map((c) => `${c.label}: livestream YFB ${signed(c.liveChg, 0)}, các kênh còn lại ${signed(c.restChg, 0)}`).join("; ")} — livestream không giảm mạnh hơn các kênh còn lại.${inhouseNote}`,
-          `${i.control.map((c) => `${c.label}: YFB livestream ${signed(c.liveChg, 0)}, other channels ${signed(c.restChg, 0)}`).join("; ")} — livestream did not fall more than the other channels.${inhouseNote}`
+          `${i.control.map((c) => `${c.label}: livestream YFB ${signed(c.liveChg, 0)}, các kênh còn lại ${signed(c.restChg, 0)}`).join("; ")} — livestream không kém hơn các kênh còn lại.${inhouseNote}`,
+          `${i.control.map((c) => `${c.label}: YFB livestream ${signed(c.liveChg, 0)}, other channels ${signed(c.restChg, 0)}`).join("; ")} — livestream did not do worse than the other channels.${inhouseNote}`
         )
       : t("Chưa có nhóm đối chứng (cần file Shop Analytics của hai tháng).", "No control group yet (needs Shop Analytics files for both months).");
   const weak = ops ? [] : i.weakDays ?? [];
   const weakNote = weak.length
     ? t(
-        `Tuy vậy GMV/giờ giảm từ 10% ở ${weak.map((d) => `${d.label} (${signed(d.gphChange, 0)}${d.hoursChange != null && Math.abs(d.hoursChange) >= 5 ? `, Giờ live ${signed(d.hoursChange, 0)}` : ""})`).join("; ")}, nên tổng GMV chưa phản ánh hiệu suất mỗi giờ.`,
+        `Tuy vậy GMV/giờ giảm từ 10% trở lên ở ${weak.map((d) => `${d.label} (${signed(d.gphChange, 0)}${d.hoursChange != null && Math.abs(d.hoursChange) >= 5 ? `, Giờ live ${signed(d.hoursChange, 0)}` : ""})`).join("; ")}, nên tổng GMV chưa phản ánh hiệu suất mỗi giờ.`,
         `However GMV/hour fell by 10% or more on ${weak.map((d) => `${d.label} (${signed(d.gphChange, 0)}${d.hoursChange != null && Math.abs(d.hoursChange) >= 5 ? `, live hours ${signed(d.hoursChange, 0)}` : ""})`).join("; ")}, so total GMV does not show performance per hour.`
       )
     : "";
@@ -328,7 +328,7 @@ export function shopBlocks(i: ShopInsightPageInput): InsightBlocks {
   const negAdvice = !neg || neg.yfb
     ? ""
     : i.liveOnly
-      ? t(`Thông tin cho brand: ${neg.label} giảm ${money(Math.abs(neg.delta))} — kênh do brand vận hành, YFB không có việc ở kênh này.`, `For the brand's information: ${neg.label} fell by ${money(Math.abs(neg.delta))} — a brand-run channel with no YFB action.`)
+      ? t(`Thông tin cho brand: ${neg.label} giảm ${money(Math.abs(neg.delta))} — kênh do brand vận hành, nằm ngoài phạm vi của YFB.`, `For the brand's information: ${neg.label} fell by ${money(Math.abs(neg.delta))} — a brand-run channel with no YFB action.`)
       : t(`Trao đổi với brand kế hoạch ${neg.label} cho tháng sau và theo dõi tỷ trọng kênh.`, `Align with the brand on next month's ${neg.label} plan and track the channel mix.`);
   const advise = ops
     ? join(t(`Kiểm tra khung giờ, host và kịch bản livestream ở ${ops.label} trước khi kết luận.`, `Review time slots, hosts and livestream scripts for ${ops.label} before concluding.`), negAdvice)
@@ -366,7 +366,7 @@ function dayFactorNotes(days: NonNullable<WhyInsightInput["dayFactors"]>): { lab
       const text = big.length
         ? t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)}) ${up ? "nhờ" : "do"} ${list(big)}`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)}) ${up ? "driven by" : "due to"} ${list(big)}`)
         : same[0]
-          ? t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)}): không yếu tố nào đổi từ 10%, lớn nhất ${list([same[0]])}`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)}): no factor moved 10% or more; largest ${list([same[0]])}`)
+          ? t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)}): không yếu tố nào thay đổi từ 10% trở lên, lớn nhất ${list([same[0]])}`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)}): no factor moved 10% or more; largest ${list([same[0]])}`)
           : t(`${d.label} (GMV/giờ ${signed(d.gphChange, 0)})`, `${d.label} (GMV/hour ${signed(d.gphChange, 0)})`);
       return { label: d.label, gphChange: d.gphChange, text };
     });
@@ -395,15 +395,15 @@ export function whyHeadline(i: { metric: string; gmvPerHourChange: number | null
   const head = `${i.metric} ${signed(g)}`;
   const list = (xs: typeof i.days) => xs.map((d) => `${d.label} (${signed(d.change, 0)})`).join(", ");
   const negDays = i.days.filter((d) => d.change < 0).sort((a, b) => a.change - b.change);
-  if (negDays.length) return t(`${head}: giảm từ 10% ở ${list(negDays)}`, `${head}: decline of 10% or more in ${list(negDays)}`);
+  if (negDays.length) return t(`${head}: giảm từ 10% trở lên ở ${list(negDays)}`, `${head}: down 10% or more on ${list(negDays)}`);
   const neg = i.parts.filter((p) => p.key !== "hours" && p.value < 0).sort((a, b) => a.value - b.value);
   const sigFactor = neg.find((p) => isBigChange(p.change));
   const factorTxt = (p: (typeof neg)[number]) => `${p.label} (${signed(p.change, 0)}, ${moneySigned(p.value)})`;
   if (sigFactor) return t(`${head}: yếu tố hiệu suất kéo giảm nhiều nhất là ${factorTxt(sigFactor)}`, `${head}: the performance factor pulling it down most is ${factorTxt(sigFactor)}`);
-  if (g < 0 && neg[0]) return t(`${head}: ${factorTxt(neg[0])} đóng góp giảm nhiều nhất nhưng đổi dưới 10%`, `${head}: ${factorTxt(neg[0])} contributed most to the decline but moved by less than 10%`);
+  if (g < 0 && neg[0]) return t(`${head}: ${factorTxt(neg[0])} đóng góp giảm nhiều nhất nhưng thay đổi dưới 10%`, `${head}: ${factorTxt(neg[0])} contributed most to the decline but moved by less than 10%`);
   const posDays = i.days.filter((d) => d.change > 0);
-  if (posDays.length) return t(`${head}: tăng từ 10% ở ${list(posDays)}`, `${head}: increase of 10% or more in ${list(posDays)}`);
-  return t(`${head}: không loại ngày hay yếu tố hiệu suất nào giảm từ 10%`, `${head}: no day type or performance factor declined by 10% or more`);
+  if (posDays.length) return t(`${head}: tăng từ 10% trở lên ở ${list(posDays)}`, `${head}: up 10% or more on ${list(posDays)}`);
+  return t(`${head}: không loại ngày hay yếu tố hiệu suất nào giảm từ 10% trở lên`, `${head}: no day type or performance factor declined by 10% or more`);
 }
 
 export function whyBlocks(i: WhyInsightInput): InsightBlocks {
@@ -425,16 +425,16 @@ export function whyBlocks(i: WhyInsightInput): InsightBlocks {
     pos.length ? t(`Đóng góp tích cực: ${fmt(pos)}.`, `Positive contributions: ${fmt(pos)}.`) : "",
     neg.length ? t(`Đóng góp tiêu cực: ${fmt(neg)}.`, `Negative contributions: ${fmt(neg)}.`) : "",
     sig.length
-      ? t(`Loại ngày có GMV/giờ đổi từ 10%: ${sigList}.`, `Day types with GMV/hour moving 10% or more: ${sigList}.`)
+      ? t(`Loại ngày có GMV/giờ thay đổi từ 10% trở lên: ${sigList}.`, `Day types with GMV/hour moving 10% or more: ${sigList}.`)
       : t("Không loại ngày nào đổi GMV/giờ từ 10%.", "No day type moved GMV/hour by 10% or more.")
   );
   const { lead, leadWeak } = whyLead(i);
   const dayNotes = i.dayFactors ? dayFactorNotes(i.dayFactors) : [];
   const cause = lead && leadWeak && dayNotes.length
-    ? t(`Cả tháng chưa yếu tố hiệu suất nào đổi từ 10% (${lead.label} đóng góp nhiều nhất: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); thay đổi nằm ở từng loại ngày: ${dayNotes.map((d) => d.text).join("; ")}.`, `No performance factor moved 10% or more over the whole month (${lead.label} contributed most: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); the change sits in individual day types: ${dayNotes.map((d) => d.text).join("; ")}.`)
+    ? t(`Cả tháng không có yếu tố hiệu suất nào thay đổi từ 10% trở lên (${lead.label} đóng góp nhiều nhất: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); thay đổi nằm ở từng loại ngày: ${dayNotes.map((d) => d.text).join("; ")}.`, `No performance factor moved 10% or more over the whole month (${lead.label} contributed most: ${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}); the change sits in individual day types: ${dayNotes.map((d) => d.text).join("; ")}.`)
     : lead
     ? leadWeak
-      ? t(`${lead.label} đóng góp tuyệt đối lớn nhất vào mức ${i.gmvPerHourChange < 0 ? "giảm" : "tăng"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) nhưng đổi dưới 10%; chưa yếu tố hiệu suất nào cùng chiều đổi từ 10% nên chưa kết luận được nguyên nhân.`, `${lead.label} contributed the most to the ${i.gmvPerHourChange < 0 ? "decline" : "increase"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) but moved by less than 10%; no performance factor in the same direction moved 10% or more, so no cause can be concluded yet.`)
+      ? t(`${lead.label} đóng góp tuyệt đối lớn nhất vào mức ${i.gmvPerHourChange < 0 ? "giảm" : "tăng"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) nhưng thay đổi dưới 10%; không có yếu tố hiệu suất nào cùng chiều thay đổi từ 10% trở lên nên chưa kết luận được nguyên nhân.`, `${lead.label} contributed the most to the ${i.gmvPerHourChange < 0 ? "decline" : "increase"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}) but moved by less than 10%; no performance factor in the same direction moved 10% or more, so no cause can be concluded yet.`)
       : t(`${lead.label} là yếu tố hiệu suất đóng góp tuyệt đối lớn nhất vào mức ${i.gmvPerHourChange < 0 ? "giảm" : "tăng"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}).`, `${lead.label} is the performance factor contributing the most to the ${i.gmvPerHourChange < 0 ? "decline" : "increase"} (${signed(lead.change, 0)}, ${moneySigned(lead.value)} ${G}).`)
     : sorted[0]
       ? t(`Yếu tố hiệu suất đóng góp lớn nhất: ${sorted[0].label} (${moneySigned(sorted[0].value)}).`, `Largest performance factor: ${sorted[0].label} (${moneySigned(sorted[0].value)}).`)
@@ -448,12 +448,12 @@ export function whyBlocks(i: WhyInsightInput): InsightBlocks {
       ? t(`Đưa ${lead.label} về mức kỳ trước sẽ bổ sung khoảng ${money(Math.abs(lead.value))} ${G}.`, `Bringing ${lead.label} back to last period's level would add about ${money(Math.abs(lead.value))} ${G}.`)
       : t("Chưa tách được cơ cấu lịch và hiệu suất.", "Schedule mix and performance could not be separated yet.");
   const dayAdvice = negSig.length
-    ? t(`Kiểm tra ${negSig.map((d) => `${d.label} (GMV/giờ ${signed(d.change, 0)})`).join(", ")} trước vì giảm từ 10%: xem khung giờ, host và kịch bản của loại ngày này.`, `Review ${negSig.map((d) => `${d.label} (GMV/hour ${signed(d.change, 0)})`).join(", ")} first, as it fell 10% or more: check its time slots, hosts and scripts.`)
+    ? t(`Ưu tiên kiểm tra ${negSig.map((d) => `${d.label} (GMV/giờ ${signed(d.change, 0)})`).join(", ")}: khung giờ, host và kịch bản của loại ngày này.`, `Review ${negSig.map((d) => `${d.label} (GMV/hour ${signed(d.change, 0)})`).join(", ")} first, as it fell 10% or more: check its time slots, hosts and scripts.`)
     : "";
   const focus = negSig[0] ?? sig[0];
   const factorAdvice = lead && lead.value < 0
     ? leadWeak
-      ? t(`Theo dõi ${lead.label} theo từng loại ngày${focus ? `, bắt đầu từ ${focus.label}` : ""}, chưa coi là nguyên nhân cho tới khi đổi từ 10%.`, `Track ${lead.label} by day type${focus ? `, starting with ${focus.label}` : ""}; do not treat it as the cause until it moves 10% or more.`)
+      ? t(`Theo dõi ${lead.label} theo từng loại ngày${focus ? `, bắt đầu từ ${focus.label}` : ""}, chưa coi là nguyên nhân cho tới khi thay đổi từ 10% trở lên.`, `Track ${lead.label} by day type${focus ? `, starting with ${focus.label}` : ""}; do not treat it as the cause until it moves 10% or more.`)
       : t(`Đặt ${lead.label} làm chỉ số theo dõi chính của tháng sau, theo từng loại ngày${focus ? `, bắt đầu từ ${focus.label}` : ""}.`, `Make ${lead.label} next month's main tracking metric, by day type${focus ? `, starting with ${focus.label}` : ""}.`)
     : "";
   const advise = join(dayAdvice, factorAdvice) || t("Giữ kịch bản hiện tại; theo dõi GMV/giờ theo từng loại ngày.", "Keep the current scripts; track GMV/hour by day type.");
@@ -495,11 +495,11 @@ export function productsBlocks(i: ProductsInsightInput): InsightBlocks {
   if (i.risers.length === 0 && i.fallers.length === 0 && !i.lead) return empty();
   const mv = (x: { name: string; from: number | null; to: number }) => `${x.name} (${x.from ?? t("ngoài top", "outside top")} → ${x.to})`;
   const up = i.risers.slice(0, 3), down = i.fallers.slice(0, 3);
-  const listed = (xs: typeof up, total: number) => xs.map(mv).join("; ") + (total > xs.length ? t(` và ${total - xs.length} mã khác`, ` and ${total - xs.length} more`) : "");
+  const listed = (xs: typeof up, total: number) => xs.map(mv).join("; ") + (total > xs.length ? t(` và ${total - xs.length} SKU khác`, ` and ${total - xs.length} more`) : "");
   const observe = join(
     i.noPrev
       ? t(`Top ${i.topN} SKU: chưa có bảng tháng trước để so hạng.`, `Top ${i.topN} SKUs: no previous month table to compare ranks.`)
-      : t(`Top ${i.topN} SKU: ${i.risers.length} mã tăng hạng, ${i.fallers.length} mã giảm hạng.`, `Top ${i.topN} SKUs: ${i.risers.length} moved up, ${i.fallers.length} moved down.`),
+      : t(`Top ${i.topN} SKU: ${i.risers.length} SKU tăng hạng, ${i.fallers.length} SKU giảm hạng.`, `Top ${i.topN} SKUs: ${i.risers.length} moved up, ${i.fallers.length} moved down.`),
     up.length ? t(`Tăng hạng: ${listed(up, i.risers.length)}.`, `Moved up: ${listed(up, i.risers.length)}.`) : "",
     down.length ? t(`Giảm hạng: ${listed(down, i.fallers.length)}.`, `Moved down: ${listed(down, i.fallers.length)}.`) : "",
     i.lead ? t(`${i.lead.name} dẫn đầu, ${pctTxt(i.lead.share, 0)} GMV nhóm top.`, `${i.lead.name} leads with ${pctTxt(i.lead.share, 0)} of top-group GMV.`) : ""
@@ -507,15 +507,15 @@ export function productsBlocks(i: ProductsInsightInput): InsightBlocks {
   // Liệt kê tới 5 mã mỗi nhóm và nói thẳng khi tỷ lệ chuyển đổi KHÔNG tách được hai nhóm — chỉ nêu 3 mã đầu từng giấu mất mã phản ví dụ.
   const withRate = <T extends { ctor: number | null }>(xs: T[]) => xs.filter((r): r is T & { ctor: number } => r.ctor != null);
   const rAll = withRate(i.risers), fAll = withRate(i.fallers);
-  const rates = (xs: { name: string; ctor: number }[]) => xs.slice(0, 5).map((r) => `${r.name} ${pctTxt(r.ctor, 2)}`).join(", ") + (xs.length > 5 ? t(` và ${xs.length - 5} mã khác`, ` and ${xs.length - 5} more`) : "");
+  const rates = (xs: { name: string; ctor: number }[]) => xs.slice(0, 5).map((r) => `${r.name} ${pctTxt(r.ctor, 2)}`).join(", ") + (xs.length > 5 ? t(` và ${xs.length - 5} SKU khác`, ` and ${xs.length - 5} more`) : "");
   const R = i.rateLabel ?? "CTOR";
   const lowUp = [...rAll].sort((a, b) => a.ctor - b.ctor)[0];
   const highDown = [...fAll].sort((a, b) => b.ctor - a.ctor)[0];
   const split = !lowUp || !highDown
     ? ""
     : lowUp.ctor > highDown.ctor
-      ? t(`Mọi mã tăng hạng có ${R} cao hơn mọi mã giảm hạng.`, `Every riser has a higher ${R} than every faller.`)
-      : t(`${R} không tách được hai nhóm: ${lowUp.name} tăng hạng với ${pctTxt(lowUp.ctor, 2)}, không cao hơn ${highDown.name} (${pctTxt(highDown.ctor, 2)}) vốn giảm hạng.`, `${R} does not separate the two groups: ${lowUp.name} moved up at ${pctTxt(lowUp.ctor, 2)}, no higher than ${highDown.name} (${pctTxt(highDown.ctor, 2)}), which moved down.`);
+      ? t(`Mọi SKU tăng hạng có ${R} cao hơn mọi SKU giảm hạng.`, `Every riser has a higher ${R} than every faller.`)
+      : t(`${R} không phân biệt được hai nhóm: ${lowUp.name} tăng hạng với ${pctTxt(lowUp.ctor, 2)}, không cao hơn ${highDown.name} (${pctTxt(highDown.ctor, 2)}) vốn giảm hạng.`, `${R} does not separate the two groups: ${lowUp.name} moved up at ${pctTxt(lowUp.ctor, 2)}, no higher than ${highDown.name} (${pctTxt(highDown.ctor, 2)}), which moved down.`);
   const cause = rAll.length || fAll.length
     ? join(rAll.length ? t(`${R} nhóm tăng hạng: ${rates(rAll)}.`, `${R} of risers: ${rates(rAll)}.`) : "", fAll.length ? t(`${R} nhóm giảm hạng: ${rates(fAll)}.`, `${R} of fallers: ${rates(fAll)}.`) : "", split)
     : t(`Chưa có ${R} theo SKU để giải thích thay đổi hạng.`, `No ${R} by SKU yet to explain rank changes.`);
@@ -605,7 +605,7 @@ export function peopleBlocks(i: PeopleInsightInput, only?: "host" | "slots"): In
       ? t(`Cao hơn trung bình ${i.months} tháng có ý nghĩa thống kê (khoảng tin cậy 95%): ${above.map(txt).join("; ")}.`, `Significantly above the ${i.months}-month average (95% confidence interval): ${above.map(txt).join("; ")}.`)
       : t("Không host nào cao hơn trung bình nhóm có ý nghĩa thống kê (khoảng tin cậy 95%).", "No host is significantly above the group average (95% confidence interval)."),
     below.length ? t(`Thấp hơn: ${below.map(txt).join("; ")}.`, `Below: ${below.map(txt).join("; ")}.`) : "",
-    unclear > 0 ? t(`${unclear} host chưa khác biệt rõ so với trung bình.`, `${unclear} host(s) not clearly different from the average.`) : ""
+    unclear > 0 ? t(`${unclear} host chưa khác biệt rõ so với trung bình.`, `${enCount(unclear, "host")} not clearly different from the average.`) : ""
   );
   // Ô và bảng khung giờ so với tháng trước; Insight xếp theo chỉ số khử loại ngày. Khung đổi từ 10% mà Insight im lặng thì
   // brand đọc thành mâu thuẫn (audit 30/10: VERA Tối −32% vượt ±18%, Insight "giữ khung giờ") ⇒ nói rõ đó là biến động chung hay riêng khung.
@@ -631,7 +631,7 @@ export function peopleBlocks(i: PeopleInsightInput, only?: "host" | "slots"): In
   const small = i.hosts.filter((h) => h.sessions < min).length;
   const impact = join(
     above.some((h) => h.borderline) || below.some((h) => h.borderline) ? t("Có host sát ngưỡng ý nghĩa thống kê, cần thêm dữ liệu tháng sau để kết luận.", "Some hosts are close to the significance threshold; next month's data is needed to conclude.") : "",
-    small > 0 ? t(`${small} host dưới ${min} phiên chưa được xếp hạng.`, `${small} host(s) with fewer than ${min} sessions are not ranked.`) : "",
+    small > 0 ? t(`${small} host dưới ${min} phiên chưa được xếp hạng.`, `${enCount(small, "host")} with fewer than ${min} sessions are not ranked.`) : "",
     !above.length && !below.length && small === 0 ? t("Chênh lệch giữa các host chưa đủ lớn để thay đổi cách xếp lịch.", "Differences between hosts are not large enough to change scheduling.") : ""
   ) || NONE; // câu cách so sánh (gộp nhiều tháng) đã ở chú thích bảng Host PFM
   const addHost = above[0] ? t(`Cân nhắc thêm phiên cho ${above[0].name}.`, `Consider adding sessions for ${above[0].name}.`) : "";
@@ -677,7 +677,7 @@ export function adsBlocks(i: AdsInsightPageInput): InsightBlocks {
   const lowest = i.buckets.filter((b) => b.roas != null).sort((a, b) => a.roas! - b.roas!)[0];
   const impact = join(
     lowest ? t(`ROAS Live thấp nhất ở ${lowest.label}`, `Lowest ROAS Live on ${lowest.label}`) + ` (${lowest.roas!.toLocaleString(numLocale(), { maximumFractionDigits: 1 })}x).` : "",
-    i.zeroOrderDays > 0 ? t(`${i.zeroOrderDays} ngày có chi phí Ads nhưng không phát sinh đơn.`, `${i.zeroOrderDays} day(s) with Ads spend but no orders.`) : t("Không ngày nào có chi phí Ads mà không phát sinh đơn.", "No day had Ads spend without orders.")
+    i.zeroOrderDays > 0 ? t(`${i.zeroOrderDays} ngày có chi phí Ads nhưng không phát sinh đơn.`, `${enCount(i.zeroOrderDays, "day")} with Ads spend but no orders.`) : t("Không ngày nào có chi phí Ads mà không phát sinh đơn.", "No day had Ads spend without orders.")
   );
   const advise = lowest && over && over.pct > 100 && lowest.label === over.label
     ? t(`Đánh giá lại phân bổ Ads của ${lowest.label} trước khi tăng chi.`, `Review the Ads allocation for ${lowest.label} before increasing spend.`)
@@ -702,7 +702,7 @@ export interface AffiliateInsightInput {
 export function affiliateBlocks(i: AffiliateInsightInput): InsightBlocks {
   if (i.sessions === 0) return empty();
   const observe = join(
-    t(`${i.sessions} phiên của ${i.creators} creator, GMV phiên ${money(i.gmv)}`, `${i.sessions} sessions from ${i.creators} creator(s), session GMV ${money(i.gmv)}`),
+    t(`${i.sessions} phiên của ${i.creators} creator, GMV phiên ${money(i.gmv)}`, `${i.sessions} sessions from ${enCount(i.creators, "creator")}, session GMV ${money(i.gmv)}`),
     i.pctTarget != null ? t(`(${pctTxt(i.pctTarget)} Target).`, `(${pctTxt(i.pctTarget)} of Target).`) : t("(chưa có Target phiên).", "(no session Target yet)."),
     i.top ? t(`${i.top.creator} chiếm ${pctTxt(i.top.share, 0)} GMV phiên creator.`, `${i.top.creator} accounts for ${pctTxt(i.top.share, 0)} of creator session GMV.`) : ""
   );
@@ -795,7 +795,7 @@ export function nextBlocks(i: NextInsightInput): InsightBlocks {
   return {
     observe,
     cause: missing.length ? t(`Kế hoạch ${i.nextLabel.toLowerCase()} đang lập, chưa chốt ${missing.join(and)}.`, `The ${i.nextLabel} plan is in progress; ${missing.join(and)} not finalised yet.`) : t(`Đã đủ ${have}.`, `${have} in place.`),
-    impact: missing.length ? t("Thiếu kế hoạch thì Target tháng sau dễ đặt theo mục tiêu tổng thay vì GMV/giờ đã đạt.", "Without a plan, next month's Target tends to follow the overall goal rather than the GMV/hour actually achieved.") : t("Kế hoạch đã đủ để chấm tiến độ ngay từ đầu tháng.", "The plan is complete enough to track progress from day one."),
+    impact: missing.length ? t("Thiếu kế hoạch thì Target tháng sau dễ đặt theo mục tiêu tổng thay vì GMV/giờ đã đạt.", "Without a plan, next month's Target tends to follow the overall goal rather than the GMV/hour actually achieved.") : t("Kế hoạch đã đủ để theo dõi tiến độ ngay từ đầu tháng.", "The plan is complete enough to track progress from day one."),
     advise: missing.length
       ? t(`YFB gửi ${missing.join(and)} của ${i.nextLabel.toLowerCase()} kèm GMV/giờ yêu cầu theo loại ngày khi chốt kế hoạch.`, `YFB will send ${missing.join(and)} for ${i.nextLabel} with the required GMV/hour by day type when the plan is finalised.`)
       : withCreator ? t("Theo dõi tiến độ theo Target Live và Booking từ đầu tháng.", "Track progress against Target Live and Bookings from the start of the month.") : t("Theo dõi tiến độ theo Target Live từ đầu tháng.", "Track progress against Target Live from the start of the month.")

@@ -32,7 +32,7 @@ test("Key Metrics: không chỉ số đổi từ 10% thì câu nói rõ điều 
   expect([quiet.observe, quiet.cause, quiet.impact, quiet.advise]).toEqual(["—", "—", "—", "—"]);
   const down = keyMetricsBlocks({ rows: [{ label: "LIVE impressions", change: 13, tone: "up" }, { label: "ERR", change: -15, tone: "down" }], prevLabel: "T9" });
   expect(down.observe).toContain("ERR −15%");
-  expect(down.cause).toContain("ERR là chỉ số phễu đầu tiên suy giảm từ 10%");
+  expect(down.cause).toContain("ERR là chỉ số phễu đầu tiên giảm từ 10% trở lên");
 });
 
 test("Nguyên nhân: chọn yếu tố có đóng góp tuyệt đối lớn nhất cùng chiều; loại ngày chỉ nêu khi đổi từ 10%", () => {
@@ -75,7 +75,7 @@ test("Sản phẩm: mã tăng/giảm hạng nhiều nhất và CTOR của hai nh
 test("Shop / Ads / Affiliate / NMV / Kế hoạch: câu mẫu theo quy tắc, thiếu số thì nói thiếu", () => {
   const shop = shopBlocks({ totalChange: -2.1, windowLabel: "1–26/10", channels: [{ label: "Affiliate LIVE", delta: -320e6 }, { label: "Video", delta: 165e6 }], control: [{ label: "Daily", liveChg: -4, restChg: -18, verdict: "agency_better" }] });
   expect(shop.observe).toContain("Affiliate LIVE");
-  expect(shop.cause).toContain("không giảm mạnh hơn");
+  expect(shop.cause).toContain("không kém hơn");
   const ads = adsBlocks({ cost: 342e6, target: 360e6, liveRoas: 14.7, buckets: [{ label: "Pay Day", cost: 72.6e6, target: 68e6, roas: 8.9 }, { label: "Daily", cost: 100e6, target: 120e6, roas: 21.7 }], zeroOrderDays: 0 });
   expect(ads.cause).toContain("Pay Day chi");
   expect(ads.impact).toContain("Không ngày nào");

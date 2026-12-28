@@ -135,7 +135,7 @@ export function shopeeAdsSuiteBlocks(a: ShopeeAdsSuite): InsightBlocks {
 
   const impact: string[] = [];
   if (a.live && z.liveLoss != null) impact.push(tr(`Livestream Ads chi ${money(a.live.expense)}, thu ${money(a.live.gmv)}: chi vượt doanh số ${money(z.liveLoss)}.`, `Livestream Ads spent ${money(a.live.expense)} for ${money(a.live.gmv)} in sales: spend exceeded sales by ${money(z.liveLoss)}.`));
-  if (z.noSales.count > 0) impact.push(tr(`${z.noSales.count} sản phẩm Product Ads chi ${money(z.noSales.expense)} mà không ra doanh số.`, `${z.noSales.count} Product Ads products spent ${money(z.noSales.expense)} without any sales.`));
+  if (z.noSales.count > 0) impact.push(tr(`${z.noSales.count} sản phẩm Product Ads chi ${money(z.noSales.expense)} nhưng không có doanh số.`, `${z.noSales.count} Product Ads products spent ${money(z.noSales.expense)} without any sales.`));
 
   const advise: string[] = [];
   if (z.liveDrag) advise.push(tr(`Dừng hoặc đổi mục tiêu chiến dịch "${z.liveDrag.name}" sang tối ưu Sales.`, `Stop campaign "${z.liveDrag.name}" or switch its objective to optimise Sales.`));
@@ -144,9 +144,9 @@ export function shopeeAdsSuiteBlocks(a: ShopeeAdsSuite): InsightBlocks {
     const from = x1(z.strong[z.strong.length > 3 ? 2 : z.strong.length - 1].roas);
     advise.push(tr(`Tăng ngân sách cho ${names3} (${METRIC.roas} từ ${from}).`, `Increase budget for ${names3} (${METRIC.roas} from ${from}).`));
   }
-  if (z.searchManual && z.searchAuto && (z.searchManual.roas ?? 0) > (z.searchAuto.roas ?? 0) * 1.3) advise.push(tr("Dồn ngân sách Shop+ sang chiến dịch thủ công.", "Shift Shop+ budget to manual campaigns."));
-  if (z.noSales.count > 0) advise.push(tr("Không bật lại sản phẩm không có đơn.", "Do not re-enable products with no orders."));
-  if (z.totals.gmvDirect < z.totals.gmv * 0.7) advise.push(tr(`Doanh số ghi nhận có thể trùng đơn giữa các loại Ads; so sánh thận trọng theo ROAS đơn trực tiếp (${x1(t.roasDirect)}).`, `Attributed sales may double-count orders across Ads types; compare cautiously using direct-order ROAS (${x1(t.roasDirect)}).`));
+  if (z.searchManual && z.searchAuto && (z.searchManual.roas ?? 0) > (z.searchAuto.roas ?? 0) * 1.3) advise.push(tr("Chuyển ngân sách Shop+ sang chiến dịch thủ công.", "Shift Shop+ budget to manual campaigns."));
+  if (z.noSales.count > 0) advise.push(tr("Không chạy lại Ads cho sản phẩm không có đơn.", "Do not re-enable products with no orders."));
+  if (z.totals.gmvDirect < z.totals.gmv * 0.7) advise.push(tr(`Doanh số ghi nhận có thể trùng đơn giữa các loại Ads; nên so sánh theo ROAS đơn trực tiếp (${x1(t.roasDirect)}).`, `Attributed sales may double-count orders across Ads types; compare cautiously using direct-order ROAS (${x1(t.roasDirect)}).`));
 
   return {
     observe,

@@ -273,7 +273,7 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
             </p>
           )}
           <p className="text-2xs text-amber-300">
-            File không ghi tên shop — kiểm lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.
+            File không ghi tên shop — kiểm tra lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.
           </p>
           {adsReplace && (
             <p className="text-2xs text-amber-300">
@@ -319,7 +319,7 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
           )}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="bg-[var(--surface-elevated)] border border-[var(--border)] rounded-xl p-3">
-              <div className="text-2xs text-[var(--text-faint)]">Chi phí Ads</div>
+              <div className="text-2xs text-[var(--text-faint)]">Ads cost</div>
               <div className="text-base font-black text-[var(--text)]">{fmtVndShort(adsStats.cost)}</div>
               <MomChip current={adsStats.cost} previous={adsPrevStats?.cost ?? null} tone="neutral" />
             </div>
@@ -347,7 +347,7 @@ function TikTokAdsPanel({ brandId, brandName, month, canManage, isPublished, onM
             </div>
           )}
           <p className="text-2xs text-[var(--text-faint)]">
-            Doanh thu gộp tính theo đơn gốc trước huỷ/hoàn nên có thể lớn hơn GMV của shop — đừng lấy số này chia GMV.
+            Doanh thu gộp tính theo đơn gốc trước huỷ/hoàn nên có thể lớn hơn GMV của shop — không dùng số này để chia cho GMV.
           </p>
           <details className="rounded-xl border border-[var(--border)]">
             <summary className="cursor-pointer px-3 py-2 text-xs font-bold text-[var(--text-muted)]">Số từng ngày ({adsStats.days.length} ngày)</summary>

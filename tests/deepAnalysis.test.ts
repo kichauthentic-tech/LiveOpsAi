@@ -57,7 +57,7 @@ test("quà tặng: SKU dưới 20k/món là quà; UPT tính trên hàng bán th�
   expect(g9.uptExGift).toBeCloseTo(1.08, 2);
 
   expect(giftLine(g6, g9, "T6")).toBe(
-    "Quà tặng kèm (sản phẩm giá dưới 20K) giảm từ 0,66 xuống 0,00 món mỗi đơn toàn shop (T6 → nay) — đây là lý do chính UPT giảm; không tính quà tặng, UPT toàn shop 1,09 → 1,08."
+    "Quà tặng kèm (sản phẩm giá dưới 20K) giảm từ 0,66 xuống 0,00 sản phẩm mỗi đơn toàn shop (T6 → nay) — đây là lý do chính UPT giảm; không tính quà tặng, UPT toàn shop 1,09 → 1,08."
   );
   expect(giftLine(g9, { ...g9, giftPerOrder: 0.05 }, "T8")).toBeNull();
   expect(giftStats(null, days("2026-09", 30, 1))).toBeNull();
@@ -111,7 +111,7 @@ test("nhóm đối chứng CROCS 1–22/09: ngày thường hụt do vận hành
   expect(controlVerdict(by.camp)).toBe("agency_better");
   expect(controlVerdict(by.all)).toBe("agency_better");
   expect(controlLine(rows.map((r) => (r.key === "daily" ? { ...r, days: 9 } : r)))).toBe(
-    "So với các kênh còn lại của shop (Daily): livestream YFB −19%, các kênh còn lại +1%, lượt truy cập shop −4% ⇒ livestream YFB giảm mạnh hơn các kênh còn lại, cần kiểm tra vận hành livestream."
+    "So với các kênh còn lại của shop (Daily): livestream YFB −19%, các kênh còn lại +1%, lượt truy cập shop −4% ⇒ livestream YFB kém hơn các kênh còn lại, cần kiểm tra vận hành livestream."
   );
   // Cùng chiều, lệch < 10 điểm ⇒ đi cùng thị trường; không có ngày nào ⇒ không có dòng.
   expect(controlVerdict({ ...by.all, liveChg: -12, restChg: -8 })).toBe("market");

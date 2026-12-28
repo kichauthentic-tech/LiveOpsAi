@@ -126,7 +126,7 @@ export const BrandNextMonthPlan: React.FC<BrandNextMonthPlanProps> = ({ brandId,
       <PageHeader
         icon={CalendarCheck2}
         title={`Kế Hoạch ${fmtMonthLabel(nextMonth)} · ${channelTitle(brandName, platform, multiPlatform)}`}
-        description="Lịch livestream YFB dự kiến cho tháng sau. Xem qua rồi bấm xác nhận — nếu agency đổi gì sau đó, mục xác nhận sẽ tự mất để bạn biết lịch đã khác."
+        description="Lịch livestream YFB dự kiến cho tháng sau. Xem qua rồi bấm xác nhận — nếu YFB thay đổi sau đó, mục xác nhận sẽ tự mất để bạn biết lịch đã khác."
       />
 
       {errorMsg && (
@@ -135,7 +135,7 @@ export const BrandNextMonthPlan: React.FC<BrandNextMonthPlanProps> = ({ brandId,
 
       {!plan && !errorMsg && (
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 text-center text-[var(--text-faint)] text-sm">
-          Agency chưa lập kế hoạch cho {fmtMonthLabel(nextMonth)}. Ghé lại sau nhé.
+          YFB chưa lập kế hoạch cho {fmtMonthLabel(nextMonth)}. Vui lòng quay lại sau.
         </div>
       )}
 
@@ -159,7 +159,7 @@ export const BrandNextMonthPlan: React.FC<BrandNextMonthPlanProps> = ({ brandId,
                 <span className="text-xs text-[var(--text-muted)]">{platformText("Target GMV", platform)}: {fmtVndShort(plan.targetGmv)}</span>
               )}
               {plan.shopTargetGmv > 0 && (
-                <span className="text-xs text-[var(--text-muted)]">{platformText("KPI GMV", platform)} (cả shop): {fmtVndShort(plan.shopTargetGmv)}</span>
+                <span className="text-xs text-[var(--text-muted)]">{platformText("KPI GMV", platform)} (toàn shop): {fmtVndShort(plan.shopTargetGmv)}</span>
               )}
             </div>
 
@@ -184,7 +184,7 @@ export const BrandNextMonthPlan: React.FC<BrandNextMonthPlanProps> = ({ brandId,
           </div>
 
           {slots.length === 0 ? (
-            <div className="text-center text-[var(--text-faint)] text-sm py-6">Agency chưa xếp ca nào cho tháng này.</div>
+            <div className="text-center text-[var(--text-faint)] text-sm py-6">YFB chưa xếp ca nào cho tháng này.</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">

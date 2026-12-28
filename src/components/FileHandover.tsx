@@ -162,7 +162,7 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
         <Step no={2} state={stepState(false, fileDone)} title="Xem dòng thời gian">
           <SessionRoomCase key={s.id} session={s} canEdit isOps={isOps} allSessions={allSessions} onSessionsUpdated={onSaved} embedded restartFlagged={shown.on.includes("restart")} />
         </Step>
-        <Step no={3} state={stepState(false, fileDone)} title="Ca có gì khác?" hint={needReason ? undefined : "bỏ qua nếu không"} last>
+        <Step no={3} state={stepState(false, fileDone)} title="Ca có phát sinh gì không?" hint={needReason ? undefined : "bỏ qua nếu không"} last>
           {check && <ShiftTimeLine check={check} lateMinutes={askLate == null && !needReason ? sug.lateMinutes : undefined} />}
           {inherited && <p className="text-xs text-[var(--text-muted)]">{inherited}</p>}
           {/* Phần về trễ đóng một khung riêng, tách khỏi chip sự cố (user 08/12: ba nhóm nút giống nhau xếp liền bị rối). */}
@@ -183,7 +183,7 @@ export function FileHandover({ session: s, isOps = false, allSessions, onSaved, 
       <div className="flex gap-2">
         {onCancel && (
           <button type="button" onClick={onCancel} className="min-h-11 px-4 rounded-xl bg-[var(--surface-elevated)] text-[var(--text-muted)] font-bold text-sm">
-            Thôi
+            Huỷ
           </button>
         )}
         {/* Chưa có file: nút nói luôn lý do khoá (trước là nút xanh mờ + một dòng chú thích riêng bên dưới). */}

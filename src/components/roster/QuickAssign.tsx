@@ -204,7 +204,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
             onKeyDown={(e) => {
               if (e.key === "Enter" && list.length === 1 && !busy) onAssign(list[0].talentId, pickReason);
             }}
-            placeholder={`Gõ tên ${role === "host" ? "host" : "trợ"} (cả người chưa đăng ký)`}
+            placeholder={`Nhập tên ${role === "host" ? "host" : "trợ"} (cả người chưa đăng ký)`}
             aria-label={`Tìm ${roleLabel} theo tên`}
             className="flex-1 min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
           />

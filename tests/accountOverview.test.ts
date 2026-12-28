@@ -72,9 +72,9 @@ describe("accountRow — đọc thẻ kênh, không tính lại", () => {
     expect(r.rank).toBe(900);
   });
 
-  test("chưa từng có ca live (brand mới, hợp đồng bắt đầu tháng sau) ⇒ 'Chưa chạy', không gọi là tạm dừng", () => {
+  test("chưa từng có ca live (brand mới, hợp đồng bắt đầu tháng sau) ⇒ 'Chưa live', không gọi là tạm dừng", () => {
     const r = accountRow(card({ state: "off", planStatus: "none", target: null, pace: null, forecast: null, landing: null, commitment: null }), []);
-    expect(r.status).toBe("Chưa chạy tháng 10");
+    expect(r.status).toBe("Chưa live tháng 10");
     expect(r.lastLive).toBeNull();
   });
 });

@@ -146,7 +146,7 @@ export const REFUND_REASON_LABEL: Record<RefundReason, string> = byLang(() => ({
 }));
 
 export const DEFINITION_WARNING =
-  "Cột Hoàn tiền của mẫu file mới có thể được tính khác mẫu cũ (tỷ lệ nhảy từ ~15% lên ~37% đúng lúc đổi mẫu) — chưa được xác nhận.";
+  "Cột Hoàn tiền của mẫu file mới có thể được tính khác mẫu cũ (tỷ lệ đổi từ ~15% lên ~37% đúng lúc đổi mẫu) — chưa được xác nhận.";
 
 export interface NmvRateChoice {
   /** % hoàn dùng để trừ NMV (0–100); null khi không có nguồn nào. */

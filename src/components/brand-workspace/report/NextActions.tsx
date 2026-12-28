@@ -10,7 +10,7 @@ import { esc, tbl, type Cell } from "./demoCharts";
 
 const ROWS = 3;
 type Field = "action" | "pic" | "trackText";
-const heads = (): Record<Field, string> => ({ action: t("Việc", "Action"), pic: t("Ai làm", "Owner"), trackText: t("Chỉ tiêu", "Target") });
+const heads = (): Record<Field, string> => ({ action: t("Hành động", "Action"), pic: t("Phụ trách", "Owner"), trackText: t("Chỉ tiêu", "Target") });
 const HINT: Record<Field, string> = { action: "Ví dụ: thêm 2 phiên tối cuối tuần", pic: "Tên hoặc nhóm", trackText: "Ví dụ: GMV/giờ từ 2M" };
 const pad = (items: ActionItem[]) => [...items, ...Array.from({ length: Math.max(0, ROWS - items.length) }, () => newActionItem())];
 
@@ -21,7 +21,7 @@ export const NextActions: React.FC<{ items: ActionItem[]; canManage: boolean; on
   if (!canManage) {
     if (!items.length) return null;
     return (
-      <DemoPanel title={t("Việc của tháng sau", "Actions for next month")}>
+      <DemoPanel title={t("Hành động cho tháng sau", "Actions for next month")}>
         <DemoTable html={tbl(keys.map((k) => H[k]), items.map((r): Cell[] => keys.map((k): Cell => ({ t: k === "action" ? `<b>${esc(r.action)}</b>` : esc(r[k] || "—"), c: "w" }))), [0, 1, 2])} />
       </DemoPanel>
     );
@@ -39,7 +39,7 @@ export const NextActions: React.FC<{ items: ActionItem[]; canManage: boolean; on
     }
   };
   return (
-    <DemoPanel title={t("Việc của tháng sau", "Actions for next month")} sub="Dòng để trống không vào bản gửi brand.">
+    <DemoPanel title={t("Hành động cho tháng sau", "Actions for next month")} sub="Dòng để trống không vào bản gửi brand.">
       <div className="tw">
         <table>
           <thead><tr>{keys.map((k) => <th key={k} style={{ textAlign: "left" }}>{H[k]}</th>)}</tr></thead>

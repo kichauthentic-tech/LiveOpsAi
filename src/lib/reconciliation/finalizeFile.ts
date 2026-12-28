@@ -105,9 +105,9 @@ export interface FinalizeResult {
 
 export const HOLD_TEXT: Record<HoldReason, string> = {
   mismatch: "Chưa ghi: tổng các ca khác tổng file.",
-  older: "Chưa ghi: file này cũ hơn lần đã ghi, ghi vào sẽ kéo số xuống.",
+  older: "Chưa ghi: file này cũ hơn lần đã ghi, ghi vào sẽ làm giảm số liệu.",
   no_match: "Chưa ghi: không phiên nào trong file trùng giờ ca của kênh. Mở dòng kênh bên dưới để nhập ca từ file.",
-  no_restore: "Chưa ghi: hệ thống chưa lưu được số cũ để trả về."
+  no_restore: "Chưa ghi: hệ thống chưa lưu được số cũ để khôi phục."
 };
 
 /** File cũ hơn lần đã ghi. Hỏi TRƯỚC khi lưu Dữ Liệu Gốc: lưu là ghép, phiên trùng lấy số file vừa tải nên file cũ cũng kéo số report xuống. */

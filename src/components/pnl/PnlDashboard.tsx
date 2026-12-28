@@ -142,7 +142,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         description={
           <>
             Lãi gộp = doanh thu agency − công host + trợ, tính theo từng ca (giá CRM, rate người làm). "Sau phí quản lý" trừ thêm phí quản lý account
-            (mỗi account một khoản cố định mỗi tháng, đã gồm chi phí công ty), chia theo giờ lịch của account. Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa vào tiền.
+            (mỗi account một khoản cố định mỗi tháng, đã gồm chi phí công ty), chia theo giờ lịch của account. Ca chưa live trong lịch là dự báo; ca huỷ là lãi mất ước tính. Ca thiếu rate chưa được tính.
           </>
         }
         tabs={
@@ -176,8 +176,8 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
           const text = (
             <>
               {live ? `đến ${String(data.cutDay).padStart(2, "0")}/${month.slice(5)} · ` : ""}
-              {counted}/{counted + miss} ca vào tiền{miss ? ` · ${miss} thiếu rate` : ""}
-              {gaps.unconfirmed.length ? ` · ${gaps.unconfirmed.length} ca chưa có bằng chứng` : ""}
+              {counted}/{counted + miss} ca đã tính tiền{miss ? ` · ${miss} thiếu rate` : ""}
+              {gaps.unconfirmed.length ? ` · ${gaps.unconfirmed.length} ca chưa xác nhận đã live` : ""}
             </>
           );
           return hasGaps ? (
@@ -207,7 +207,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
         <div className="text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] divide-y divide-[var(--border-muted)]" data-testid="pnl-gaps">
           {miss > 0 && (
             <p className="px-3 py-2">
-              <b className="text-[var(--danger)]">{miss} ca thiếu rate/giá — chưa vào tiền.</b>{" "}
+              <b className="text-[var(--danger)]">{miss} ca thiếu rate/giá — chưa được tính.</b>{" "}
               <span className="text-[var(--text-muted)]">
                 {gaps.byKind.map(([kind, n]) => `${PNL_MISSING_LABEL[kind]}: ${n} ca`).join(" · ")}. Nhập rate ở Talent Pool, giá brand ở CRM.
               </span>
@@ -215,7 +215,7 @@ export const PnlDashboard: React.FC<PnlDashboardProps> = ({ sessions, talents, f
           )}
           {gaps.unconfirmed.length > 0 && (
             <p className="px-3 py-2">
-              <b className="text-[var(--warning)]">{gaps.unconfirmed.length} ca đã qua giờ nhưng chưa có bằng chứng diễn ra — chưa tính công và doanh thu.</b>{" "}
+              <b className="text-[var(--warning)]">{gaps.unconfirmed.length} ca đã qua giờ nhưng chưa có dữ liệu xác nhận đã live — chưa tính công và doanh thu.</b>{" "}
               <span className="text-[var(--text-muted)]">
                 {gaps.unconfirmed.slice(0, 8).map((u) => `${u.brandName} ${u.date.slice(8)}/${u.date.slice(5, 7)} ${u.start} (${u.hostName || "chưa gán"})`).join(" · ")}
                 {gaps.unconfirmed.length > 8 ? ` · +${gaps.unconfirmed.length - 8} ca` : ""}. Ca có chạy thì giao ca; ca không diễn ra thì huỷ ca.

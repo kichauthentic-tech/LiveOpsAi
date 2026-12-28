@@ -46,7 +46,7 @@ export const SlotDetailModal: React.FC<SlotDetailModalProps> = ({
   const canDropSlot = canManage && !!onDeleteSlot && slot.status === "open" && !slot.sessionId;
   const handleDropSlot = async () => {
     if (!onDeleteSlot) return;
-    if (!(await confirm(`Huỷ ca chờ đăng ký ${fmtDateVn(slot.date, false)} ${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)} (${slot.brandName})? Các đăng ký rảnh của ca này cũng mất.`, { danger: true }))) return;
+    if (!(await confirm(`Huỷ ca chờ đăng ký ${fmtDateVn(slot.date, false)} ${slot.startTime.slice(0, 5)}–${slot.endTime.slice(0, 5)} (${slot.brandName})? Các lượt đăng ký của ca này cũng mất.`, { danger: true }))) return;
     setBusy(true);
     try {
       await onDeleteSlot(slot.id);

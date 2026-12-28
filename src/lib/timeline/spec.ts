@@ -54,7 +54,7 @@ export interface TimelineSpec {
 
 // Từ file đơn hàng, giống nhau ở hai sàn.
 const ORDER_LANES: NumLane[] = [
-  { key: "placed", label: "Đơn đặt", sub: "mỗi ngày", short: "Đơn đặt", unit: "count", color: "var(--tl-rest)", alert: 1, optional: true, parts: [{ key: "x", label: "Đã hủy", color: "var(--danger)" }, { key: "kept", label: "Giữ lại", color: "var(--tl-rest)" }] },
+  { key: "placed", label: "Đơn đặt", sub: "mỗi ngày", short: "Đơn đặt", unit: "count", color: "var(--tl-rest)", alert: 1, optional: true, parts: [{ key: "x", label: "Đã huỷ", color: "var(--danger)" }, { key: "kept", label: "Giữ lại", color: "var(--tl-rest)" }] },
   { key: "paidPerOrder", label: "Khách trả", sub: "triệu mỗi đơn", short: "Khách trả mỗi đơn", unit: "money", color: "var(--tl-gift)", alert: 1, optional: true }
 ];
 

@@ -29,7 +29,7 @@ import {
   type HostReliability,
   type MixRateSplit
 } from "./deepAnalysis";
-import { numLocale, t, monthShort } from "../displayLang";
+import { enCount, monthShort, numLocale, t } from "../displayLang";
 
 // Khung "Insight" đầu mỗi phần 3–7 của Report Tháng (2026-09-26, học từ deck report tháng của Crocs:
 // mỗi slide có 1 câu kết luận + 3–4 số chứng minh + 1 việc cần làm). Hàm thuần — tự sinh từ đúng các số
@@ -144,11 +144,11 @@ export function shopInsight(i: ShopInsightInput): SectionInsight | null {
 
   const opsRow = control.find((r) => r.key !== "all" && controlVerdict(r) === "ops");
   const action = opsRow
-    ? t(`${controlLabel(opsRow.key)} giảm mạnh hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần kiểm tra vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau.`, `${controlLabel(opsRow.key)} fell more than the other channels (approximate control group), so livestream operations need review — see the Root-cause page for which factor declined and adjust next month's schedule.`)
+    ? t(`${controlLabel(opsRow.key)}: livestream kém hơn các kênh còn lại (nhóm đối chứng gần đúng) nên cần kiểm tra vận hành livestream — xem trang Phân tích nguyên nhân để biết yếu tố nào giảm và điều chỉnh lịch tháng sau.`, `${controlLabel(opsRow.key)}: livestream did worse than the other channels (approximate control group), so livestream operations need review — see the Root-cause page for which factor declined and adjust next month's schedule.`)
     : affiliateDelta != null && affiliateDelta <= -1
-      ? t("Tỷ trọng Affiliate LIVE giảm — rà lịch creator và gói hỗ trợ affiliate cho tháng sau.", "Affiliate LIVE share fell — review the creator schedule and affiliate support package for next month.")
+      ? t("Tỷ trọng Affiliate LIVE giảm — rà soát lịch creator và gói hỗ trợ affiliate cho tháng sau.", "Affiliate LIVE share fell — review the creator schedule and affiliate support package for next month.")
       : refundDelta != null && refundDelta >= 2
-        ? t("Refund rate tăng — kiểm lý do hoàn của nhóm SKU chủ lực trước khi tăng thêm traffic.", "Refund rate rose — check return reasons for the hero SKUs before adding more traffic.")
+        ? t("Refund rate tăng — kiểm tra lý do hoàn của nhóm SKU chủ lực trước khi tăng thêm traffic.", "Refund rate rose — check return reasons for the hero SKUs before adding more traffic.")
         : null;
   return { headline, points, action };
 }
@@ -289,7 +289,7 @@ export function peopleInsight(hosts: HostInsightRow[], relAll: HostReliability[]
   for (const r of above) points.push(t(`${r.name}: cao hơn trung bình ${reliabilityText(r)} qua ${r.sessions} phiên${borderlineTail(r)}.`, `${r.name}: above average ${reliabilityText(r)} over ${r.sessions} sessions${borderlineTail(r)}.`));
   for (const r of below) points.push(t(`${r.name}: thấp hơn trung bình ${reliabilityText(r)} qua ${r.sessions} phiên${borderlineTail(r)}.`, `${r.name}: below average ${reliabilityText(r)} over ${r.sessions} sessions${borderlineTail(r)}.`));
   const unclear = rel.filter((r) => r.verdict === "unclear").length;
-  if (unclear > 0) points.push(t(`${unclear} host còn lại chưa khác biệt rõ so với trung bình (khoảng tin cậy còn cắt qua mức trung bình).`, `The other ${unclear} host(s) are not clearly different from average (the confidence interval still crosses the average).`));
+  if (unclear > 0) points.push(t(`${unclear} host còn lại chưa khác biệt rõ so với trung bình (khoảng tin cậy còn cắt qua mức trung bình).`, `No clear difference from average for the other ${enCount(unclear, "host")} (the confidence interval still crosses the average).`));
 
   const medHours = median(live.map((h) => h.hours)) ?? 0;
   const underUsed = rel.find((r) => r.verdict === "above" && (live.find((h) => h.name === r.name)?.hours ?? Infinity) <= medHours);
@@ -506,9 +506,9 @@ export function productsInsight(
   const action = f
     ? t(`Kiểm tra ${shortSku(f.name)}: tồn kho, giá và thời lượng giới thiệu trên live${chg(f) ? ` (${chg(f)})` : ""}.`, `Check ${shortSku(f.name)}: stock, pricing and airtime on live${chg(f) ? ` (${chg(f)})` : ""}.`)
     : leaky
-      ? t(`Kiểm giá và voucher của ${shortSku(leaky.name)} — Product CTR cao nhưng CTOR thấp.`, `Check pricing and vouchers for ${shortSku(leaky.name)} — high Product CTR but low CTOR.`)
+      ? t(`Kiểm tra giá và voucher của ${shortSku(leaky.name)} — Product CTR cao nhưng CTOR thấp.`, `Check pricing and vouchers for ${shortSku(leaky.name)} — high Product CTR but low CTOR.`)
       : risers[0]
-        ? t(`Tăng thời lượng giới thiệu ${shortSku(risers[0].name)} trên live khi còn đang lên.`, `Give ${shortSku(risers[0].name)} more airtime on live while it is rising.`)
+        ? t(`Tăng thời lượng giới thiệu ${shortSku(risers[0].name)} trên live khi đang tăng hạng.`, `Give ${shortSku(risers[0].name)} more airtime on live while it is rising.`)
         : null;
   return { headline, points, action };
 }
@@ -539,7 +539,7 @@ function adsLine(ads: AdsInsightInput): string {
     t(`Ads toàn cửa hàng: chi ${money(ads.cost)}`, `Shop-wide Ads: spent ${money(ads.cost)}`) +
     (costChg != null ? ` (${signed(costChg, 0)} ${t("so với cùng kỳ", "vs the same period")})` : "") +
     (ads.roi != null ? `, ROI ${roiTxt(ads.roi)}${ads.prevRoi != null ? ` (${t("tháng trước", "last month")} ${roiTxt(ads.prevRoi)})` : ""}` : "") +
-    (ads.zeroOrderDays ? t(`; ${ads.zeroOrderDays} ngày có chi phí Ads nhưng không phát sinh đơn`, `; ${ads.zeroOrderDays} day(s) with Ads spend but no orders`) : "") +
+    (ads.zeroOrderDays ? t(`; ${ads.zeroOrderDays} ngày có chi phí Ads nhưng không phát sinh đơn`, `; ${enCount(ads.zeroOrderDays, "day")} with Ads spend but no orders`) : "") +
     "."
   );
 }

@@ -142,7 +142,7 @@ function mapCreatorLivePerformanceToImportRows(columns: DataRawColumn[], rawRows
     if (col) colKey[key] = col.key;
   }
   if (!colKey.startTime) {
-    throw new Error('Batch Dữ Liệu Gốc này không có cột "Start Time" — chọn đúng report Creator-Live-Performance.');
+    throw new Error('File Dữ Liệu Gốc này không có cột "Start Time" — chọn đúng report Creator-Live-Performance.');
   }
   const get = (raw: Record<string, unknown>, key: string): unknown => (colKey[key] ? raw[colKey[key]] : undefined);
 
@@ -220,7 +220,7 @@ export function mapDataRawToImportRows(
     if (col) colKey[key] = col.key;
   }
   if (!colKey.startTime) {
-    throw new Error('Batch Dữ Liệu Gốc này không có cột "Thời gian bắt đầu" — chọn đúng report Live Analysis.');
+    throw new Error('File Dữ Liệu Gốc này không có cột "Thời gian bắt đầu" — chọn đúng report Live Analysis.');
   }
   const get = (raw: Record<string, unknown>, key: string): unknown => (colKey[key] ? raw[colKey[key]] : undefined);
 

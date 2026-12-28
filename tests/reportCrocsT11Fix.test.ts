@@ -28,8 +28,8 @@ describe("Sản phẩm: câu đếm khớp mũi tên trong bảng", () => {
   const toInput = (x: SkuMove) => ({ name: x.name, from: x.prevRank, to: x.rank, ctor: x.ctor, ctr: x.ctr });
   const b = productsBlocks({ topN: 7, risers: risers.map(toInput), fallers: fallers.map(toInput), lead: { name: "A", share: 30 }, promo: { name: "BF", rate: null } });
   it("đếm mọi mã đổi hạng, chỉ liệt kê 3", () => {
-    expect(b.observe).toContain("4 mã tăng hạng, 2 mã giảm hạng");
-    expect(b.observe).toContain("và 1 mã khác");
+    expect(b.observe).toContain("4 SKU tăng hạng, 2 SKU giảm hạng");
+    expect(b.observe).toContain("và 1 SKU khác");
   });
   it("đề xuất kiểm tra chỉ cho mã giảm từ 2 hạng", () => {
     expect(b.advise).toContain("kịch bản chuyển đổi của G.");
@@ -67,7 +67,7 @@ describe("Nguyên nhân: nêu từng loại ngày, loại ngày giảm đứng t
   });
   it("không khẳng định nguyên nhân ở khối Tác động, đề xuất rà soát loại ngày giảm", () => {
     expect(r.impact).not.toContain("Nguyên nhân");
-    expect(r.advise).toContain("Kiểm tra Daily (GMV/giờ −15%)");
+    expect(r.advise).toContain("Ưu tiên kiểm tra Daily (GMV/giờ −15%)");
     expect(r.advise).not.toContain("Giữ kịch bản");
   });
   it("tiêu đề nêu Daily, không nêu CTOR đổi dưới 10%", () => {

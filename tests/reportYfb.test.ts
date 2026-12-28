@@ -36,15 +36,15 @@ describe("phần YFB lưu vào bản chụp", () => {
 
 describe("trang Affiliate", () => {
   test("tiêu đề nói là của cả shop, hai sàn", () => {
-    expect(affHeadline(m, "TikTok")).toMatch(/^Affiliate cả shop đạt .+, riêng anle chiếm 60%$/);
-    expect(affHeadline(m, "Shopee")).toMatch(/^Affiliate cả shop đạt/);
+    expect(affHeadline(m, "TikTok")).toMatch(/^Affiliate toàn shop đạt .+, riêng anle chiếm 60%$/);
+    expect(affHeadline(m, "Shopee")).toMatch(/^Affiliate toàn shop đạt/);
   });
   test("tháng không book ai: nói rõ do shop tự có; lời nhắc OPS không vào bản gửi brand", () => {
     const none = reportAffYfb([], book, 0);
-    expect(html({ yfb: none })).toContain("Các creator này do shop tự có, tháng 12 YFB chưa book creator nào.");
+    expect(html({ yfb: none })).toContain("Các creator này đến từ shop; tháng 12 YFB chưa book creator nào.");
     expect(html({ yfb: none })).not.toContain("Chỉ OPS thấy");
     expect(html({ yfb: none, canManage: true })).toMatch(/data-export-hide[^>]*>Chỉ OPS thấy/);
-    expect(html({ yfb: none }, "Shopee")).toContain("Các KOL này do shop tự có, tháng 12 YFB chưa book KOL nào.");
+    expect(html({ yfb: none }, "Shopee")).toContain("Các KOL này đến từ shop; tháng 12 YFB chưa book KOL nào.");
     expect(renderToStaticMarkup(React.createElement(AffiliateSalesPage, { no: "9", title: "Affiliate", platform: "Shopee", m, prev: null, camps: null, canManage: false, yfb: none }))).toContain("YFB chưa book KOL nào");
   });
   test("bản chụp cũ, hoặc có phiên creator trong app: không ghi là chưa book", () => {

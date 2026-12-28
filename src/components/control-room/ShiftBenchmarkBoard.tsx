@@ -49,7 +49,7 @@ const TONE: Record<BenchZone, { box: string; text: string }> = {
   ok: { box: "border-emerald-500/50 bg-emerald-500/5", text: "text-emerald-300" },
   ot: { box: "border-emerald-400 bg-emerald-500/15", text: "text-emerald-300" }
 };
-const ZONE_WORD: Record<BenchZone, string> = { off: "yếu nặng", act: "yếu", ok: "ổn", ot: "tốt" };
+const ZONE_WORD: Record<BenchZone, string> = { off: "rất yếu", act: "yếu", ok: "ổn", ot: "tốt" };
 
 interface LiveCell { value: string; onChange: (v: string) => void; guessed: boolean; row?: CheckRow; /** Ca nối: số của riêng ca này (đã trừ lúc giao ca); null = chưa trừ được vì thiếu số lúc giao ca. */ adj?: number | null }
 
@@ -62,7 +62,7 @@ const Step: React.FC<{ item: BenchItem; hours: number; live?: LiveCell }> = ({ i
   const tone = live?.row ? TONE[live.row.zone] : null;
   const name = item.label.replace("/giờ", "");
   return (
-    <div className={`rounded-xl border px-3 py-3 min-w-0 text-center ${tone ? tone.box : "border-[var(--border)] bg-[var(--surface-base)]"} ${live?.guessed ? "ring-1 ring-dashed ring-amber-400" : ""}`} title={live?.guessed ? "Số đoán từ ảnh, đối chiếu lại với màn hình" : undefined}>
+    <div className={`rounded-xl border px-3 py-3 min-w-0 text-center ${tone ? tone.box : "border-[var(--border)] bg-[var(--surface-base)]"} ${live?.guessed ? "ring-1 ring-dashed ring-amber-400" : ""}`} title={live?.guessed ? "Số ước tính từ ảnh, đối chiếu lại với màn hình" : undefined}>
       <p className="text-xs font-semibold text-[var(--text-muted)] leading-snug">{name}{live?.row ? <span className={`ml-1.5 font-bold ${tone!.text}`}>{ZONE_WORD[live.row.zone]}</span> : null}</p>
       {live ? (
         <input className={`w-full bg-transparent text-center text-xl font-black tabular-nums my-0.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded ${tone ? tone.text : "text-[var(--text)]"}`} inputMode="numeric" aria-label={`${name} tích luỹ`}
@@ -125,7 +125,7 @@ const ExtraLine: React.FC<{
       {field("minutes", "Đã live (phút)", minutes, onMinutes)}
       {field("gmv", "GMV", gmv, onGmv, gmvN != null ? fmtVndShort(gmvN) : undefined)}
       {gph && <span className="text-2xs text-[var(--text-muted)]">GMV/giờ{joint ? " ca này" : ""} <b className={`tabular-nums ${TONE[gph.zone].text}`}>{fmtVndShort(gph.value)}</b> <span className={`font-bold ${TONE[gph.zone].text}`}>{ZONE_WORD[gph.zone]}</span> <span className="tabular-nums">(trung bình {fmtVndShort(gph.item.p50)})</span></span>}
-      {field("ads", "Ads đã chi", ads, onAds, adsN != null ? fmtVndShort(adsN) : undefined)}
+      {field("ads", "Ads cost", ads, onAds, adsN != null ? fmtVndShort(adsN) : undefined)}
       {gmvN != null && adsN != null && adsN > 0 && <span className="text-2xs text-[var(--text-muted)]">ROAS <b className="text-[var(--text)] tabular-nums">{(gmvN / adsN).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}x</b></span>}
       {chips.map((c) => <span key={c.label} className="text-2xs text-[var(--text-muted)]">{c.label} <b className={`tabular-nums ${TONE[c.zone].text}`}>{c.text}</b> <span className={`font-bold ${TONE[c.zone].text}`}>{ZONE_WORD[c.zone]}</span> <span className="tabular-nums">(trung bình {c.avg})</span></span>)}
       {optional.map((o) => o.decimal ? (
@@ -153,7 +153,7 @@ const HandoverPanel: React.FC<{
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 space-y-2">
       <label className="inline-flex items-center gap-2 text-xs font-bold text-[var(--text)] cursor-pointer">
         <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} className="accent-[var(--accent)]" />Ca nối: trừ số lúc giao ca
-        <span className="font-normal text-2xs text-[var(--text-muted)]">Dashboard cộng dồn từ lúc mở phòng, bật mục này để chấm riêng ca hiện tại.</span>
+        <span className="font-normal text-2xs text-[var(--text-muted)]">Dashboard luỹ kế từ lúc mở phòng, bật mục này để chấm riêng ca hiện tại.</span>
       </label>
       {on && (
         <>
@@ -344,7 +344,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
   const toggleJoint = (on: boolean) => {
     setJoint(on);
     if (!on || hMinutes || hGmv || Object.values(hCounts).some(Boolean)) return;
-    if (!source) { setHNote("Chưa có báo cáo giao ca nào của brand này hôm nay: gõ số đã thấy trên Dashboard lúc giao ca. Mục để trống thì không được chấm."); return; }
+    if (!source) { setHNote("Chưa có báo cáo giao ca nào của brand này hôm nay: nhập số đã thấy trên Dashboard lúc giao ca. Mục để trống thì không được chấm."); return; }
     const sv = (v: number | null) => (v == null ? "" : String(Math.round(v)));
     setHMinutes(sv(source.base.minutes)); setHGmv(sv(source.base.gmv));
     setHCounts(Object.fromEntries(Object.entries(source.base.counts).map(([k, v]) => [k, sv(v)])));
@@ -367,7 +367,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
     <section id="shift-benchmark" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 sm:p-4 space-y-3 scroll-mt-4" aria-label="Benchmark theo ca">
       <h2 className="text-sm font-black text-[var(--text)] flex items-center gap-2"><Gauge className="w-4 h-4 text-[var(--accent-text)]" aria-hidden />Phễu benchmark ca{hideChips && <span className="font-bold text-[var(--text-muted)]"> · {g.brandName} {g.platform} {g.session.startTime}–{g.session.endTime}</span>}</h2>
       {be && (
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp + phí quản lý account (ước) (dự kiến theo giờ lịch). Mức tham chiếu — OPS đối chiếu Dashboard rồi tự quyết.">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Hoà vốn ca này" title="GMV để doanh thu agency của ca = công host + trợ đã xếp + phí quản lý account (ước) (dự kiến theo giờ lịch). Mức tham chiếu — OPS đối chiếu Dashboard rồi tự quyết định.">
           <BeTile label="Hoà vốn cả ca" value={fmtVndShort(be.gmv)} accent />
           <BeTile label={`Hoà vốn sau ${Math.floor(hours)} giờ${hours % 1 ? ` ${Math.round((hours % 1) * 60)} phút` : ""}`} value={fmtVndShort(be.perHour * hours)} accent />
           <BeTile label="Target ca" value={g.session.targetGmv ? fmtVndShort(g.session.targetGmv) : "—"} />
@@ -394,7 +394,7 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
       </div>}
 
       {!bench ? (
-        <p className="text-xs text-[var(--text-muted)]">Chưa đủ lịch sử để lập benchmark cho {g.brandName} · {g.platform} (cần ít nhất 20 ca đã xong có số).</p>
+        <p className="text-xs text-[var(--text-muted)]">Chưa đủ lịch sử để lập benchmark cho {g.brandName} · {g.platform} (cần ít nhất 20 ca đã xong có số liệu).</p>
       ) : (
         <>
           <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-base)] px-3 py-3 space-y-3">
@@ -406,14 +406,14 @@ const Body: React.FC<{ groups: Group[]; g: Group; sessions: LiveSession[]; today
               </div>
               <label className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] cursor-pointer min-h-[32px] inline-flex items-center">
                 Chọn ảnh<input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void load(f); e.target.value = ""; }} /></label>
-              {!showFields && <button type="button" className={pill(false)} onClick={() => setManual(true)}>Gõ số tay</button>}
+              {!showFields && <button type="button" className={pill(false)} onClick={() => setManual(true)}>Nhập số</button>}
               {(shot || manual || res) && <button type="button" className="text-2xs underline text-[var(--text-muted)] hover:text-[var(--text)]" onClick={clearAll}>Xoá hết</button>}
             </div>
             {shot && (
               <div className="flex gap-3 items-start">
                 <img src={shot.url} alt="Ảnh Dashboard vừa dán" className="w-40 max-h-28 object-cover object-top rounded-lg border border-[var(--border)]" />
                 <div className="text-2xs text-[var(--text-muted)] space-y-1 min-w-0">
-                  {shot.busy ? <p>Đang đọc ảnh… {Math.round(shot.progress * 100)}%</p> : shot.error ? <p className="text-rose-300">{shot.error}</p> : <p>Đọc được {shot.read}/{SHOT_FIELDS[g.platform]} số. Số có viền vàng là số đoán, đối chiếu lại với màn hình rồi sửa ngay trên phễu.{shot.note ? ` ${shot.note}` : ""}</p>}
+                  {shot.busy ? <p>Đang đọc ảnh… {Math.round(shot.progress * 100)}%</p> : shot.error ? <p className="text-rose-300">{shot.error}</p> : <p>Đọc được {shot.read}/{SHOT_FIELDS[g.platform]} số. Số có viền vàng là số ước tính, đối chiếu lại với màn hình rồi sửa ngay trên phễu.{shot.note ? ` ${shot.note}` : ""}</p>}
                   <button type="button" className="underline hover:text-[var(--text)]" onClick={clearShot}>Xoá ảnh</button>
                 </div>
               </div>

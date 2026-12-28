@@ -57,7 +57,7 @@ const METHOD_TEXT: Record<ReconShare["method"], string> = {
   whole: "trọn phiên",
   snapshot: "theo file giao ca",
   time: "ước tính theo giờ",
-  manual: "gõ tay"
+  manual: "nhập tay"
 };
 
 const monthRange = (m: string): [string, string] => {
@@ -223,7 +223,7 @@ export function FinalizeBoard({ focus, talents, brands, sessions, monthlyReports
   }
 
   const undo = (w: ReconWrite) => run(async () => {
-    if (!(await confirm(`Trả ${w.sessionCount} ca về số trước lần ghi ${dayTime(w.writtenAt)}?\n\n• Tổng từ ${fmtVndFull(w.gmvAfter)} về ${fmtVndFull(w.gmvBefore)}.\n• File vẫn ở Dữ Liệu Gốc, muốn ghi lại thì bấm Ghi vào ca.`, { confirmLabel: "Trả về số cũ" }))) return null;
+    if (!(await confirm(`Trả ${w.sessionCount} ca về số trước lần ghi ${dayTime(w.writtenAt)}?\n\n• Tổng từ ${fmtVndFull(w.gmvAfter)} về ${fmtVndFull(w.gmvBefore)}.\n• File vẫn ở Dữ Liệu Gốc, muốn ghi lại thì bấm Ghi vào ca.`, { confirmLabel: "Khôi phục số trước đó" }))) return null;
     const n = await undoReconWrite(w.id);
     return n === w.sessionCount ? `Đã trả ${n} ca về số trước đó.` : `Đã trả ${n}/${w.sessionCount} ca. Ca còn lại đã có lần ghi mới hơn nên giữ nguyên.`;
   });
@@ -236,13 +236,13 @@ export function FinalizeBoard({ focus, talents, brands, sessions, monthlyReports
   const typeGmv = (v: BatchView, sessionId: string, gmv: number | null) => run(async () => {
     const mine = v.shares.filter((s) => s.sessionId === sessionId);
     const cell = editableShare(v, sessionId);
-    if (!cell) throw new Error("Ca này nhận trọn phiên nên không cần gõ số.");
+    if (!cell) throw new Error("Ca này nhận trọn phiên nên không cần nhập số.");
     // Số gõ là GMV của CẢ CA; ô lưu trong DB là phần của một phiên ⇒ trừ phần ca đã nhận từ phiên khác.
     const other = mine.filter((s) => s !== cell).reduce((s, x) => s + x.gmv, 0);
-    if (gmv != null && gmv < other) throw new Error(`Ca này đã nhận ${fmtVndFull(other)} từ phiên khác, số gõ phải lớn hơn.`);
+    if (gmv != null && gmv < other) throw new Error(`Ca này đã nhận ${fmtVndFull(other)} từ phiên khác, số nhập phải lớn hơn.`);
     await setReconGmvOverride(cell.rowId, sessionId, gmv == null ? null : gmv - other);
     const n = await applyReconciliation(v.batch.id);
-    return gmv == null ? `Đã bỏ số gõ tay và ghi lại ${n} ca.` : `Đã lưu số của ca và ghi lại ${n} ca.`;
+    return gmv == null ? `Đã bỏ số nhập tay và ghi lại ${n} ca.` : `Đã lưu số của ca và ghi lại ${n} ca.`;
   });
 
   const nameOf = (id?: string) => brands.find((b) => b.id === id)?.name ?? "";
@@ -343,7 +343,7 @@ function FileRow({ job, brandName, brands, busy, onPick }: { job: FileJob; brand
         : <span className="text-emerald-400">Đã ghi {r.written} ca{r.gmvBefore != null && r.gmvAfter != null ? (sameGmv(r.gmvAfter, r.gmvBefore) ? ", số không đổi" : `, ${fmtVndShort(r.gmvBefore)} thành ${fmtVndShort(r.gmvAfter)} (${signed(r.gmvAfter, r.gmvBefore)})`) : ""}</span>)}
       {job.state === "older" && (
         <span className="inline-flex flex-wrap items-center gap-2">
-          <span className="text-amber-300">Chưa dùng: file này cũ hơn lần đã ghi, dùng sẽ kéo số xuống.</span>
+          <span className="text-amber-300">Chưa dùng: file này cũ hơn lần đã ghi, dùng sẽ làm giảm số liệu.</span>
           <button type="button" className="btn-task-ghost" disabled={busy} onClick={() => onPick(job.brandId!)}>Vẫn dùng file này</button>
         </span>
       )}
@@ -390,7 +390,7 @@ function ChannelRow({ c, view, loading, write, open, busy, sessions, talents, ba
     : loading ? "Đang xem"
     // Chưa có file nào của tháng khác với đã có file nhưng tải lúc ca chưa đủ 7 ngày: việc phải làm khác nhau.
     : c.needsFile ? (view ? "Cần tải lại file" : `Chưa có file tháng ${Number(c.month.slice(5))}`)
-    : askCount > 0 ? `${askCount} chỗ nên xem`
+    : askCount > 0 ? `${askCount} điểm cần kiểm tra`
     : "Ổn";
   const tone = c.closed || label === "Ổn" ? "text-emerald-400" : c.needsFile || pending || c.total === 0 ? "text-rose-400" : "text-amber-300";
   const parts = [
@@ -517,14 +517,14 @@ function ChannelDetail({ c, view, write, busy, sessions, onUndo, onWrite, onType
                         {editing === id ? (
                           <GmvEditor initial={next} busy={busy} onSave={(v) => { setEditing(null); onType(view, id, v); }} onCancel={() => setEditing(null)} />
                         ) : cell ? (
-                          <button type="button" disabled={busy} onClick={() => setEditing(id)} title={`Gõ ${platformText("GMV", c.platform)} đúng của ca này`} className="inline-flex items-center gap-1.5 min-h-6 hover:underline disabled:opacity-50">
+                          <button type="button" disabled={busy} onClick={() => setEditing(id)} title={`Nhập ${platformText("GMV", c.platform)} đúng của ca này`} className="inline-flex items-center gap-1.5 min-h-6 hover:underline disabled:opacity-50">
                             {fmtVndFull(next)} <Pencil className="w-3 h-3 text-[var(--text-faint)]" />
                           </button>
                         ) : fmtVndFull(next)}
                       </td>
                       <td className={`py-1.5 whitespace-nowrap ${method === "time" ? "text-amber-300" : "text-[var(--text-muted)]"}`}>
                         {METHOD_TEXT[method]}
-                        {typed && !c.closed && <button type="button" disabled={busy} onClick={() => onType(view, id, null)} className="ml-2 underline">bỏ số gõ</button>}
+                        {typed && !c.closed && <button type="button" disabled={busy} onClick={() => onType(view, id, null)} className="ml-2 underline">bỏ số nhập</button>}
                       </td>
                     </tr>
                   );

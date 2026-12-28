@@ -594,7 +594,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                   onClick={handlePublish}
                   // 0133: phát hành = đóng sổ ⇒ chỉ sau khi hết tháng (DB cũng chặn).
                   disabled={publishing || building || month >= monthNowVn}
-                  title={month >= monthNowVn ? "Phát hành là đóng sổ số của tháng — chỉ làm sau khi hết tháng." : undefined}
+                  title={month >= monthNowVn ? "Phát hành là chốt số liệu của tháng — chỉ làm sau khi hết tháng." : undefined}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow flex items-center gap-1.5 disabled:opacity-60"
                 >
                   <Send className="w-3.5 h-3.5" /> {publishing ? "Đang phát hành..." : "Phát hành"}
@@ -622,7 +622,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
                       Có thay đổi từ lần chốt: {freshness.changes.join(" · ")}
                     </span>
                   ))}
-                <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)]" title="Report chỉ lấy ca và số theo ngày tới ngày này (vd chốt số ngày 25). Để trống = tới ngày mới nhất có số. Đổi ngày là dựng lại số liệu ngay.">
+                <label className="inline-flex items-center gap-1.5 text-[var(--text-muted)]" title="Report chỉ lấy ca và số liệu theo ngày tới ngày này (vd chốt số ngày 25). Để trống = tới ngày mới nhất có số liệu. Đổi ngày là dựng lại số liệu ngay.">
                   Chốt số tới
                   <input
                     type="date"
@@ -683,7 +683,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
         <div className="p-4 bg-amber-950/80 border border-amber-800/50 rounded-xl space-y-2">
           <div className="flex items-center gap-2 text-amber-200 font-bold text-sm">
             <AlertTriangle className="w-4 h-4 text-amber-400" />
-            {unreconciledSessions.length} Phiên Live Completed Trong Tháng Chưa Đối Soát Với {platform}
+            {unreconciledSessions.length} phiên đã live trong tháng chưa đối soát với {platform}
           </div>
           <p className="text-2xs text-amber-300">
             {manualOnly.length > 0 && `${manualOnly.length} phiên là số talent tự khai, chưa được xác thực. `}
@@ -763,11 +763,11 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
             </>
           ) : isPublished ? (
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 text-center text-[var(--text-faint)] text-sm">
-              {t(`Report ${platform} tháng ${fmtMonth(month)} đã phát hành nhưng chưa có số liệu chốt — liên hệ Ops để cập nhật.`, `The ${platform} report for ${fmtMonth(month)} is published but has no data yet — please contact YFB Ops.`)}
+              {t(`Report ${platform} tháng ${fmtMonth(month)} đã phát hành nhưng chưa có số liệu chốt — vui lòng liên hệ OPS để cập nhật.`, `The ${platform} report for ${fmtMonth(month)} is published but has no data yet — please contact YFB OPS.`)}
             </div>
           ) : (
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-8 text-center text-[var(--text-faint)] text-sm">
-              {t(`Report ${platform} tháng ${fmtMonth(month)} chưa được phát hành. Số liệu vận hành sẽ hiển thị khi Ops/CEO/Admin phát hành report.`, `The ${platform} report for ${fmtMonth(month)} has not been published yet. Figures will appear once YFB publishes the report.`)}
+              {t(`Report ${platform} tháng ${fmtMonth(month)} chưa được phát hành. Số liệu sẽ hiển thị sau khi YFB phát hành report.`, `The ${platform} report for ${fmtMonth(month)} has not been published yet. Figures will appear once YFB publishes the report.`)}
             </div>
           )}
 

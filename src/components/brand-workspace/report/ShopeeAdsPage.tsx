@@ -8,6 +8,7 @@ import type { PageMetric } from "./ui";
 import { DemoLegend, DemoPanel, DemoTable } from "./DemoBlocks";
 import { columns, fmtM, hbars, pill, tbl } from "./demoCharts";
 import { fmtInt } from "./format";
+import { platformName } from "../../../lib/platforms/enNames";
 import { t as tr } from "../../../lib/displayLang";
 
 // Trang Quảng cáo Report Shopee khi shop có Shop+ Ads / Product Ads (31/10, Franklin whole shop). Số cả tháng theo chiến dịch /
@@ -15,7 +16,7 @@ import { t as tr } from "../../../lib/displayLang";
 
 const x1 = (v: number | null) => (v == null ? "—" : v === 0 ? "0x" : `${fmtFixed(v, v < 1 ? 2 : 1)}x`);
 const pc = (v: number | null, d = 1) => (v == null ? "—" : `${fmtFixed(v, d)}%`);
-const status = (s: string) => pill(s, shopeeAdsRunning(s) ? "g" : "y");
+const status = (s: string) => pill(platformName(s), shopeeAdsRunning(s) ? "g" : "y");
 const roasCell = (v: number | null) => ({ t: x1(v), c: v == null ? "" : v >= 10 ? "up" : v < 3 ? "dn" : "" });
 
 /** 4 ô đầu trang. `prev` = bộ Ads tháng trước; tổng tiền chỉ so khi `comparable` (tháng báo cáo đủ ngày, cùng các loại Ads) — tỷ lệ so luôn được.
@@ -26,7 +27,7 @@ export function shopeeAdsMetrics(a: ShopeeAdsSuite, prev?: { suite: ShopeeAdsSui
   const p = prev ? analyzeShopeeAds(prev.suite) : null;
   const sameTypes = !!p && p.types.map((x) => x.label).join("|") === z.types.map((x) => x.label).join("|");
   const rel = (pv: number | null | undefined, v: number | null | undefined) => (pv != null && v != null && pv > 0 ? (v / pv - 1) * 100 : null);
-  const vs = (c: number | null) => (c == null || !prev ? "" : ` · ${tr("so", "vs")} ${prev.label} ${c >= 0 ? "+" : "−"}${fmtFixed(Math.abs(c), 0)}%`);
+  const vs = (c: number | null) => (c == null || !prev ? "" : ` · ${tr("so với", "vs")} ${prev.label} ${c >= 0 ? "+" : "−"}${fmtFixed(Math.abs(c), 0)}%`);
   const money = sameTypes && !!prev?.comparable;
   return [
     { label: METRIC.expense, value: fmtVndShort(t.expense), note: `${z.types.length} ${tr("loại Ads", "Ads types")}: ${z.types.map((x) => x.label).join(", ")}${money ? vs(rel(p!.totals.expense, t.expense)) : ""}` },
@@ -63,10 +64,10 @@ const AdsComparePanel: React.FC<{ ads: ShopeeAdsSuite; prev: ShopeeAdsPrev }> = 
     .sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
   const delta = (v: number) => `${v >= 0 ? "+" : "−"}${fmtM(Math.abs(v))}`;
   const summary = prev.comparable && gap !== 0
-    ? `${tr("Doanh số từ Ads", "Sales from Ads")} ${delta(gap)} ${tr("so", "vs")} ${prev.label}: ${parts.map((x) => `${x.label} ${delta(x.d)}`).join(", ")}. `
+    ? `${tr("Doanh số từ Ads", "Sales from Ads")} ${delta(gap)} ${tr("so với", "vs")} ${prev.label}: ${parts.map((x) => `${x.label} ${delta(x.d)}`).join(", ")}. `
     : "";
   return (
-    <DemoPanel title={tr(`Ads so ${prev.label} theo từng loại`, `Ads by type vs ${prev.label}`)} sub={`${summary}${tr("Số cả kỳ theo file Ads của mỗi tháng.", "Period totals from each month's Ads files.")}`}>
+    <DemoPanel title={tr(`Ads so với ${prev.label} theo từng loại`, `Ads by type vs ${prev.label}`)} sub={`${summary}${tr("Số cả kỳ theo file Ads của mỗi tháng.", "Period totals from each month's Ads files.")}`}>
       <DemoTable html={html} />
     </DemoPanel>
   );
@@ -119,7 +120,7 @@ export const ShopeeAdsPage: React.FC<{ ads: ShopeeAdsSuite; prev?: ShopeeAdsPrev
               <DemoTable
                 html={tbl(
                   [tr("Chiến dịch", "Campaign"), METRIC.views, METRIC.orders, METRIC.expense, tr("Doanh số", "Sales"), METRIC.roas],
-                  ads.live.campaigns.map((c) => [`${c.name}<br><small>${c.objective}</small> ${status(c.status)}`, fmtInt(c.views), fmtInt(c.orders), fmtVndFull(c.expense), fmtVndFull(c.gmv), roasCell(c.roas)]),
+                  ads.live.campaigns.map((c) => [`${c.name}<br><small>${platformName(c.objective)}</small> ${status(c.status)}`, fmtInt(c.views), fmtInt(c.orders), fmtVndFull(c.expense), fmtVndFull(c.gmv), roasCell(c.roas)]),
                   [0]
                 )}
               />
@@ -135,7 +136,7 @@ export const ShopeeAdsPage: React.FC<{ ads: ShopeeAdsSuite; prev?: ShopeeAdsPrev
                 html={tbl(
                   [tr("Chiến dịch", "Campaign"), tr("Đấu thầu", "Bidding"), tr("Từ khoá", "Keyword"), tr("Bắt đầu", "Start"), METRIC.expense, tr("Doanh số", "Sales"), tr("Doanh số trực tiếp", "Direct sales"), METRIC.roas, METRIC.acos, tr("Tỷ lệ click", "Click rate"), tr("Chi phí / chuyển đổi", "Cost / conversion")],
                   ads.shop.rows.map((r) => [
-                    r.name, r.bidding, r.keyword, r.startDate, fmtVndFull(r.expense), fmtVndFull(r.gmv), fmtVndFull(r.gmvDirect), roasCell(r.expense > 0 ? r.gmv / r.expense : null),
+                    r.name, platformName(r.bidding), platformName(r.keyword), r.startDate, fmtVndFull(r.expense), fmtVndFull(r.gmv), fmtVndFull(r.gmvDirect), roasCell(r.expense > 0 ? r.gmv / r.expense : null),
                     pc(r.gmv > 0 ? (r.expense / r.gmv) * 100 : null), pc(r.views > 0 ? (r.clicks / r.views) * 100 : null, 2), r.conversions > 0 ? fmtVndFull(r.expense / r.conversions) : "—"
                   ]),
                   [0, 1, 2]
@@ -172,7 +173,7 @@ const ProductTab: React.FC<{ ads: ShopeeAdsSuite; z: ReturnType<typeof analyzeSh
         <ul style={{ margin: "6px 0 0", paddingLeft: 16, fontSize: 12 }}>
           {rows.map((p) => (
             <li key={p.productId || p.name}>
-              {shortAdName(p.name, 46)}: {tr("chi", "spent")} {fmtVndShort(p.expense)}, {p.gmv > 0 ? `${METRIC.roas} ${x1(p.roas)}, ${tr("trực tiếp", "direct")} ${x1(p.roasDirect)}` : tr("không ra doanh số", "no sales")}
+              {shortAdName(p.name, 46)}: {tr("chi", "spent")} {fmtVndShort(p.expense)}, {p.gmv > 0 ? `${METRIC.roas} ${x1(p.roas)}, ${tr("trực tiếp", "direct")} ${x1(p.roasDirect)}` : tr("không có doanh số", "no sales")}
             </li>
           ))}
         </ul>
@@ -185,7 +186,7 @@ const ProductTab: React.FC<{ ads: ShopeeAdsSuite; z: ReturnType<typeof analyzeSh
       <div className="pns">
         {z.productRunning ? tr(`${z.productRunning.count} sản phẩm đang chạy ${x1(z.productRunning.roas)}`, `${z.productRunning.count} running products ${x1(z.productRunning.roas)}`) : tr("Không có sản phẩm đang chạy", "No running products")}
         {z.productPaused ? tr(`; ${z.productPaused.count} sản phẩm tạm dừng ${x1(z.productPaused.roas)}`, `; ${z.productPaused.count} paused products ${x1(z.productPaused.roas)}`) : ""}
-        {z.noSales.count > 0 ? tr(`. ${z.noSales.count} sản phẩm chi ${fmtVndShort(z.noSales.expense)} mà không ra doanh số.`, `. ${z.noSales.count} products spent ${fmtVndShort(z.noSales.expense)} without any sales.`) : "."}
+        {z.noSales.count > 0 ? tr(`. ${z.noSales.count} sản phẩm chi ${fmtVndShort(z.noSales.expense)} nhưng không có doanh số.`, `. ${z.noSales.count} products spent ${fmtVndShort(z.noSales.expense)} without any sales.`) : "."}
       </div>
       <DemoLegend>
         <span>{tr("Thanh = Expense, số cuối dòng = Expense · ROAS", "Bar = Expense, figures at the end = Expense · ROAS")}</span>
@@ -195,8 +196,8 @@ const ProductTab: React.FC<{ ads: ShopeeAdsSuite; z: ReturnType<typeof analyzeSh
       </DemoLegend>
       <div className="hb" dangerouslySetInnerHTML={{ __html: bars }} />
       <div className="g2" style={{ marginTop: 12 }}>
-        {list(tr("Chi nhiều, ROAS thấp", "High spend, low ROAS"), z.weak, tr("Không có sản phẩm chi từ 400.000 mà ROAS dưới 7x.", "No product spending 400,000+ with ROAS below 7x."))}
-        {list(tr("Đáng tăng ngân sách (đang chạy, ROAS từ 10x)", "Worth more budget (running, ROAS 10x+)"), z.strong, tr("Không có sản phẩm đang chạy đạt ROAS 10x.", "No running product reaches ROAS 10x."))}
+        {list(tr("Chi nhiều, ROAS thấp", "High spend, low ROAS"), z.weak, tr("Không có sản phẩm nào chi từ 400.000 và có ROAS dưới 7x.", "No product spending 400,000+ with ROAS below 7x."))}
+        {list(tr("Nên tăng ngân sách (đang chạy, ROAS từ 10x)", "Worth more budget (running, ROAS 10x+)"), z.strong, tr("Không có sản phẩm đang chạy đạt ROAS 10x.", "No running product reaches ROAS 10x."))}
       </div>
       <details style={{ marginTop: 12 }}>
         <summary style={{ cursor: "pointer", fontSize: 12 }}>{tr(`Bảng đầy đủ ${z.products.length} sản phẩm`, `Full table of ${z.products.length} products`)}</summary>

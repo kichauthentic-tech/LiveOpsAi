@@ -83,7 +83,7 @@ const PlatformTable: React.FC<{
         <div className="grid gap-3 px-3 text-2xs font-semibold text-[var(--text-faint)]" style={grid}>
           <span>Account</span>
           {shownMonths.map((m) => (
-            <span key={m} className="text-center">{tMonth(m)}{m === cur && " · tới nay"}{m === cur && <InfoDot>Tháng đang chạy: hiện run-rate tới nay (đạt ÷ target tới nay), chưa phải kết quả cả tháng.</InfoDot>}</span>
+            <span key={m} className="text-center">{tMonth(m)}{m === cur && " · tới nay"}{m === cur && <InfoDot>Tháng hiện tại: hiện run-rate tới nay (đạt ÷ target tới nay), chưa phải kết quả cả tháng.</InfoDot>}</span>
           ))}
         </div>
         {rows.map((r) => {

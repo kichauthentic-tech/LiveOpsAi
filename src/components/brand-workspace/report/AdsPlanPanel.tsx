@@ -34,7 +34,7 @@ function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByD
   });
   dayRuns(points, (p) => (p.hasActual ? null : "-")).forEach((r) => {
     o += `<rect x="${X(r.from)}" y="${m.t}" width="${slot * (r.to - r.from + 1)}" height="${ph}" style="fill:#8a8a94;fill-opacity:.12"/>`;
-    if (r.to - r.from >= 1) o += TX(X(r.from) + (slot * (r.to - r.from + 1)) / 2, m.t - 8, t("chưa có số", "no data"), { s: 11 });
+    if (r.to - r.from >= 1) o += TX(X(r.from) + (slot * (r.to - r.from + 1)) / 2, m.t - 8, t("chưa có số liệu", "no data"), { s: 11 });
   });
   for (let v = 0; v <= ymax; v += step) o += `<line x1="${m.l}" x2="${Wd - m.r}" y1="${Y(v)}" y2="${Y(v)}" style="stroke:var(--line);stroke-opacity:.4"/>` + TX(m.l - 6, Y(v) + 4, `${v}M`, { a: "end", s: 10 });
   points.forEach((p) => {
@@ -52,7 +52,7 @@ function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByD
     }
     if (p.target != null) o += `<line x1="${x - 2}" x2="${x + bw + 2}" y1="${Y(target)}" y2="${Y(target)}" style="stroke:var(--cream);stroke-width:2.2"/>`;
     o += TX(x + bw / 2, H - 14, String(p.day), { s: 10 });
-    const tip = `${t("Ngày", "Day")} ${p.day}/${month.slice(5)} · Target ${p.target != null ? `${fmtFixed(target, 1)}M` : "—"}${p.hasActual ? ` · ${t("thực tế", "actual")} ${fmtFixed(mil(p.total), 1)}M (Live ${fmtFixed(mil(p.live), 1)} · Product ${fmtFixed(mil(p.product), 1)} · Creator ${fmtFixed(mil(p.creator), 1)})` : t(" · chưa có số thực tế", " · no actuals yet")}`;
+    const tip = `${t("Ngày", "Day")} ${p.day}/${month.slice(5)} · Target ${p.target != null ? `${fmtFixed(target, 1)}M` : "—"}${p.hasActual ? ` · ${t("thực tế", "actual")} ${fmtFixed(mil(p.total), 1)}M (Live ${fmtFixed(mil(p.live), 1)} · Product ${fmtFixed(mil(p.product), 1)} · Creator ${fmtFixed(mil(p.creator), 1)})` : t(" · chưa có số liệu thực tế", " · no actuals yet")}`;
     o += `<rect x="${X(p.day)}" y="${m.t}" width="${slot}" height="${ph}" style="fill:transparent"><title>${tip}</title></rect>`;
   });
   // ROAS Live theo ngày = LIVE GMV YFB ÷ Ads Live cùng ngày; trục phải riêng; ngày thiếu Ads Live hoặc GMV thì ngắt đường.
@@ -111,12 +111,12 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
   );
   return (
     <>
-      <div className="pn"><div className="pnh">{METRIC.adsCost} {t("theo loại chi", "by spend type")}, {span}</div><div className="pns">{t(`Target và thực tế luỹ kế tới ngày có số (${s.lastActual ? dm(s.lastActual) : "chưa có"}). Target cả tháng gồm cả các ngày chưa tới. % Target tháng = thực tế luỹ kế ÷ Target cả tháng.`, `Target and actual to the last day with data (${s.lastActual ? dm(s.lastActual) : "none yet"}). The monthly target includes days still to come. % of monthly target = actual to date ÷ monthly target.`)}</div><div className="tw"><table id="adsMtd" dangerouslySetInnerHTML={{ __html: mtd }} /></div></div>
+      <div className="pn"><div className="pnh">{METRIC.adsCost} {t("theo loại chi", "by spend type")}, {span}</div><div className="pns">{t(`Target và thực tế luỹ kế tới ngày có số liệu (${s.lastActual ? dm(s.lastActual) : "chưa có"}). Target cả tháng gồm cả các ngày chưa tới. % Target tháng = thực tế luỹ kế ÷ Target cả tháng.`, `Target and actual to the last day with data (${s.lastActual ? dm(s.lastActual) : "none yet"}). The monthly target includes days still to come. % of monthly target = actual to date ÷ monthly target.`)}</div><div className="tw"><table id="adsMtd" dangerouslySetInnerHTML={{ __html: mtd }} /></div></div>
       {phases.length > 0 && <div className="pn"><div className="pnh">{METRIC.adsCost} {t("theo giai đoạn", "by phase")}</div><div className="pns">{t("Daily = các ngày ngoài Campaign. % chi tháng = tỷ trọng trong tổng Ads cost thực tế luỹ kế.", "Daily = days outside Campaign. % of month spend = share of total actual Ads cost to date.")}</div><div className="tw"><table id="adsPhase" dangerouslySetInnerHTML={{ __html: phaseTbl }} /></div></div>}
       <div className="pn">
         <div className="pnh">{METRIC.adsCost} {t(`theo ngày, tháng ${mm}`, `by day, ${monthLong(month)}`)}</div>
-        <div className="pns">{t("Cột chồng = thực tế Live, Product (GMV Max), Creator; vạch ngang = Target ngày (Total); nền vàng = ngày Campaign; nền xám = ngày chưa có số; đường xanh (trục phải) = ROAS Live ngày. Đơn vị cột: triệu đồng.", "Stacked bars = actual Live, Product (GMV Max), Creator; horizontal mark = daily Target (Total); gold background = Campaign days; grey = no data yet; green line (right axis) = daily Live ROAS. Bar unit: millions.")}</div>
-        <div id="c_adsday" role="img" aria-label={t(`Ads cost theo ngày tháng ${mm}: ${points.filter((p) => p.hasActual).length} ngày có số`, `Daily Ads cost, ${monthLong(month)}: ${points.filter((p) => p.hasActual).length} days with data`)} dangerouslySetInnerHTML={{ __html: dayChart(points, month, liveGmvByDate) }} />
+        <div className="pns">{t("Cột chồng = thực tế Live, Product (GMV Max), Creator; vạch ngang = Target ngày (Total); nền vàng = ngày Campaign; nền xám = ngày chưa có số liệu; đường xanh (trục phải) = ROAS Live ngày. Đơn vị cột: triệu đồng.", "Stacked bars = actual Live, Product (GMV Max), Creator; horizontal mark = daily Target (Total); gold background = Campaign days; grey = no data yet; green line (right axis) = daily Live ROAS. Bar unit: millions.")}</div>
+        <div id="c_adsday" role="img" aria-label={t(`Ads cost theo ngày tháng ${mm}: ${points.filter((p) => p.hasActual).length} ngày có số liệu`, `Daily Ads cost, ${monthLong(month)}: ${points.filter((p) => p.hasActual).length} days with data`)} dangerouslySetInnerHTML={{ __html: dayChart(points, month, liveGmvByDate) }} />
         <div className="legend">
           <span><i style={{ background: "var(--gold)" }} />Live</span>
           <span><i style={{ background: "#7fb0e0" }} />Product (GMV Max)</span>

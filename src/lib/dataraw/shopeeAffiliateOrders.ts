@@ -64,7 +64,7 @@ export function parseShopeeAffiliateOrders(sheet: unknown[][], today: string, fi
     const get = (k: Col) => (at[k] < 0 ? "" : s(r?.[at[k]])), id = get("id"), d = get("at").slice(0, 10);
     return id && /^\d{4}-\d{2}-\d{2}$/.test(d) ? [{ id, d, get, st: shopeeAffStatus(get("status"), get("valid"), get("deduct")) }] : [];
   });
-  if (!lines.length) throw new Error("File không có đơn nào. Kiểm lại khoảng ngày rồi xuất lại.");
+  if (!lines.length) throw new Error("File không có đơn nào. Kiểm tra lại khoảng ngày rồi xuất lại.");
   const dates = lines.map((l) => l.d).sort(), month = dates[0].slice(0, 7), last = dates[dates.length - 1];
   if (last.slice(0, 7) !== month) throw new Error(`File phủ nhiều tháng (${dates[0]} đến ${last}). Mỗi tháng một file.`);
 

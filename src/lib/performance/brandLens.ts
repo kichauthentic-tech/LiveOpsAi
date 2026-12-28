@@ -152,7 +152,7 @@ export function lensScope(x: { sessions: LiveSession[]; month: string; asOf: str
     const w = pick.week ? x.weeks.find((r) => r.id === pick.week) : null;
     if (w) {
       const a = w.days[0], b0 = w.days[w.days.length - 1], b = b0 > asOf ? asOf : b0;
-      return { by: `Tháng · tuần ${rangeLbl(a, b0)}`, label: `tuần ${rangeLbl(a, b)}${b < b0 ? ` (đang chạy, tới ${dm(b)})` : ""}`, baseLabel: `cùng ngày tháng trước ${rangeLbl(shiftMonth(a, -1), shiftMonth(b, -1))}`, cur: inR(a, b), base: inR(shiftMonth(a, -1), shiftMonth(b, -1)), unit: null };
+      return { by: `Tháng · tuần ${rangeLbl(a, b0)}`, label: `tuần ${rangeLbl(a, b)}${b < b0 ? ` (chưa hết, tới ${dm(b)})` : ""}`, baseLabel: `cùng ngày tháng trước ${rangeLbl(shiftMonth(a, -1), shiftMonth(b, -1))}`, cur: inR(a, b), base: inR(shiftMonth(a, -1), shiftMonth(b, -1)), unit: null };
     }
     return { by: "Tháng", label: rangeLbl(m1, asOf), baseLabel: `cùng ngày tháng trước ${rangeLbl(pa, shiftMonth(asOf, -1))}`, cur: inR(m1, asOf), base: inR(pa, shiftMonth(asOf, -1)), unit: null };
   }
@@ -180,7 +180,7 @@ export function lensScope(x: { sessions: LiveSession[]; month: string; asOf: str
   let base = inR(pa, pb).filter((s) => s.startTime.slice(0, 5) === st), baseLabel = `trung bình ${base.length} ca ${st} ${pmon}`;
   if (base.filter(isCountable).length < 3) {
     base = inR(pa, pb).filter((s) => buoi(s.startTime) === buoi(st));
-    baseLabel = base.length ? `trung bình ${base.length} ca buổi ${buoi(st)} ${pmon} (ít ca ${st} quá để so)` : `${pmon} không có ca buổi ${buoi(st)}`;
+    baseLabel = base.length ? `trung bình ${base.length} ca buổi ${buoi(st)} ${pmon} (quá ít ca ${st} để so)` : `${pmon} không có ca buổi ${buoi(st)}`;
   }
   return { by: `Ca · ${st} ${dm(d)}`, label: `ca ${st} ngày ${dm(d)}`, baseLabel, cur: sh ? [sh] : [], base, unit: "ca" };
 }

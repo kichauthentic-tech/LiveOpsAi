@@ -114,7 +114,7 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
         nav="Đề xuất"
         title="Đề xuất tối ưu"
         sub="mức tăng là mức tối đa"
-        info="Chỉ giữ quy tắc đã được thử lại: lấy các tháng trước để đoán tháng sau, quy tắc nào đoán đúng hơn mới được đưa ra. Mức tăng giả định giờ dời sang khung khác vẫn đạt GMV/giờ như trung bình khung đó."
+        info="Chỉ giữ quy tắc đã được thử lại: lấy các tháng trước để dự báo tháng sau, quy tắc nào dự báo đúng hơn mới được đưa ra. Mức tăng giả định giờ dời sang khung khác vẫn đạt GMV/giờ như trung bình khung đó."
       />
       <div className="space-y-4 text-xs">
         <div className={`border-l-2 pl-3 space-y-1.5 ${slotOk ? "border-emerald-500" : "border-[var(--border)] opacity-80"}`}>
@@ -148,7 +148,7 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
           )}
           {slotOk && slotMove && recent28?.daily != null && (
             <p className="text-[var(--text-muted)]">
-              Dời 1 giờ ngày Daily từ khung {lbl(slotMove.from)} sang {lbl(slotMove.to)} ≈ <b className="text-[var(--text)]">+{fmtVndShort(slotMove.lo * recent28.daily)} – {fmtVndShort(slotMove.hi * recent28.daily)}</b> theo {METRIC.gmvPerHour} ngày thường 28 ngày gần nhất.
+              Dời 1 giờ ngày Daily từ khung {lbl(slotMove.from)} sang {lbl(slotMove.to)} ≈ <b className="text-[var(--text)]">+{fmtVndShort(slotMove.lo * recent28.daily)} – {fmtVndShort(slotMove.hi * recent28.daily)}</b> theo {METRIC.gmvPerHour} ngày Daily 28 ngày gần nhất.
               {(() => {
                 const hF = hoursPerDailyDay(curRange, slotMove.from), hT = hoursPerDailyDay(curRange, slotMove.to), hTp = hoursPerDailyDay(prevRange, slotMove.to);
                 if (hT == null) return null;
@@ -156,7 +156,7 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
               })()}
             </p>
           )}
-          <p className="text-[var(--text-faint)]">Thử lại trên tháng cũ: dùng chỉ số khung của các tháng trước {wfSlot.gain == null ? "chưa đủ tháng để thử" : Math.abs(wfSlot.gain) < 0.005 ? "gần như không đổi sai số dự đoán" : `${wfSlot.gain > 0 ? "giảm" : "tăng"} sai số dự đoán ${pct(Math.abs(wfSlot.gain))}`} ({wfSlot.months} tháng).</p>
+          <p className="text-[var(--text-faint)]">Thử lại trên tháng cũ: dùng chỉ số khung của các tháng trước {wfSlot.gain == null ? "chưa đủ tháng để thử" : Math.abs(wfSlot.gain) < 0.005 ? "gần như không đổi sai số dự báo" : `${wfSlot.gain > 0 ? "giảm" : "tăng"} sai số dự báo ${pct(Math.abs(wfSlot.gain))}`} ({wfSlot.months} tháng).</p>
         </div>
         <div className={`border-l-2 pl-3 space-y-1.5 ${campOk ? "border-emerald-500" : "border-[var(--border)] opacity-80"}`}>
           <p className="font-bold text-[var(--text)] flex items-center gap-2">{pill(campOk)}Mid-Month / Pay Day: dồn giờ vào ngày đầu</p>

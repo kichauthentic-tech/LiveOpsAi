@@ -106,7 +106,7 @@ test("Sổ Ca: ca của những ngày sau hôm nay gập lại khi còn ca đã/
   expect(src).not.toMatch(/missing\.map\(\(m\) => MISSING_LABEL\[m\]\)\.join/);
 });
 
-// ---- Đợt 2 (18–19/10): ô KPI chung, mốc "Số đủ tới" một chỗ, Report Tháng bớt lồng hộp, AI Training gập giải thích ----
+// ---- Đợt 2 (18–19/10): ô KPI chung, mốc "Số liệu đủ tới" một chỗ, Report Tháng bớt lồng hộp, AI Training gập giải thích ----
 
 test("ô KPI: một component chung StatTile, nhãn chữ thường (trước: ~15 bản tự vẽ, nhãn VIẾT HOA giãn chữ)", () => {
   const tile = read("components/common/StatTile.tsx");
@@ -172,11 +172,11 @@ test("chữ viết hoa bằng CSS toàn app: chỉ còn chỗ nhận diện cố
 });
 
 test("Dashboard: mốc \"Dữ liệu đầy đủ đến\" nói MỘT chỗ (bỏ viên ở đầu trang lặp đúng dải/dòng ngay dưới)", () => {
-  // Agency (22/10): dòng trạng thái dưới thanh chọn kỳ — các trang không lặp lại. 06/12: 2 trang dùng chung MỘT dòng ("Số đủ tới").
-  expect(read("components/AgencyDashboard.tsx").match(/Dữ liệu đầy đủ đến|Số đủ tới/g)).toHaveLength(1);
-  for (const f of ["periodCharts", "BrandTab", "AllAccounts", "bridgeParts", "SlotTable"]) expect(read(`components/dashboard/period/${f}.tsx`), f).not.toMatch(/Dữ liệu đầy đủ đến|Số đủ tới/);
+  // Agency (22/10): dòng trạng thái dưới thanh chọn kỳ — các trang không lặp lại. 06/12: 2 trang dùng chung MỘT dòng ("Số liệu đủ tới").
+  expect(read("components/AgencyDashboard.tsx").match(/Dữ liệu đầy đủ đến|Số liệu đủ tới/g)).toHaveLength(1);
+  for (const f of ["periodCharts", "BrandTab", "AllAccounts", "bridgeParts", "SlotTable"]) expect(read(`components/dashboard/period/${f}.tsx`), f).not.toMatch(/Dữ liệu đầy đủ đến|Số liệu đủ tới/);
   // Workspace brand (ops) = chính tab Brand (23/10) — không có dòng riêng.
-  expect(read("components/brand-workspace/BrandDashboard.tsx")).not.toMatch(/Dữ liệu đầy đủ đến|Số đủ tới/);
+  expect(read("components/brand-workspace/BrandDashboard.tsx")).not.toMatch(/Dữ liệu đầy đủ đến|Số liệu đủ tới/);
 });
 
 test("Report Tháng: khung ngoài không viền, ô số trong Panel không khung, khối gập không bọc hộp", () => {

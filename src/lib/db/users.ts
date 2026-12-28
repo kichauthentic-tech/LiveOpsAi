@@ -123,7 +123,7 @@ export async function deleteUserAccount(userId: string): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || "Không thể xóa tài khoản.");
+    throw new Error(body.error || "Không thể xoá tài khoản.");
   }
 }
 

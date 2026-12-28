@@ -84,11 +84,11 @@ function summaryOf(kind: ShopeeUploadKind, rows: Rows): string | null {
   }
   if (kind === "shopee_orders") {
     const o = rows.find((r) => r.t === "total");
-    return `${num(o?.orders)} đơn · ${num(o?.cancelled)} đơn hủy`;
+    return `${num(o?.orders)} đơn · ${num(o?.cancelled)} đơn huỷ`;
   }
   if (kind === "shopee_affiliate_orders") {
     const { sum } = bookFromOrders(readAffLines(rows), "", "");
-    return `${sum.orders} đơn · ${sum.voidOrders} đơn hủy · GMV ${fmtVndShort(sum.gmv)}, hủy ${pct(sum.void, sum.gmv)}`;
+    return `${sum.orders} đơn · ${sum.voidOrders} đơn huỷ · GMV ${fmtVndShort(sum.gmv)}, huỷ ${pct(sum.void, sum.gmv)}`;
   }
   if (kind === "shopee_kol") {
     const b = bookFromKol(rows, "", "");
@@ -123,7 +123,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       .catch((e) => {
         if (!alive) return;
         setImportList({ key: listKey, byKind: null });
-        setError(errorMessage(e, "Không tải được danh sách file cả shop Shopee"));
+        setError(errorMessage(e, "Không tải được danh sách file toàn shop Shopee"));
       });
     return () => { alive = false; };
   }, [brandId, listKey]);
@@ -139,7 +139,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       })
       .catch((e) => {
         if (!alive) return;
-        setError(errorMessage(e, "Không đọc được file cả shop Shopee"));
+        setError(errorMessage(e, "Không đọc được file toàn shop Shopee"));
         setLoaded({ key, rows: {} });
       });
     return () => { alive = false; };
@@ -185,7 +185,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       if (fileMonth && fileMonth !== month) setMonth(fileMonth);
       setVersion((v) => v + 1);
     } catch (e) {
-      setError(errorMessage(e, "Không lưu được file cả shop Shopee."));
+      setError(errorMessage(e, "Không lưu được file toàn shop Shopee."));
       setVersion((v) => v + 1);
     } finally {
       setSaving(false);
@@ -199,7 +199,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       await deleteDataRawImport(imp.id);
       setVersion((v) => v + 1);
     } catch (e) {
-      setError(errorMessage(e, "Không xoá được file cả shop Shopee."));
+      setError(errorMessage(e, "Không xoá được file toàn shop Shopee."));
     }
   };
 
@@ -211,11 +211,11 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
-            <ShoppingBag className="w-4 h-4 text-[var(--accent-text)]" /> Dữ liệu cả shop Shopee · tháng {fmtMonth(month)}
+            <ShoppingBag className="w-4 h-4 text-[var(--accent-text)]" /> Dữ liệu toàn shop Shopee · tháng {fmtMonth(month)}
           </h3>
           <p className="text-2xs text-[var(--text-faint)] mt-1 max-w-3xl">
             Chỉ cần với brand dùng dịch vụ <b>whole shop</b>. Mỗi tháng tải 5 file từ Seller Centre (một tháng trọn, tải sau khi hết tháng, cùng một ngày): <b>Shop Stats</b>, <b>Voucher</b>, <b>Discount</b>,{" "}
-            <b>Sales Composition</b>, <b>Sản phẩm cả shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy và <b>Đơn hàng</b> (Order.all, app chỉ lưu số đếm, không lưu thông tin khách), <b>Đơn affiliate</b> và <b>KOL</b> cho màn Affiliate (file KOL không ghi kỳ, app lấy theo tháng đang chọn). Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
+            <b>Sales Composition</b>, <b>Sản phẩm toàn shop</b>. Thả cả 5 file vào một ô, app tự nhận loại. Thêm <b>Flash Sale của shop</b> nếu có chạy và <b>Đơn hàng</b> (Order.all, app chỉ lưu số đếm, không lưu thông tin khách), <b>Đơn affiliate</b> và <b>KOL</b> cho màn Affiliate (file KOL không ghi kỳ, app lấy theo tháng đang chọn). Giao diện Seller Centre để tiếng Việt hoặc tiếng Anh đều được.
           </p>
         </div>
         <MonthPicker value={month} onChange={setMonth} size="sm" ariaLabel="Tháng" />
@@ -226,7 +226,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
       {canManage && pending.length === 0 && (
         <label className="border-2 border-dashed border-[var(--border)] bg-[var(--surface-elevated)]/40 p-4 rounded-xl flex items-center justify-center gap-2 cursor-pointer hover:bg-[var(--surface-hover)]">
           <Upload className="w-4 h-4 text-[var(--text-muted)]" />
-          <span className="font-bold text-[var(--text)] text-xs">Chọn file cả shop Shopee (được chọn nhiều file)</span>
+          <span className="font-bold text-[var(--text)] text-xs">Chọn file toàn shop Shopee (được chọn nhiều file)</span>
           <input
             type="file"
             accept=".xlsx,.csv"
@@ -258,7 +258,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
             );
           })}
           {pendingWarnings.map((w) => <p key={w} className="text-2xs text-amber-300">{w}</p>)}
-          <p className="text-2xs text-amber-300">Kiểm lại đây đúng là shop Shopee của <b>{brandName}</b> trước khi lưu.</p>
+          <p className="text-2xs text-amber-300">Kiểm tra lại đây đúng là shop Shopee của <b>{brandName}</b> trước khi lưu.</p>
           {!imports && (
             <p className="text-2xs text-[var(--text-muted)]">
               {listFailed ? <>Chưa tải được danh sách. <button onClick={() => { setError(null); setVersion((v) => v + 1); }} className="font-bold text-[var(--accent-text)] hover:underline">Thử lại</button></> : "Đang tải danh sách file..."}
@@ -266,7 +266,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
           )}
           <div className="flex gap-2">
             <button onClick={onSave} disabled={saving || !imports} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
-              {saving ? "Đang lưu..." : `Lưu ${pending.length} file cả shop`}
+              {saving ? "Đang lưu..." : `Lưu ${pending.length} file toàn shop`}
             </button>
             <button onClick={() => setPending([])} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">Huỷ</button>
           </div>
@@ -275,7 +275,7 @@ export function ShopeeShopPanel({ brandId, brandName, canManage }: Props) {
 
       {loading ? (
         <div className="flex items-center gap-2 text-[var(--text-faint)] text-xs">
-          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang đọc file cả shop Shopee...
+          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Đang đọc file toàn shop Shopee...
         </div>
       ) : (
         <>

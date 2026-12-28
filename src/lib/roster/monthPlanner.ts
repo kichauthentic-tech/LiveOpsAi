@@ -27,7 +27,7 @@ export const GOAL_LABEL: Record<PlanGoal, string> = { performance: "Tối ưu Pe
 export const GOALS: PlanGoal[] = ["performance", "balance", "cost"];
 export const GOAL_HINT: Record<PlanGoal, string> = {
   performance: "Ưu tiên host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ (ít ca thì chỉ số được kéo về mức trung bình 1,00)",
-  cost: "Ưu tiên người rẻ hơn trong số đã đăng ký, vẫn giữ giờ tối thiểu từng người",
+  cost: "Ưu tiên người có cast thấp hơn trong số đã đăng ký, vẫn giữ giờ tối thiểu từng người",
   balance: "Cân hiệu suất, chi phí, độ quen kênh và giờ tối thiểu"
 };
 export interface HourBounds {
@@ -603,7 +603,7 @@ export function planMonth(input: PlanInput): MonthPlan {
       });
       const allOk = cands.filter((c) => !c.why);
       if (allOk.length === 0) {
-        unfilled.push({ shiftKey: shift.key, role, reason: "all_blocked", detail: `${pool.length} người đăng ký nhưng đều vướng: ${[...new Set(cands.map((c) => c.why))].slice(0, 2).join("; ")}` });
+        unfilled.push({ shiftKey: shift.key, role, reason: "all_blocked", detail: `${pool.length} người đăng ký nhưng đều không đủ điều kiện: ${[...new Set(cands.map((c) => c.why))].slice(0, 2).join("; ")}` });
         continue;
       }
       // Trần giờ là luật mềm: còn người dưới trần thì chỉ xét họ; hết người dưới trần thì xét người vượt ÍT NHẤT (không để ca trống chỉ vì trần).

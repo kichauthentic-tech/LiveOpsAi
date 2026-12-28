@@ -37,7 +37,7 @@ export function parseShopeeKol(rows: unknown[][], month: string, today: string, 
   if (missing.length) throw new Error(`File KOL thiếu cột ${missing.join(", ")}. Để Seller Centre ở tiếng Việt rồi xuất lại.`);
   const columns = head.filter(Boolean).map((c) => ({ key: c, label: c }));
   const data = rows.slice(1).filter((r) => s(r?.[0])).map((r) => Object.fromEntries(columns.map((c) => [c.key, s(r[head.indexOf(c.key)])])));
-  if (!data.length) throw new Error("File KOL không có dòng nào. Kiểm lại kỳ đã chọn trên Shopee.");
+  if (!data.length) throw new Error("File KOL không có dòng nào. Kiểm tra lại kỳ đã chọn trên Shopee.");
   const start = `${month}-01`, end = kolPeriodEnd(month, today, fileName);
-  return { periodLabel: `${start} ~ ${end}`, periodStart: start, periodEnd: end, columns, rows: data, summary: { warnings: [`File không ghi kỳ. Kiểm lại file này đúng là của tháng ${+month.slice(5)}/${month.slice(0, 4)}.`] } };
+  return { periodLabel: `${start} ~ ${end}`, periodStart: start, periodEnd: end, columns, rows: data, summary: { warnings: [`File không ghi kỳ. Kiểm tra lại file này đúng là của tháng ${+month.slice(5)}/${month.slice(0, 4)}.`] } };
 }

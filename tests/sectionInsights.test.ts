@@ -172,7 +172,7 @@ test("Toàn shop — CROCS 1–22/09 vs cùng kỳ 1–22/08: tỷ trọng cùng
     cvrCur: null, cvrPrev: null, liveChg, restChg, visitorsChg: -4
   });
   const c = shopInsight({ ...input, control: [row("daily", -22.7, 1), row("camp", -13.6, -69), row("all", -18.4, -36)] })!;
-  expect(c.headline).toBe("Campaign: livestream YFB −14%, các kênh còn lại −69% ⇒ các kênh còn lại giảm mạnh hơn, livestream YFB giữ tốt hơn.");
+  expect(c.headline).toBe("Campaign: livestream YFB −14%, các kênh còn lại −69% ⇒ livestream YFB tốt hơn các kênh còn lại.");
   expect(c.headline).not.toMatch(/ngày thường/i);
   expect(c.points[0]).toMatch(/^Total GMV 5,21B/);
 });

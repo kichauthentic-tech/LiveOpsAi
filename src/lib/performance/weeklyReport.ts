@@ -350,7 +350,7 @@ export function buildWeeklyChannel(x: { card: ChannelCard; sessions: LiveSession
   const funnelView: FunnelView = {
     key: "mtd",
     tab: "Kỳ báo cáo",
-    sub: through != null && through >= from ? `${dm(from)}–${dm(effTo)} so với ${dm(prev.from)}–${dm(prev.to)}` : "chưa có ngày có số",
+    sub: through != null && through >= from ? `${dm(from)}–${dm(effTo)} so với ${dm(prev.from)}–${dm(prev.to)}` : "chưa có ngày có số liệu",
     funnel: fl,
     empty: fl ? null : `Chưa đủ ca: ${rangeCountable.length} và ${prevCountableFunnel.length}, cần ≥ ${MIN_COMPARE_SESSIONS} mỗi kỳ.`,
     note: null
@@ -497,9 +497,9 @@ export function channelHeadline(w: WeeklyChannel): string[] {
   const out: string[] = [];
   const r = w.range;
   if (w.targetSource === "none") {
-    out.push(`Chưa có target: thực đạt ${fmtVndShort(r.actual)}, ${r.sessions} ca có số.`);
+    out.push(`Chưa có target: thực đạt ${fmtVndShort(r.actual)}, ${r.sessions} ca có số liệu.`);
   } else if (w.through == null || r.target <= 0) {
-    out.push("Kỳ này chưa ngày nào có số để so target.");
+    out.push("Kỳ này chưa ngày nào có số liệu để so target.");
   } else {
     const word = w.level === "on" ? "đạt" : w.level === "near" ? "sát target" : "hụt target";
     const delta = r.prevDelta != null ? `; ${r.prevDelta >= 0 ? "tăng" : "giảm"} ${pctText(Math.abs(r.prevDelta))} so với kỳ liền trước` : "";
@@ -509,11 +509,11 @@ export function channelHeadline(w: WeeklyChannel): string[] {
   if (ev.length > 0) {
     const worst = ev[0], best = ev[ev.length - 1];
     const label = (e: WeeklyEvent) => `${CAMP_DAY_BUCKET_LABEL[e.bucket].split(" (")[0]} ${spanLabel(e.from, e.to)}`;
-    if ((worst.pct ?? 1) < WEEKLY_THRESHOLDS.near) out.push(`Đợt kéo xuống: ${label(worst)} chỉ ${pctText(worst.pct ?? 0)} target (${fmtVndShort(worst.actual)} / ${fmtVndShort(worst.target)}).`);
-    if (best !== worst && (best.pct ?? 0) >= 1) out.push(`Đợt tốt: ${label(best)} đạt ${pctText(best.pct ?? 0)} target.`);
+    if ((worst.pct ?? 1) < WEEKLY_THRESHOLDS.near) out.push(`Đợt thấp nhất: ${label(worst)} chỉ ${pctText(worst.pct ?? 0)} target (${fmtVndShort(worst.actual)} / ${fmtVndShort(worst.target)}).`);
+    if (best !== worst && (best.pct ?? 0) >= 1) out.push(`Đợt cao nhất: ${label(best)} đạt ${pctText(best.pct ?? 0)} target.`);
   }
   const who = (n: SessionNote) => `${dm(n.session.date)} ${n.session.startTime.slice(0, 5)} (${n.session.hostName || "chưa gán host"})`;
-  const result = (n: SessionNote) => (n.pct != null ? `đạt ${pctText(n.pct)} target` : `GMV/giờ ${pctText(n.rateRatio ?? 0)} so mức thường`);
+  const result = (n: SessionNote) => (n.pct != null ? `đạt ${pctText(n.pct)} target` : `GMV/giờ ${pctText(n.rateRatio ?? 0)} so với mức thường`);
   const wk = w.weak[0];
   if (wk) {
     const why = wk.breaks[0] ? `, yếu ở ${wk.breaks[0].label} (−${pctText(1 - wk.breaks[0].ratio)})` : "";
@@ -527,7 +527,7 @@ export function channelHeadline(w: WeeklyChannel): string[] {
   if (r.waiting > 0 || w.missing.length > 0) {
     const t = w.missing.reduce((a, m) => a + m.target, 0);
     const wait = w.missing.filter((m) => m.kind === "no_data");
-    if (wait.length > 0) out.push([`${wait.length} ca đã qua chưa có số`, `(target ${fmtVndShort(wait.reduce((a, m) => a + m.target, 0))}),`, "thực đạt có thể còn thấp hơn."].join(" "));
+    if (wait.length > 0) out.push([`${wait.length} ca đã qua chưa có số liệu`, `(target ${fmtVndShort(wait.reduce((a, m) => a + m.target, 0))}),`, "thực đạt có thể còn thấp hơn."].join(" "));
     else if (t > 0) out.push(`${w.missing.length} ca huỷ giữ target ${fmtVndShort(t)}.`);
   }
   return out;

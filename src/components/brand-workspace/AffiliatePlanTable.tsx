@@ -142,9 +142,9 @@ export function AffiliatePlanTable({ rows, month, fxRate, readOnly, campOverride
         {/* Chỉ đọc mà chưa có KPI thì bỏ thẻ này (nói "chưa nhập" cho người không nhập được là vô ích); màn ops thì giữ để nhắc. */}
         {(!readOnly || (shopTarget && shopTarget > 0)) &&
           kpi(
-            "Chiếm KPI cả shop",
+            "Chiếm KPI toàn shop",
             shopTarget && shopTarget > 0 ? `${fmtFixed((totals.target / shopTarget) * 100, 1)}%` : "—",
-            shopTarget && shopTarget > 0 ? `KPI ${fmtVndShort(shopTarget)} (Kế Hoạch Tháng)` : "Chưa nhập KPI cả shop ở Kế Hoạch Tháng"
+            shopTarget && shopTarget > 0 ? `KPI ${fmtVndShort(shopTarget)} (Kế Hoạch Tháng)` : "Chưa nhập KPI toàn shop ở Kế Hoạch Tháng"
           )}
       </div>
 
@@ -157,11 +157,11 @@ export function AffiliatePlanTable({ rows, month, fxRate, readOnly, campOverride
               <th className={headL}>Camp</th>
               <th className={headL} title="Quy mô Campaign (Big/Medium…), khác với tên Campaign D-Day / Mid-Month / Pay Day">Quy mô</th>
               <th className={headR}>Timeline</th>
-              <th className={headR} title="Tự tính từ Timeline; gõ số vào để đè">Duration</th>
+              <th className={headR} title="Tự tính từ Timeline; nhập số vào để đè">Duration</th>
               <th className={headR}>Target GMV</th>
               <th className={headR} title="Target ÷ Duration">GMV/hour</th>
               <th className={headR} title={`Target ÷ tỷ giá ${fmtVndFull(fxRate)}`}>Đơn vị $</th>
-              <th className={headR} title="Mặc định 3% target (D-Day 3,5%); gõ số vào để đè">Budget Ads</th>
+              <th className={headR} title="Mặc định 3% target (D-Day 3,5%); nhập số vào để đè">Budget Ads</th>
               <th className={headL}>Note</th>
               <th className={headL}>Trạng thái</th>
               {showActuals && <th className={headR}>Direct GMV</th>}

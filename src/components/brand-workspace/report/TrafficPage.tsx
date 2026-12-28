@@ -25,7 +25,7 @@ export const TrafficPage: React.FC<{ no: string; title: string; platform: Platfo
     <DemoPage>
       <DemoHead no={no} title={title} headline={trafficHeadline(book, word)} />
       <DemoKpis items={trafficKpis(book, prev, word)} />
-      <p className="pns">{trafficSpan(book)}.{book.gifts > 0 && ` ${t(`Doanh số có lẫn ${fmtM(book.gifts)} quà tặng Shopee ghi giá.`, `Sales include ${fmtM(book.gifts)} of free gifts that Shopee records with a price.`)}`}</p>
+      <p className="pns">{trafficSpan(book)}.{book.gifts > 0 && ` ${t(`Doanh số gồm ${fmtM(book.gifts)} quà tặng mà Shopee vẫn ghi giá.`, `Sales include ${fmtM(book.gifts)} of free gifts that Shopee records with a price.`)}`}</p>
       <TrafficPanels b={book} prev={prev} word={word} />
     </DemoPage>
   );

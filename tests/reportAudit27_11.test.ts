@@ -117,7 +117,7 @@ describe("trang Sản phẩm", () => {
     promo: { name: "MD 3.11", rate: 43, discount: 50, totalDiscount: 100, otherRates: [12, 6] }
   };
   it("có mã phản ví dụ ⇒ nói tỷ lệ không tách được hai nhóm", () => {
-    expect(productsBlocks(base).cause).toContain("không tách được hai nhóm: B tăng hạng");
+    expect(productsBlocks(base).cause).toContain("không phân biệt được hai nhóm: B tăng hạng");
   });
   it("chương trình GMV cao nhất, giảm sâu nhất và tốn nhiều tiền giảm ⇒ nêu bằng mức giảm, không bằng ROI", () => {
     const b = productsBlocks(base);
@@ -142,7 +142,7 @@ describe("trang NMV: file tháng này xuất non hơn", () => {
   it("không in chênh điểm, báo NMV nếu áp tỷ lệ tháng trước", () => {
     const b = nmvBlocks({ refundCur: 33.8, refundPrev: 37.7, prevLabel: "T10", nmvSource: null, usesCrmRate: false, curImmature: { exportedAt: "2026-11-26", settleFrom: "2026-12-15", prevExportedAt: "2026-11-20" }, nmvBase: { liveGmv: 1e9, rate: 33.8 } });
     expect(b.observe).not.toContain("điểm");
-    expect(b.impact).toContain("không so chênh trực tiếp");
+    expect(b.impact).toContain("không so sánh trực tiếp");
     expect(b.impact).toContain("Nếu áp tỷ lệ 37,7% của T10");
   });
 });

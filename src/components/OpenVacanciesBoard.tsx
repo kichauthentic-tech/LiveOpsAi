@@ -99,9 +99,9 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
   const copyText = async () => {
     try {
       await navigator.clipboard.writeText(vacancyText(shown, title, link));
-      showToast("Đã chép chữ — dán vào nhóm Zalo", "success");
+      showToast("Đã copy chữ — dán vào nhóm Zalo", "success");
     } catch {
-      showToast("Trình duyệt chặn chép — thử lại bằng Chrome/Safari bản mới");
+      showToast("Trình duyệt chặn copy — thử lại bằng Chrome/Safari bản mới");
     }
   };
   const copyImage = async () => {
@@ -114,7 +114,7 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
       if (!blob) throw new Error("Không tạo được ảnh");
       try {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-        showToast("Đã chép ảnh — dán vào nhóm Zalo", "success");
+        showToast("Đã copy ảnh — dán vào nhóm Zalo", "success");
       } catch {
         // Trình duyệt không cho chép ảnh vào clipboard: tải về để gửi tay.
         const url = URL.createObjectURL(blob);
@@ -123,7 +123,7 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
         a.download = `ca-can-nguoi-${today}.png`;
         a.click();
         URL.revokeObjectURL(url);
-        showToast("Trình duyệt chặn chép ảnh — đã tải ảnh về máy", "success");
+        showToast("Trình duyệt chặn copy ảnh — đã tải ảnh về máy", "success");
       }
     } catch (e) {
       showToast(`Không tạo được ảnh: ${errorMessage(e)}`);
@@ -165,7 +165,7 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
 
   return (
     <div className="space-y-4 max-w-3xl lg:max-w-none">
-      <PageHeader icon={Users} title="Ca thiếu người" description="Mọi ca còn thiếu Host hoặc Trợ live — chụp ảnh hoặc chép chữ gửi nhóm Zalo để talent vào Đăng ký ca." />
+      <PageHeader icon={Users} title="Ca thiếu người" description="Mọi ca còn thiếu Host hoặc Trợ live — chụp ảnh hoặc copy chữ gửi nhóm Zalo để talent vào Đăng ký ca." />
       {draftsErr && <p className="text-xs text-amber-300">Không đọc được nháp xếp người ({draftsErr}) — ca mở có thể chưa đủ.</p>}
 
       {all.length === 0 ? (
@@ -273,10 +273,10 @@ export default function OpenVacanciesBoard({ sessions, shiftSlots, shiftRegistra
 
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => void copyImage()} disabled={busy || shown.length === 0} className="inline-flex items-center gap-1.5 px-4 min-h-9 rounded-full bg-[var(--accent)] text-white text-sm font-bold disabled:opacity-50">
-              <ImageIcon className="w-4 h-4" /> {busy ? "Đang tạo ảnh…" : "Chép ảnh"}
+              <ImageIcon className="w-4 h-4" /> {busy ? "Đang tạo ảnh…" : "Copy ảnh"}
             </button>
             <button type="button" onClick={() => void copyText()} disabled={shown.length === 0} className="inline-flex items-center gap-1.5 px-4 min-h-9 rounded-full border border-[var(--border)] text-sm font-bold text-[var(--text)] hover:bg-[var(--surface-hover)] disabled:opacity-50">
-              <Copy className="w-4 h-4" /> Chép chữ
+              <Copy className="w-4 h-4" /> Copy chữ
             </button>
             <span className="text-xs text-[var(--text-faint)]">Ảnh chỉ gồm khung bên dưới — dán thẳng vào Zalo.</span>
           </div>

@@ -176,7 +176,7 @@ export function channelVerdict(h: NowHours | null, saveExtra: number | null): Ch
   const commitExtra = h && h.committed > 0 ? h.extra : 0;
   const add = Math.max(commitExtra, saveExtra ?? 0);
   const vn = (v: number) => Math.round(v).toLocaleString("vi-VN");
-  if (add > 0.5) return { tone: "bad", text: commitExtra >= (saveExtra ?? 0) ? `thiếu ~${vn(add)} giờ` : `thêm ~${vn(add)} giờ là kịp target`, add };
+  if (add > 0.5) return { tone: "bad", text: commitExtra >= (saveExtra ?? 0) ? `thiếu ~${vn(add)} giờ` : `thêm ~${vn(add)} giờ để đạt target`, add };
   if (h && h.committed > 0 && h.extra < -0.5) return { tone: "muted", text: `dư ~${vn(-h.extra)} giờ`, add: 0 };
   if (h && h.committed > 0) return { tone: "good", text: "đủ giờ", add: 0 };
   return null;

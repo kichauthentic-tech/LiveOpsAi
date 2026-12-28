@@ -708,7 +708,7 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                                 <span>{u.name}</span>
                                 {customOverridesCount > 0 && (
                                   <span className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-2xs font-black px-1.5 py-0.5 rounded inline-flex items-center gap-0.5">
-                                    <Zap className="w-2.5 h-2.5" /> {customOverridesCount} Override
+                                    <Zap className="w-2.5 h-2.5" /> {customOverridesCount} Quyền riêng
                                   </span>
                                 )}
                               </div>
@@ -815,12 +815,12 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                             {u.role !== "ceo" && u.role !== "admin" && (
                               <button
                                 onClick={async () => {
-                                  if (await confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${u.name}" (${loginLabel(u.email)})?`, { danger: true })) {
+                                  if (await confirm(`Bạn có chắc chắn muốn xoá vĩnh viễn tài khoản "${u.name}" (${loginLabel(u.email)})?`, { danger: true })) {
                                     onDeleteUser(u.id);
                                   }
                                 }}
                                 className="p-1.5 bg-[var(--surface-elevated)] hover:bg-red-900/50 text-[var(--text-faint)] hover:text-red-400 rounded-lg transition-all"
-                                title="Xóa tài khoản"
+                                title="Xoá tài khoản"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -1047,7 +1047,7 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                   onClick={() => setIsUserModalOpen(false)}
                   className="px-4 py-2 bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] text-[var(--text-muted)] rounded-xl font-bold disabled:opacity-50"
                 >
-                  Hủy
+                  Huỷ
                 </button>
                 <button
                   type="submit"
@@ -1081,10 +1081,10 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
                 )}
                 <div>
                   <h3 className="font-black text-base text-[var(--text)]">
-                    Custom Permission Extra: {permissionOverrideUser.name}
+                    Quyền riêng của tài khoản: {permissionOverrideUser.name}
                   </h3>
                   <p className="text-xs text-[var(--text-muted)]">
-                    Ghi đè quyền đặc biệt cho tài khoản này (Role gốc:{" "}
+                    Quyền riêng thay quyền mặc định của vai trò (vai trò gốc:{" "}
                     <span className="text-[var(--accent-text)] font-bold uppercase">
                       {permissionOverrideUser.role}
                     </span>
@@ -1187,7 +1187,7 @@ export const UserRoleSettings: React.FC<UserRoleSettingsProps> = ({
               Thêm email cho {emailFor.name}
             </h3>
             <p className="text-[var(--text-muted)]">
-              Từ lúc lưu, {emailFor.name} đăng nhập bằng email này (tên <span className="font-mono">{loginLabel(emailFor.email)}</span> hết dùng được), mật
+              Từ lúc lưu, {emailFor.name} đăng nhập bằng email này (tên <span className="font-mono">{loginLabel(emailFor.email)}</span> không còn dùng được), mật
               khẩu giữ nguyên, và tự dùng được "Quên mật khẩu".
             </p>
             <input

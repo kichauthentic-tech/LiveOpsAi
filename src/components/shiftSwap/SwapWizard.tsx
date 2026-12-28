@@ -211,7 +211,7 @@ export const SwapWizard: React.FC<{ session: LiveSession; allSessions: LiveSessi
             </div>
             {!partValid && <p className="text-xs text-red-300">Giờ đến phải sau giờ từ.</p>}
             <div className="flex gap-2 justify-end">
-              <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg bg-[var(--surface)] text-[var(--text-muted)] font-bold text-2xs">Thôi</button>
+              <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg bg-[var(--surface)] text-[var(--text-muted)] font-bold text-2xs">Huỷ</button>
               <button type="button" onClick={pickRange} disabled={!partValid} className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-bold text-2xs">Tiếp: chọn người</button>
             </div>
           </div>
@@ -222,7 +222,7 @@ export const SwapWizard: React.FC<{ session: LiveSession; allSessions: LiveSessi
             <p className="text-xs font-bold text-[var(--text)]">{mode === "pass" ? "Nhường cho ai?" : "Đổi với ai?"}</p>
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-faint)]" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Gõ tên để tìm" className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg py-2 pl-8 pr-2 text-[var(--text)] text-xs" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nhập tên để tìm" className="w-full bg-[var(--surface)] border border-[var(--border)] rounded-lg py-2 pl-8 pr-2 text-[var(--text)] text-xs" />
             </div>
             {shown.length === 0 ? (
               <p className="text-xs text-amber-300">{q ? "Không thấy ai tên như vậy." : mode === "pass" ? "Chưa ai nhận được trọn đoạn này mà không bị chồng giờ. Thử nhường ngắn hơn hoặc chọn đổi ca." : "Chưa ai có ca đổi được mà không chồng giờ. Thử nhường một đoạn thay vì đổi."}</p>

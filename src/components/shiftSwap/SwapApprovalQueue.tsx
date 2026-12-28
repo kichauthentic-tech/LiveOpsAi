@@ -115,7 +115,7 @@ export const SwapApprovalQueue: React.FC<{ sessions: LiveSession[] }> = ({ sessi
                 {rejecting === r.id ? (
                   <div className="flex items-center gap-2 basis-full sm:basis-auto sm:w-80 shrink-0">
                     <input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="Lý do từ chối (bắt buộc)" className="min-w-0 flex-1 bg-[var(--surface)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-[var(--text)] text-xs" />
-                    <button type="button" onClick={() => { setRejecting(null); setNote(""); }} className="px-2 py-1.5 min-h-8 rounded-lg text-2xs font-bold text-[var(--text-muted)]">Thôi</button>
+                    <button type="button" onClick={() => { setRejecting(null); setNote(""); }} className="px-2 py-1.5 min-h-8 rounded-lg text-2xs font-bold text-[var(--text-muted)]">Huỷ</button>
                     <button type="button" disabled={!note.trim() || busyId === r.id} onClick={() => void run(r.id, () => swap.decide(r.id, false, note.trim()))} className="px-3 py-1.5 min-h-8 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white text-2xs font-bold">
                       Từ chối
                     </button>

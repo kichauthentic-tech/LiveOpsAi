@@ -227,7 +227,7 @@ function whatIf(shift: RosterShift, talentId: string, role: RosterRole, ctx: Ran
     let run = 1;
     for (let d = addDays(shift.date, -1); days.has(d); d = addDays(d, -1)) run++;
     for (let d = addDays(shift.date, 1); days.has(d); d = addDays(d, 1)) run++;
-    if (run > ctx.rules.maxStreakDays) issues.push(`${run} ngày làm liền`);
+    if (run > ctx.rules.maxStreakDays) issues.push(`${run} ngày làm liên tiếp`);
   }
   if (after > ctx.rules.warnWeekHours) issues.push(`${fmtH(after)}h tuần`);
   return { issues, capIssues, weekHours: curWeek };

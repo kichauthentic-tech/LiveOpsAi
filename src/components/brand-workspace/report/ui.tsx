@@ -196,7 +196,7 @@ export const PageMetricCard: React.FC<PageMetric> = ({ label, value, badge, badg
     </div>
     {change != null && (
       <div className="text-2xs mt-1 font-bold" style={{ color: change >= 0 ? PAL.green : PAL.red }}>
-        {change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(change), 1)}% {t("cùng kỳ", "vs same period")}
+        {change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(change), 1)}% {t("so với cùng kỳ", "vs same period")}
       </div>
     )}
     {note && (
@@ -227,7 +227,7 @@ export const PageHead: React.FC<{ no: string; title: string; sub?: string; headl
             {(m.badge != null || m.change != null || m.note) && (
               <div className="note">
                 {m.badge != null && <span className={`pc ${m.badge >= 100 ? "up" : m.badge >= 90 ? "am" : "dn"}`}>{m.badgeLabel ?? `${fmtFixed(m.badge, 0)}% Target`}</span>}
-                {m.change != null && <span className={!isBigChange(m.change) ? "nt" : m.change >= 0 ? "up" : "dn"}>{m.change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(m.change), 0)}% {t("cùng kỳ", "vs same period")} </span>}
+                {m.change != null && <span className={!isBigChange(m.change) ? "nt" : m.change >= 0 ? "up" : "dn"}>{m.change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(m.change), 0)}% {t("so với cùng kỳ", "vs same period")}{m.note ? " · " : ""}</span>}
                 {m.note}
               </div>
             )}
@@ -372,11 +372,11 @@ export const InsightBox: React.FC<{
               )}
             </>
           ) : (
-            <p className="text-[12px]" style={{ color: PAL.muted }}>{t("Chưa đủ số để tự sinh Insight cho phần này.", "Not enough data to generate insights for this section.")}</p>
+            <p className="text-[12px]" style={{ color: PAL.muted }}>{t("Chưa đủ số liệu để tự sinh Insight cho phần này.", "Not enough data to generate insights for this section.")}</p>
           )}
           {canManage && (
             <div className="flex flex-wrap items-center gap-3 pt-2 text-2xs" style={{ borderTop: `1px solid ${PAL.line}`, color: PAL.muted }}>
-              <span>{note ? "Ops đã sửa." : "Bản tự sinh từ số liệu."}</span>
+              <span>{note ? "OPS đã sửa." : "Bản tự sinh từ số liệu."}</span>
               {note && note.savedAt < computedAt && <span style={{ color: PAL.gold }}>Số liệu đã cập nhật sau lần sửa — đọc lại cho khớp.</span>}
               <button
                 onClick={() => {
@@ -415,7 +415,7 @@ export const KpiTile: React.FC<{ label: string; value: string; change?: number |
     </div>
     {change != null && (
       <div className="text-2xs mt-1 font-bold" style={{ color: change >= 0 ? PAL.green : PAL.red }}>
-        {change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(change), 1)}% {t("cùng kỳ", "vs same period")}
+        {change >= 0 ? "▲" : "▼"} {fmtFixed(Math.abs(change), 1)}% {t("so với cùng kỳ", "vs same period")}
       </div>
     )}
     {note && (

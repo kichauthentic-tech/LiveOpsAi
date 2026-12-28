@@ -158,7 +158,7 @@ export const PnlSessions: React.FC<{ data: PnlData; f: PnlFilter; selected: stri
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 className="text-base font-black">Ca</h3>
-            <Seg label="Sắp xếp" value={sort} onChange={setSort} options={[["lo", "Lỗ nhất"], ["hi", "Lãi nhất"]] as const} />
+            <Seg label="Sắp xếp" value={sort} onChange={setSort} options={[["lo", "Lỗ nhiều nhất"], ["hi", "Lãi nhiều nhất"]] as const} />
           </div>
           <div className="overflow-x-auto -mx-1">
             <table className="w-full text-sm border-collapse">

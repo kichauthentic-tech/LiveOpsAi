@@ -128,7 +128,7 @@ function finish(orders: Order[], rows: Row[], label: string, covered?: string): 
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
   if (months.length > 1) throw new Error(`File phủ ${months.length} tháng (${dates[0]} đến ${dates[dates.length - 1]}). ${label} Mỗi tháng một file.`);
   const live = orders.filter((o) => o.names.size > 0);
-  if (live.length > 3 && live.every((o) => o.cancelled)) throw new Error("Mọi đơn trong file đều đã hủy, có thể đang xuất ở tab Đã hủy. Chọn tab Tất cả rồi xuất lại.");
+  if (live.length > 3 && live.every((o) => o.cancelled)) throw new Error("Mọi đơn trong file đều đã huỷ, có thể đang xuất ở tab Đã hủy. Chọn tab Tất cả rồi xuất lại.");
   const start = `${months[0]}-01`, last = covered && covered.startsWith(months[0]) ? covered : dates[dates.length - 1];
   const end = last > monthEndIso(months[0]) ? monthEndIso(months[0]) : last;
   // Cột để xem trong Dữ Liệu Gốc; `t` là loại dòng.

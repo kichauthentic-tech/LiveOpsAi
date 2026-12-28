@@ -363,7 +363,7 @@ export const SessionLedger: React.FC<SessionLedgerProps> = ({
         {/* Dải tổng hợp theo bộ lọc */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <StatTile frame="card" label="Số ca" value={String(summary.total)} hint={summary.countable < summary.total ? `${summary.countable} ca có số liệu` : undefined} />
-          <StatTile frame="card" label="Giờ live" value={fmtHours(summary.hours)} hint="giờ thật, thiếu thì lấy giờ kế hoạch" />
+          <StatTile frame="card" label="Giờ live" value={fmtHours(summary.hours)} hint="giờ thực tế, nếu thiếu dùng giờ kế hoạch" />
           <StatTile frame="card" label={`${platformText("GMV", platformScope)}`} value={allHidden ? lockedValue : perfValue((x) => fmtVndShort(x.gmv))} tone={allHidden ? undefined : "text-[var(--success)]"} valueTitle={allHidden ? LOCKED_TITLE : undefined} />
           <StatTile frame="card" label="Orders" value={allHidden ? lockedValue : perfValue((x) => fmtInt(x.orders))} valueTitle={allHidden ? LOCKED_TITLE : undefined} />
           <StatTile frame="card" label={`${platformText("GMV/giờ", platformScope)}`} value={allHidden ? lockedValue : perfValue((x) => fmtVndShort(x.gmvPerHour))} valueTitle={allHidden ? LOCKED_TITLE : undefined} />
@@ -444,7 +444,7 @@ export const SessionLedger: React.FC<SessionLedgerProps> = ({
                         <span className="text-[var(--text-faint)] font-normal"> · {day.sessions.length} ca</span>
                         {!isBrandView && (() => {
                           const noNumbers = day.sessions.filter((x) => needsClosing(x, today) && !(x.actualGmv > 0)).length;
-                          return noNumbers > 0 ? <span className="text-[var(--warning)]"> · {noNumbers} ca chưa có số</span> : null;
+                          return noNumbers > 0 ? <span className="text-[var(--warning)]"> · {noNumbers} ca chưa có số liệu</span> : null;
                         })()}
                       </span>
                     </td>
