@@ -10,7 +10,7 @@ const nf = (v: number) => Math.round(v).toLocaleString("vi-VN");
 const rt = (v: number | null) => (v == null ? "—" : `${v.toLocaleString("vi-VN", { maximumFractionDigits: 2, minimumFractionDigits: v < 10 ? 2 : 1 })}%`);
 const sign = (x: number | null) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toLocaleString("vi-VN", { maximumFractionDigits: Math.abs(x) < 0.1 ? 1 : 0 })}%`);
 const band = (b: number | null) => (b == null ? "—" : `±${(b * 100).toLocaleString("vi-VN", { maximumFractionDigits: 0 })}%`);
-const pill = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[32px] ${on ? "border-[var(--accent)] bg-[var(--accent-soft,rgba(212,160,23,.15))] text-[var(--accent-text)]" : "border-[var(--border)] text-[var(--text-muted)]"}`;
+const pill = (on: boolean) => `px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[32px] ${on ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent-text)]" : "border-[var(--border)] text-[var(--text-muted)]"}`;
 
 const level = (r: FunnelRate): { text: string; cls: string } | null =>
   r.sig ? (r.change! < 0 ? { text: "giảm rõ", cls: "text-rose-400" } : { text: "tốt rõ", cls: "text-emerald-400" })

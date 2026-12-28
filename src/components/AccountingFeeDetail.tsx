@@ -47,19 +47,21 @@ export const AccountingFeeDetail: React.FC<Props> = ({ brandId, platform, period
 
   return (
     <div className="space-y-3">
-      <table className="w-full text-xs">
-        <tbody className="divide-y divide-[var(--border-muted)]">
-          {settlement.lines.map((l) => (
-            <tr key={l.key}>
-              <td className="py-1.5 pr-3 align-top">
-                <span className="font-semibold text-[var(--text)]">{l.label}</span>
-                <span className="block text-2xs text-[var(--text-faint)]">{l.detail}</span>
-              </td>
-              <td className={`py-1.5 text-right tabular-nums align-top ${l.amount < 0 ? "text-rose-300" : "text-[var(--text)]"}`}>{fmtVndFull(l.amount)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <tbody className="divide-y divide-[var(--border-muted)]">
+            {settlement.lines.map((l) => (
+              <tr key={l.key}>
+                <td className="py-1.5 pr-3 align-top">
+                  <span className="font-semibold text-[var(--text)]">{l.label}</span>
+                  <span className="block text-2xs text-[var(--text-faint)]">{l.detail}</span>
+                </td>
+                <td className={`py-1.5 text-right tabular-nums align-top ${l.amount < 0 ? "text-rose-300" : "text-[var(--text)]"}`}>{fmtVndFull(l.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {settlement.owedHours > 0 && <p className="text-2xs text-amber-300">Còn nợ {fmtNum(settlement.owedHours, 1)} giờ cam kết cần bù.</p>}
       {needs.length > 0 && (
         <div className="flex flex-wrap items-end gap-3">

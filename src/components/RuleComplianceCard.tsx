@@ -115,24 +115,25 @@ export const RuleComplianceCard: React.FC<Props> = ({ sessions, talents, history
           {report.people.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)]">Tháng này chưa đặt giờ cam kết cho ai.</p>
           ) : (
-            <table className="w-full text-xs">
-              <thead className="text-[var(--text-muted)]">
-                <tr>
-                  <th className="text-left font-bold py-1">Người</th>
-                  <th className="text-right font-bold">Cam kết</th>
-                  <th className="text-right font-bold">Thực tế</th>
-                  <th className="text-right font-bold">Nửa đầu</th>
-                  <th className="text-left font-bold pl-3">Kết quả</th>
-                </tr>
-              </thead>
-              <tbody>
-                {report.people.map((r) => {
-                  const over = r.actual > r.cap + 1e-6;
-                  const front = r.actualHalf > r.halfCap + 1e-6;
-                  const short = ended && r.actual < r.cap * 0.8;
-                  const tone = over || front ? "text-rose-300" : short ? "text-amber-300" : "text-emerald-400";
-                  return (
-                    <tr key={r.talentId} className="border-t border-[var(--border)]">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="text-[var(--text-muted)]">
+                  <tr>
+                    <th className="text-left font-bold py-1">Người</th>
+                    <th className="text-right font-bold">Cam kết</th>
+                    <th className="text-right font-bold">Thực tế</th>
+                    <th className="text-right font-bold">Nửa đầu</th>
+                    <th className="text-left font-bold pl-3">Kết quả</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.people.map((r) => {
+                    const over = r.actual > r.cap + 1e-6;
+                    const front = r.actualHalf > r.halfCap + 1e-6;
+                    const short = ended && r.actual < r.cap * 0.8;
+                    const tone = over || front ? "text-rose-300" : short ? "text-amber-300" : "text-emerald-400";
+                    return (
+                      <tr key={r.talentId} className="border-t border-[var(--border)]">
                       <td className="py-1 text-[var(--text)] font-bold">{nameOf(r.talentId)}</td>
                       <td className="text-right tabular-nums">{fmtFixed(r.cap, 0)}h</td>
                       <td className="text-right tabular-nums text-[var(--text)]">{fmtFixed(r.actual, 1)}h</td>
@@ -145,6 +146,7 @@ export const RuleComplianceCard: React.FC<Props> = ({ sessions, talents, history
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
       </div>

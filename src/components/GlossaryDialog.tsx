@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { BookOpen, X } from "lucide-react";
 import { UserRole } from "../types";
 import { METRIC_HINT } from "../lib/metricGlossary";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 // "Từ điển & cách dùng" — mở từ nút ? trên thanh đầu trang (audit người mới 2026-10-04, Nhóm 5). Trước đây app không
 // có chỗ nào giải thích "snapshot", "đối soát", "nạp bù", "run-rate"… hay thứ tự việc trong tháng; người mới phải
@@ -59,12 +60,14 @@ const TERMS: { term: string; meaning: string }[] = [
 
 export const GlossaryDialog: React.FC<Props> = ({ currentRole, onClose }) => {
   const [tab, setTab] = useState<"steps" | "terms" | "metrics">("steps");
+  useEscapeKey(true, onClose);
   const steps = currentRole === "talent" ? TALENT_STEPS : OPS_STEPS;
   const tabCls = (on: boolean) => `px-3 py-1.5 rounded-lg text-xs font-bold ${on ? "bg-[var(--accent)] text-white" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`;
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <div
         role="dialog"
+        aria-modal="true"
         aria-label="Từ điển và cách dùng"
         className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl"
         onClick={(e) => e.stopPropagation()}

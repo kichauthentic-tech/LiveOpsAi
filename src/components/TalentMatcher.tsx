@@ -12,6 +12,7 @@ import { PlatformChip } from "./common/PlatformChip";
 import { errorMessage } from "../lib/errorMessage";
 import { useConfirm } from "../hooks/useConfirm";
 import { useToast } from "../hooks/useToast";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 import { talentRateLabel } from "../lib/talentRate";
 import { fmtVndShort, fmtVndFull, fmtFixed } from "../lib/format";
@@ -132,6 +133,7 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  useEscapeKey(isModalOpen, () => setIsModalOpen(false));
   const [editingTalent, setEditingTalent] = useState<Talent | null>(null);
 
   // Hồ sơ bên phải: người đang chọn. `sheetOpen` chỉ có nghĩa ở < xl, nơi hồ sơ mở thành tấm phủ màn hình.
@@ -838,8 +840,8 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
 
       {/* Talent Form Modal (Add / Edit) */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] w-full max-w-xl rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setIsModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={editingTalent ? `Sửa talent: ${editingTalent.name}` : "Thêm talent"} onClick={(e) => e.stopPropagation()} className="bg-[var(--surface)] w-full max-w-xl rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
             <div className="bg-[var(--surface)] text-[var(--text)] px-6 py-4 flex justify-between items-center">
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <Users className="w-4 h-4 text-[var(--accent-text)]" />
@@ -1024,8 +1026,8 @@ export const TalentMatcher: React.FC<TalentMatcherProps> = ({
           response tạo tài khoản (audit 2026-09-24), đóng modal này là mất, không xem lại được.
           Talent sẽ bị bắt đổi mật khẩu ngay lần đăng nhập đầu (must_change_password). */}
       {revealCreds && (
-        <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] w-full max-w-sm rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-label="Tài Khoản Đã Tạo — Giao Mật Khẩu Cho Talent" className="bg-[var(--surface)] w-full max-w-sm rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden">
             <div className="px-6 py-4 border-b border-[var(--border)]">
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <KeyRound className="w-4 h-4 text-[var(--accent-text)]" />

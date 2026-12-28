@@ -39,7 +39,7 @@ export const WebsiteChannelPanel: React.FC<{
             <button
               disabled={!dirty}
               onClick={() => void onUpdateChannel(channel!.id, { shopName: name.trim() })}
-              className="min-h-6 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-fg,#fff)] disabled:opacity-40"
+              className="min-h-6 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--accent)] text-[var(--accent-contrast)] disabled:opacity-40"
             >
               Lưu
             </button>

@@ -44,7 +44,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       }`}
     >
       <div className={sidebarCollapsed ? "md:hidden" : ""}>
-        <h1 className="text-xl font-bold tracking-tighter text-[var(--accent-text)]">LIVEOPS AI</h1>
+        <div className="text-xl font-bold tracking-tighter text-[var(--accent-text)]">LIVEOPS AI</div>
         {/* Daylight đặt chữ nhỏ 13px: giãn chữ widest thì dòng này xuống 2 hàng và đẩy logo ra khỏi khung h-16. */}
         <p className="text-2xs uppercase tracking-widest [.theme-daylight_&]:tracking-wide whitespace-nowrap text-[var(--text-faint)] font-semibold">
           Agency Operating System
@@ -60,6 +60,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       )}
       <button
         onClick={() => onCloseMobileMenu()}
+        aria-label="Đóng menu"
         className="p-1.5 -m-1.5 rounded md:hidden text-[var(--text-muted)] hover:text-[var(--text)]"
       >
         <X className="w-5 h-5" />
@@ -110,6 +111,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   key={item.id}
                   onClick={() => onSelectTab(item.id)}
                   title={item.label}
+                  aria-current={isActive ? "page" : undefined}
                   className={`w-full flex items-center justify-between gap-2 py-[7px] rounded-lg transition-colors text-[13px] ${
                     sidebarCollapsed ? "px-3 md:px-0 md:justify-center" : "px-3"
                   } ${

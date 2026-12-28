@@ -1864,11 +1864,11 @@ export default function App() {
         }`}
       >
         {/* Top Header Bar */}
-        <div className="flex items-center border-b border-[var(--border)] bg-[var(--surface)]/30 pr-4">
+        <div className="flex items-center bg-[var(--surface)]/30">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             aria-label="Mở menu"
-            className={`p-4 md:hidden text-[var(--text-muted)] hover:text-[var(--text)] ${talentTabsOnly ? "hidden" : ""}`}
+            className={`p-2.5 sm:p-3 md:hidden text-[var(--text-muted)] hover:text-[var(--text)] ${talentTabsOnly ? "hidden" : ""}`}
           >
             <Menu className="w-5 h-5" />
           </button>

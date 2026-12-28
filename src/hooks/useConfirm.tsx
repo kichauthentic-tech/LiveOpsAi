@@ -42,6 +42,8 @@ interface PromptState extends PromptOptions {
   resolve: (value: string | null) => void;
 }
 
+import { useEscapeKey } from "./useEscapeKey";
+
 type PromptFn = (message: string, options?: PromptOptions) => Promise<string | null>;
 
 const PromptContext = createContext<PromptFn | undefined>(undefined);
@@ -52,6 +54,7 @@ const PromptDialog: React.FC<{ state: PromptState; onSubmit: (value: string) => 
   onCancel
 }) => {
   const [value, setValue] = useState(state.defaultValue ?? "");
+  useEscapeKey(true, onCancel);
   return (
     <div className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onCancel}>
       <form
@@ -108,7 +111,9 @@ const ConfirmDialog: React.FC<{ state: ConfirmState; onConfirm: () => void; onCa
   state,
   onConfirm,
   onCancel
-}) => (
+}) => {
+  useEscapeKey(true, onCancel);
+  return (
   <div
     className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
     onClick={onCancel}
@@ -152,7 +157,8 @@ const ConfirmDialog: React.FC<{ state: ConfirmState; onConfirm: () => void; onCa
       </div>
     </div>
   </div>
-);
+  );
+};
 
 export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<ConfirmState | null>(null);

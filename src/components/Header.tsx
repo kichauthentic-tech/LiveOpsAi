@@ -52,11 +52,13 @@ const WorkspaceSwitcher: React.FC<{
     <div className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 bg-[var(--surface-elevated)]/80 hover:bg-[var(--surface-hover)] border border-[var(--border)]/60 px-3 py-1.5 rounded-full transition-colors"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        className="flex items-center gap-1.5 sm:gap-2 bg-[var(--surface-elevated)]/80 hover:bg-[var(--surface-hover)] border border-[var(--border)]/60 px-2.5 sm:px-3 py-1.5 rounded-full transition-colors"
       >
-        {workspace.type === "agency" ? <Building2 className="w-3.5 h-3.5 text-blue-400" /> : <BrandLogo brand={currentBrand} size="xs" />}
-        <span className="text-xs font-bold text-[var(--text)] whitespace-nowrap truncate max-w-[9rem] sm:max-w-none">{label}</span>
-        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+        {workspace.type === "agency" ? <Building2 className="w-3.5 h-3.5 text-blue-400 shrink-0" /> : <BrandLogo brand={currentBrand} size="xs" />}
+        <span className="text-xs font-bold text-[var(--text)] whitespace-nowrap truncate max-w-[6.5rem] sm:max-w-[12rem]">{label}</span>
+        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)] shrink-0" />
       </button>
 
       {open && (
@@ -217,9 +219,9 @@ export const Header: React.FC<HeaderProps> = ({
   scopeControl
 }) => {
   return (
-    <header className="h-16 border-b border-[var(--border)]/80 px-2 sm:px-6 flex items-center justify-between bg-[var(--surface)]/40 backdrop-blur-md sticky top-0 z-40 text-[var(--text)] gap-4">
+    <header className="h-16 border-b border-[var(--border)]/80 px-2 sm:px-6 flex items-center justify-between bg-[var(--surface)]/40 backdrop-blur-md z-40 text-[var(--text)] gap-2 sm:gap-4">
       {/* Active Region & Live Status */}
-      <div className="flex items-center gap-4 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         {workspace && onWorkspaceChange && (
           <WorkspaceSwitcher workspace={workspace} brands={brands} onChange={onWorkspaceChange} brandPlatforms={brandPlatforms} websiteBrandIds={websiteBrandIds} />
         )}
@@ -250,6 +252,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onSignOut}
             className="p-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/80 hover:bg-red-950/60 hover:border-red-500/50 text-[var(--text-muted)] hover:text-red-300 transition-all"
             title="Đăng xuất"
+            aria-label="Đăng xuất"
           >
             <LogOut className="w-4 h-4" />
           </button>

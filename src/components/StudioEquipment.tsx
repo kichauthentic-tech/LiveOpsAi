@@ -4,6 +4,7 @@ import { Building2, Camera, QrCode, Plus, Edit3, Trash2, X, Search } from "lucid
 import { getTodayDate } from "../lib/dateUtils";
 import { useToast } from "../hooks/useToast";
 import { useConfirm } from "../hooks/useConfirm";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 import { statusLabel } from "../lib/statusLabels";
 import { SESSION_STATUS_LABEL_VI } from "../lib/sessionStatusUi";
 import { PageHeader } from "./common/PageHeader";
@@ -56,6 +57,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
 
   // Studio Modal State
   const [isStudioModalOpen, setIsStudioModalOpen] = useState(false);
+  useEscapeKey(isStudioModalOpen, () => setIsStudioModalOpen(false));
   const [editingStudio, setEditingStudio] = useState<Studio | null>(null);
   const [studioName, setStudioName] = useState("");
   const [studioRoomNumber, setStudioRoomNumber] = useState("");
@@ -65,6 +67,7 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
 
   // Equipment Modal State
   const [isEquipmentModalOpen, setIsEquipmentModalOpen] = useState(false);
+  useEscapeKey(isEquipmentModalOpen, () => setIsEquipmentModalOpen(false));
   const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null);
   const [eqName, setEqName] = useState("");
   const [eqCategory, setEqCategory] = useState<"Camera" | "Lighting" | "Audio" | "PC/Switcher" | "Teleprompter">("Camera");
@@ -444,8 +447,8 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
 
       {/* Studio Form Modal */}
       {isStudioModalOpen && (
-        <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setIsStudioModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={editingStudio ? `Chỉnh Sửa Studio: ${editingStudio.name}` : "Thêm Studio Livestream Mới"} onClick={(e) => e.stopPropagation()} className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
             <div className="bg-[var(--surface)] text-[var(--text)] px-6 py-4 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[var(--accent-text)]" />
@@ -539,8 +542,8 @@ export const StudioEquipment: React.FC<StudioEquipmentProps> = ({
 
       {/* Equipment Form Modal */}
       {isEquipmentModalOpen && (
-        <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setIsEquipmentModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={editingEquipment ? `Chỉnh Sửa Thiết Bị: ${editingEquipment.name}` : "Thêm Thiết Bị Mới Vào Kho"} onClick={(e) => e.stopPropagation()} className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
             <div className="bg-[var(--surface)] text-[var(--text)] px-6 py-4 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <Camera className="w-4 h-4 text-[var(--accent-text)]" />

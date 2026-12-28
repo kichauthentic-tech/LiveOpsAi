@@ -452,21 +452,23 @@ const TeamChart: React.FC<{ team: ReturnType<typeof teamMonths> }> = ({ team }) 
 const BenchTable: React.FC<{ team: ReturnType<typeof teamMonths>; channels: Map<string, ReviewChannel> }> = ({ team, channels }) => {
   const keys = [...new Set(team.flatMap((t) => [...t.bench.keys()]))].filter((k) => channels.has(k)).sort((a, b) => (team[team.length - 1].bench.get(b) ?? 0) - (team[team.length - 1].bench.get(a) ?? 0));
   return (
-    <table className="w-full text-xs mt-2">
-      <thead><tr className="text-2xs text-[var(--text-faint)]"><th className="text-left font-bold pb-1.5">Kênh</th>{team.map((t) => <th key={t.month} className="text-right font-bold pb-1.5">{monthShort(t.month)}</th>)}</tr></thead>
-      <tbody>
-        {keys.map((k) => (
-          <tr key={k} className="border-t border-[var(--border)]/60">
-            <td className="py-1.5">{channelLabel(channels.get(k))}</td>
-            {team.map((t, i) => {
-              const n = t.bench.get(k);
-              const last = i === team.length - 1;
-              return <td key={t.month} className={`py-1.5 text-right tabular-nums ${last && n != null && n <= THIN_BENCH ? "text-[var(--danger)] font-bold" : ""}`}>{n ?? "—"}</td>;
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="overflow-x-auto">
+      <table className="w-full text-xs mt-2">
+        <thead><tr className="text-2xs text-[var(--text-faint)]"><th className="text-left font-bold pb-1.5">Kênh</th>{team.map((t) => <th key={t.month} className="text-right font-bold pb-1.5">{monthShort(t.month)}</th>)}</tr></thead>
+        <tbody>
+          {keys.map((k) => (
+            <tr key={k} className="border-t border-[var(--border)]/60">
+              <td className="py-1.5">{channelLabel(channels.get(k))}</td>
+              {team.map((t, i) => {
+                const n = t.bench.get(k);
+                const last = i === team.length - 1;
+                return <td key={t.month} className={`py-1.5 text-right tabular-nums ${last && n != null && n <= THIN_BENCH ? "text-[var(--danger)] font-bold" : ""}`}>{n ?? "—"}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 };
 
@@ -633,49 +635,53 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
           {!shifts ? (
             <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Không áp dụng cho trợ live." : "Chưa tháng nào đủ 3 ca host."}</p>
           ) : (
-            <table className="w-full text-xs mt-2">
-              <tbody>
-                {[...shifts.worst, ...shifts.best].map((r) => (
-                  <tr key={r.session.id} className="border-t border-[var(--border)]/60 first:border-t-0">
-                    <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDateVn(r.session.date, false)} {r.session.startTime.slice(0, 5)}</td>
-                    <td className="py-1.5 pr-2 text-[var(--text-muted)] truncate max-w-[9rem]">{channelLabel(channels.get(r.channelKey))}</td>
-                    <td className={`py-1.5 pr-2 text-right font-bold tabular-nums ${r.ratio >= 1 ? "text-[var(--success)]" : "text-[var(--danger)]"}`}>×{fx(r.ratio)}</td>
-                    <td className="py-1.5 text-right tabular-nums text-[var(--text-muted)]">{fmtVndShort(r.session.actualGmv)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs mt-2">
+                <tbody>
+                  {[...shifts.worst, ...shifts.best].map((r) => (
+                    <tr key={r.session.id} className="border-t border-[var(--border)]/60 first:border-t-0">
+                      <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDateVn(r.session.date, false)} {r.session.startTime.slice(0, 5)}</td>
+                      <td className="py-1.5 pr-2 text-[var(--text-muted)] truncate max-w-[9rem]">{channelLabel(channels.get(r.channelKey))}</td>
+                      <td className={`py-1.5 pr-2 text-right font-bold tabular-nums ${r.ratio >= 1 ? "text-[var(--success)]" : "text-[var(--danger)]"}`}>×{fx(r.ratio)}</td>
+                      <td className="py-1.5 text-right tabular-nums text-[var(--text-muted)]">{fmtVndShort(r.session.actualGmv)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
 
         <div>
           <h4 className={H4}>Giờ &amp; kỷ luật</h4>
-          <table className="w-full text-xs mt-2">
-            <tbody>
-              {hoursRow.some((p) => p && p.hostHours > 0) && <KV k={`Giờ host ${monthShort(months[0])}–${monthShort(month)} (h)`} v={hoursRow.map((p) => fmtFixed(p?.hostHours ?? 0, 0)).join(" · ")} />}
-              {hoursRow.some((p) => p && p.assistantHours > 0) && <KV k={`Giờ trợ ${monthShort(months[0])}–${monthShort(month)} (h)`} v={hoursRow.map((p) => fmtFixed(p?.assistantHours ?? 0, 0)).join(" · ")} />}
-              <tr className="border-t border-[var(--border)]/60">
-                <td colSpan={2} className="py-1.5">
-                  <span className="text-[var(--text-muted)]">Kênh {monthShort(month)}</span>
-                  <span className="flex flex-wrap gap-1 mt-1">
-                    {curP
-                      ? [...curP.channelHours].sort((a, b) => b[1] - a[1]).map(([k, h]) => {
-                          const [b, pl, role] = k.split("|");
-                          const label = channelLabel(channels.get(`${b}|${pl}`));
-                          return (
-                            <span key={k} className="text-2xs px-1.5 py-px rounded-md border border-[var(--border)] bg-[var(--surface-base)] tabular-nums">
-                              {role === "co_host" ? "trợ " : ""}{label === "—" ? pl : label} <b>{fmtFixed(h, 0)}h</b>
-                            </span>
-                          );
-                        })
-                      : <span className="text-[var(--text-faint)]">không có ca</span>}
-                  </span>
-                </td>
-              </tr>
-              <KV k="Ca trễ tính cho người này" v={String(curP?.late ?? 0)} />
-              <KV k="Nhường ca" v={`${gave} được duyệt · được nhờ nhận ${asked}`} />
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs mt-2">
+              <tbody>
+                {hoursRow.some((p) => p && p.hostHours > 0) && <KV k={`Giờ host ${monthShort(months[0])}–${monthShort(month)} (h)`} v={hoursRow.map((p) => fmtFixed(p?.hostHours ?? 0, 0)).join(" · ")} />}
+                {hoursRow.some((p) => p && p.assistantHours > 0) && <KV k={`Giờ trợ ${monthShort(months[0])}–${monthShort(month)} (h)`} v={hoursRow.map((p) => fmtFixed(p?.assistantHours ?? 0, 0)).join(" · ")} />}
+                <tr className="border-t border-[var(--border)]/60">
+                  <td colSpan={2} className="py-1.5">
+                    <span className="text-[var(--text-muted)]">Kênh {monthShort(month)}</span>
+                    <span className="flex flex-wrap gap-1 mt-1">
+                      {curP
+                        ? [...curP.channelHours].sort((a, b) => b[1] - a[1]).map(([k, h]) => {
+                            const [b, pl, role] = k.split("|");
+                            const label = channelLabel(channels.get(`${b}|${pl}`));
+                            return (
+                              <span key={k} className="text-2xs px-1.5 py-px rounded-md border border-[var(--border)] bg-[var(--surface-base)] tabular-nums">
+                                {role === "co_host" ? "trợ " : ""}{label === "—" ? pl : label} <b>{fmtFixed(h, 0)}h</b>
+                              </span>
+                            );
+                          })
+                        : <span className="text-[var(--text-faint)]">không có ca</span>}
+                    </span>
+                  </td>
+                </tr>
+                <KV k="Ca trễ tính cho người này" v={String(curP?.late ?? 0)} />
+                <KV k="Nhường ca" v={`${gave} được duyệt · được nhờ nhận ${asked}`} />
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 

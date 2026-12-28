@@ -379,7 +379,7 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
   return (
     <>
       <div className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40" onClick={onClose} />
-      <aside className="fixed inset-y-0 right-0 z-50 w-full sm:w-[600px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl overflow-y-auto" role="dialog" aria-label="Cửa sổ ca live">
+      <aside className="fixed inset-y-0 right-0 z-50 w-full sm:w-[600px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl overflow-y-auto" role="dialog" aria-modal="true" aria-label="Cửa sổ ca live">
         {/* Đầu: brand · sàn / ngày · giờ / người. Bố cục 08/11 (cửa sổ ca gọn): bỏ viên trạng thái + viên nguồn số ở đầu — trạng thái là dải
             Live → Giao ca → Đối soát ngay dưới, nguồn số nằm trong "Chi tiết". Brand vẫn có viên trạng thái + nhãn tin cậy. */}
         <div className="sticky top-0 bg-[var(--surface)] border-b border-[var(--border)] p-4 flex items-start justify-between gap-3 z-10">
