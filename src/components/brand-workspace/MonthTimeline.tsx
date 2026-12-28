@@ -21,6 +21,7 @@ import { liveDays } from "../../lib/timeline/sessions";
 import { productStocks, stockBars, stockCoverage } from "../../lib/timeline/stock";
 import type { LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types";
 import { orderDayRows } from "../../lib/timeline/orderDays";
+import { shopeeOrderDayRows } from "../../lib/timeline/orderDaysShopee";
 import { OrderDaysGrid } from "./timeline/OrderDaysGrid";
 import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./timeline/TimelineChart";
 import { isCampDay } from "../../lib/report/monthChanges";
@@ -162,7 +163,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   // Hai cách xem của tab Toàn cảnh: biểu đồ, hoặc bảng đơn từng ngày (28/12/2026).
   const [byOrder, setByOrder] = useState(false);
   const grid = byOrder && !!spec.orderDays;
-  const orderRows = useMemo(() => (grid && data && view ? orderDayRows({ days: view.days, orders: data.orders, promos: data.promoDays, ads: data.adsDays, handles: sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform).map((s) => s.shopTikTokHandle) }) : []), [grid, data, view, sessions, brandId, platform]);
+  const orderRows = useMemo(() => (!grid || !data || !view ? [] : data.dayFiles ? shopeeOrderDayRows({ days: view.days, orders: data.orders, files: data.dayFiles }) : orderDayRows({ days: view.days, orders: data.orders, promos: data.promoDays, ads: data.adsDays, handles: sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform).map((s) => s.shopTikTokHandle) })), [grid, data, view, sessions, brandId, platform]);
   const gridDates = useMemo(() => view?.days.map((d) => d.date) ?? [], [view]);
 
   const [hover, setHover] = useState<string | null>(null);
@@ -296,7 +297,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
         )}
       </div>
       <div ref={chartRef}>
-        {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số đơn từng ngày của kỳ này</div>) : (
+        {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} labels={spec.groupLabels} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số đơn từng ngày của kỳ này</div>) : (
           <>
             <div className="tl-strip" aria-live="polite">
               {sel ? <SelStrip spec={spec} days={view.basis} liveOnly={view.liveOnly} bars={view.bars} sel={sel} onClose={() => setSel(null)} /> : <DayStrip key={shownDay === pinned ? `p${pinned}` : "h"} spec={spec} nums={view.nums} days={view.days} bars={view.bars} date={shownDay} note={notes?.[shownDay]} canNote={!hover || hover === pinned} onNote={onNote} />}

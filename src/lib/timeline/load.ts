@@ -15,6 +15,7 @@ import { shopeeAdsDay, shopeeDays, shopeePromoBars, shopeePromoDays, type PromoD
 import { readCampaignRows, type CampaignRow } from "../dataraw/platformCampaigns";
 import { readPromoDays, type PromoDayRow } from "../dataraw/promoDays";
 import { latestCampaigns, platformBars, shopeeFlashBars, type FlashDay } from "./platform";
+import type { ShopeeDayFiles } from "./orderDaysShopee";
 import type { SourceKey, TimelineSpec } from "./spec";
 import { ORDER_FILES, orderFileOf } from "../orders/load";
 import type { OrderFile } from "../orders/orderView";
@@ -59,6 +60,8 @@ export interface TimelineData {
   /** Đơn từng ngày của khuyến mãi và Ads. Sàn chưa có nguồn thì để trống. */
   promoDays: { month: string; until: string; rows: PromoDayRow[] }[];
   adsDays: AdsDay[];
+  /** Shopee: các file có đơn theo ngày, để dựng bảng Đơn từng ngày. */
+  dayFiles?: ShopeeDayFiles;
 }
 
 /** Ngày cuối file có số, không quá cuối tháng `m`. */
@@ -151,15 +154,18 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const traffic: TrafficBook[] = [];
   const customers: CustomerBook[] = [];
   const campaigns = campaignBook(), flashDays = new Map<string, FlashDay>();
+  const dayFiles: ShopeeDayFiles = { shop: [], voucher: [], promo: [], flash: [], kol: [], byDay: [] };
   const before = shiftMonth(months[0], -1);
   const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
   const [, oldPromo, oldVoucher, oldShop, oldMix, orders, ordersBefore] = await Promise.all([
     Promise.all(months.map(async (m) => {
-      const [shop, promo, voucher, flash, campaign, mix, campRanges, daily] = await Promise.all([
+      const [shop, promo, voucher, flash, campaign, mix, kol, perDay, campRanges, daily] = await Promise.all([
         batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m), batch("campaign", "shopee_campaigns", m),
-        batch("mix", "shopee_composition", m), fetchMonthCampRanges(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
+        batch("mix", "shopee_composition", m), batch("kol", "shopee_affiliate_orders", m), batch("promoDays", "shopee_promo_days", m), fetchMonthCampRanges(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
       ]);
       camps[m] = effectiveCamp(campRanges);
+      const keep = (key: keyof ShopeeDayFiles, type: BatchType, b: typeof shop) => { if (b?.hasAnyBatch) dayFiles[key].push({ month: m, until: lastDay(type, b.periodEnd, b.importedAt, m), rows: b.rows }); };
+      keep("shop", "shopee_shop_stats", shop); keep("voucher", "shopee_voucher", voucher); keep("promo", "shopee_discount", promo); keep("flash", "shopee_flash_sale", flash); keep("kol", "shopee_affiliate_orders", kol); keep("byDay", "shopee_promo_days", perDay);
       if (shop) shopeeDays(shop.rows, voucher?.rows ?? [], `${m}-01`, monthEnd(m)).forEach(({ date, ...d }) => book.put(date, d));
       const t = shop && bookFromShopee(shop.rows, m, shop.periodEnd), k = shop && customersFromShopee(shop.rows, mix?.rows ?? [], m, shop.periodEnd);
       if (t) traffic.push(t);
@@ -184,7 +190,7 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const promos = shopeePromoBars(files, months);
   const promoTypes = shopeePromoDays(files.filter((f) => f.kind === "promo" && months.includes(f.month)).flatMap((f) => f.rows), files.filter((f) => f.kind === "voucher" && months.includes(f.month)).flatMap((f) => f.rows));
   promos.bars.push(...shopeeFlashBars(campaigns.rows(), flashDays));
-  return { days: book.days(months), promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
+  return { days: book.days(months), promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], dayFiles, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
 }
 
 async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {

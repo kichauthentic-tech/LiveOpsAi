@@ -85,8 +85,8 @@ describe("đơn từng ngày", () => {
     const v = orderDayRows(input()).filter((r) => r.group === "voucher"), x = foldRows(v, 1);
     expect([x.shown.map((r) => r.name), x.folded.map((r) => r.name)]).toEqual([["GIẢM 15K T12"], ["VOUCHER CŨ", "CHẠY MÀ Ế"]]);
   });
-  it("chỉ TikTok có nút Đơn từng ngày", () => {
-    expect([!!TIKTOK_TIMELINE.orderDays, !!SHOPEE_TIMELINE.orderDays]).toEqual([true, false]);
+  it("hai sàn đều có nút Đơn từng ngày", () => {
+    expect([!!TIKTOK_TIMELINE.orderDays, !!SHOPEE_TIMELINE.orderDays]).toEqual([true, true]);
   });
 });
 
