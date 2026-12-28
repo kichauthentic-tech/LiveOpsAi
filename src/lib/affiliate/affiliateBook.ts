@@ -11,13 +11,14 @@ const num = (v: unknown): number => { const x = typeof v === "number" ? v : Numb
 const str = (v: unknown): string => (v === null || v === undefined ? "" : String(v));
 
 /** `name`: tên hiển thị của KOL Shopee (`who` là tài khoản). */
-export interface AffLine { d: string; who: string; name?: string; ch: AffChannel; cid: string; pid: string; product: string; st: AffStatus; n: number; items: number; gmv: number; est: number; act: number }
+export interface AffLine { d: string; who: string; name?: string; ch: AffChannel; cid: string; pid: string; product: string; st: AffStatus; n: number; items: number; gmv: number; est: number; act: number;
+  /** Shopee: đơn thuộc chiến dịch chỉ mời riêng, không phải chiến dịch mở. */ target?: boolean }
 export const AFF_CHANNELS: AffChannel[] = ["video", "live", "card", "external", "facebook", "social", "web", "other"];
 export const AFF_STATUSES: AffStatus[] = ["settled", "pending", "unpaid", "void", "other"];
 
 export const readAffLines = (rows: Row[]): AffLine[] => rows.map((r) => ({
   d: str(r.d), who: str(r.who), ...(r.name ? { name: str(r.name) } : {}), ch: r.ch as AffChannel, cid: str(r.cid), pid: str(r.pid), product: str(r.product), st: r.st as AffStatus,
-  n: num(r.n), items: num(r.items), gmv: num(r.gmv), est: num(r.est), act: num(r.act)
+  n: num(r.n), items: num(r.items), gmv: num(r.gmv), est: num(r.est), act: num(r.act), ...(r.target ? { target: true } : {})
 }));
 
 export interface AffSum {
