@@ -44,6 +44,7 @@ Gốc: `https://seller-vn.tiktok.com`. Địa chỉ có thể đổi, khi đó t
 | Nguồn khách của Thẻ sản phẩm | `/compass/product-card-analytics`, chạy `scripts/traffic_sources.js` (nút Xuất không có nguồn) | cả tháng, trang chỉ giữ khoảng 3 tháng | Dữ Liệu Gốc → Nguồn khách | Tab Nguồn khách |
 | Khách hàng | `/compass/user-analytics`, chạy `scripts/customers.js` (trang không có nút Xuất) | cả tháng, trang chỉ giữ khoảng 4 tháng | Dữ Liệu Gốc → Khách hàng | Tab Khách hàng |
 | Campaign sàn (`campaign-san_TikTok_…csv`) | `/promotion/campaign-tools/management` rồi `/workbench/campaign?lang=vi-VN`, chạy `scripts/campaign_san.js` ở cả hai | tháng cần lấy, tự kèm các đợt trước đó 100 ngày | Dữ Liệu Gốc → Campaign sàn | Campaign sàn |
+| Đơn từng ngày (`don-tung-ngay_TikTok_…csv`) | `/compass/promotion-analytics` rồi `/compass/promotion-analytics/program?shop_region=VN&tab=flash_sale_program`, chạy `scripts/promo_days.js` ở cả hai (sàn không có nút xuất) | cả tháng, trang chỉ giữ 90 ngày | Dữ Liệu Gốc → Đơn từng ngày | Nút Đơn từng ngày của Analytics: mỗi khuyến mãi mỗi ngày bao nhiêu đơn |
 | Đơn hàng (`Tất cả đơn hàng-…csv`) | `/order`, Bộ lọc "Thời gian đã tạo" đúng tháng, tab Tất cả, Xuất CSV | đúng một tháng | Dữ Liệu Gốc → Đơn hàng | Khách đặt giờ nào, trả bao nhiêu, vì sao hủy |
 | Quyết toán (`income_…xlsx`) | `/finance/transactions`, Đã quyết toán, Xuất | đúng một tháng (sàn cho tối đa 90 ngày) | Dữ Liệu Gốc → Phí sàn | Phí sàn |
 | Creator affiliate (`Transaction_Analysis_Creator_List_<từ>-<đến>.xlsx`) | `/compass/affiliate-transaction-analysis`, bảng **Chi tiết** (ô chọn kỳ riêng, không theo ô kỳ phía trên), Tùy chỉnh từ ngày 1, tab Nhà sáng tạo, Xuất | đúng một tháng, từ ngày 1, giữ nguyên tên file (sàn cho 180 ngày gần nhất) | Dữ Liệu Gốc → Creator affiliate | Màn Affiliate: lượt xem, lượt nhấp, ai có khách nhấp mà chưa ra đơn. Tổng GMV phải bằng "GMV nhờ nhà sáng tạo" trên trang |
@@ -140,6 +141,7 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
    - `stockHistory.save()` tải mỗi tháng một file. App tự ghép với bản cùng tháng đã lưu.
    - Nguồn khách: chọn kỳ (ô lịch → Tháng), dán `scripts/traffic_sources.js`, `trafficSources.read()` phải ra `ok: true` (tổng lượt xem và GMV khớp trang) rồi mới `save()`.
    - Khách hàng: chọn kỳ (ô lịch → Tháng), dán `scripts/customers.js`, `customers.read()` (khoảng 40 giây) phải ra `ok: true` và `miss` rỗng rồi mới `save()`. `ok` = khách mới cộng từng ngày bằng đúng ô tổng.
+   - Đơn từng ngày: ở từng trang chọn kỳ (ô lịch → Tháng → bấm tháng), dán cả `scripts/promo_days.js`. Trang khuyến mãi: `promoDays.read()` rồi hỏi `promoDays.status()` tới khi `done` (FUJIWA khoảng 1 phút, shop nhiều khuyến mãi lâu hơn); `miss` và `off` phải rỗng, `off` là khuyến mãi có tổng từng ngày khác tổng trên bảng. Trang Flash Sale, **trong cùng tab**: `await promoDays.readFlash()`, rồi `promoDays.save()`. Có lỗi thì đọc lại trang đó, đừng tự điền số.
 5. Đối chiếu trước khi tải lên:
    - GMV cả tháng của Shop Analytics khớp số trên màn Tổng quan.
    - Số ngày có dòng = số ngày của kỳ. Khuyến mãi có đủ trạng thái đang chạy, hết hạn, bị tắt.
@@ -166,6 +168,7 @@ Sàn thêm mục mới mà bảng này chưa có: đọc danh sách mục trong 
 - File đơn TikTok quên chọn kỳ sẽ có nhiều tháng, app từ chối: tách theo cột `Created Time` thành mỗi tháng một file, giữ nguyên dòng, nhập xong thì xoá bản tách.
 - Đơn Shopee phải xuất ở tab "Tất cả" (`Order.all`), file tab Đơn hủy bị app từ chối.
 - Khuyến mãi: cột "Loại" trống với voucher, quà và flash sale. Đơn và GMV là **luỹ kế từ lúc bật**: app trừ file tháng trước để ra đơn của tháng, nên phải có đủ file từng tháng.
+- Đơn từng ngày: `tooltipTitle` trên biểu đồ TikTok lệch một ngày, script dùng `timestamp`. Flash Sale của TikTok đếm theo món, không theo đơn.
 - Khuyến mãi bị tắt giữa chừng vẫn ghi ngày kết thúc theo lịch. App vẽ mờ dần.
 - "OpenAPI" trong lịch sử kho là kho của brand tự đồng bộ (thường do bán ở kênh khác), không phải nhập hàng.
 - Đơn hủy trả hàng về kho bằng dòng +1 trong "Lịch sử mua hàng".

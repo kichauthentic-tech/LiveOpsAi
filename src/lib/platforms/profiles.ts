@@ -214,7 +214,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     liveUnitWord: "room",
     showsTikTokCounters: true,
     reconciliationFile: "Creator-Live-Performance",
-    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history", "tiktok_orders", "tiktok_settlement", "tiktok_affiliate_orders", "transaction_analysis_creator_list", "tiktok_affiliate_videos", "tiktok_affiliate_lives", "tiktok_campaigns", "product_card_traffic_stats", "tiktok_customers"],
+    dataRawTypes: ["creator_live_performance", "shop_promotion", "product_list", "shop_analytics", "live_performance_core_stats", "live_analysis", "affiliate_live_analysis", "tiktok_stock_history", "tiktok_orders", "tiktok_settlement", "tiktok_affiliate_orders", "transaction_analysis_creator_list", "tiktok_affiliate_videos", "tiktok_affiliate_lives", "tiktok_campaigns", "product_card_traffic_stats", "tiktok_customers", "tiktok_promo_days"],
     monthTimeline: TIKTOK_TIMELINE,
     dataRawAccept: ".xlsx,.xls,.csv",
     dataRawAcceptLabel: "Excel / CSV",
