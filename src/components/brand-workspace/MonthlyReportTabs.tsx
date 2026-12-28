@@ -533,6 +533,11 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Nhóm đối chứng dùng cho MỌI phạm vi (30/10): phía livestream = phiên YFB, phía còn lại = Total GMV − toàn bộ Seller LIVE ⇒
   // phiên brand tự live không nằm bên nào. Shop chỉ nhận livestream thì phần còn lại là đối chứng sạch (YFB không đụng kênh khác).
   const liveOnly = !scope.ads && !scope.affiliate;
+  // 28/12: tháng YFB không book creator nào thì report không được ghi YFB "đặt lịch creator", và không đòi lịch Booking khi tháng sau chưa có kế hoạch.
+  // Bản chụp cũ không có `yfb` thì giữ như trước. Có phiên creator trong app là có book, dù bản chụp chưa kịp cập nhật.
+  const booked = !snapshot.yfb || snapshot.yfb.booked || affiliate.cur.length > 0;
+  const touch = useMemo(() => ({ ads: scope.ads, creators: scope.affiliate && booked }), [scope.ads, scope.affiliate, booked]);
+  const showBooking = scope.affiliate && (booked || affiliate.next.length > 0);
   const controlOps = control.find((r) => r.key !== "all" && controlVerdict(r) === "ops");
 
   // KPI GMV cả shop brand giao (Kế Hoạch Tháng, 0122) — mọi kênh, khác target live. Tháng chưa hết thì dự kiến theo
@@ -971,6 +976,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         }),
         inhouseLive: scope.inhouseLive,
         liveOnly,
+        touch,
         weakDays: dayTypeRows
           .filter((r) => r.significant && (r.change.gmvPerHour ?? 0) < 0)
           .sort((a, b) => a.change.gmvPerHour! - b.change.gmvPerHour!)
@@ -1034,7 +1040,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         nextLabel: monthLong(nextMonth),
         hasLivePlan: !!nextPlan && nextPlan.targetGmv > 0 && nextPlan.slotCount > 0,
         hasCreatorPlan: (affiliate.next?.length ?? 0) > 0,
-        withCreator: scope.affiliate,
+        withCreator: showBooking,
         curLabel: monthLong(month),
         gaps: planGaps(nextRows, nextTotal),
         unpriced: nextPlan && nextPlan.targetGmv <= 0 && nextPlan.slotCount > 0 ? { sessions: nextPlan.slotCount, hours: planSums(nextRows).hours, achieved: liveCurStats.gmvPerHour } : null
@@ -1175,7 +1181,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       affiliate: trackSum.sessions > 0 ? [{ label: t(`GMV phiên · ${trackSum.sessions} phiên`, `Session GMV · ${trackSum.sessions} sessions`), value: fmtVndShort(trackSum.directGmv) }, { label: t(`Target GMV · ${creatorRows.filter((r) => r.pctTarget != null).length}/${trackSum.sessions} phiên có Target`, `Target GMV · ${creatorRows.filter((r) => r.pctTarget != null).length}/${trackSum.sessions} sessions with Target`), value: trackSum.targetGmv > 0 ? fmtVndShort(trackSum.targetGmv) : "—", badge: trackSum.pctTarget, badgeLabel: trackSum.pctTarget != null ? `${fmtFixed(trackSum.pctTarget, 1)}% ${t("Target (phiên có Target)", "of Target (sessions with Target)")}` : undefined }, { label: `${METRIC.gmvPerHour} · ${trackSum.sessions} ${t("phiên", "sessions")}`, value: trackSum.gmvPerHour != null ? fmtVndShort(trackSum.gmvPerHour) : "—", note: trackSum.hours > 0 ? `${fmtVndShort(trackSum.directGmv)} ÷ ${fmtFixed(trackSum.hours, 1)} ${t("giờ", "h")}` : undefined }, { label: METRIC.roas, value: trackSum.roas != null ? `${fmtFixed(trackSum.roas, 1)}x` : "—", note: trackSum.adsCost > 0 ? `${METRIC.adsCost} ${fmtVndShort(trackSum.adsCost)}` : undefined }] : [],
       next: [
         { label: `Target Live ${t("tháng", "·")} ${t(String(Number(nextMonth.slice(5))), monthShort(nextMonth))}`, value: nextPlan && nextPlan.targetGmv > 0 ? fmtVndShort(nextPlan.targetGmv) : "—", note: nextPlan && nextPlan.targetGmv > 0 ? t(`${nextPlan.slotCount} phiên trong Kế Hoạch Tháng`, `${nextPlan.slotCount} sessions in the month plan`) : nextPlan && nextPlan.slotCount > 0 ? t(`${nextPlan.slotCount} phiên đã lên lịch, chưa đặt Target`, `${nextPlan.slotCount} sessions scheduled, no Target yet`) : t("chưa nhập · bảng Kế hoạch Live", "not entered yet · Live plan table") },
-        ...(scope.affiliate ? [{ label: `Target Creator ${t("tháng", "·")} ${t(String(Number(nextMonth.slice(5))), monthShort(nextMonth))}`, value: bookingSum.target > 0 ? fmtVndShort(bookingSum.target) : "—", note: bookingSum.target > 0 ? t("tổng Target lịch Booking", "total Booking schedule Target") : t("tổng Target lịch Booking, chưa nhập", "total Booking schedule Target, not entered yet") },
+        ...(showBooking ? [{ label: `Target Creator ${t("tháng", "·")} ${t(String(Number(nextMonth.slice(5))), monthShort(nextMonth))}`, value: bookingSum.target > 0 ? fmtVndShort(bookingSum.target) : "—", note: bookingSum.target > 0 ? t("tổng Target lịch Booking", "total Booking schedule Target") : t("tổng Target lịch Booking, chưa nhập", "total Booking schedule Target, not entered yet") },
         { label: `Booking Creator ${t("tháng", "·")} ${t(String(Number(nextMonth.slice(5))), monthShort(nextMonth))}`, value: `${bookingSum.sessions} ${t("phiên", "sessions")}`, note: bookingSum.sessions > 0 ? `${fmtFixed(bookingSum.hours, 1)} ${t("giờ live", "live hours")}` : t(`chưa có phiên nào trong tab Affiliate (T${Number(nextMonth.slice(5))})`, `no sessions in the Affiliate tab yet (${monthShort(nextMonth)})`) }] : [])
       ]
     };
@@ -1626,6 +1632,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             window={shopWin}
             inhouseLive={scope.inhouseLive}
             liveOnly={liveOnly}
+            touch={touch}
             fallbackHeadline={head("shop").headline}
             insight={demoInsight("shop")}
           />
@@ -1864,14 +1871,14 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             canManage && !view.affiliate.cur && warnBox(<>Tháng {month.slice(5)} chưa có phiên creator nào có số liệu ở tab Affiliate (kế hoạch + Lấy Từ Dữ Liệu Gốc). Brand không dùng affiliate thì bỏ qua — brand không thấy trang này.</>)
           )}
           <div className="pg on">
-            {view.affiliate.cur ? <AffiliateSales m={view.affiliate.cur} prev={shownPrev(view.affiliate.prev)} platform="TikTok" camps={view.changes?.camps ?? null} /> : canManage && <MissingAffFile platform="TikTok" />}
+            {view.affiliate.cur ? <AffiliateSales m={view.affiliate.cur} prev={shownPrev(view.affiliate.prev)} platform="TikTok" camps={view.changes?.camps ?? null} yfb={snapshot.yfb} booked={booked} canManage={canManage} /> : canManage && <MissingAffFile platform="TikTok" />}
           </div>
           {pageInsight("affiliate")}
       </>
     ),
     next: () => (
       <>
-          <PageHead {...head("next")} {...(classic || creatorPlan.length > 0 ? {} : { metrics: head("next").metrics.slice(0, 1) })} no={secNo("next")} title={secTitle("next")} sub={t(`Hành động tháng ${Number(nextMonth.slice(5))} + kế hoạch từ Kế Hoạch Tháng${scope.affiliate ? " và tab Affiliate" : ""}`, `${monthLong(nextMonth)} actions + plan from the month plan${scope.affiliate ? " and Affiliate tab" : ""}`)} />
+          <PageHead {...head("next")} {...(classic || creatorPlan.length > 0 ? {} : { metrics: head("next").metrics.slice(0, 1) })} no={secNo("next")} title={secTitle("next")} sub={t(`Hành động tháng ${Number(nextMonth.slice(5))} + kế hoạch từ Kế Hoạch Tháng${showBooking ? " và tab Affiliate" : ""}`, `${monthLong(nextMonth)} actions + plan from the month plan${showBooking ? " and Affiliate tab" : ""}`)} />
           <NextLivePlanPanel
             nextMonth={nextMonth}
             curLabel={String(Number(month.slice(5)))}
@@ -1884,7 +1891,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             onSave={async (m) => setMonthlyReportRow(await saveMonthlyReportSectionNote(brandId, `${month}-01`, LIVE_TARGET_MANUAL_KEY, encodeLiveTarget(m)))}
           />
           {!classic && <NextActions items={monthlyReportRow?.actionPlan?.items ?? []} canManage={canManage} onSave={async (items) => setMonthlyReportRow(await saveMonthlyReportActionPlan(brandId, `${month}-01`, items))} />}
-          {scope.affiliate && (classic || creatorPlan.length > 0) && <BookingPlanPanel
+          {showBooking && (classic || creatorPlan.length > 0) && <BookingPlanPanel
             nextMonth={nextMonth}
             curLabel={String(Number(month.slice(5)))}
             nextLabel={String(Number(nextMonth.slice(5)))}
@@ -1965,7 +1972,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         {/* Chỉ là chỉ đường cho ops — report gửi brand là 7 phần ở trên (Phân tích sâu đã gộp vào, 2026-09-27). */}
         {canManage && (
           <p className="text-2xs pt-3" style={{ color: PAL.muted, borderTop: `1px solid ${PAL.line}`, order: 100 }}>
-            Chỉ OPS thấy: target, khung campaign và lịch tháng nhập ở <b>Kế Hoạch Tháng</b>; bảng creator affiliate theo tháng ở trang <b>Affiliate</b>.
+            Chỉ OPS thấy: target, khung campaign và lịch tháng nhập ở <b>Kế Hoạch Tháng</b>; bảng creator affiliate theo tháng ở trang <b>Affiliate</b>.{scope.affiliate && !showBooking && <> Mục Booking Creator đang ẩn, có kế hoạch creator tháng sau thì tự hiện.</>}
           </p>
         )}
         {!showAll && (

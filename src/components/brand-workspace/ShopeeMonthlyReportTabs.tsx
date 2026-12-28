@@ -1003,7 +1003,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ),
     affiliate: () => (
       <>
-            <AffiliateSalesPage no={secNo("affiliate")} title={secTitle("affiliate")} platform="Shopee" m={s.affiliate?.cur ?? null} prev={s.affiliate?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} channelSales={shown.channels && shop?.channels ? shopeeShopSourcesThrough(shop, shop.throughDay).affiliate : null} />
+            <AffiliateSalesPage no={secNo("affiliate")} title={secTitle("affiliate")} platform="Shopee" yfb={s.yfb} m={s.affiliate?.cur ?? null} prev={s.affiliate?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} channelSales={shown.channels && shop?.channels ? shopeeShopSourcesThrough(shop, shop.throughDay).affiliate : null} />
       </>
     ),
     next: () => (

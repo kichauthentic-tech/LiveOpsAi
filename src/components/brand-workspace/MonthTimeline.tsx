@@ -20,6 +20,8 @@ import { pickBars } from "../../lib/timeline/promos";
 import { liveDays } from "../../lib/timeline/sessions";
 import { productStocks, stockBars, stockCoverage } from "../../lib/timeline/stock";
 import type { LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types";
+import { orderDayRows } from "../../lib/timeline/orderDays";
+import { OrderDaysGrid } from "./timeline/OrderDaysGrid";
 import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./timeline/TimelineChart";
 import { isCampDay } from "../../lib/report/monthChanges";
 import { bookOf } from "../../lib/orders/load";
@@ -157,6 +159,12 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   const who = data?.customers ?? [], lastWho = who[who.length - 1];
   const isCamp = useCallback((d: string) => isCampDay(d, data?.camps[d.slice(0, 7)] ?? null), [data]);
 
+  // Hai cách xem của tab Toàn cảnh: biểu đồ, hoặc bảng đơn từng ngày (28/12/2026).
+  const [byOrder, setByOrder] = useState(false);
+  const grid = byOrder && !!spec.orderDays;
+  const orderRows = useMemo(() => (grid && data && view ? orderDayRows({ days: view.days, orders: data.orders, promos: data.promoDays, ads: data.adsDays, handles: sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform).map((s) => s.shopTikTokHandle) }) : []), [grid, data, view, sessions, brandId, platform]);
+  const gridDates = useMemo(() => view?.days.map((d) => d.date) ?? [], [view]);
+
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
@@ -177,6 +185,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     else setSel({ title: p.stage.label, sub: `Giai đoạn ${dm(p.stage.start)} đến ${dm(p.stage.end)}`, start: p.stage.start, end: p.stage.end, color: "var(--accent)" });
   }, []);
   const focus = (title: string, start: string, end: string) => {
+    setByOrder(false);
     setSel({ title, sub: `${dm(start)} đến ${dm(end)}`, start, end, color: "var(--accent)" });
     chartRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
@@ -220,7 +229,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   if (!ready) return box("Đang tải số liệu…");
   if (ready.error || !view || !data) return box(ready.error ?? "Không có số liệu.");
 
-  const mine = spec.sources.filter((s) => feeds(s, tab));
+  const mine = spec.sources.filter((s) => (tab === "overview" && grid ? spec.orderDays!.includes(s.key) : feeds(s, tab)));
   const unread = mine.filter((s) => data.sources[s.key]?.error).map((s) => s.short).join(", ");
   const missing = missingText(mine, data, today);
   const status = (
@@ -274,21 +283,35 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   return (
     <div className="space-y-4 tl">
       {header}
-      <div>
-        <p className="tl-head">{view.title}</p>
-        {status}
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+        <div className="min-w-0 flex-1 basis-80">
+          <p className="tl-head">{view.title}</p>
+          {status}
+        </div>
+        {spec.orderDays && (
+          <div className="flex gap-1.5" role="group" aria-label="Cách xem">
+            <button aria-pressed={!grid} onClick={() => setByOrder(false)} className={seg(!grid)}>Biểu đồ</button>
+            <button aria-pressed={grid} onClick={() => { setSel(null); setHover(null); setByOrder(true); }} className={seg(grid)}>Đơn từng ngày</button>
+          </div>
+        )}
       </div>
       <div ref={chartRef}>
-        <div className="tl-strip" aria-live="polite">
-          {sel ? <SelStrip spec={spec} days={view.basis} liveOnly={view.liveOnly} bars={view.bars} sel={sel} onClose={() => setSel(null)} /> : <DayStrip key={shownDay === pinned ? `p${pinned}` : "h"} spec={spec} nums={view.nums} days={view.days} bars={view.bars} date={shownDay} note={notes?.[shownDay]} canNote={!hover || hover === pinned} onNote={onNote} />}
+        {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số đơn từng ngày của kỳ này</div>) : (
+          <>
+            <div className="tl-strip" aria-live="polite">
+              {sel ? <SelStrip spec={spec} days={view.basis} liveOnly={view.liveOnly} bars={view.bars} sel={sel} onClose={() => setSel(null)} /> : <DayStrip key={shownDay === pinned ? `p${pinned}` : "h"} spec={spec} nums={view.nums} days={view.days} bars={view.bars} date={shownDay} note={notes?.[shownDay]} canNote={!hover || hover === pinned} onNote={onNote} />}
+            </div>
+            <TimelineChart spec={spec} days={view.days} stages={view.stages} bars={view.bars} points={view.points} lanes={view.lanes} nums={view.nums} range={range} onHover={setHover} onDay={onDay} onPick={onPick} />
+          </>
+        )}
+      </div>
+      {!grid && (
+        <div className="tl-key">
+          {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số livestream</span>}
+          {view.days.some((d) => d.bigOrders) && <span>Cột ghi số đơn: ngày có đơn rất lớn, không tính vào mức mỗi ngày của giai đoạn</span>}
+          {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
         </div>
-        <TimelineChart spec={spec} days={view.days} stages={view.stages} bars={view.bars} points={view.points} lanes={view.lanes} nums={view.nums} range={range} onHover={setHover} onDay={onDay} onPick={onPick} />
-      </div>
-      <div className="tl-key">
-        {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số livestream</span>}
-        {view.days.some((d) => d.bigOrders) && <span>Cột ghi số đơn: ngày có đơn rất lớn, không tính vào mức mỗi ngày của giai đoạn</span>}
-        {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
-      </div>
+      )}
 
       {(view.findings.length > 0 || orders || traffic || who.length === 1) && (
         <section className="space-y-3 pt-5">

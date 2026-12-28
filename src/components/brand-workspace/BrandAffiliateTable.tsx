@@ -168,7 +168,7 @@ const hasPlan = (e: AffiliateActualEntry) => !!(e.planTimelineLabel || e.targetG
 /** Các phần của màn Affiliate. Bốn phần đầu là số từ file của sàn, chỉ nội bộ xem; Kế hoạch / Theo dõi như trước 27/12. */
 type AffiliateView = AffiliateDataTab | "plan" | "track";
 const VIEWS: { id: AffiliateView; label: string }[] = [
-  { id: "overview", label: "Tổng quan" }, { id: "creators", label: "Creator" }, { id: "content", label: "Video và live" }, { id: "orders", label: "Đơn và hoa hồng" }, { id: "plan", label: "Kế hoạch" }, { id: "track", label: "Theo dõi" }
+  { id: "overview", label: "Tổng quan" }, { id: "creators", label: "Creator" }, { id: "content", label: "Video và live" }, { id: "orders", label: "Đơn và hoa hồng" }, { id: "yfb", label: "YFB" }, { id: "plan", label: "Kế hoạch" }, { id: "track", label: "Theo dõi" }
 ];
 
 export function BrandAffiliate(props: BrandAffiliateTableProps) {
@@ -192,7 +192,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
       {views.map((v) => (
         <button key={v.id} role="tab" aria-selected={view === v.id} onClick={() => void go(v.id)}
           className={`text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${view === v.id ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`}>
-          {v.id === "creators" ? aff.creatorNoun : v.label}
+          {v.id === "creators" ? aff.creatorNoun : v.id === "yfb" ? `${aff.creatorNoun} YFB` : v.label}
         </button>
       ))}
     </div>
@@ -203,7 +203,7 @@ export function BrandAffiliate(props: BrandAffiliateTableProps) {
     <div className="space-y-4">
       <PageHeader icon={Users} title={`Affiliate — ${brandName}`} description={`Doanh số ${aff.creatorNoun} mang về trên ${platform}, đơn hủy và hoa hồng. Số từ file của sàn ở Dữ Liệu Gốc, tải lại file thì thay số cả tháng.`} tabs={tabs}
         actions={<MonthPicker value={month} max={thisMonth()} onChange={setMonth} ariaLabel="Tháng" />} />
-      <AffiliateBoard tab={view} platform={platform} brandId={brandId} month={month} handles={props.sessions.flatMap((s) => s.shopTikTokHandle || [])} onOpenDataRaw={onOpenDataRaw} />
+      <AffiliateBoard tab={view} platform={platform} brandId={brandId} month={month} handles={props.sessions.flatMap((s) => s.shopTikTokHandle || [])} onOpenDataRaw={onOpenDataRaw} onOpenYfb={() => void go("yfb")} />
     </div>
   );
 }

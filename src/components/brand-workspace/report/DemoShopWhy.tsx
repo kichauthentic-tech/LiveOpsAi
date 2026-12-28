@@ -1,6 +1,6 @@
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import React, { useState } from "react";
-import { BLOCK_KEYS, BLOCK_LABEL, decodeEdits, encodeEdits, isInsightStale, shownBlocks, whyHeadline, type BlockKey, type InsightBlocks, type InsightEdits } from "../../../lib/report/pageInsights";
+import { BLOCK_KEYS, BLOCK_LABEL, controlNote, type YfbTouch, decodeEdits, encodeEdits, isInsightStale, shownBlocks, whyHeadline, type BlockKey, type InsightBlocks, type InsightEdits } from "../../../lib/report/pageInsights";
 import { errorMessage } from "../../../lib/errorMessage";
 import { METRIC } from "../../../lib/metricGlossary";
 import type { ControlRow, ControlVerdict } from "../../../lib/report/deepAnalysis";
@@ -181,6 +181,8 @@ export interface DemoShopProps {
   inhouseLive?: boolean;
   /** YFB chỉ nhận livestream (không Ads, không Affiliate) ⇒ các kênh còn lại là đối chứng sạch. */
   liveOnly?: boolean;
+  /** Ngoài livestream, tháng này YFB có chạy Ads, có book creator không. */
+  touch?: YfbTouch;
   control: ControlRow[];
   /** 4 tháng gần nhất (cũ → mới), cắt cùng số ngày; null = chưa có file Shop Analytics. */
   mixes: (ShopMonthMix | null)[];
@@ -201,7 +203,7 @@ const VERDICT: Record<ControlVerdict, [string, string]> = byLang(() => ({
   market: [t("tương đương các kênh còn lại", "in line with other channels"), "m"]
 }));
 const chgPct = (v: number) => ({ t: fmtP(v), c: !isBigChange(v) ? "nt" : v > 0 ? "up" : "dn" });
-export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixes, mixLabels, attribution, yfbGmv, shopCur, shopPrev, window: w, inhouseLive = false, liveOnly = false, fallbackHeadline, insight }) => {
+export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixes, mixLabels, attribution, yfbGmv, shopCur, shopPrev, window: w, inhouseLive = false, liveOnly = false, touch, fallbackHeadline, insight }) => {
   const { lean } = useFlow();
   const rows = (["daily", "camp", "all"] as const).map((k) => control.find((r) => r.key === k)).filter((r): r is ControlRow => !!r);
   const all = control.find((r) => r.key === "all");
@@ -307,7 +309,7 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
           <summary style={{ cursor: "pointer", width: "fit-content" }}>{t("Cách đọc bảng (bấm để mở)", "How to read this table (click to expand)")}</summary>
           {liveOnly
             ? t("Các kênh còn lại (Affiliate LIVE, Video, Product card) là nhóm đối chứng: YFB chỉ vận hành livestream, không tác động các kênh này.", "The other channels (Affiliate LIVE, Video, Product card) are the control group: YFB runs livestream only and does not influence them.")
-            : t("Các kênh còn lại (Affiliate LIVE, Video, Product card) là nhóm đối chứng gần đúng: YFB không vận hành trực tiếp nhưng có đặt lịch creator và chạy Ads cho Product, Creator.", "The other channels (Affiliate LIVE, Video, Product card) are an approximate control group: YFB does not run them directly but books creators and runs Product and Creator Ads.")}
+            : controlNote(touch)}
           {inhouseLive ? t(" Phiên brand tự live không tính vào bên nào.", " Brand in-house live sessions are counted on neither side.") : ""}{" "}
           {t("Chênh lệch từ 10 điểm phần trăm trở lên mới xem là khác xu hướng chung của shop (15 điểm khi nhóm 4–6 ngày, 20 điểm khi dưới 4 ngày).", "Only a gap of 10 percentage points or more counts as differing from the shop's overall trend (15 pts for groups of 4–6 days, 20 pts under 4 days).")}
         </details>

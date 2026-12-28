@@ -1,8 +1,9 @@
 import React from "react";
 import { useFlow } from "./flow";
-import { numLocale, t } from "../../../lib/displayLang";
+import { monthLong, numLocale, t } from "../../../lib/displayLang";
 import { CHANNEL, METRIC } from "../../../lib/metricGlossary";
 import { affBefore, affChannels, affDays, affTotals, type ReportAffMonth } from "../../../lib/affiliate/reportAffiliate";
+import type { ReportAffYfb } from "../../../lib/affiliate/reportYfb";
 import type { CampOverrides } from "../../../lib/campaignDays";
 import type { AffChannel } from "../../../lib/dataraw/affiliateOrders";
 import { isCampDay } from "../../../lib/report/monthChanges";
@@ -27,7 +28,7 @@ const plural = (noun: string, n: number) => t(noun, n === 1 ? noun : `${noun}s`)
 export function affHeadline(m: ReportAffMonth, platform: Platform): string {
   const { noun, sales } = COPY[platform], x = affTotals(m), top = m.top[0];
   if (!x.orders || !top) return t(`Chưa ${noun} nào ra đơn`, `No ${noun} orders yet`);
-  return t(`${nf(x.sellers)} ${noun} bán được ${fmtM(x.gmv)}, ${top.who} chiếm ${pc(top.gmv, x.gmv)}`, `${nf(x.sellers)} ${plural(noun, x.sellers)} sold ${fmtM(x.gmv)} in ${sales()}, ${top.who} made ${pc(top.gmv, x.gmv)}`);
+  return t(`Affiliate cả shop đạt ${fmtM(x.gmv)}, riêng ${top.who} chiếm ${pc(top.gmv, x.gmv)}`, `Affiliate for the whole shop reached ${fmtM(x.gmv)} in ${sales()}, ${top.who} alone made ${pc(top.gmv, x.gmv)}`);
 }
 
 function kpis(m: ReportAffMonth, prev: ReportAffMonth | null, platform: Platform): DemoKpi[] {
@@ -55,8 +56,31 @@ function daySvg(m: ReportAffMonth, camps: CampOverrides | null): string {
   return svg(W, B + 20, out);
 }
 
+/** Phần creator do YFB book. Vắng `yfb` (bản chụp cũ) thì không nói gì, không suy ra là YFB chưa book ai. */
+const YfbPart: React.FC<{ m: ReportAffMonth; platform: Platform; yfb?: ReportAffYfb; booked: boolean; canManage: boolean }> = ({ m, platform, yfb, booked, canManage }) => {
+  if (!yfb) return null;
+  const { noun, sales } = COPY[platform], mon = Number(m.from.slice(5, 7)), x = affTotals(m), p = yfb.parts;
+  if (!booked) return (
+    <>
+      {x.orders > 0 && <p className="pns">{t(`Các ${noun} này do shop tự có, tháng ${mon} YFB chưa book ${noun} nào.`, `These ${noun}s came through the shop itself; YFB did not book any ${noun} in ${monthLong(mon)}.`)}</p>}
+      {canManage && <p data-export-hide className="pns">Chỉ OPS thấy: nếu tháng này YFB có book, đánh dấu ở Affiliate, phần {noun === "KOL" ? noun : "Creator"} YFB, rồi bấm "Cập nhật số liệu".</p>}
+    </>
+  );
+  if (!p) return null;
+  if (!p.yfb.orders) return <p className="pns">{t(`${noun === "KOL" ? noun : "Creator"} do YFB book chưa có đơn trong kỳ này.`, `${noun === "KOL" ? noun : "Creator"}s booked by YFB have no orders in this period yet.`)}</p>;
+  const all = { gmv: p.yfb.gmv + p.rest.gmv, void: p.yfb.void + p.rest.void, orders: p.yfb.orders + p.rest.orders, sellers: x.sellers };
+  const row = (name: string, v: typeof all): Cell[] => [{ t: `<b>${name}</b>`, c: "w" }, fmtM(v.gmv), pc(v.gmv, all.gmv), nf(v.orders), ...(m.cells ? [pc(v.void, v.gmv)] : []), nf(v.sellers)];
+  return (
+    <DemoPanel title={t("YFB campaign so với toàn shop", "YFB campaign vs whole shop")}>
+      <DemoTable html={tbl([t("Phần", "Part"), sales(), t("Tỷ trọng", "Share"), t("Đơn", "Orders"), ...(m.cells ? [t("Hủy, trả", "Cancelled, returned")] : []), t(`Số ${noun} có đơn`, `${noun}s with orders`)],
+        [row("YFB campaign", p.yfb), row(t("Ngoài YFB", "Outside YFB"), p.rest), row(t("Toàn shop", "Whole shop"), all)], [0])} />
+    </DemoPanel>
+  );
+};
+
 /** Các khối số bán, đặt được cả dưới phần phiên live của creator có sẵn (TikTok) lẫn thành trang riêng (Shopee). */
-export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth | null; platform: Platform; camps: CampOverrides | null }> = ({ m, prev, platform, camps }) => {
+interface YfbProps { yfb?: ReportAffYfb; /** Tháng này YFB có book ai không; TikTok còn xét phiên creator trong app. Vắng thì theo `yfb`. */ booked?: boolean; canManage?: boolean }
+export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth | null; platform: Platform; camps: CampOverrides | null } & YfbProps> = ({ m, prev, platform, camps, yfb, booked = !!yfb?.booked, canManage = false }) => {
   const { noun, sales } = COPY[platform], x = affTotals(m), channels = affChannels(m), days = affDays(m), word = sales();
   const Noun = noun === "KOL" ? noun : "Creator", has = (k: "clicks" | "views" | "newBuyers" | "main") => m.top.some((c) => c[k] != null);
   const opt = (v: number | undefined, f: (n: number) => string = (n) => nf(n)): Cell => (v == null ? { t: "—", c: "nt" } : f(v));
@@ -64,6 +88,7 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
   const bad = [...channels].filter((c) => c.orders >= 5).sort((a, b) => b.void / b.gmv - a.void / a.gmv)[0];
   return (
     <>
+      <YfbPart m={m} platform={platform} yfb={yfb} booked={booked} canManage={canManage} />
       <DemoKpis items={kpis(m, prev, platform)} />
       <p className="pns">{t(`Số từ ${dm(m.from)} đến ${dm(m.to)}`, `${dm(m.from)} to ${dm(m.to)}`)}{m.cells ? t(", gồm cả đơn sau đó hủy hoặc trả", ", including orders later cancelled or returned") : ""}{m.trafficTo && m.trafficTo !== m.to ? t(`. Lượt xem, lượt nhấp tính đến ${dm(m.trafficTo)}`, `. Views and clicks up to ${dm(m.trafficTo)}`) : ""}.</p>
       {x.orders > 0 && m.cells && (
@@ -103,13 +128,13 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
 };
 
 /** Trang Affiliate khi sàn không có phần phiên live của creator. */
-export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean; /** Dòng Tiếp thị liên kết ở trang Kênh bán, để nói vì sao hai số khác nhau. */ channelSales?: number | null }> = ({ no, title, platform, m, prev, camps, canManage, channelSales }) => {
+export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean; /** Dòng Tiếp thị liên kết ở trang Kênh bán, để nói vì sao hai số khác nhau. */ channelSales?: number | null; yfb?: ReportAffYfb }> = ({ no, title, platform, m, prev, camps, canManage, channelSales, yfb }) => {
   const { lean } = useFlow();
   return (
   <DemoPage>
     <DemoHead no={no} title={title} headline={m ? affHeadline(m, platform) : t("Chưa có số liệu affiliate", "No affiliate data yet")} />
     {m && channelSales != null && affTotals(m).gmv > channelSales && <p className="pns">{t(`Gồm cả đơn khách mua từ link KOL chia sẻ. Trang ${lean ? "Kết quả" : "Kênh bán"} ghi ${fmtM(channelSales)} vì chỉ tính đơn từ video và livestream của KOL.`, `Includes orders from links shared by KOLs. The ${lean ? "results" : "sales channel"} page shows ${fmtM(channelSales)} because it counts only orders from KOL videos and livestreams.`)}</p>}
-    {m ? <AffiliateSales m={m} prev={prev} platform={platform} camps={camps} /> : canManage && <MissingAffFile platform={platform} />}
+    {m ? <AffiliateSales m={m} prev={prev} platform={platform} camps={camps} yfb={yfb} canManage={canManage} /> : canManage && <MissingAffFile platform={platform} />}
   </DemoPage>
   );
 };

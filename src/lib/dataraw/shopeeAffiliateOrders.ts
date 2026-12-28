@@ -15,7 +15,7 @@ const COLS = {
   id: ["Mã đơn hàng", "Order id"], status: ["Trạng thái đơn hàng", "Order Status"], valid: ["Trạng thái gian lận", "Verified Status"], at: ["Thời gian đặt hàng", "Order Time"],
   pid: ["Mã sản phẩm", "Item id"], product: ["Tên sản phẩm", "Item Name"], qty: ["Số lượng", "Qty"], name: ["Tên đối tác", "Affiliate Name"], who: ["Tài khoản Tiếp thị liên kết", "Affiliate Username"],
   value: ["Giá trị đặt hàng(₫)", "Purchase Value(₫)"], refund: ["Số tiền hoàn(₫)", "Refund Amount(₫)"], fee: ["Hoa hồng Xtra trên sản phẩm(₫)", "Item Brand Commission(₫)"],
-  channel: ["Kênh", "Channel"], deduct: ["Trạng thái khấu trừ", "Deduction Status"]
+  channel: ["Kênh", "Channel"], deduct: ["Trạng thái khấu trừ", "Deduction Status"], campaign: ["Loại chiến dịch", "Campaign Type"]
 } as const;
 type Col = keyof typeof COLS;
 
@@ -24,6 +24,9 @@ const n = (v: unknown): number => { const x = Number(s(v).replace(/,/g, "")); re
 
 export const SHOPEE_AFF_LABEL = "Đơn affiliate";
 export const SHOPEE_AFF_HINT = 'Tăng Đơn Cùng KOL → Báo cáo chuyển đổi, chọn đúng một tháng → Xuất dữ liệu (file "SellerConversionReport_….csv").';
+
+/** Mọi đơn T10–T12 của Franklin đều ghi "Chiến dịch mở rộng" / "Seller Open Campaign"; loại nào khác hai tên này là chiến dịch mời riêng. */
+const isTarget = (v: string): boolean => !!v && !/mở rộng|open/i.test(v);
 
 export const isShopeeAffOrders = (rows: unknown[][]): boolean => {
   const head = (rows[0] ?? []).map(s), has = (k: Col) => COLS[k].some((c) => head.includes(c));
@@ -51,11 +54,11 @@ export function shopeeAffStatus(status: string, valid: string, deduct: string): 
 export function parseShopeeAffiliateOrders(sheet: unknown[][], today: string, fileName = ""): ParsedDataRawImport {
   const head = (sheet[0] ?? []).map(s);
   const at = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => (names as readonly string[]).includes(h))])) as Record<Col, number>;
-  const missing = (Object.keys(COLS) as Col[]).filter((k) => at[k] < 0).map((k) => COLS[k][0]);
+  const missing = (Object.keys(COLS) as Col[]).filter((k) => at[k] < 0 && k !== "campaign").map((k) => COLS[k][0]);
   if (missing.length) throw new Error(`File đơn affiliate thiếu cột ${missing.join(", ")}.`);
 
   const lines = sheet.slice(1).flatMap((r) => {
-    const get = (k: Col) => s(r?.[at[k]]), id = get("id"), d = get("at").slice(0, 10);
+    const get = (k: Col) => (at[k] < 0 ? "" : s(r?.[at[k]])), id = get("id"), d = get("at").slice(0, 10);
     return id && /^\d{4}-\d{2}-\d{2}$/.test(d) ? [{ id, d, get, st: shopeeAffStatus(get("status"), get("valid"), get("deduct")) }] : [];
   });
   if (!lines.length) throw new Error("File không có đơn nào. Kiểm lại khoảng ngày rồi xuất lại.");
@@ -68,7 +71,7 @@ export function parseShopeeAffiliateOrders(sheet: unknown[][], today: string, fi
 
   const sums = new Map<string, Row>();
   const put = (l: (typeof lines)[number], st: AffStatus, count: number, items: number, gmv: number, fee: number) => {
-    const key = { d: l.d, who: l.get("who") || l.get("name"), name: l.get("name"), ch: shopeeAffChannel(l.get("channel")), cid: "", pid: l.get("pid"), product: l.get("product"), st };
+    const key = { d: l.d, who: l.get("who") || l.get("name"), name: l.get("name"), ch: shopeeAffChannel(l.get("channel")), cid: "", pid: l.get("pid"), product: l.get("product"), st, ...(isTarget(l.get("campaign")) ? { target: 1 } : {}) };
     const k = JSON.stringify(key), o = sums.get(k) ?? { ...key, n: 0, items: 0, gmv: 0, est: 0, act: 0 };
     o.n = n(o.n) + count; o.items = n(o.items) + items; o.gmv = n(o.gmv) + gmv; o.est = n(o.est) + fee;
     if (st === "settled") o.act = n(o.act) + fee;

@@ -20,6 +20,7 @@ import { fetchAdsDaily } from "../db/adsDaily";
 import { shopeeAdsDay } from "../timeline/shopee";
 import { loadAffBook } from "../affiliate/load";
 import { reportAffMonth } from "../affiliate/reportAffiliate";
+import { loadReportYfb } from "../affiliate/reportYfb";
 
 // Phần có I/O của bản chụp Report Shopee: đọc 4 loại file Shopee trong kho Dữ Liệu Gốc của tháng + bản chụp Shopee
 // tháng trước (để so cùng kỳ), rồi giao cho hàm thuần buildShopeeSnapshot (lib/report/shopeeSnapshot.ts).
@@ -147,8 +148,8 @@ export async function buildShopeeReportSnapshot(input: { brandId: string; month:
     live: [...liveDays(mine, `${month}-01`, `${month}-31`)].map(([d, x]): [string, number, number] => [d, x.hours, x.liveGmv])
   }, cutoff) : null;
   const kol = (m: string, until?: string | null) => loadAffBook(PLATFORM_PROFILES.Shopee.id, brandId, m, undefined, until).then((b) => b && reportAffMonth(b));
-  const [cur, last, aff, affLast] = await Promise.all([loadOrderBook("shopee", brandId, month, mine), loadOrderBook("shopee", brandId, prevMonth, mine), kol(month, cutoff), kol(prevMonth)]);
-  return { ...snap, cutoff, changes, orders: { cur, prev: last }, traffic: { cur: line?.traffic[0] ?? null, prev: line?.trafficBefore ?? null }, affiliate: { cur: aff, prev: affLast } };
+  const [cur, last, aff, affLast, yfb] = await Promise.all([loadOrderBook("shopee", brandId, month, mine), loadOrderBook("shopee", brandId, prevMonth, mine), kol(month, cutoff), kol(prevMonth), loadReportYfb(PLATFORM_PROFILES.Shopee.id, brandId, month, cutoff)]);
+  return { ...snap, cutoff, changes, orders: { cur, prev: last }, traffic: { cur: line?.traffic[0] ?? null, prev: line?.trafficBefore ?? null }, affiliate: { cur: aff, prev: affLast }, ...(yfb ? { yfb } : {}) };
 }
 
 /** Bản nháp dựng trước 28/12 chưa có tiền Ads từng ngày: đọc từ bảng Ads để hiện ngay, KHÔNG ghi vào bản chụp. null = không có gì để lấp. */

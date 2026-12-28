@@ -30,7 +30,7 @@ export interface SourceSpec {
   short: string;
   /** Sàn chỉ giữ chừng này ngày: tháng cũ hơn không lấy lại được nữa. */
   keepDays?: number;
-  /** Những tab dùng file này; bỏ trống = chỉ tab Toàn cảnh. */
+  /** Những tab dùng file này; bỏ trống = chỉ tab Toàn cảnh; [] = chỉ bảng Đơn từng ngày. */
   tabs?: AnalyticsTab[];
 }
 /** Tên chỉ số theo sàn (lib/metricGlossary.ts): Shopee không gọi là GMV. */
@@ -45,6 +45,8 @@ export interface TimelineSpec {
   laneLabels?: Partial<Record<LaneKey, string>>;
   /** Nhận xét tách doanh số ra lượt nhấp × chuyển đổi × giá trị đơn, và chỉ ra kênh hụt / tăng nhiều nhất. */
   drivers?: boolean;
+  /** Có nút "Đơn từng ngày" trên tab Toàn cảnh, và những nguồn bảng đó cần. */
+  orderDays?: SourceKey[];
 }
 
 // Từ file đơn hàng, giống nhau ở hai sàn.
@@ -75,8 +77,10 @@ export const TIKTOK_TIMELINE: TimelineSpec = {
     { key: "orders", short: "đơn hàng", tabs: ["orders"] },
     { key: "fees", short: "phí sàn", tabs: ["orders"] },
     { key: "traffic", short: "nguồn khách", keepDays: 60, tabs: ["traffic"] },
-    { key: "customers", short: "khách hàng", keepDays: 92, tabs: ["customers"] }
-  ]
+    { key: "customers", short: "khách hàng", keepDays: 92, tabs: ["customers"] },
+    { key: "promoDays", short: "đơn từng ngày của khuyến mãi", keepDays: 90, tabs: [] }
+  ],
+  orderDays: ["shop", "orders", "ads", "promoDays"]
 };
 
 const ADS_PARTS: Part[] = [

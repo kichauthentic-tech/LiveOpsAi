@@ -24,6 +24,7 @@ import { loadOrderBook } from "../orders/load";
 import { liveMinutes, type OrderBook } from "../orders/orderView";
 import { loadAffBook } from "../affiliate/load";
 import { reportAffMonth, type ReportAffMonth } from "../affiliate/reportAffiliate";
+import { loadReportYfb, type ReportAffYfb } from "../affiliate/reportYfb";
 import { bookFromTikTok, type TrafficBook } from "../traffic/trafficBook";
 import { buildReportChanges, cutChanges, lacksDaily, type ReportChanges } from "./monthChanges";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
@@ -101,6 +102,8 @@ export interface MonthlyReportSnapshot {
   coverage: SnapshotCoverage;
   /** Mốc chốt số (30/11, lib/report/reportCutoff.ts): ca + số theo ngày của tháng report chỉ tới ngày này. Thiếu/null = tới ngày mới nhất có số. */
   cutoff?: string | null;
+  /** YFB có book creator trong tháng không (28/12). Thiếu = bản chụp cũ hoặc lúc chốt không đọc được: report không nói gì về YFB. */
+  yfb?: ReportAffYfb;
 }
 
 export interface SnapshotCoverage {
@@ -384,10 +387,11 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
   const sessions = windowSessions(input.sessions, brandId, month, cutoff);
   const needed = requiredPieces(month, sessions, brandId);
 
-  const [imports, prevMonthPieces] = await Promise.all([
+  const [imports, prevMonthPieces, yfb] = await Promise.all([
     fetchDataRawImportStamps(brandId),
     // Chỉ cần khi có piece của tháng trước (channelGmv prev, creatorLive các tháng cũ) — luôn có.
-    fetchSnapshotPieces(brandId, shiftMonth(month, -1)).catch(() => null)
+    fetchSnapshotPieces(brandId, shiftMonth(month, -1)).catch(() => null),
+    loadReportYfb(REPORT_PLATFORM_OF_SNAPSHOT, brandId, month, cutoff)
   ]);
   const cache: SnapshotPieces = { ...(prevMonthPieces ?? {}), ...(input.previous?.pieces ?? {}) };
 
@@ -421,7 +425,8 @@ export async function buildMonthlyReportSnapshot(input: BuildSnapshotInput): Pro
       rates: input.brandPlatformRates.filter((r) => r.brandId === brandId),
       pieces,
       coverage: coverageOf(sessions, imports, brandId, month, cutoff),
-      cutoff
+      cutoff,
+      ...(yfb ? { yfb } : {})
     },
     fetched,
     reused

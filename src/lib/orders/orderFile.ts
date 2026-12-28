@@ -99,6 +99,8 @@ function countOrders(all: Order[], fees: [string, number][]): Row[] {
 
   rows.push({ t: "total", orders: orders.length, giftOrders: all.length - orders.length, cancelled: orders.filter((o) => o.cancelled).length, returned: orders.filter((o) => o.returned).length });
   sum((o) => ({ t: "cell", d: o.at.slice(0, 10), h: +o.at.slice(11, 13), ch: o.ch, who: who(o) }), (r, o) => { inc(r, "n"); if (o.cancelled) inc(r, "x"); });
+  // Đơn được sàn trả bớt tiền, đếm cả đơn hủy như dòng "cell".
+  sum((o) => (o.plat > 0 ? { t: "plat", d: o.at.slice(0, 10) } : null), (r) => inc(r, "n"));
   sum((o) => (priced(o) ? { t: "price", d: o.at.slice(0, 10), ch: o.ch, who: who(o) } : null), (r, o) => {
     inc(r, "n"); inc(r, "list", o.list); inc(r, "plat", o.plat); inc(r, "ship", o.ship); inc(r, "paid", o.paid);
   });

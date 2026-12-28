@@ -107,7 +107,7 @@ describe("số bán của creator", () => {
   test("TikTok: có ngày, kênh, người có nhấp mà chưa ra đơn; tên được thoát HTML", () => {
     expect(full.idle).toEqual({ count: 1, top: [{ who: "dung", clicks: 80, views: 900 }] });
     const h = page(full, p, "TikTok");
-    expect(h).toContain("2 creator bán được 5M, binh chiếm 60%"); expect(h).toContain("1 creator có khách nhấp mà chưa ra đơn"); expect(h).toContain("Tháng trước cùng kỳ 2M"); expect(h).not.toContain("<b>Bóng</b>"); expect(h).not.toMatch(BAD);
+    expect(h).toContain("Affiliate cả shop đạt 5M, riêng binh chiếm 60%"); expect(h).toContain("1 creator có khách nhấp mà chưa ra đơn"); expect(h).toContain("Tháng trước cùng kỳ 2M"); expect(h).not.toContain("<b>Bóng</b>"); expect(h).not.toMatch(BAD);
   });
   test("Shopee: file tổng tháng thì không vẽ ngày, kênh, tỷ lệ hủy", () => {
     expect([kol.cells, kol.sellers, kol.clicks, kol.newBuyers]).toEqual([null, 1, 200, 4]); expect(affBefore(kol, kol)).toBeNull();
