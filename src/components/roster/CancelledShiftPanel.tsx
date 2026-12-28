@@ -69,7 +69,7 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
         {openOnly ? (
-          <p className="text-[var(--text-muted)]">Ca mở chưa chốt người, đã huỷ ở Điều Phối. Dòng kế hoạch + target ở Kế Hoạch Tháng vẫn giữ; lượt báo rảnh cũ (nếu có) còn nguyên khi mở lại.</p>
+          <p className="text-[var(--text-muted)]">Ca mở chưa chốt người, đã huỷ ở Điều Phối. Dòng kế hoạch + target ở Kế Hoạch Tháng vẫn giữ; lượt đăng ký cũ (nếu có) còn nguyên khi mở lại.</p>
         ) : (
           <ul className="space-y-2">
             {personLine("Host lúc huỷ", shift.hostId, hostBlock)}

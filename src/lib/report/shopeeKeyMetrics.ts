@@ -120,7 +120,7 @@ export type ShopeeMetricGroup = "result" | "traffic";
 export const SHOPEE_METRIC_GROUPS: { group: ShopeeMetricGroup; label: string; hint: string }[] = byLang(
   () => [
     { group: "result", label: t("Kết quả", "Results"), hint: t("Sales trên số giờ live. Orders, ABS, Items Sold có sau khi đối soát bằng Live List.", "Sales over live hours. Orders, ABS and Items Sold are available after reconciliation with the Live List.") },
-    { group: "traffic", label: t("Viewers và ATC", "Viewers and ATC"), hint: t("Shopee phân phối bao nhiêu người vào phiên live và bao nhiêu lần họ thêm vào giỏ (ATC có sau khi đối soát bằng Live List).", "How many people Shopee brings into the live session and how often they add to cart (ATC is available after reconciliation with the Live List).") }
+    { group: "traffic", label: t("Viewers và ATC", "Viewers and ATC"), hint: t("Số người Shopee đưa vào phiên live và số lần họ thêm vào giỏ (ATC có sau khi đối soát bằng Live List).", "How many people Shopee brings into the live session and how often they add to cart (ATC is available after reconciliation with the Live List).") }
   ],
   []
 );

@@ -63,7 +63,7 @@ export const DataSourceBadge: React.FC<DataSourceBadgeProps> = ({ dataSource, pl
         title={
           isHandoverFile({ dataSource })
             ? `Số đọc từ file ${prof.reconciliationFile} trợ live tải lên lúc giao ca — chờ đối soát cuối kỳ`
-            : `Số dashboard ${shop} trợ live gõ lúc giao ca (đã trừ ca nối) — thường thấp hơn số chốt, chờ đối soát bằng ${prof.reconciliationFile}`
+            : `Số dashboard ${shop} trợ live nhập lúc giao ca (đã trừ ca nối) — thường thấp hơn số chốt, chờ đối soát bằng ${prof.reconciliationFile}`
         }
       >
         <FileCheck2 className="w-3 h-3" /> Số Lúc Giao Ca

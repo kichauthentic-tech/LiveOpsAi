@@ -107,7 +107,7 @@ export function hostKpis(d: HostPageData): PageMetric[] {
   const t = teamAll(d.team);
   if (t.sessions > 0 && t.gmvPerHour != null) out.push({ label: `${tr("Trung bình team", "Team average")} · ${METRIC.gmvPerHour}`, value: fmtVndShort(t.gmvPerHour), change: pctOfChange(d.prev?.teamGph, t.gmvPerHour), note: `${t.sessions} ${tr("phiên", "sessions")} · ${dec(t.hours, 1)} ${tr("giờ", "h")}` });
   // Khung giờ chỉ còn ở biểu đồ cột (gộp trùng 29/11: trước hiện 3 lần — ô này, biểu đồ, bảng khung giờ — cùng 6 số).
-  if (d.spread) out.push({ label: tr(`Trung vị ${METRIC.gmvPerHour} mỗi phiên`, `Median ${METRIC.gmvPerHour} per session`), value: fmtVndShort(d.spread.median), change: pctOfChange(d.prev?.medianGph, d.spread.median), note: `${tr("nửa giữa", "middle half")}: ${fmtVndShort(d.spread.p25)}–${fmtVndShort(d.spread.p75)}` });
+  if (d.spread) out.push({ label: tr(`Trung vị ${METRIC.gmvPerHour} mỗi phiên`, `Median ${METRIC.gmvPerHour} per session`), value: fmtVndShort(d.spread.median), change: pctOfChange(d.prev?.medianGph, d.spread.median), note: `${tr("50% số phiên ở giữa", "middle 50% of sessions")}: ${fmtVndShort(d.spread.p25)}–${fmtVndShort(d.spread.p75)}` });
   return out;
 }
 
@@ -120,10 +120,10 @@ function pairHtml(k: PairKey, hs: HostAll[], t: DayTypeMetrics, shortName: (n: s
   const gph = (h: HostAll) => (h.m.gmvPerHour ?? 0) / 1e6;
   const lo = tr("thấp", "low"), hi = tr("cao", "high");
   const spec = {
-    a: { name: `${viewsLabel} × ${METRIC.ctor}`, title: `${tr("Traffic và chuyển đổi", "Traffic and conversion")}: ${viewsLabel} × ${METRIC.ctor}`, sub: tr("Host nào kéo nhiều người xem, host nào chuyển đơn tốt. Đường nét đứt = trung bình team.", "Which hosts draw the most viewers and which convert best. Dashed line = team average."), x: (h: HostAll) => h.m.viewsPerHour, y: (h: HostAll) => h.m.ctor, xf: num0, yf: f2, xl: viewsLabel, yl: METRIC.ctor, vx: t.viewsPerHour, vy: t.ctor, quad: [`${viewsLabel} ${lo} · ${METRIC.ctor} ${hi}`, `${viewsLabel} ${hi} · ${METRIC.ctor} ${lo}`] as [string, string] },
-    b: { name: `${viewsLabel} × ${METRIC.gmvPerHour}`, title: `${tr("Traffic và doanh thu", "Traffic and revenue")}: ${viewsLabel} × ${METRIC.gmvPerHour}`, sub: tr(`${METRIC.gmvPerHour} đi theo ${viewsLabel} ra sao. Đường nét đứt = trung bình team.`, `How ${METRIC.gmvPerHour} follows ${viewsLabel}. Dashed line = team average.`), x: (h: HostAll) => h.m.viewsPerHour, y: (h: HostAll) => gph(h), xf: num0, yf: (v: number) => dec(v, 0) + "M", xl: viewsLabel, yl: `${METRIC.gmvPerHour} (${tr("triệu", "M")})`, vx: t.viewsPerHour, vy: (t.gmvPerHour ?? 0) / 1e6, quad: [`${viewsLabel} ${lo} · ${METRIC.gmvPerHour} ${hi}`, `${viewsLabel} ${hi} · ${METRIC.gmvPerHour} ${lo}`] as [string, string] },
+    a: { name: `${viewsLabel} × ${METRIC.ctor}`, title: `${tr("Traffic và chuyển đổi", "Traffic and conversion")}: ${viewsLabel} × ${METRIC.ctor}`, sub: tr("Khả năng thu hút người xem và khả năng chuyển đổi của từng host. Đường nét đứt = trung bình team.", "Which hosts draw the most viewers and which convert best. Dashed line = team average."), x: (h: HostAll) => h.m.viewsPerHour, y: (h: HostAll) => h.m.ctor, xf: num0, yf: f2, xl: viewsLabel, yl: METRIC.ctor, vx: t.viewsPerHour, vy: t.ctor, quad: [`${viewsLabel} ${lo} · ${METRIC.ctor} ${hi}`, `${viewsLabel} ${hi} · ${METRIC.ctor} ${lo}`] as [string, string] },
+    b: { name: `${viewsLabel} × ${METRIC.gmvPerHour}`, title: `${tr("Traffic và doanh thu", "Traffic and revenue")}: ${viewsLabel} × ${METRIC.gmvPerHour}`, sub: tr(`${METRIC.gmvPerHour} thay đổi theo ${viewsLabel}. Đường nét đứt = trung bình team.`, `How ${METRIC.gmvPerHour} follows ${viewsLabel}. Dashed line = team average.`), x: (h: HostAll) => h.m.viewsPerHour, y: (h: HostAll) => gph(h), xf: num0, yf: (v: number) => dec(v, 0) + "M", xl: viewsLabel, yl: `${METRIC.gmvPerHour} (${tr("triệu", "M")})`, vx: t.viewsPerHour, vy: (t.gmvPerHour ?? 0) / 1e6, quad: [`${viewsLabel} ${lo} · ${METRIC.gmvPerHour} ${hi}`, `${viewsLabel} ${hi} · ${METRIC.gmvPerHour} ${lo}`] as [string, string] },
     c: { name: `${METRIC.liveCtr} × ${METRIC.ctor}`, title: `${tr("Hai bước chuyển đổi", "Two conversion steps")}: ${METRIC.liveCtr} × ${METRIC.ctor}`, sub: `${METRIC.liveCtr} = Product clicks ÷ Views; ${METRIC.ctor} = Orders ÷ Product clicks. ${tr("Đường nét đứt = trung bình team.", "Dashed line = team average.")}`, x: (h: HostAll) => h.m.liveCtr, y: (h: HostAll) => h.m.ctor, xf: (v: number) => dec(v, 0) + "%", yf: f2, xl: METRIC.liveCtr, yl: METRIC.ctor, vx: t.liveCtr, vy: t.ctor, quad: [`${METRIC.liveCtr} ${lo} · ${METRIC.ctor} ${hi}`, `${METRIC.liveCtr} ${hi} · ${METRIC.ctor} ${lo}`] as [string, string] },
-    d: { name: `${METRIC.liveHours} × ${METRIC.gmvPerHour}`, title: `${tr("Quy mô và hiệu suất", "Scale and performance")}: ${METRIC.liveHours} × ${METRIC.gmvPerHour}`, sub: tr(`Host làm nhiều giờ có giữ được hiệu suất không. Host dưới ${MIN_RANK_SESSIONS} phiên để màu xám. Đường nét đứt = ${METRIC.gmvPerHour} trung bình team.`, `Do hosts with more hours keep their performance? Hosts with fewer than ${MIN_RANK_SESSIONS} sessions are grey. Dashed line = team average ${METRIC.gmvPerHour}.`), x: (h: HostAll) => h.m.hours, y: (h: HostAll) => gph(h), xf: (v: number) => dec(v, 0) + "h", yf: (v: number) => dec(v, 0) + "M", xl: METRIC.liveHours, yl: `${METRIC.gmvPerHour} (${tr("triệu", "M")})`, vx: null as number | null, vy: (t.gmvPerHour ?? 0) / 1e6, quad: [`${tr("Ít giờ", "Few hours")} · ${METRIC.gmvPerHour} ${hi}`, `${tr("Nhiều giờ", "Many hours")} · ${METRIC.gmvPerHour} ${lo}`] as [string, string] }
+    d: { name: `${METRIC.liveHours} × ${METRIC.gmvPerHour}`, title: `${tr("Quy mô và hiệu suất", "Scale and performance")}: ${METRIC.liveHours} × ${METRIC.gmvPerHour}`, sub: tr(`Tương quan giữa số giờ live và hiệu suất của host. Host dưới ${MIN_RANK_SESSIONS} phiên để màu xám. Đường nét đứt = ${METRIC.gmvPerHour} trung bình team.`, `Do hosts with more hours keep their performance? Hosts with fewer than ${MIN_RANK_SESSIONS} sessions are grey. Dashed line = team average ${METRIC.gmvPerHour}.`), x: (h: HostAll) => h.m.hours, y: (h: HostAll) => gph(h), xf: (v: number) => dec(v, 0) + "h", yf: (v: number) => dec(v, 0) + "M", xl: METRIC.liveHours, yl: `${METRIC.gmvPerHour} (${tr("triệu", "M")})`, vx: null as number | null, vy: (t.gmvPerHour ?? 0) / 1e6, quad: [`${tr("Ít giờ", "Few hours")} · ${METRIC.gmvPerHour} ${hi}`, `${tr("Nhiều giờ", "Many hours")} · ${METRIC.gmvPerHour} ${lo}`] as [string, string] }
   }[k];
   const raw = hs.map((h) => ({ h, x: spec.x(h), y: spec.y(h) })).filter((p): p is { h: HostAll; x: number; y: number } => p.x != null && p.y != null);
   const extent = (a: number[], extra: (number | null)[], step: number, forceZero = false) => {
@@ -153,13 +153,13 @@ function pairHtml(k: PairKey, hs: HostAll[], t: DayTypeMetrics, shortName: (n: s
   const enough = hs.filter((h) => h.m.sessions >= MIN_RANK_SESSIONS && spec.x(h) != null && spec.y(h) != null);
   const basisNote = tr(` Chỉ xét host từ ${MIN_RANK_SESSIONS} phiên, chưa chỉnh theo loại ngày và buổi.`, ` Only hosts with ${MIN_RANK_SESSIONS}+ sessions; not adjusted for day type or time of day.`);
   if (hs.length && k !== "d" && !enough.length) {
-    cap = tr(`Chưa host nào đủ ${MIN_RANK_SESSIONS} phiên trong tháng để so.`, `No host has ${MIN_RANK_SESSIONS} sessions this month yet.`);
+    cap = tr(`Chưa host nào đủ ${MIN_RANK_SESSIONS} phiên trong tháng để so sánh.`, `No host has ${MIN_RANK_SESSIONS} sessions this month yet.`);
   } else if (hs.length) {
     if (k === "a") {
       const v = top((h) => h.m.viewsPerHour, 1, enough);
       const c = top((h) => h.m.ctor, 1, enough);
       cap = tr(
-        `${nm(v)} kéo nhiều người xem nhất (${num0(v.m.viewsPerHour!)} ${viewsLabel}) với ${METRIC.ctor} ${f2(v.m.ctor ?? 0)}, trung bình team ${f2(t.ctor ?? 0)}; ${nm(c)} có ${METRIC.ctor} cao nhất (${f2(c.m.ctor!)}).`,
+        `${nm(v)} thu hút nhiều người xem nhất (${num0(v.m.viewsPerHour!)} ${viewsLabel}) với ${METRIC.ctor} ${f2(v.m.ctor ?? 0)}, trung bình team ${f2(t.ctor ?? 0)}; ${nm(c)} có ${METRIC.ctor} cao nhất (${f2(c.m.ctor!)}).`,
         `${nm(v)} draws the most viewers (${num0(v.m.viewsPerHour!)} ${viewsLabel}) with ${METRIC.ctor} ${f2(v.m.ctor ?? 0)} vs a team average of ${f2(t.ctor ?? 0)}; ${nm(c)} has the highest ${METRIC.ctor} (${f2(c.m.ctor!)}).`
       );
     } else if (k === "b") {
@@ -204,7 +204,7 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
     return c == null ? "—" : ch(pctSigned(c), 10);
   };
   return tbl(
-    [tr("Chỉ số", "Metric"), tr("Cả team", "Whole team"), ...sorted.map((h) => esc(`${d.shortName(h.name)}${h.m.sessions < MIN_RANK_SESSIONS ? ` · ${h.m.sessions}` : ""}`))],
+    [tr("Chỉ số", "Metric"), tr("Toàn team", "Whole team"), ...sorted.map((h) => esc(`${d.shortName(h.name)}${h.m.sessions < MIN_RANK_SESSIONS ? ` · ${h.m.sessions}` : ""}`))],
     [
       row(METRIC.gmv, fmtVndShort(team.gmv), (h) => fmtVndShort(h.m.gmv)),
       row(`${METRIC.liveHours} · ${tr("phiên", "sessions")}`, `${fmtHours(team.hours)} · ${team.sessions}`, (h) => `${fmtHours(h.m.hours)} · ${h.m.sessions}`),
@@ -224,7 +224,7 @@ function hostTableHtml(d: HostPageData, hs: HostAll[]): string {
       row(METRIC.upt, dec(team.upt ?? 0, 2), (h) => dec(h.m.upt ?? 0, 2)),
       // Bỏ dòng "So trung bình tháng này" (gộp trùng 29/11): 3 mốc so sánh cho một host từng trái dấu nhau; giữ so tháng trước
       // + so trung bình nhiều tháng (mốc đã chỉnh loại ngày, có khoảng tin cậy).
-      row(tr(`So trung bình ${d.relMonths} tháng · phiên`, `vs ${d.relMonths}-month average · sessions`), "—", rel)
+      row(tr(`So với trung bình ${d.relMonths} tháng · phiên`, `vs ${d.relMonths}-month average · sessions`), "—", rel)
     ]
   );
 }
@@ -244,7 +244,7 @@ function hostDayTableHtml(d: HostPageData, b: CampDayBucket): string {
   const rowOf = (label: string, f: (m: DayTypeMetrics) => string, key?: "gmvPerHour" | "viewsPerHour" | "liveCtr" | "ctor") => [label, f(t), ...hs.map((h) => cell(f(h.m), h, key))];
   const shopee = d.variant === "shopee";
   return tbl(
-    [tr("Chỉ số", "Metric"), tr("Cả team", "Whole team"), ...hs.map((h) => esc(`${d.shortName(h.name)}${h.m.sessions < MIN_RANK_SESSIONS ? ` · ${h.m.sessions}` : ""}`))],
+    [tr("Chỉ số", "Metric"), tr("Toàn team", "Whole team"), ...hs.map((h) => esc(`${d.shortName(h.name)}${h.m.sessions < MIN_RANK_SESSIONS ? ` · ${h.m.sessions}` : ""}`))],
     [
       rowOf(METRIC.gmv, (m) => fmtVndShort(m.gmv)),
       rowOf(`${METRIC.liveHours} · ${tr("phiên", "sessions")}`, (m) => `${fmtHours(m.hours)} · ${m.sessions}`),
@@ -355,7 +355,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
         {shopee && d.spread && (
           <div className="pn">
             <div className="pnh">{tr(`Phân bố ${METRIC.gmvPerHour} của ${d.spread.count} phiên`, `${METRIC.gmvPerHour} distribution across ${d.spread.count} sessions`)}</div>
-            <div className="pns">{tr("Bỏ phiên dưới 6 phút. Vạch dọc = trung vị.", "Sessions under 6 minutes excluded. Vertical line = median.")}</div>
+            <div className="pns">{tr("Không tính phiên dưới 6 phút. Vạch dọc = trung vị.", "Sessions under 6 minutes excluded. Vertical line = median.")}</div>
             <div className="bx" dangerouslySetInnerHTML={{ __html: spreadHtml(d.spread) }} />
           </div>
         )}

@@ -74,9 +74,9 @@ describe("4 · Nguyên nhân đọc xuống loại ngày khi cả tháng chưa y
     expect(b.cause).not.toContain("chưa kết luận");
     expect(b.cause).toContain("Pay Day (GMV/giờ +68%) nhờ Views/giờ +64%, LIVE CTR +15%");
     expect(b.cause).toContain("Mid-Month (GMV/giờ −19%) do CTOR −15%, LIVE CTR −10%");
-    expect(b.cause).toContain("Daily (GMV/giờ −15%): không yếu tố nào đổi từ 10%, lớn nhất Views/giờ −8%");
+    expect(b.cause).toContain("Daily (GMV/giờ −15%): không yếu tố nào thay đổi từ 10% trở lên, lớn nhất Views/giờ −8%");
     expect(b.cause).not.toContain("D-Day"); // GMV/giờ đổi dưới 10%
-    expect(b.advise).toContain("Kiểm tra Mid-Month");
+    expect(b.advise).toContain("Ưu tiên kiểm tra Mid-Month");
   });
 });
 

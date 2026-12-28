@@ -43,8 +43,8 @@ describe("AffiliatePlanTable", () => {
   });
   test("% KPI cả shop: có KPI thì hiện %; ops chưa nhập thì nhắc; chỉ đọc mà chưa có KPI thì bỏ thẻ", () => {
     expect(render(true, ROWS, 5_000_000_000)).toContain("16,0%");
-    expect(render(false)).toContain("Chưa nhập KPI cả shop");
-    expect(render(true)).not.toContain("KPI cả shop");
+    expect(render(false)).toContain("Chưa nhập KPI toàn shop");
+    expect(render(true)).not.toContain("KPI toàn shop");
   });
   test("hai cột thực tế chỉ hiện khi có phiên đã live", () => {
     expect(render(true)).not.toContain("Direct GMV");

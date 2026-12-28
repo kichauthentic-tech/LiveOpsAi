@@ -211,7 +211,7 @@ export function ShopeeAdsPanel({ brandId, brandName, month, canManage, isPublish
             );
           })}
           <p className="text-2xs text-amber-300">
-            File ghi shop <b>{shopNames.join("; ")}</b> — kiểm lại đây đúng là shop Shopee của <b>{brandName}</b> trước khi lưu.
+            File ghi shop <b>{shopNames.join("; ")}</b> — kiểm tra lại đây đúng là shop Shopee của <b>{brandName}</b> trước khi lưu.
           </p>
           {isPublished && pending[0].parsed.periodStart?.startsWith(month) && (
             <p className="text-2xs text-[var(--text-muted)]">Report Shopee tháng {fmtMonth(month)} đã phát hành: brand vẫn thấy số cũ tới khi thu hồi report và bấm Cập nhật số liệu.</p>

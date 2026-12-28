@@ -321,9 +321,9 @@ export async function parseDataRawExcel(file: File, reportType: DataRawReportTyp
     case "transaction_analysis_creator_list": return parseCreatorList(rows, file.name);
     case "tiktok_affiliate_videos": return parseAffiliateContent(rows, file.name, "video");
     case "tiktok_affiliate_lives": return parseAffiliateContent(rows, file.name, "live");
-    case "shopee_promo_days": throw new Error("File đơn từng ngày Shopee thả ở mục File cả shop.");
-    case "shopee_affiliate_orders": throw new Error("File đơn affiliate Shopee thả ở mục File cả shop.");
-    case "shopee_kol": throw new Error("File KOL Shopee thả ở mục File cả shop.");
+    case "shopee_promo_days": throw new Error("File đơn từng ngày Shopee thả ở mục File toàn shop.");
+    case "shopee_affiliate_orders": throw new Error("File đơn affiliate Shopee thả ở mục File toàn shop.");
+    case "shopee_kol": throw new Error("File KOL Shopee thả ở mục File toàn shop.");
   }
 }
 
@@ -363,13 +363,13 @@ export async function parseShopeeShopAuto(file: File, month: string): Promise<{ 
     if (isShopeeKol(rows)) return { kind: "shopee_kol", parsed: parseShopeeKol(rows, month, todayVn(), file.name) };
     if (isShopeePromoDays(rows)) return { kind: "shopee_promo_days", parsed: parsePromoDays(rows, "shopee") };
     if (isCampaignFile(rows)) return { kind: "shopee_campaigns", parsed: parseCampaigns(rows) };
-    throw new Error(`"${file.name}" là file .csv — file cả shop là .xlsx, chỉ file Đơn affiliate, file KOL, file campaign sàn và file đơn từng ngày là .csv.`);
+    throw new Error(`"${file.name}" là file .csv — file toàn shop là .xlsx, chỉ file Đơn affiliate, file KOL, file campaign sàn và file đơn từng ngày là .csv.`);
   }
   const raw = await readAllSheets(await file.arrayBuffer());
   if (isShopeeFlash(raw)) return { kind: "shopee_flash_sale", parsed: parseShopeeFlash(raw) };
   if (isShopeeOrderFile(raw)) return { kind: "shopee_orders", parsed: parseShopeeOrders(raw, file.name) };
   const sheets = translateShopeeSheets(raw);
   const kind = detectShopeeShopKind(sheets);
-  if (!kind) throw new Error(`"${file.name}" không phải 1 trong ${SHOPEE_SHOP_KINDS.length} file cả shop Shopee (Shop Stats, Voucher, Discount, Sales Composition, Sản phẩm cả shop), file Flash Sale của shop hay file đơn hàng Order.all. File phải xuất từ Seller Centre (giao diện tiếng Việt hoặc tiếng Anh).`);
+  if (!kind) throw new Error(`"${file.name}" không phải 1 trong ${SHOPEE_SHOP_KINDS.length} file toàn shop Shopee (Shop Stats, Voucher, Discount, Sales Composition, Sản phẩm toàn shop), file Flash Sale của shop hay file đơn hàng Order.all. File phải xuất từ Seller Centre (giao diện tiếng Việt hoặc tiếng Anh).`);
   return { kind, parsed: parseShopeeShopSheets(sheets, kind, file.name) };
 }

@@ -77,7 +77,7 @@ export const SwapFromTheirShift: React.FC<{
               )}
             </div>
           )}
-          <button type="button" onClick={onClose} className="text-2xs text-[var(--text-muted)] hover:text-[var(--text)] underline">Thôi</button>
+          <button type="button" onClick={onClose} className="text-2xs text-[var(--text-muted)] hover:text-[var(--text)] underline">Huỷ</button>
         </>
       ) : (
         <>

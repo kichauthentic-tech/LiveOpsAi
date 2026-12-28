@@ -46,9 +46,9 @@ export const WebsiteChannelPanel: React.FC<{
             <button
               onClick={() => void onUpdateChannel(channel!.id, { status: channel!.status === "paused" ? "active" : "paused" })}
               className="min-h-6 px-3 py-1.5 rounded-lg text-xs font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
-              title={channel!.status === "paused" ? "Kênh chạy lại: hiện ở mọi màn lập lịch" : "Tạm dừng: không xếp ca mới cho kênh này"}
+              title={channel!.status === "paused" ? "Kênh hoạt động lại: hiện ở mọi màn lập lịch" : "Tạm dừng: không xếp ca mới cho kênh này"}
             >
-              {channel!.status === "paused" ? "Chạy lại" : "Tạm dừng"}
+              {channel!.status === "paused" ? "Kích hoạt lại" : "Tạm dừng"}
             </button>
           </div>
         )}

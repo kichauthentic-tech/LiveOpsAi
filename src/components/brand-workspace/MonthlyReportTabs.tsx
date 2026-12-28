@@ -73,11 +73,11 @@ import { liveDays } from "../../lib/timeline/sessions";
 import { CH_COLOR, KeyMetricsDemoPage, NmvDemoPage, SummaryDemoPage, type NmvMonth } from "./report/DemoSummaryPages";
 import { REFUND_FINAL_DATE_KEY, decodeRefundFinalDate, encodeRefundFinalDate } from "../../lib/report/refundFinalDate";
 import { affiliateTrackColumns, affiliateTrackTotals } from "../../lib/report/affiliateTrack";
-import { byLang, t, monthShort, monthLong } from "../../lib/displayLang";
+import { byLang, enCount, monthLong, monthShort, t } from "../../lib/displayLang";
 import { PROMO_KIND_LABEL, promoGroups, promoKind, promoRate, promoReach } from "../../lib/report/promoGroups";
 
 const INSIGHT_PAGES: [InsightPage, string][] = byLang(
-  () => [["summary", t("Tổng quan", "Overview")], ["keymetrics", "Key Metrics"], ["shop", t("Toàn shop", "Whole shop")], ["why", t("Nguyên nhân", "Root cause")], ["products", t("Sản phẩm", "Products")], ["people", "Host"], ["slots", t("Khung giờ", "Hours")], ["ads", t("Quảng cáo", "Advertising")], ["affiliate", "Affiliate"], ["next", t("Kế hoạch tháng sau", "Next month's plan")]],
+  () => [["summary", t("Tổng quan", "Overview")], ["keymetrics", "Key Metrics"], ["shop", t("Toàn shop", "Whole shop")], ["why", t("Nguyên nhân", "Root cause")], ["products", t("Sản phẩm", "Products")], ["people", "Host"], ["slots", t("Khung giờ", "Time slots")], ["ads", t("Quảng cáo", "Advertising")], ["affiliate", "Affiliate"], ["next", t("Kế hoạch tháng sau", "Next month's plan")]],
   []
 );
 
@@ -450,7 +450,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const giftNote =
     giftSliceCur?.hasAnyBatch && giftSliceCur.giftItems > 0
       ? t(
-          `Quà tặng (dưới ${fmtVndShort(GIFT_MAX_PRICE)}/món): ${fmtInt(giftSliceCur.giftItems)} món ở ${giftSliceCur.giftSkus} SKU${giftSliceCur.top[0] ? `, nhiều nhất ${shortSku(giftSliceCur.top[0][0])}` : ""} — không tính vào UPT hàng bán thật.`,
+          `Quà tặng (dưới ${fmtVndShort(GIFT_MAX_PRICE)}/sản phẩm): ${fmtInt(giftSliceCur.giftItems)} sản phẩm ở ${giftSliceCur.giftSkus} SKU${giftSliceCur.top[0] ? `, nhiều nhất ${shortSku(giftSliceCur.top[0][0])}` : ""} — không tính vào UPT của sản phẩm bán.`,
           `Free gifts (under ${fmtVndShort(GIFT_MAX_PRICE)} each): ${fmtInt(giftSliceCur.giftItems)} items across ${giftSliceCur.giftSkus} SKUs${giftSliceCur.top[0] ? `, mostly ${shortSku(giftSliceCur.top[0][0])}` : ""} — excluded from the UPT of items actually sold.`
         )
       : null;
@@ -1135,7 +1135,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const nmv: PageMetric = {
       label: nmvChoice.isEstimate ? t("NMV (ước tính)", "NMV (estimated)") : t("NMV (đã chốt)", "NMV (final)"),
       value: nmvValue,
-      note: nmvRate != null ? `${t("trừ", "less")} ${fmtPct(nmvRate)} — ${nmvSource}` : canManage ? "chưa có tỷ lệ hoàn hủy (CRM) / Refund rate (Shop Analytics)" : t("chưa có Refund rate", "no refund rate yet")
+      note: nmvRate != null ? `${t("trừ", "less")} ${fmtPct(nmvRate)} — ${nmvSource}` : canManage ? "chưa có tỷ lệ hoàn huỷ (CRM) / Refund rate (Shop Analytics)" : t("chưa có Refund rate", "no refund rate yet")
     };
     const gmvPerHour: PageMetric = { label: METRIC.gmvPerHour, value: liveCurStats.gmvPerHour != null ? fmtVndShort(liveCurStats.gmvPerHour) : "—", change: pctChange(livePrevStats.gmvPerHour, liveCurStats.gmvPerHour), note: `${fmtHours(liveCurStats.hours)} ${t("giờ live", "live")} · ${liveCurStats.sessions} ${t("phiên", "sessions")}` };
     const km = keyMonths[lastKey];
@@ -1175,7 +1175,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             { label: `Ads cost${adsPlan.lastActual ? ` · 1–${Number(adsPlan.lastActual.slice(8))}/${month.slice(5)}` : ""}`, value: fmtVndShort(adsPlan.mtdActual), note: [adsPlan.mtdTarget > 0 ? `${fmtFixed((adsPlan.mtdActual / adsPlan.mtdTarget) * 100, 1)}% ${t("Target cùng kỳ", "of Target to date")}` : null, adsPlan.spentOfMonth != null ? `${fmtFixed(adsPlan.spentOfMonth, 1)}% ${t("Target tháng", "of monthly Target")} ${fmtVndShort(adsPlan.monthTarget)}` : null].filter(Boolean).join(" · ") || undefined },
             ...(adsPlan.liveRoas != null ? [{ label: "ROAS Live", value: `${fmtFixed(adsPlan.liveRoas, 1)}x` }] : []),
             ...(adsCreatorRow && adsCreatorRow.monthTarget > 0 ? [{ label: "Ads Creator · % Target", value: `${fmtFixed((adsCreatorRow.mtdActual / adsCreatorRow.monthTarget) * 100, 1)}%`, note: `${fmtVndShort(adsCreatorRow.mtdActual)} / ${fmtVndShort(adsCreatorRow.monthTarget)}` }] : []),
-            { label: t("Ngày chi lệch Target từ 30%", "Days spending ≥30% off Target"), value: String(adsPlan.offDays.length), note: adsPlan.offDays.length ? t("ngày và mức lệch ở dưới biểu đồ theo ngày", "days and gaps are listed below the daily chart") : undefined }
+            { label: t("Ngày chi lệch Target từ 30%", "Days spending ≥30% off Target"), value: String(adsPlan.offDays.length), note: adsPlan.offDays.length ? t("ngày và mức lệch ghi dưới biểu đồ theo ngày", "days and gaps are listed below the daily chart") : undefined }
           ]
         : adsCost != null ? [{ label: "Ads cost", value: fmtVndShort(adsCost), note: adsShare ? t(`${fmtFixed(adsShare.costPct, 1)}% Total GMV · ${adsShare.days} ngày có cả hai số`, `${fmtFixed(adsShare.costPct, 1)}% of Total GMV · ${adsShare.days} days with both figures`) : undefined }] : [],
       affiliate: trackSum.sessions > 0 ? [{ label: t(`GMV phiên · ${trackSum.sessions} phiên`, `Session GMV · ${trackSum.sessions} sessions`), value: fmtVndShort(trackSum.directGmv) }, { label: t(`Target GMV · ${creatorRows.filter((r) => r.pctTarget != null).length}/${trackSum.sessions} phiên có Target`, `Target GMV · ${creatorRows.filter((r) => r.pctTarget != null).length}/${trackSum.sessions} sessions with Target`), value: trackSum.targetGmv > 0 ? fmtVndShort(trackSum.targetGmv) : "—", badge: trackSum.pctTarget, badgeLabel: trackSum.pctTarget != null ? `${fmtFixed(trackSum.pctTarget, 1)}% ${t("Target (phiên có Target)", "of Target (sessions with Target)")}` : undefined }, { label: `${METRIC.gmvPerHour} · ${trackSum.sessions} ${t("phiên", "sessions")}`, value: trackSum.gmvPerHour != null ? fmtVndShort(trackSum.gmvPerHour) : "—", note: trackSum.hours > 0 ? `${fmtVndShort(trackSum.directGmv)} ÷ ${fmtFixed(trackSum.hours, 1)} ${t("giờ", "h")}` : undefined }, { label: METRIC.roas, value: trackSum.roas != null ? `${fmtFixed(trackSum.roas, 1)}x` : "—", note: trackSum.adsCost > 0 ? `${METRIC.adsCost} ${fmtVndShort(trackSum.adsCost)}` : undefined }] : [],
@@ -1242,8 +1242,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       fmt: (v) => fmtKeyMetric(d, v),
       goodWhenUp: d.goodWhenUp
     })),
-    { label: t("Quà tặng mỗi đơn (cả shop)", "Gifts per order (whole shop)"), get: (_s, g) => g?.giftPerOrder ?? null, fmt: (v) => fmtFixed(v, 2), goodWhenUp: null },
-    { label: `${METRIC.upt} ${t("bỏ quà (cả shop)", "excl. gifts (whole shop)")}`, get: (_s, g) => g?.uptExGift ?? null, fmt: (v) => fmtFixed(v, 2), goodWhenUp: true }
+    { label: t("Quà tặng mỗi đơn (toàn shop)", "Gifts per order (whole shop)"), get: (_s, g) => g?.giftPerOrder ?? null, fmt: (v) => fmtFixed(v, 2), goodWhenUp: null },
+    { label: `${METRIC.upt} ${t("không tính quà tặng (toàn shop)", "excl. gifts (whole shop)")}`, get: (_s, g) => g?.uptExGift ?? null, fmt: (v) => fmtFixed(v, 2), goodWhenUp: true }
   ];
   const trendValues = (r: TrendRow) => trendStats.map((x, i) => r.get(x.stats, giftByMonth[i]));
 
@@ -1421,7 +1421,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           name: "3 Xu huong 4 thang",
           rows: [
             ...trendRows.map((r) => ({ "Chỉ số": r.label, ...Object.fromEntries(trendStats.map((x, i) => [trendColLabel(x.month), n(trendValues(r)[i])])) })),
-            { "Chỉ số": "Kỳ file Sản Phẩm của 2 dòng quà tặng / UPT bỏ quà", ...Object.fromEntries(trendStats.map((x) => [trendColLabel(x.month), giftColLabel(x.month)])) }
+            { "Chỉ số": "Kỳ file Sản Phẩm của 2 dòng quà tặng / UPT không tính quà tặng", ...Object.fromEntries(trendStats.map((x) => [trendColLabel(x.month), giftColLabel(x.month)])) }
           ]
         },
         {
@@ -1445,12 +1445,12 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
           name: "4 Qua tang",
           rows: last4Months.map((m, i) => ({
             "Tháng": m,
-            "Món quà tặng": n(giftByMonth[i]?.giftItems),
+            "Sản phẩm quà tặng": n(giftByMonth[i]?.giftItems),
             "SKU quà tặng": n(giftByMonth[i]?.giftSkus),
-            "Orders cả shop": n(giftByMonth[i]?.shopOrders),
+            "Orders toàn shop": n(giftByMonth[i]?.shopOrders),
             "Quà mỗi đơn": n(giftByMonth[i]?.giftPerOrder),
-            "UPT cả shop": n(giftByMonth[i]?.uptShop),
-            "UPT bỏ quà": n(giftByMonth[i]?.uptExGift)
+            "UPT toàn shop": n(giftByMonth[i]?.uptShop),
+            "UPT không tính quà tặng": n(giftByMonth[i]?.uptExGift)
           }))
         },
         {
@@ -1478,11 +1478,11 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             return {
               "Host": h.hostName,
               "Sessions": h.sessionCount,
-              [`So trung bình ${relMonths} tháng (%)`]: n(r ? (r.ratio - 1) * 100 : null),
+              [`So với trung bình ${relMonths} tháng (%)`]: n(r ? (r.ratio - 1) * 100 : null),
               "Khoảng tin cậy thấp (%)": n(r?.lo != null ? (r.lo - 1) * 100 : null),
               "Khoảng tin cậy cao (%)": n(r?.hi != null ? (r.hi - 1) * 100 : null),
               [`Sessions ${relMonths} tháng`]: r?.sessions ?? "",
-              "So trung bình tháng này (%)": n(hostInsight.vsPeer.get(h.key)),
+              "So với trung bình tháng này (%)": n(hostInsight.vsPeer.get(h.key)),
               ...keyMetricSheetColumns(h.m),
               "Sessions trợ live": hostDayType.find((x) => x.key === h.key)?.assist.sessions ?? 0,
               "Giờ trợ live": n(hostDayType.find((x) => x.key === h.key)?.assist.hours ?? 0)
@@ -1492,7 +1492,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         {
           name: "5 Host chi so theo ngay",
           rows: HOST_DAY_TYPE_ORDER.flatMap((b) =>
-            [...hostDayType.filter((h) => h.byBucket[b].sessions > 0).map((h) => ({ name: h.name, part: h.byBucket[b] })), ...(hostDayTypeTeam[b].sessions > 0 ? [{ name: "Cả team", part: hostDayTypeTeam[b] }] : [])].map(({ name, part }) => {
+            [...hostDayType.filter((h) => h.byBucket[b].sessions > 0).map((h) => ({ name: h.name, part: h.byBucket[b] })), ...(hostDayTypeTeam[b].sessions > 0 ? [{ name: "Toàn team", part: hostDayTypeTeam[b] }] : [])].map(({ name, part }) => {
               const m = dayTypeMetrics(part);
               return {
                 "Loại ngày": campDaysLabel[b] ? `${DAY_TYPE_SHORT[b]} ${campDaysLabel[b]}` : DAY_TYPE_SHORT[b],
@@ -1575,7 +1575,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
 
   const extras = skuExtras(skuMoveData, view.orders.cur, view.changes);
   const adsHeadline = !classic && !adsPlan && adsCur && adsShare
-    ? `${t(`Ads ${fmtVndShort(adsCur.cost)}, bằng ${fmtFixed(adsShare.costPct, 1)}% Total GMV`, `Ads ${fmtVndShort(adsCur.cost)}, ${fmtFixed(adsShare.costPct, 1)}% of Total GMV`)}${adsCur.zeroOrderDays.length ? t(`. ${adsCur.zeroOrderDays.length} ngày có chi mà không ra đơn`, `. ${adsCur.zeroOrderDays.length} days with spend but no orders`) : ""}`
+    ? `${t(`Ads ${fmtVndShort(adsCur.cost)}, bằng ${fmtFixed(adsShare.costPct, 1)}% Total GMV`, `Ads ${fmtVndShort(adsCur.cost)}, ${fmtFixed(adsShare.costPct, 1)}% of Total GMV`)}${adsCur.zeroOrderDays.length ? t(`. ${adsCur.zeroOrderDays.length} ngày có chi mà không có đơn`, `. ${adsCur.zeroOrderDays.length} days with spend but no orders`) : ""}`
     : null;
   // Từng phần của report. Bố cục cũ: mỗi phần một trang. Flow 7 trang: ghép lại ở `flowBody` bên dưới.
   const node: Record<ReportSectionId, () => React.ReactNode> = {
@@ -1686,7 +1686,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             extras={classic ? undefined : extras}
             empty={
               <p className="text-sm text-center py-6" style={{ color: PAL.muted }}>
-                {canManage ? "Chưa có file \"Product List\" nào được import trong Dữ Liệu Gốc cho tháng này." : t("Chưa có số liệu sản phẩm tháng này.", "No product data for this month yet.")}
+                {canManage ? "Chưa có file \"Product List\" nào trong Dữ Liệu Gốc cho tháng này." : t("Chưa có số liệu sản phẩm tháng này.", "No product data for this month yet.")}
               </p>
             }
           />
@@ -1695,7 +1695,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     ),
     ads: () => (
       <>
-          <PageHead {...head("ads")} {...(adsHeadline ? { headline: adsHeadline, metrics: [] } : {})} no={secNo("ads")} title={secTitle("ads")} sub={t("Ads cost toàn cửa hàng (LIVE GMV Max + Product GMV Max) · ROI theo loại ngày · ngày có chi phí nhưng 0 đơn", "Shop-wide Ads cost (LIVE GMV Max + Product GMV Max) · ROI by day type · days with spend but 0 orders")} />
+          <PageHead {...head("ads")} {...(adsHeadline ? { headline: adsHeadline, metrics: [] } : {})} no={secNo("ads")} title={secTitle("ads")} sub={t("Ads cost toàn cửa hàng (LIVE GMV Max + Product GMV Max) · ROI theo loại ngày · ngày có chi phí nhưng không có đơn", "Shop-wide Ads cost (LIVE GMV Max + Product GMV Max) · ROI by day type · days with spend but no orders")} />
             {adsPlan && adsPlanRows && <AdsPlanPanel rows={adsPlanRows.rows} s={adsPlan} month={month} bucketOf={bucketCur} hasCampaignFile={!!adsCur} liveGmvByDate={agencyLiveByDate.cur} />}
             {adsPlan ? null : adsCur ? (() => {
               const prevLabel = adsCur.lastDate && adsCur.lastDate < end ? `1–${Number(adsCur.lastDate.slice(8))}/${prevMonth.slice(5)}` : monthLong(prevMonth);
@@ -1714,10 +1714,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               if (adsShare) {
                 const sh = adsShare;
                 notes.push(most
-                  ? t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)}, bằng ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày, tức gần như mọi đơn của shop, cả đơn không đến từ quảng cáo. Vì vậy không dùng ROI để đánh giá Ads.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)}, ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days: almost every shop order, including those not from ads. ROI is therefore not used to judge Ads.`)
+                  ? t(`TikTok GMV Max ghi nhận ${fmtVndShort(sh.revenue)}, bằng ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày, tức gần như toàn bộ đơn của shop, kể cả đơn không đến từ quảng cáo. Vì vậy không dùng ROI để đánh giá Ads.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)}, ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days: almost every shop order, including those not from ads. ROI is therefore not used to judge Ads.`)
                   : sh.verdict === "most"
-                  ? t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày — gần như mọi đơn của shop, cả đơn không đến từ quảng cáo. ROI ở đây là doanh thu shop ÷ chi phí Ads, không phải doanh thu Ads mang thêm; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days — almost every shop order, including ones not driven by ads. ROI here is shop revenue ÷ Ads cost, not extra revenue from Ads; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`)
-                  : t(`TikTok GMV Max ghi ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`));
+                  ? t(`TikTok GMV Max ghi nhận ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày — gần như toàn bộ đơn của shop, kể cả đơn không đến từ quảng cáo. ROI ở đây là doanh thu shop ÷ chi phí Ads, không phải doanh thu tăng thêm nhờ Ads; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days — almost every shop order, including ones not driven by ads. ROI here is shop revenue ÷ Ads cost, not extra revenue from Ads; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`)
+                  : t(`TikTok GMV Max ghi nhận ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% Total GMV cùng ${sh.days} ngày; chi phí Ads = ${fmtFixed(sh.costPct, 1)}% Total GMV.`, `TikTok GMV Max recorded ${fmtVndShort(sh.revenue)} = ${fmtFixed(sh.revenuePct, 0)}% of Total GMV over the same ${sh.days} days; Ads cost = ${fmtFixed(sh.costPct, 1)}% of Total GMV.`));
               }
               if (classic && ranked.length >= 2) {
                 const hi = ranked[0];
@@ -1725,24 +1725,24 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                 notes.push(t(`ROI cao nhất ở ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), thấp nhất ở ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`, `Highest ROI on ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), lowest on ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`));
               }
               if (adsCur.zeroOrderDays.length) {
-                notes.push(`${adsCur.zeroOrderDays.length} ${t("ngày có chi phí Ads nhưng không phát sinh đơn", "day(s) with Ads spend but no orders")} (${adsCur.zeroOrderDays.map((d) => fmtDateVn(d.date, false)).join(", ")}) — ${fmtVndFull(adsCur.zeroOrderDays.reduce((a, d) => a + d.cost, 0))}.`);
+                notes.push(`${t(`${adsCur.zeroOrderDays.length} ngày có chi phí Ads nhưng không phát sinh đơn`, `${enCount(adsCur.zeroOrderDays.length, "day")} with Ads spend but no orders`)} (${adsCur.zeroOrderDays.map((d) => fmtDateVn(d.date, false)).join(", ")}) — ${fmtVndFull(adsCur.zeroOrderDays.reduce((a, d) => a + d.cost, 0))}.`);
               }
               if (!most && adsCur.lowRoiDays.length) {
                 notes.push(`${t("Ngày ROI thấp nhất trong các ngày chi đáng kể", "Lowest-ROI days among significant spend days")}: ${adsCur.lowRoiDays.map((d) => `${fmtDateVn(d.date, false)} (${roiX(d.roi)}, ${t("chi", "spent")} ${fmtVndShort(d.cost)})`).join("; ")}.`);
               }
-              if (!most) notes.push(t("Doanh thu gộp TikTok tính theo đơn gốc trước hủy/hoàn nên có thể lớn hơn GMV của shop; ROI sau hủy/hoàn sẽ thấp hơn.", "TikTok gross revenue counts original orders before cancellations/returns, so it can exceed shop GMV; ROI after cancellations/returns will be lower."));
+              if (!most) notes.push(t("Doanh thu gộp TikTok tính theo đơn gốc trước huỷ/hoàn nên có thể lớn hơn GMV của shop; ROI sau huỷ/hoàn sẽ thấp hơn.", "TikTok gross revenue counts original orders before cancellations/returns, so it can exceed shop GMV; ROI after cancellations/returns will be lower."));
               const chartData = adsCur.days.map((d) => ({ day: Number(d.date.slice(8)), cost: d.cost, roi: d.cost > 0 ? d.revenue / d.cost : null }));
               return (
                 <Panel
                   title={t("Ads toàn cửa hàng (TikTok Ads)", "Shop-wide Ads (TikTok Ads)")}
                   icon={<Megaphone className="w-4 h-4" />}
-                  sub={t(`TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · gồm LIVE GMV Max và Product GMV Max · ${most ? "" : "ROI = doanh thu gộp ÷ chi phí · "}so ${prevLabel}`, `TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · LIVE GMV Max and Product GMV Max · ${most ? "" : "ROI = gross revenue ÷ cost · "}vs ${prevLabel}`)}
+                  sub={t(`TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · gồm LIVE GMV Max và Product GMV Max · ${most ? "" : "ROI = doanh thu gộp ÷ chi phí · "}so với ${prevLabel}`, `TikTok Ads GMV Max · ${fmtDateVn(adsCur.firstDate!, false)}–${fmtDateVn(adsCur.lastDate!, false)} · LIVE GMV Max and Product GMV Max · ${most ? "" : "ROI = gross revenue ÷ cost · "}vs ${prevLabel}`)}
                 >
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 mb-4">
                     <KpiTile frame="plain" label={METRIC.adsCost} value={fmtVndShort(adsCur.cost)} note={planCur && planCur.plan.adsBudget > 0 ? `${fmtPct((adsCur.cost / planCur.plan.adsBudget) * 100)} ${t("ngân sách", "of budget")} ${fmtVndShort(planCur.plan.adsBudget)}${adsPrev ? ` · ${vsPrev(adsCur.cost, adsPrev.cost, fmtVndShort)}` : ""}` : vsPrev(adsCur.cost, adsPrev?.cost, fmtVndShort)} />
                     {most ? <KpiTile frame="plain" label={t("Ads trên Total GMV", "Ads as % of Total GMV")} value={`${fmtFixed(adsShare!.costPct, 1)}%`} note={t(`${adsShare!.days} ngày có cả hai số`, `${adsShare!.days} days with both figures`)} /> : <KpiTile frame="plain" label="ROI" value={roiX(adsCur.roi)} change={pctChange(adsPrev?.roi, adsCur.roi)} note={adsPrev ? `${prevLabel}: ${roiX(adsPrev.roi)}` : undefined} />}
                     <KpiTile frame="plain" label={t("Chi phí / đơn SKU", "Cost / SKU order")} value={adsCur.costPerOrder != null ? fmtVndFull(adsCur.costPerOrder) : "—"} note={`${fmtVndFull(adsCur.orders)} ${t("đơn", "orders")}${adsPrev?.costPerOrder != null ? ` · ${prevLabel}: ${fmtVndFull(adsPrev.costPerOrder)}` : ""}`} />
-                    <KpiTile frame="plain" label={t("Doanh thu gộp TikTok ghi cho Ads", "Gross revenue TikTok credits to Ads")} value={fmtVndShort(adsCur.revenue)} change={pctChange(adsPrev?.revenue, adsCur.revenue)} note={adsShare ? t(`${fmtFixed(adsShare.revenuePct, 0)}% Total GMV · ${adsShare.days} ngày có cả hai số`, `${fmtFixed(adsShare.revenuePct, 0)}% of Total GMV · ${adsShare.days} days with both figures`) : undefined} />
+                    <KpiTile frame="plain" label={t("Doanh thu gộp TikTok ghi nhận cho Ads", "Gross revenue TikTok credits to Ads")} value={fmtVndShort(adsCur.revenue)} change={pctChange(adsPrev?.revenue, adsCur.revenue)} note={adsShare ? t(`${fmtFixed(adsShare.revenuePct, 0)}% Total GMV · ${adsShare.days} ngày có cả hai số`, `${fmtFixed(adsShare.revenuePct, 0)}% of Total GMV · ${adsShare.days} days with both figures`) : undefined} />
                   </div>
                   {classic && <ReportTable head={[t("Loại ngày", "Day type"), t("Số ngày", "Days"), t("Chi phí", "Cost"), t("Doanh thu gộp", "Gross revenue"), "ROI", `ROI ${prevLabel}`, t("Đơn SKU", "SKU orders")]}>
                     {buckets.map((b, idx) => {
@@ -1779,14 +1779,14 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                       </ComposedChart>
                     </ResponsiveContainer>
                   </div>
-                  <ChartLegend items={[[t("Chi phí Ads theo ngày", "Daily Ads cost"), PAL.blue], ...(most ? [] : [[t("ROI theo ngày (trục phải)", "Daily ROI (right axis)"), PAL.gold] as [string, string]]), ...(daily != null ? [[t(`Ngân sách chia đều ${fmtVndShort(daily)} mỗi ngày`, `Budget spread evenly, ${fmtVndShort(daily)} a day`), PAL.gold] as [string, string]] : [])]} />
+                  <ChartLegend items={[[t("Ads cost theo ngày", "Daily Ads cost"), PAL.blue], ...(most ? [] : [[t("ROI theo ngày (trục phải)", "Daily ROI (right axis)"), PAL.gold] as [string, string]]), ...(daily != null ? [[t(`Ngân sách chia đều ${fmtVndShort(daily)} mỗi ngày`, `Budget spread evenly, ${fmtVndShort(daily)} a day`), PAL.gold] as [string, string]] : [])]} />
                   <ul className="mt-3 space-y-1 text-2xs list-disc pl-4" style={{ color: PAL.muted }}>
                     {notes.map((t) => <li key={t}>{t}</li>)}
                   </ul>
                 </Panel>
               );
             })() : (
-              canManage && warnBox(<>Chưa có file Ads tháng {month.slice(5)}/{month.slice(0, 4)} trong bản chụp này. Brand có chạy Ads: tải file Ads TikTok (Campaign overview data, hoặc 2 file Live + Product campaign data) ở Nhập Ads rồi bấm Cập nhật số liệu. Không chạy Ads thì bỏ qua — brand không thấy dòng này.</>)
+              canManage && warnBox(<>Chưa có file Ads tháng {month.slice(5)}/{month.slice(0, 4)} trong bản số liệu này. Brand có chạy Ads: tải file Ads TikTok (Campaign overview data, hoặc 2 file Live + Product campaign data) ở Nhập Ads rồi bấm Cập nhật số liệu. Không chạy Ads thì bỏ qua — brand không thấy dòng này.</>)
             )}
             {liveAdsCur && liveAdsCur.live.cost > 0 && (
               <LiveGmvMaxPanel
@@ -1933,8 +1933,8 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     products: () => <>{lead("products")}{pageInsight("products")}</>,
     // Phần có số đứng đầu trang; phần kia theo sau với tiêu đề riêng.
     customers: () => (view.traffic.cur || !view.orders.cur
-      ? <>{lead("traffic")}{part("orders", t("Khách trả và hủy", "What customers pay and cancel"), { kpis: true })}</>
-      : <>{lead("orders")}{part("traffic", t("Khách đến từ đâu", "Where customers come from"))}</>),
+      ? <>{lead("traffic")}{part("orders", t("AOV và đơn huỷ", "AOV and cancellations"), { kpis: true })}</>
+      : <>{lead("orders")}{part("traffic", t("Nguồn khách", "Traffic sources"))}</>),
     ads: () => lead("ads"),
     affiliate: () => lead("affiliate"),
     next: () => lead("next"),

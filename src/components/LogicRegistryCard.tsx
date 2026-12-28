@@ -50,8 +50,8 @@ export const LogicRegistryCard: React.FC<Props> = ({ params }) => {
   return (
     <div className="space-y-3 border-t border-[var(--border)] pt-6" data-testid="logic-registry">
       <div>
-        <h2 data-section="Logic đang chạy" className="text-lg font-black text-[var(--text)] flex items-center gap-2">
-          <ListChecks className="w-5 h-5 text-[var(--accent-text)]" /> Logic đang chạy
+        <h2 data-section="Logic đang áp dụng" className="text-lg font-black text-[var(--text)] flex items-center gap-2">
+          <ListChecks className="w-5 h-5 text-[var(--accent-text)]" /> Logic đang áp dụng
         </h2>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">{LOGIC_MODULES.length} module · luật, con số đang áp, nơi sửa. Chỉ xem.</p>
         <input

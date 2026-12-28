@@ -125,7 +125,7 @@ export function askItems(check: ReconCheck, rows: ReconciliationRow[], sessions:
     .filter((r) => r.bucket === "unassigned" && r.gmv >= NEAR_GMV_MIN && classifyOutsideRow(r, sessions) === "near_shift")
     .map((r): AskLine => ({ text: r.roomTitle || r.roomId, rowId: r.id }));
   const items: Record<AskKind, AskItem> = {
-    sum_mismatch: { kind: "sum_mismatch", title: "Tổng các ca khác tổng file", hint: "Chưa ghi vào ca. Xem lại giờ ca hoặc số đã gõ tay.", lines: by("sum_mismatch").map(line) },
+    sum_mismatch: { kind: "sum_mismatch", title: "Tổng các ca khác tổng file", hint: "Chưa ghi vào ca. Xem lại giờ ca hoặc số đã nhập tay.", lines: by("sum_mismatch").map(line) },
     split_changed: { kind: "split_changed", title: "Ca đã ghi nhưng cách chia vừa đổi", hint: "Tổng không đổi. Bấm Ghi lại để lấy cách chia mới.", lines: by("chip_stale").map(line) },
     no_room: { kind: "no_room", title: "Ca đã live nhưng file không có phiên", hint: "Ca có live thật không, hay file tải thiếu ngày?", lines: by("no_room").map(line) },
     off_hours: { kind: "off_hours", title: `Phiên lệch giờ ca trên ${OFF_HOURS_MIN} phút`, hint: `${gmvLabel} phần lệch vẫn tính cho ca. Xem lại giờ ca nếu host đã live bù.`, lines: by("outside_shift").map(line) },

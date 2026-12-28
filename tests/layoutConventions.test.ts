@@ -117,7 +117,7 @@ test("MonthPicker: dịch tháng qua năm, nhãn tiếng Việt", () => {
 test("nhãn trạng thái: giá trị DB tiếng Anh hiện tiếng Việt, giá trị lạ giữ nguyên", () => {
   expect(statusLabel("Available")).toBe("Sẵn sàng");
   expect(statusLabel("In Stock")).toBe("Trong kho");
-  expect(statusLabel("Active")).toBe("Đang chạy");
+  expect(statusLabel("Active")).toBe("Đang hoạt động");
   expect(accountStatusLabel("Active")).toBe("Hoạt động");
   expect(accountStatusLabel("Inactive")).toBe("Tạm khoá");
   expect(statusLabel("Xyz")).toBe("Xyz");

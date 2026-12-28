@@ -88,7 +88,7 @@ describe("tồn kho", () => {
     const bars = stockBars(products);
     expect(bars.find((b) => b.tone === "bad")).toMatchObject({ name: "Hết Áo A", start: "2026-11-05", end: "2026-11-19" });
     expect(bars.find((b) => b.tone === "ok")).toMatchObject({ start: "2026-11-20" });
-    expect(bars.find((b) => b.tone === "bad")!.detail).toBe("Còn 50 cái hôm trước");
+    expect(bars.find((b) => b.tone === "bad")!.detail).toBe("Còn 50 sản phẩm hôm trước");
   });
   it("mỗi màu một listing thì tên rút gọn kèm màu", () => {
     const f = parseStockHistory(csv([["2026-11-01", "a", "Áo X | Đỏ/Đen", "M", 5, 0, 0, 0], ["2026-11-01", "b", "Áo X | Xanh/Đen", "M", 5, 0, 0, 0]]));
@@ -136,11 +136,11 @@ describe("giai đoạn và nhận xét", () => {
     expect(buildFindings(m, [], s)[0].title).toMatch(/^1 ngày có đơn rất lớn/);
     expect(bigOrders(d, SHOPEE_TIMELINE.words)).toBeNull();
     const g = bigOrders(m, SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "(Quà tặng không bán) Bóng", sales: 380, orders: 2 }])!;
-    expect(g.title).toMatch(/doanh số là hàng quà tặng, 31% cả kỳ$/);
+    expect(g.title).toMatch(/doanh số là quà tặng, 31% cả kỳ$/);
     expect(g.body).toContain("Nằm ở 1 ngày có đơn rất lớn: 20/11.");
-    expect(g.body).not.toContain("đã hủy");
+    expect(g.body).not.toContain("đã huỷ");
     const off = bigOrders(m.map((x) => ({ ...x, cancelled: x.bigOrders ? 390 : 0 })), SHOPEE_TIMELINE.words, SHOPEE_TIMELINE, [{ name: "Bóng", sales: 380, orders: 2 }])!;
-    expect(off.body).toContain("20/11, đơn đã hủy.");
+    expect(off.body).toContain("20/11, đơn đã huỷ.");
     expect(markBigOrders(d.slice(0, 5))).toEqual(d.slice(0, 5));
   });
   it("có đợt vọt lên mà không có quãng yếu thì không gọi là đều", () => {

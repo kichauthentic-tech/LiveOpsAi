@@ -211,7 +211,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   const nightTotal = incomeByRole.host.night + incomeByRole.co_host.night;
   const bothRoles = !myTalent.rateHidden && incomeByRole.host.sessions.size > 0 && incomeByRole.co_host.sessions.size > 0;
   const note = myTalent.rateHidden
-    ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — báo Admin gán lại giúp."
+    ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — liên hệ Admin để gán lại."
     : noRate
       ? "Rate của bạn OPS chưa nhập nên chưa tính được lương — nhờ OPS nhập ở Talent Pool."
       : income.missingRate
@@ -349,7 +349,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
         <section className={CARD} aria-label="Bảng công tháng">
           <div className={TOP_ROW}>
             <h3 className={SECTION_TITLE}>Bảng công{monthDone.length > 0 ? ` · ${monthDone.length} ca` : ""}</h3>
-            <span className="text-2xs text-[var(--text-faint)]">thấy sai giờ thì báo OPS</span>
+            <span className="text-2xs text-[var(--text-faint)]">nếu sai giờ, báo OPS</span>
           </div>
           <div className="min-h-[34px] flex items-center">
             {logBrands.length > 1 && (

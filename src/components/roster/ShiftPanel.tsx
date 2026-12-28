@@ -67,8 +67,8 @@ interface Props {
 }
 
 const MODES: { key: RankMode; label: string; hint: string }[] = [
-  { key: "balance", label: "Cân bằng", hint: "Đã báo rảnh, quen kênh, giờ tuần thấp, cộng nhẹ hiệu suất và chi phí." },
-  { key: "cost", label: "Tiết kiệm chi phí", hint: "Người rẻ hơn lên trước, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
+  { key: "balance", label: "Cân bằng", hint: "Đã đăng ký, quen kênh, giờ tuần thấp, cộng nhẹ hiệu suất và chi phí." },
+  { key: "cost", label: "Tiết kiệm chi phí", hint: "Ưu tiên người có cast thấp hơn, vẫn phải quen kênh (≥ 3 ca) và không quá giờ tuần." },
   { key: "gmv", label: "Tối ưu GMV", hint: "Host có GMV/giờ cao hơn kỳ vọng cùng kênh × khung giờ lên trước (ít ca thì chỉ số được kéo về mức trung bình ×1,00; lặp lại yếu giữa các tháng, r = 0,23)." }
 ];
 
@@ -191,7 +191,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                   setQuery("");
                 }
               }}
-              placeholder={`Gõ tên ${role === "host" ? "host" : "trợ live"} để tìm (cả người chưa đăng ký)`}
+              placeholder={`Nhập tên ${role === "host" ? "host" : "trợ live"} để tìm (cả người chưa đăng ký)`}
               aria-label={`Tìm ${role === "host" ? "host" : "trợ live"} theo tên`}
               className="flex-1 min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
             />
@@ -294,7 +294,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             )}
           </p>
           {shift.kind === "open" && shift.registrants.length > 0 && (
-            <p className="text-xs text-emerald-300">Đã báo rảnh: {shift.registrants.map(nm).join(", ")}</p>
+            <p className="text-xs text-emerald-300">Đã đăng ký: {shift.registrants.map(nm).join(", ")}</p>
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -423,7 +423,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
               </button>
             </div>
             <p className="text-2xs text-[var(--text-muted)]">
-              {shift.kind === "open" ? "Ca chưa có người chốt: dời thẳng, người đã báo rảnh vẫn giữ." : "Ca đã lên lịch: phải ghi lý do; host/trợ nhận thông báo đổi giờ và phải bấm Đã xem lại."}
+              {shift.kind === "open" ? "Ca chưa có người chốt: dời thẳng, người đã đăng ký vẫn giữ." : "Ca đã lên lịch: phải ghi lý do; host/trợ nhận thông báo đổi giờ và phải bấm Đã xem lại."}
             </p>
           </section>
         )}
@@ -449,7 +449,7 @@ const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; sho
     <tr className="border-b border-[var(--border-muted)] align-middle">
       <td className="py-1.5 pr-2">
         <span className="font-bold text-[var(--text)]">{name}</span>
-        {c.registered && <span className="ml-1.5 text-2xs font-bold text-emerald-300">báo rảnh</span>}
+        {c.registered && <span className="ml-1.5 text-2xs font-bold text-emerald-300">đã đăng ký</span>}
         <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap" title="Số ca đã làm ở kênh này trong 90 ngày · giờ đã xếp trong tuần (sau ca này: giờ / mức tối đa)">
           <span className={c.famHost + c.famCo > 0 ? "" : "text-red-300"}>{role === "host" ? c.famHost : c.famCo} ca ở kênh</span>
           {(role === "host" ? c.famCo : c.famHost) > 0 && ` (+${role === "host" ? c.famCo : c.famHost} ${role === "host" ? "trợ" : "host"})`} · tuần{" "}

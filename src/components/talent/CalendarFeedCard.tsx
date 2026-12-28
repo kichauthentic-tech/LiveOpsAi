@@ -57,9 +57,9 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
   // Hàm trả JSX, không phải component: khai component trong lúc render thì React gắn lại nút mỗi lần vẽ (mất focus sau khi bấm).
   const copyBtn = (iconOnly = false) =>
     state.kind === "ready" ? (
-      <button type="button" onClick={() => copy(state.links.https)} aria-label="Chép link lịch" title="Chép link lịch" className={`${btn} border-[var(--border)] text-[var(--text)] ${iconOnly ? "px-2.5" : ""}`}>
-        <Copy className="w-4 h-4" /> {!iconOnly && (copied ? "Đã chép" : "Chép link")}
-        {iconOnly && copied && <span className="text-2xs">Đã chép</span>}
+      <button type="button" onClick={() => copy(state.links.https)} aria-label="Copy link lịch" title="Copy link lịch" className={`${btn} border-[var(--border)] text-[var(--text)] ${iconOnly ? "px-2.5" : ""}`}>
+        <Copy className="w-4 h-4" /> {!iconOnly && (copied ? "Đã copy" : "Copy link")}
+        {iconOnly && copied && <span className="text-2xs">Đã copy</span>}
       </button>
     ) : null;
 
@@ -95,7 +95,7 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
         <h3 className="text-sm font-black text-[var(--text)]">Lịch ca trên điện thoại</h3>
         <p className="text-xs text-[var(--text-muted)]">Thêm một lần, đổi ca thì lịch tự cập nhật.</p>
       </div>
-      {state.kind === "off" && <p className="text-xs text-[var(--text-faint)]">Chưa bật — nhắn admin cập nhật hệ thống.</p>}
+      {state.kind === "off" && <p className="text-xs text-[var(--text-faint)]">Chưa bật — liên hệ admin để cập nhật hệ thống.</p>}
       {state.kind === "error" && <p className="text-xs text-rose-300">Không lấy được link lịch: {state.message}</p>}
       {state.kind === "loading" && <p className="text-xs text-[var(--text-faint)]">Đang lấy link…</p>}
       {actions}
@@ -105,7 +105,7 @@ export const CalendarFeedCard: React.FC<{ chip?: boolean; className?: string }> 
           <ul className="mt-1.5 space-y-1 list-disc pl-4">
             <li>iPhone: Cài đặt → Lịch → Tài khoản → Thêm tài khoản → Khác → Thêm lịch đã đăng ký → dán link.</li>
             <li>Google Calendar trên máy tính: Lịch khác → + → Từ URL → dán link.</li>
-            <li>Link này là riêng của bạn — ai có link sẽ thấy lịch ca của bạn. Lỡ gửi nhầm thì bấm đổi link, link cũ hết dùng được.</li>
+            <li>Link này là riêng của bạn — ai có link sẽ thấy lịch ca của bạn. Lỡ gửi nhầm thì bấm đổi link, link cũ không còn dùng được.</li>
           </ul>
           <button type="button" onClick={rotate} disabled={busy} className={`${btn} mt-2 border-[var(--border)] text-[var(--text)] disabled:opacity-50`}>
             <RefreshCw className="w-3.5 h-3.5" /> Đổi link

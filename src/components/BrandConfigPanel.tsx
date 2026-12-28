@@ -98,9 +98,9 @@ export const BrandConfigPanel: React.FC<Props> = ({
           type="button"
           onClick={() => void onUpdateChannel(channel!.id, { status: paused ? "active" : "paused" })}
           className="font-bold text-[var(--text-muted)] hover:text-[var(--text)] underline-offset-2 hover:underline"
-          title={paused ? "Kênh chạy lại: hiện ở mọi màn lập lịch" : "Brand ngưng sàn này: không nhắc kế hoạch / giá / cam kết; dữ liệu cũ giữ nguyên"}
+          title={paused ? "Kênh hoạt động lại: hiện ở mọi màn lập lịch" : "Brand ngừng live trên sàn này: không nhắc kế hoạch / giá / cam kết; dữ liệu cũ giữ nguyên"}
         >
-          {paused ? "Chạy lại kênh" : "Tạm dừng kênh"}
+          {paused ? "Kích hoạt lại kênh" : "Tạm dừng kênh"}
         </button>
       )}
     </div>

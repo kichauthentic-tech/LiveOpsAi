@@ -53,7 +53,7 @@ const get = (name: string, list = rows()) => list.find((r) => r.name === name);
 
 describe("shopeeOrderDayRows", () => {
   it("bốn kênh lấy đúng dòng tổng của kênh, cộng lại bằng đơn cả shop; ngày chưa có file để trống", () => {
-    expect(get("Đơn cả shop")!.cells).toEqual([4, 6, 1, 0, 2, undefined]);
+    expect(get("Đơn toàn shop")!.cells).toEqual([4, 6, 1, 0, 2, undefined]);
     expect(get("Product card")!.cells).toEqual([3.5, 0, 0, 0, 0, undefined]);
     expect(get("Livestream")!.cells.slice(0, 2)).toEqual([0.5, 6]);
     expect(get("Video và live của KOL")!.total).toBe(1);

@@ -28,7 +28,7 @@ export const SlotsPage: React.FC<{ no: string; title: string; platform: "TikTok"
     ...(book ? [orderKpis(book, prev)[3]] : [])
   ];
   const headline = [
-    best && worst ? t(`Phiên bắt đầu khung ${best.label.toLowerCase()} có ${word} cao nhất`, `Sessions starting in the ${best.label.toLowerCase()} have the highest ${word}`) : "",
+    best && worst ? t(`Phiên bắt đầu trong khung ${best.label.toLowerCase()} có ${word} cao nhất`, `Sessions starting in the ${best.label.toLowerCase()} have the highest ${word}`) : "",
     book ? orderHeadline(book, "hours") : ""
   ].filter(Boolean).join(". ") || t("Chưa đủ phiên để so các khung giờ", "Not enough sessions to compare start times");
   return (

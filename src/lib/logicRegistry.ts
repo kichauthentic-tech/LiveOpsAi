@@ -56,9 +56,9 @@ export const LOGIC_MODULES: LogicModule[] = [
     usedIn: "Điều Phối Lịch Live → 3 nút Tối ưu Performance / Cân bằng / Tối ưu chi phí",
     summary: "Chỉ xếp người đã đăng ký đúng ca mở; chấm điểm từng người rồi chọn người cao nhất. Luật cứng loại người ra, luật mềm cộng/trừ điểm.",
     rules: [
-      { kind: "hard", text: "Chỉ chọn người đã đăng ký đúng ca mở", help: "Ca không ai đăng ký để trống và báo lý do; không bốc người ngoài danh sách đăng ký.", where: "Trong code" },
+      { kind: "hard", text: "Chỉ chọn người đã đăng ký đúng ca mở", help: "Ca không ai đăng ký để trống và báo lý do; không chọn người ngoài danh sách đăng ký.", where: "Trong code" },
       { kind: "hard", text: "Không trùng ca; giờ/tuần, giờ/ngày, nghỉ sau ca khuya", where: "Điều Phối → Luật" },
-      { kind: "hard", text: "Một host không nhận hai ca cùng brand + sàn trong một ngày", help: "Host khác brand hoặc khác sàn cùng ngày vẫn được. Chỉ áp cho vai host. Ca xếp tay vi phạm thì hiện cảnh báo ở Kiểm lịch.", where: "roster/monthPlanner.ts (Roster.blocked)" },
+      { kind: "hard", text: "Một host không nhận hai ca cùng brand + sàn trong một ngày", help: "Host khác brand hoặc khác sàn cùng ngày vẫn được. Chỉ áp cho vai host. Ca xếp tay vi phạm thì hiện cảnh báo ở Kiểm tra lịch.", where: "roster/monthPlanner.ts (Roster.blocked)" },
       { kind: "hard", text: "Vai được xếp theo brand × sàn (host / trợ / cả hai)", where: "Talent Pool → hồ sơ talent" },
       { kind: "soft", text: "Giờ tối đa cả tháng, kể cả mức riêng từng người, từng brand / sàn / vai", help: "Luật mềm: tháng đăng ký và giờ live nhiều ít khác nhau nên giờ tối đa chỉ là mức ưu tiên. Còn người dưới mức đó thì chỉ xét họ; hết người thì chọn người vượt ít nhất, ca không bị bỏ trống chỉ vì giờ tối đa. Xếp ngày 1–15 thì mức ưu tiên của người có mức riêng là mức đó × tỷ lệ giờ của nửa đầu + dung sai.", keys: ["rosterRangeTolerance"], where: "Điều Phối → So sánh mục tiêu (lưu theo trình duyệt)" },
       { kind: "soft", text: "Mọi người có giờ tối đa app tự tính để chia đợt", help: "Trung bình giờ 3 tháng đã qua × (1 + dư), cần ≥ 2 tháng có làm. Xếp nửa tháng thì ưu tiên không ai quá phần của nửa đó. Cam kết nhập tay ghi đè.", keys: ["rosterAutoCapSlack"] },
@@ -94,7 +94,7 @@ export const LOGIC_MODULES: LogicModule[] = [
     rules: [
       { kind: "soft", text: "Tỷ trọng cách học hệ số, và mức kéo về trung bình khi ít dữ liệu.", keys: ["allocEnsembleShare", "allocRidge", "allocMinMonths"] },
       { kind: "soft", text: "Hệ số khung giờ / vị trí ngày trong đợt (cả D-2 / D-1 / ngày đôi) / T7–CN.", keys: ["allocUseBand", "allocUseCampPos", "allocUseDdayPos", "allocUseWeekend", "allocWeekendRidge"] },
-      { kind: "hard", text: "Sàn target ngày Campaign (lần ngày thường).", keys: ["allocFloorDday", "allocFloorMidmonth", "allocFloorPayday"] },
+      { kind: "hard", text: "Sàn target ngày Campaign (lần ngày Daily).", keys: ["allocFloorDday", "allocFloorMidmonth", "allocFloorPayday"] },
       { kind: "info", text: "Cờ đỏ khi target/ca vượt dự báo quá ngưỡng.", keys: ["highExpectationRatio", "highExpectationRatioCamp"] }
     ]
   },
@@ -119,9 +119,9 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     id: "performance_def",
     title: "Hiệu suất: ca đáng đếm, chỉ số hiệu suất, GMV/giờ",
     usedIn: "Review Đội Live, Báo Cáo, Dashboard, Bản Tin, Leader Board",
-    summary: "Một định nghĩa ca có số và một bộ đếm chung cho mọi màn; không màn nào tự cộng riêng.",
+    summary: "Một định nghĩa ca có số liệu và một bộ đếm chung cho mọi màn; không màn nào tự cộng riêng.",
     rules: [
-      { kind: "hard", text: "Chỉ ca ĐÃ XONG và CÓ SỐ mới vào thống kê hiệu suất", help: "Có số = đã đối soát, hoặc đã tải file lúc giao ca, hoặc có GMV/view. Ca đã tải file mà bán 0 là kết quả thật. Ca đang live bị loại vì số dở dang.", where: "performance/hostPerformance.ts (isCountable)" },
+      { kind: "hard", text: "Chỉ ca ĐÃ XONG và CÓ SỐ mới vào thống kê hiệu suất", help: "Có số liệu = đã đối soát, hoặc đã tải file lúc giao ca, hoặc có GMV/view. Ca đã tải file mà không có đơn là kết quả thật. Ca đang live bị loại vì số dở dang.", where: "performance/hostPerformance.ts (isCountable)" },
       { kind: "hard", text: "Không cộng hiệu suất hai tài khoản TikTok và Shopee với nhau", help: "Mỗi kênh = brand × sàn, đo riêng; không có hàm nào gộp hai sàn.", where: "Trong code (luật đa sàn 07/10)" },
       { kind: "soft", text: "GMV/giờ dùng giờ live THẬT, chưa có thì giờ kế hoạch", where: "performance/hostPerformance.ts" },
       { kind: "info", text: "So host theo cùng loại ngày: chênh nhỏ hơn ngưỡng là nhiễu", consts: [{ label: "Ca tối thiểu để so", value: String(MIN_SESSIONS_TO_COMPARE) }, { label: "Chênh loại ngày", value: `${DAY_TYPE_DIFF_THRESHOLD}%` }] },
@@ -134,9 +134,9 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     usedIn: "Đăng Ký & Chốt Lịch, Điều Phối Lịch Live → danh sách ứng viên",
     summary: "Thứ tự gợi ý dựa vào thứ người điều phối kiểm soát được; chỉ số Performance chỉ là chế độ chủ động chọn.",
     rules: [
-      { kind: "soft", text: "Mặc định 'Cân bằng': đã báo rảnh, quen kênh, giờ tuần thấp, không phạm luật nghỉ", help: "KHÔNG xếp theo GMV/giờ host: đo 13/10 trên 1.197 ca, host chỉ chênh ~±5% sau khi trừ kênh/khung giờ/Campaign; thành tích không lặp lại tháng sau.", where: "roster/candidates.ts" },
-      { kind: "soft", text: "Chế độ 'Performance': host có chỉ số cao trước; 'Chi phí thấp': rate thấp trước", consts: [{ label: "Số ca tối thiểu để tin chỉ số kênh", value: String(CHANNEL_GMV_MIN_N) }] },
-      { kind: "soft", text: "Cảnh báo quá tải khi giờ đã xếp trong tuần cao; vẫn chọn được", consts: [{ label: "Ngưỡng quá tải", value: `${FATIGUE_WEEK_HOURS}h/tuần` }, { label: "Ca tối thiểu để tin số", value: String(MIN_SESSIONS_FOR_CONFIDENCE) }] },
+      { kind: "soft", text: "Mặc định 'Cân bằng': đã đăng ký, quen kênh, giờ tuần thấp, không phạm luật nghỉ", help: "KHÔNG xếp theo GMV/giờ host: đo 13/10 trên 1.197 ca, host chỉ chênh ~±5% sau khi trừ kênh/khung giờ/Campaign; thành tích không lặp lại tháng sau.", where: "roster/candidates.ts" },
+      { kind: "soft", text: "Chế độ 'Performance': host có chỉ số cao trước; 'Chi phí thấp': rate thấp trước", consts: [{ label: "Số ca tối thiểu để chỉ số kênh đáng tin cậy", value: String(CHANNEL_GMV_MIN_N) }] },
+      { kind: "soft", text: "Cảnh báo quá tải khi giờ đã xếp trong tuần cao; vẫn chọn được", consts: [{ label: "Ngưỡng quá tải", value: `${FATIGUE_WEEK_HOURS}h/tuần` }, { label: "Ca tối thiểu để số liệu đáng tin cậy", value: String(MIN_SESSIONS_FOR_CONFIDENCE) }] },
       { kind: "info", text: "Số host hiện kèm căn cứ: theo brand, theo thứ, theo khung giờ chồng", where: "performance/hostSuggestion.ts" }
     ]
   },
@@ -144,12 +144,12 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     id: "roster_rules",
     title: "Luật lịch tuần & kiểm trùng",
     usedIn: "Điều Phối Lịch Live → Luật, mọi cửa xếp/sửa ca, Nhường/đổi ca",
-    summary: "Một bộ luật cho mọi cửa xếp ca. Hệ thống chỉ chặn trùng người; còn lại là cảnh báo để người điều phối tự quyết.",
+    summary: "Một bộ luật cho mọi cửa xếp ca. Hệ thống chỉ chặn trùng người; còn lại là cảnh báo để người điều phối tự quyết định.",
     rules: [
       { kind: "hard", text: "Một người không thể là host hoặc trợ của hai ca chồng giờ; một phòng không chứa hai ca chồng giờ", help: "Tính cả ca qua đêm hôm trước và ca chờ đăng ký còn mở đang giữ phòng.", where: "scheduling/conflicts.ts + DB 0143" },
-      { kind: "soft", text: "Giờ/tuần, giờ/ngày, nghỉ sau ca khuya, chuỗi ngày làm liền: chỉ CẢNH BÁO", help: "Từ 09/11 quá giờ tuần cũng chỉ cảnh báo (lịch sheet đã có người vượt 48h).", where: "Điều Phối → Luật (bảng roster_rules)" },
-      { kind: "hard", text: "Đổi/nhường ca: lịch mỗi người không phát sinh chồng giờ MỚI", consts: [{ label: "Số đoạn tối đa mỗi vai", value: String(SWAP_MAX_SEGMENTS_PER_ROLE) }], where: "shiftSwap/swap.ts (hệ thống kiểm lại)" },
-      { kind: "soft", text: "Một host hai ca cùng brand + sàn trong ngày: CẢNH BÁO ở Kiểm lịch (phần tự xếp lịch thì chặn hẳn)", where: "roster/rules.ts (same_brand_day)" },
+      { kind: "soft", text: "Giờ/tuần, giờ/ngày, nghỉ sau ca khuya, chuỗi ngày làm liên tiếp: chỉ CẢNH BÁO", help: "Từ 09/11 quá giờ tuần cũng chỉ cảnh báo (lịch sheet đã có người vượt 48h).", where: "Điều Phối → Luật (bảng roster_rules)" },
+      { kind: "hard", text: "Đổi/nhường ca: lịch mỗi người không phát sinh chồng giờ MỚI", consts: [{ label: "Số đoạn tối đa mỗi vai", value: String(SWAP_MAX_SEGMENTS_PER_ROLE) }], where: "shiftSwap/swap.ts (hệ thống kiểm tra lại)" },
+      { kind: "soft", text: "Một host hai ca cùng brand + sàn trong ngày: CẢNH BÁO ở Kiểm tra lịch (phần tự xếp lịch thì chặn hẳn)", where: "roster/rules.ts (same_brand_day)" },
       { kind: "soft", text: "Ca có host mà chưa trợ / chưa đánh 'No Asst' thì không công bố", where: "roster/rules.ts (0207)" }
     ]
   },
@@ -160,12 +160,12 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     summary: "Thực đạt ÷ target tới nay, theo kế hoạch ban đầu. MỘT hàm cho mọi màn.",
     rules: [
       { kind: "hard", text: "Target = Σ target ca của Kế Hoạch Tháng đã chốt; tổng tháng không đổi khi lịch đổi", where: "performance/planRunRate.ts" },
-      { kind: "hard", text: "Ca huỷ TRƯỚC ngày live: target dồn sang ca còn chạy từ ngày mai (cùng đợt trước), mở lại thì lấy lại", where: "migration 0236", help: "Ca còn lại thấy ngay phần phải bù; tổng tháng giữ nguyên." },
+      { kind: "hard", text: "Ca huỷ TRƯỚC ngày live: target dồn sang ca còn hiệu lực từ ngày mai (cùng đợt trước), mở lại thì lấy lại", where: "migration 0236", help: "Ca còn lại thấy ngay phần phải bù; tổng tháng giữ nguyên." },
       { kind: "hard", text: "Ca huỷ mở lại mà chưa có target: cấp theo mức ca cùng ngày, ca sắp tới giảm đều", where: "migration 0247" },
-      { kind: "hard", text: "Ca huỷ trong ngày / đã qua, hoặc mất liên kết: GIỮ target trong mẫu số", help: "Dời target ca đã qua sang tương lai làm run-rate tới nay đẹp giả." },
+      { kind: "hard", text: "Ca huỷ trong ngày / đã qua, hoặc mất liên kết: GIỮ target trong mẫu số", help: "Dời target ca đã qua sang tương lai làm run-rate tới nay cao hơn thực tế." },
       { kind: "hard", text: "Ca mở thêm ngoài kế hoạch: cộng vào thực đạt, target = 0", help: "Cho nó target mới thì thêm ca bù lại làm run-rate xấu đi." },
-      { kind: "soft", text: "Chỉ tính tới NGÀY ĐỦ SỐ: ngày có ≥ 90% giờ ca đã chạy có số", consts: [{ label: "Độ phủ số liệu", value: pct(COMPLETE_DAY_SHARE) }], help: "Số đối soát về trễ (mức giữa 3 ngày); cắt theo ngày cuối có số bất kỳ làm run-rate tụt giả." },
-      { kind: "soft", text: "Sau ngày đủ số: đếm từng ca có số, không chờ hết ngày", where: "runRateUpdate.ts" }
+      { kind: "soft", text: "Chỉ tính tới NGÀY ĐỦ SỐ LIỆU: ngày có ≥ 90% giờ ca đã live có số liệu", consts: [{ label: "Độ phủ số liệu", value: pct(COMPLETE_DAY_SHARE) }], help: "Số đối soát về trễ (mức giữa 3 ngày); cắt theo ngày cuối có số liệu bất kỳ làm run-rate thấp hơn thực tế." },
+      { kind: "soft", text: "Sau ngày đủ số liệu: đếm từng ca có số liệu, không chờ hết ngày", where: "runRateUpdate.ts" }
     ]
   },
   {
@@ -196,7 +196,7 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
   },
   {
     id: "plan_calibration",
-    title: "Kế hoạch vs thực tế & tự hiệu chỉnh",
+    title: "Kế hoạch và thực tế & tự hiệu chỉnh",
     usedIn: "Kế Hoạch Tháng → đánh giá, AI Training",
     summary: "Sai số dự báo lúc chốt gom theo ô thứ × khối giờ thành hệ số cho tháng sau.",
     rules: [
@@ -211,7 +211,7 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     usedIn: "Bảng Vận Hành → phễu benchmark",
     summary: "Chia 4 vùng theo phân vị có trọng số của nhóm brand × sàn: kết thúc sớm / cần xử lý / đúng target / có thể xin OT.",
     rules: [
-      { kind: "soft", text: "Ca càng gần càng nặng: trọng số giảm một nửa sau mỗi chu kỳ", consts: [{ label: "Bán rã", value: `${HALF_LIFE_DAYS} ngày` }, { label: "Ca tối thiểu", value: String(MIN_BENCH_N) }, { label: "Cảnh báo ít mẫu", value: `< ${WEAK_N}` }], where: "performance/shiftBenchmark.ts (backtest 472 ca)" },
+      { kind: "soft", text: "Ca càng gần trọng số càng cao, giảm một nửa sau mỗi chu kỳ", consts: [{ label: "Bán rã", value: `${HALF_LIFE_DAYS} ngày` }, { label: "Ca tối thiểu", value: String(MIN_BENCH_N) }, { label: "Cảnh báo ít mẫu", value: `< ${WEAK_N}` }], where: "performance/shiftBenchmark.ts (backtest 472 ca)" },
       { kind: "info", text: "Vùng: < P15 kết thúc sớm · P15–P40 cần xử lý · P40–P75 đúng target · ≥ P75 có thể xin OT", where: "performance/shiftBenchmark.ts" },
       { kind: "hard", text: "App KHÔNG nhận số real-time từ sàn (không nối API)", where: "Quyết định sản phẩm 01/11", help: "User chốt 01/11: rủi ro lộ dữ liệu. OPS tự đọc dashboard sàn rồi đối chiếu thang." }
     ]
@@ -253,7 +253,7 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     id: "reconciliation",
     title: "Chốt số ca",
     usedIn: "Chốt số ca",
-    summary: "Thả file là tự ghi số file sàn vào ca, giữ số cũ để trả về. Chỉ hỏi người ở 5 chỗ lệch.",
+    summary: "Thả file là tự ghi số file sàn vào ca, giữ số cũ để khôi phục. Chỉ hỏi người ở 5 chỗ lệch.",
     rules: [
       { kind: "hard", text: "Tổng các ca khác tổng file thì không ghi", where: "reconciliation/finalize.ts, groupCheck.ts" },
       { kind: "hard", text: "File kết thúc sớm hơn lần đã ghi, trùng kỳ thì không tự ghi", where: "reconciliation/finalize.ts (olderThanWritten)" },

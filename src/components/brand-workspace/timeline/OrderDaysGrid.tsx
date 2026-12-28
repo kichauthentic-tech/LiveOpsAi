@@ -19,7 +19,7 @@ const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
 /** Shopee chia một đơn cho nhiều kênh nên có số lẻ. */
 const one = (n: number) => (Number.isInteger(n) ? vn(n) : n.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
-const unit = (r: OrderRow) => (r.perItem ? "món" : "đơn");
+const unit = (r: OrderRow) => (r.perItem ? "sản phẩm" : "đơn");
 
 /** Xếp thanh vào ít hàng nhất, trả về các ô colSpan của mỗi hàng. */
 function bands(bars: TimelineBar[], dates: string[]): { bar: TimelineBar | null; span: number }[][] {
@@ -49,10 +49,10 @@ export const OrderDaysGrid: React.FC<Props> = ({ rows, dates, bars, labels }) =>
   const line = (r: OrderRow, color: string, max: number) => {
     return (
       <tr key={r.id}>
-        <th scope="row" title={r.name}><i style={{ background: color }} /><span>{r.name}</span>{r.perItem && <small>theo món</small>}</th>
+        <th scope="row" title={r.name}><i style={{ background: color }} /><span>{r.name}</span>{r.perItem && <small>theo sản phẩm</small>}</th>
         {r.cells.map((n, i) => {
           const on = sel?.id === r.id && sel.i === i, d = dm(dates[i]);
-          const say = n === undefined ? "chưa có số" : n === null ? "không chạy" : `${one(n)} ${unit(r)}`;
+          const say = n === undefined ? "chưa có số liệu" : n === null ? "không chạy" : `${one(n)} ${unit(r)}`;
           return (
             <td key={i} data-row={r.id} data-i={i} title={`${d}: ${say}`} className={`${n === undefined ? "na" : n === null ? "off" : n === 0 ? "zero" : ""}${on ? " on" : ""}`}
               style={n ? { background: `color-mix(in srgb, ${color} ${Math.round(14 + 56 * (n / max))}%, transparent)` } : undefined}>
@@ -81,8 +81,8 @@ export const OrderDaysGrid: React.FC<Props> = ({ rows, dates, bars, labels }) =>
         {row ? (
           <>
             <b>{row.name}, {dm(dates[sel!.i])}</b>
-            <span>{n === undefined ? "Chưa có số" : n === null ? "Không chạy ngày này" : `${one(n)} ${unit(row)}`}</span>
-            {share != null && <span>{vn(share)}% đơn cả shop ngày đó</span>}
+            <span>{n === undefined ? "Chưa có số liệu" : n === null ? "Không chạy ngày này" : `${one(n)} ${unit(row)}`}</span>
+            {share != null && <span>{vn(share)}% đơn toàn shop ngày đó</span>}
             {!!money?.sales && <span>Doanh số {mil(money.sales)}</span>}
             {!!money?.cut && <span>Giảm giá {mil(money.cut)}</span>}
             <button className="tl-btn" onClick={() => setSel(null)}>Bỏ chọn</button>
@@ -108,7 +108,7 @@ export const OrderDaysGrid: React.FC<Props> = ({ rows, dates, bars, labels }) =>
                 if (!list.length) return null;
                 const max = Math.max(1, ...list.flatMap((r) => r.cells.map((x) => x ?? 0)));
                 const { shown, folded } = foldRows(list, g.max), quiet = folded.filter((r) => !r.total).length;
-                const what = !quiet ? `${folded.length} dòng ít đơn hơn` : quiet === folded.length ? `${quiet} dòng không ra đơn` : `${folded.length} dòng còn lại`;
+                const what = !quiet ? `${folded.length} dòng ít đơn hơn` : quiet === folded.length ? `${quiet} dòng không có đơn` : `${folded.length} dòng còn lại`;
                 return (
                   <React.Fragment key={g.key}>
                     {g.key !== "all" && <tr className="grp"><th scope="rowgroup">{labels?.[g.key] ?? g.label}</th><td colSpan={dates.length + 1} /></tr>}
@@ -125,10 +125,10 @@ export const OrderDaysGrid: React.FC<Props> = ({ rows, dates, bars, labels }) =>
         </div>
       </div>
       <div className="tl-key">
-        <span><i className="k0">0</i>Có chạy, không ra đơn</span>
+        <span><i className="k0">0</i>Có chạy, không có đơn</span>
         <span><i className="kb" />Không chạy</span>
-        <span><i className="kn" />Chưa có số</span>
-        <span>Một đơn có thể nằm ở nhiều dòng, đừng cộng các dòng với nhau</span>
+        <span><i className="kn" />Chưa có số liệu</span>
+        <span>Một đơn có thể nằm ở nhiều dòng, không cộng các dòng với nhau</span>
         {rows.some((r) => r.group === "channel" && r.cells.some((x) => x != null && !Number.isInteger(x))) && <span>Số lẻ ở Kênh: Shopee chia một đơn cho nhiều kênh</span>}
       </div>
     </div>

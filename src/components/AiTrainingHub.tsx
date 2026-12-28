@@ -12,7 +12,7 @@ export type AiTrainingTab = "prompts" | "logic" | "check" | "engine";
 
 const TABS: { key: AiTrainingTab; label: string; hint: string }[] = [
   { key: "prompts", label: "Prompt AI", hint: "Sửa system prompt từng AI Agent" },
-  { key: "logic", label: "Logic đang chạy", hint: "Danh bạ luật app đang áp dụng" },
+  { key: "logic", label: "Logic đang áp dụng", hint: "Danh bạ luật app đang áp dụng" },
   { key: "check", label: "Kiểm tra lịch thật", hint: "Đo lịch đã xếp có theo luật không" },
   { key: "engine", label: "Engine & tham số", hint: "Engine học gì + chỉnh tham số" },
 ];

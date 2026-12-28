@@ -20,7 +20,7 @@ describe("Total GMV theo kênh · 3 tháng", () => {
     expect(h).toContain("GMV T10");
     expect(h).toContain("GMV T11");
     expect(h).toContain("1–25 mỗi tháng (T9, T10, T11)");
-    expect(h).toContain("So T10");
+    expect(h).toContain("So với T10");
   });
   it("thiếu tháng trước nữa thì chỉ còn 2 cột", () => {
     const h = renderToStaticMarkup(React.createElement(SummaryDemoPage, props({ throughDay: 25, cur: mix(1), prev: mix(0.9), prev2: { label: "T9", mix: null } })));

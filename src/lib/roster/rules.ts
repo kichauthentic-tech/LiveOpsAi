@@ -376,7 +376,7 @@ export function brandRuleViolation(idx: BrandRuleIndex | undefined, brandId: str
   if (!idx) return undefined;
   const kind = role ? idx.roleKind(brandId, platform, talentId) : undefined;
   if (role && kind && kind !== "both" && (kind === "host" ? "host" : "co_host") !== role) {
-    const where = `${idx.brandName(brandId)}${platform ? ` ${platform}` : ""}${idx.roleInferred(brandId, platform, talentId) ? " (theo lịch sử, chưa cài tay)" : ""}`;
+    const where = `${idx.brandName(brandId)}${platform ? ` ${platform}` : ""}${idx.roleInferred(brandId, platform, talentId) ? " (theo lịch sử, chưa đặt thủ công)" : ""}`;
     return { code: "brand_role", text: kind === "host" ? `chỉ được xếp host ở ${where}, không làm trợ` : `chỉ được xếp trợ live ở ${where}, không làm host` };
   }
   if (idx.blocked.has(`${brandId}|${talentId}`)) return { code: "brand_blocked", text: `${idx.brandName(brandId)} không nhận host này` };
@@ -449,7 +449,7 @@ export function analyzeRoster(
       if (gap <= rules.minRoomChangeMinutes && roomChange) {
         add("room", cur.shift, `${name} hết ca ở phòng ${prev.shift.studioName || "khác"} lúc ${prev.shift.endTime}, chỉ có ${gap} phút để sang phòng ${cur.shift.studioName || "này"}`, tid);
       } else if (gap < rules.minRestHours * 60 && isLateEnd(prev, rules.lateEndTime)) {
-        add("rest", cur.shift, `${name} tan ca ${prev.shift.endTime} (${ddmm(prev.shift.date)}), chỉ nghỉ ${fmtH(gap / 60)} giờ trước ca này`, tid);
+        add("rest", cur.shift, `${name} hết ca ${prev.shift.endTime} (${ddmm(prev.shift.date)}), chỉ nghỉ ${fmtH(gap / 60)} giờ trước ca này`, tid);
       }
     }
     // Một host hai ca cùng brand × sàn trong một ngày (chị Trainer 18/11): cảnh báo ở ca thứ hai trở đi. Host khác brand/sàn cùng ngày không tính.
@@ -478,7 +478,7 @@ export function analyzeRoster(
     let run = 1;
     for (let i = 1; i < days.length; i++) {
       run = addDays(days[i - 1], 1) === days[i] ? run + 1 : 1;
-      if (run === rules.maxStreakDays + 1) add("streak", byDay.get(days[i])!.first, `${name} làm ${run} ngày liền tới ${ddmm(days[i])}`, tid);
+      if (run === rules.maxStreakDays + 1) add("streak", byDay.get(days[i])!.first, `${name} làm ${run} ngày liên tiếp tới ${ddmm(days[i])}`, tid);
     }
     // Giờ tuần.
     const mine = list.filter((e) => inWeek(e.shift));

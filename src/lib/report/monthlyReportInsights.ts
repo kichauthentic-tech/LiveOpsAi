@@ -453,7 +453,7 @@ export function factorValueText(key: RateFactor, s: LiveStats): string {
 export const FACTOR_ACTION: Record<RateFactor, string> = byLang(() => ({
   viewsPerHour: t("Điểm nghẽn ở traffic vào phiên live — xem lại khung giờ, thumbnail, tiêu đề phiên và ngân sách Ads cho live.", "The bottleneck is traffic into the live session — review time slots, thumbnail, session title and the live Ads budget."),
   liveCtr: t("Điểm nghẽn ở tỷ lệ click sản phẩm — ghim sản phẩm và nhắc mở giỏ hàng thường xuyên hơn trong live.", "The bottleneck is product click-through — pin products and prompt viewers to open the cart more often during live."),
-  ctor: t("Điểm nghẽn ở bước chốt đơn — rà giá, voucher và cách chốt của nhóm SKU chủ lực.", "The bottleneck is order closing — review pricing, vouchers and the closing script for the hero SKUs."),
+  ctor: t("Điểm nghẽn ở bước chốt đơn — rà soát giá, voucher và cách chốt đơn của nhóm SKU chủ lực.", "The bottleneck is order closing — review pricing, vouchers and the closing script for the hero SKUs."),
   aov: t("Giá trị mỗi đơn giảm — thử combo hoặc ưu đãi theo ngưỡng AOV.", "Order value fell — try bundles or AOV-threshold offers.")
 }));
 
@@ -540,13 +540,13 @@ export function autoNextSteps(i: NarrativeInput): string[] {
   if (i.controlOpsGroup) {
     out.push(
       t(
-        `${i.controlOpsGroup === "daily" ? "Daily" : "Campaign"} là chỗ giảm của riêng livestream (giảm mạnh hơn các kênh còn lại của shop) — xem lại khung giờ, host và kịch bản các phiên ${i.controlOpsGroup === "daily" ? "Daily" : "campaign"} trước khi chốt lịch tháng ${i.nextMonth.slice(5)}.`,
-        `${i.controlOpsGroup === "daily" ? "Daily" : "Campaign"} is where livestream alone declined (more than the shop's other channels) — review time slots, hosts and scripts of ${i.controlOpsGroup === "daily" ? "Daily" : "campaign"} sessions before locking the ${monthLong(i.nextMonth)} schedule.`
+        `${i.controlOpsGroup === "daily" ? "Daily" : "Campaign"}: livestream kém hơn các kênh còn lại của shop — xem lại khung giờ, host và kịch bản các phiên ${i.controlOpsGroup === "daily" ? "Daily" : "campaign"} trước khi chốt lịch tháng ${i.nextMonth.slice(5)}.`,
+        `${i.controlOpsGroup === "daily" ? "Daily" : "Campaign"}: livestream did worse than the shop's other channels — review time slots, hosts and scripts of ${i.controlOpsGroup === "daily" ? "Daily" : "campaign"} sessions before locking the ${monthLong(i.nextMonth)} schedule.`
       )
     );
   }
   if (i.giftLine && /giảm từ|fell from/.test(i.giftLine)) {
-    out.push(t("Hỏi brand về chương trình quà tặng kèm đã giảm — nếu quà tặng từng giúp tăng CVR, đề xuất chạy lại cho các ngày campaign.", "Ask the brand about the reduced gift-with-purchase programme — if gifts used to lift CVR, propose running them again on campaign days."));
+    out.push(t("Trao đổi với brand về chương trình quà tặng kèm đã giảm — nếu quà tặng từng giúp tăng CVR, đề xuất chạy lại cho các ngày campaign.", "Discuss with the brand the reduced gift-with-purchase programme — if gifts used to lift CVR, propose running them again on campaign days."));
   }
   const hChg = pctChange(i.livePrev.hours, i.liveCur.hours);
   const ghChg = pctChange(i.livePrev.gmvPerHour, i.liveCur.gmvPerHour);

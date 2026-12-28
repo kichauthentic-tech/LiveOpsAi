@@ -27,19 +27,19 @@ const plural = (noun: string, n: number) => t(noun, n === 1 ? noun : `${noun}s`)
 
 export function affHeadline(m: ReportAffMonth, platform: Platform): string {
   const { noun, sales } = COPY[platform], x = affTotals(m), top = m.top[0];
-  if (!x.orders || !top) return t(`Chưa ${noun} nào ra đơn`, `No ${noun} orders yet`);
-  return t(`Affiliate cả shop đạt ${fmtM(x.gmv)}, riêng ${top.who} chiếm ${pc(top.gmv, x.gmv)}`, `Affiliate for the whole shop reached ${fmtM(x.gmv)} in ${sales()}, ${top.who} alone made ${pc(top.gmv, x.gmv)}`);
+  if (!x.orders || !top) return t(`Chưa ${noun} nào có đơn`, `No ${noun} orders yet`);
+  return t(`Affiliate toàn shop đạt ${fmtM(x.gmv)}, riêng ${top.who} chiếm ${pc(top.gmv, x.gmv)}`, `Affiliate for the whole shop reached ${fmtM(x.gmv)} in ${sales()}, ${top.who} alone made ${pc(top.gmv, x.gmv)}`);
 }
 
 function kpis(m: ReportAffMonth, prev: ReportAffMonth | null, platform: Platform): DemoKpi[] {
   const { noun, sales } = COPY[platform], x = affTotals(m), p = affBefore(m, prev), label = p?.partial ? t("Tháng trước cùng kỳ", "Same days last month") : t("Tháng trước", "Last month");
   const was = (f: (v: NonNullable<typeof p>["totals"]) => string | null) => { const v = p && f(p.totals); return v ? `${label} ${v}` : ""; };
   return [
-    { lab: t(`${sales()} nhờ ${noun}`, `${sales()} from ${noun}s`), val: fmtM(x.gmv), note: was((v) => fmtM(v.gmv)) },
+    { lab: t(`${sales()} từ ${noun}`, `${sales()} from ${noun}s`), val: fmtM(x.gmv), note: was((v) => fmtM(v.gmv)) },
     { lab: t("Số đơn", "Orders"), val: nf(x.orders), note: was((v) => nf(v.orders)) },
     { lab: t(`Số ${noun} có đơn`, `${noun}s with orders`), val: nf(x.sellers), note: was((v) => nf(v.sellers)) },
     x.void != null
-      ? { lab: t("Hủy hoặc trả hàng", "Cancelled or returned"), val: pc(x.void, x.gmv), note: was((v) => pc(v.void ?? 0, v.gmv)) || `${fmtM(x.void)} ${sales()}` }
+      ? { lab: t("Huỷ hoặc trả hàng", "Cancelled or returned"), val: pc(x.void, x.gmv), note: was((v) => pc(v.void ?? 0, v.gmv)) || `${fmtM(x.void)} ${sales()}` }
       : { lab: t("Lượt nhấp", "Clicks"), val: nf(x.clicks ?? 0), note: [was((v) => nf(v.clicks ?? 0)), x.newBuyers ? t(`${nf(x.newBuyers)} khách mới`, `${nf(x.newBuyers)} new buyers`) : ""].filter(Boolean).join(". ") }
   ];
 }
@@ -62,7 +62,7 @@ const YfbPart: React.FC<{ m: ReportAffMonth; platform: Platform; yfb?: ReportAff
   const { noun, sales } = COPY[platform], mon = Number(m.from.slice(5, 7)), x = affTotals(m), p = yfb.parts;
   if (!booked) return (
     <>
-      {x.orders > 0 && <p className="pns">{t(`Các ${noun} này do shop tự có, tháng ${mon} YFB chưa book ${noun} nào.`, `These ${noun}s came through the shop itself; YFB did not book any ${noun} in ${monthLong(mon)}.`)}</p>}
+      {x.orders > 0 && <p className="pns">{t(`Các ${noun} này đến từ shop; tháng ${mon} YFB chưa book ${noun} nào.`, `These ${noun}s came through the shop itself; YFB did not book any ${noun} in ${monthLong(mon)}.`)}</p>}
       {canManage && <p data-export-hide className="pns">Chỉ OPS thấy: nếu tháng này YFB có book, đánh dấu ở Affiliate, phần {noun === "KOL" ? noun : "Creator"} YFB, rồi bấm "Cập nhật số liệu".</p>}
     </>
   );
@@ -72,7 +72,7 @@ const YfbPart: React.FC<{ m: ReportAffMonth; platform: Platform; yfb?: ReportAff
   const row = (name: string, v: typeof all): Cell[] => [{ t: `<b>${name}</b>`, c: "w" }, fmtM(v.gmv), pc(v.gmv, all.gmv), nf(v.orders), ...(m.cells ? [pc(v.void, v.gmv)] : []), nf(v.sellers)];
   return (
     <DemoPanel title={t("YFB campaign so với toàn shop", "YFB campaign vs whole shop")}>
-      <DemoTable html={tbl([t("Phần", "Part"), sales(), t("Tỷ trọng", "Share"), t("Đơn", "Orders"), ...(m.cells ? [t("Hủy, trả", "Cancelled, returned")] : []), t(`Số ${noun} có đơn`, `${noun}s with orders`)],
+      <DemoTable html={tbl([t("Nhóm", "Group"), sales(), t("Tỷ trọng", "Share"), t("Đơn", "Orders"), ...(m.cells ? [t("Huỷ, trả", "Cancelled, returned")] : []), t(`Số ${noun} có đơn`, `${noun}s with orders`)],
         [row("YFB campaign", p.yfb), row(t("Ngoài YFB", "Outside YFB"), p.rest), row(t("Toàn shop", "Whole shop"), all)], [0])} />
     </DemoPanel>
   );
@@ -90,22 +90,22 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
     <>
       <YfbPart m={m} platform={platform} yfb={yfb} booked={booked} canManage={canManage} />
       <DemoKpis items={kpis(m, prev, platform)} />
-      <p className="pns">{t(`Số từ ${dm(m.from)} đến ${dm(m.to)}`, `${dm(m.from)} to ${dm(m.to)}`)}{m.cells ? t(", gồm cả đơn sau đó hủy hoặc trả", ", including orders later cancelled or returned") : ""}{m.trafficTo && m.trafficTo !== m.to ? t(`. Lượt xem, lượt nhấp tính đến ${dm(m.trafficTo)}`, `. Views and clicks up to ${dm(m.trafficTo)}`) : ""}.</p>
+      <p className="pns">{t(`Số liệu từ ${dm(m.from)} đến ${dm(m.to)}`, `${dm(m.from)} to ${dm(m.to)}`)}{m.cells ? t(", gồm cả đơn sau đó huỷ hoặc trả", ", including orders later cancelled or returned") : ""}{m.trafficTo && m.trafficTo !== m.to ? t(`. Lượt xem, lượt nhấp tính đến ${dm(m.trafficTo)}`, `. Views and clicks up to ${dm(m.trafficTo)}`) : ""}.</p>
       {x.orders > 0 && m.cells && (
-        <DemoPanel title={t(`${word} nhờ ${noun} từng ngày`, `Daily ${word} from ${noun}s`)} sub={t(`${sold}/${days.length} ngày có đơn. Cao nhất ${dm(best.date)}, bằng ${pc(best.gmv, x.gmv)} cả kỳ.`, `Orders on ${sold} of ${days.length} days. Highest on ${dm(best.date)}, ${pc(best.gmv, x.gmv)} of the period.`)}>
+        <DemoPanel title={t(`${word} từ ${noun} theo ngày`, `Daily ${word} from ${noun}s`)} sub={t(`${sold}/${days.length} ngày có đơn. Cao nhất ${dm(best.date)}, bằng ${pc(best.gmv, x.gmv)} cả kỳ.`, `Orders on ${sold} of ${days.length} days. Highest on ${dm(best.date)}, ${pc(best.gmv, x.gmv)} of the period.`)}>
           <div style={{ overflowX: "auto" }}><Html html={daySvg(m, camps)} style={{ minWidth: 640 }} /></div>
-          <DemoLegend><span><i style={{ background: "var(--gold)" }} />{t("Ngày campaign", "Campaign day")}</span><span><i style={{ background: "var(--od-afflive)" }} />{t("Ngày thường", "Regular day")}</span></DemoLegend>
+          <DemoLegend><span><i style={{ background: "var(--gold)" }} />{t("Ngày campaign", "Campaign day")}</span><span><i style={{ background: "var(--od-afflive)" }} />{t("Ngày Daily", "Daily")}</span></DemoLegend>
         </DemoPanel>
       )}
       {channels.length > 0 && (
-        <DemoPanel title={t(`Khách mua qua đâu`, "Where buyers ordered")} sub={bad && bad.void > 0 ? t(`${chName(bad.ch)} bị hủy hoặc trả nhiều nhất, ${pc(bad.void, bad.gmv)}.`, `${chName(bad.ch)} has the most cancellations and returns, ${pc(bad.void, bad.gmv)}.`) : undefined}>
-          <div className="hb"><Html style={{ display: "contents" }} html={hbars(channels.map((c) => ({ name: chName(c.ch), sub: t(`${nf(c.orders)} đơn, hủy hoặc trả ${pc(c.void, c.gmv)}`, `${nf(c.orders)} orders, ${pc(c.void, c.gmv)} cancelled or returned`), value: c.gmv, text: `${fmtM(c.gmv)} <small>${pc(c.gmv, x.gmv)}</small>` })))} /></div>
+        <DemoPanel title={t(`Kênh khách mua`, "Purchase channels")} sub={bad && bad.void > 0 ? t(`${chName(bad.ch)} bị huỷ hoặc trả nhiều nhất, ${pc(bad.void, bad.gmv)}.`, `${chName(bad.ch)} has the most cancellations and returns, ${pc(bad.void, bad.gmv)}.`) : undefined}>
+          <div className="hb"><Html style={{ display: "contents" }} html={hbars(channels.map((c) => ({ name: chName(c.ch), sub: t(`${nf(c.orders)} đơn, huỷ hoặc trả ${pc(c.void, c.gmv)}`, `${nf(c.orders)} orders, ${pc(c.void, c.gmv)} cancelled or returned`), value: c.gmv, text: `${fmtM(c.gmv)} <small>${pc(c.gmv, x.gmv)}</small>` })))} /></div>
         </DemoPanel>
       )}
       {m.top.length > 0 && (
         <DemoPanel title={t(`${Noun} bán nhiều nhất`, `Top ${noun}s`)} sub={m.sellers > 3 ? t(`3 ${noun} đầu chiếm ${pc(three, x.gmv)} ${word}.`, `The top 3 made ${pc(three, x.gmv)} of ${word}.`) : undefined}>
           <DemoTable html={tbl(
-            [Noun, ...(has("main") ? [t("Kênh chính", "Main channel")] : []), word, t("Tỷ trọng", "Share"), t("Đơn", "Orders"), ...(m.cells ? [t("Hủy, trả", "Cancelled, returned")] : []), ...(has("views") ? [t("Lượt xem video", "Video views")] : []), ...(has("clicks") ? [t("Lượt nhấp", "Clicks"), t("Đơn/100 nhấp", "Orders/100 clicks")] : []), ...(has("newBuyers") ? [t("Khách mới", "New buyers")] : [])],
+            [Noun, ...(has("main") ? [t("Kênh chính", "Main channel")] : []), word, t("Tỷ trọng", "Share"), t("Đơn", "Orders"), ...(m.cells ? [t("Huỷ, trả", "Cancelled, returned")] : []), ...(has("views") ? [t("Lượt xem video", "Video views")] : []), ...(has("clicks") ? [t("Lượt nhấp", "Clicks"), t("Đơn/100 lượt nhấp", "Orders/100 clicks")] : []), ...(has("newBuyers") ? [t("Khách mới", "New buyers")] : [])],
             m.top.map((c): Cell[] => [
               { t: `<b>${esc(c.who)}</b>`, c: "w" }, ...(has("main") ? [c.main ? chName(c.main) : "—"] : []), fmtM(c.gmv), pc(c.gmv, x.gmv), nf(c.orders), ...(m.cells ? [pc(c.void, c.gmv)] : []), ...(has("views") ? [opt(c.views)] : []),
               ...(has("clicks") ? [opt(c.clicks), c.clicks && c.clicks >= 50 ? nf((c.orders / c.clicks) * 100, 1) : { t: "—", c: "nt" }] : []), ...(has("newBuyers") ? [opt(c.newBuyers)] : [])
@@ -115,11 +115,11 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
       )}
       {m.products.length > 0 && (
         <DemoPanel title={t(`Sản phẩm ${noun} bán được`, `Products sold by ${noun}s`)}>
-          <DemoTable html={tbl([t("Sản phẩm", "Product"), word, t("Số món", "Items"), t("Hủy, trả", "Cancelled, returned")], m.products.map((p): Cell[] => [{ t: esc(p.name), c: "w" }, fmtM(p.gmv), nf(p.items), pc(p.void, p.gmv)]), [0])} />
+          <DemoTable html={tbl([t("Sản phẩm", "Product"), word, t("Số lượng bán", "Items"), t("Huỷ, trả", "Cancelled, returned")], m.products.map((p): Cell[] => [{ t: esc(p.name), c: "w" }, fmtM(p.gmv), nf(p.items), pc(p.void, p.gmv)]), [0])} />
         </DemoPanel>
       )}
       {m.cells && m.idle.count > 0 && (
-        <DemoPanel title={t(`${nf(m.idle.count)} ${noun} có khách nhấp mà chưa ra đơn`, `${nf(m.idle.count)} ${plural(noun, m.idle.count)} with clicks but no orders`)}>
+        <DemoPanel title={t(`${nf(m.idle.count)} ${noun} có lượt nhấp nhưng chưa có đơn`, `${nf(m.idle.count)} ${plural(noun, m.idle.count)} with clicks but no orders`)}>
           <DemoTable html={tbl([Noun, t("Lượt nhấp", "Clicks"), t("Lượt xem video", "Video views")], m.idle.top.map((c): Cell[] => [{ t: esc(c.who), c: "w" }, nf(c.clicks), opt(c.views)]), [0])} />
         </DemoPanel>
       )}
@@ -144,6 +144,6 @@ export const MissingAffFile: React.FC<{ platform: Platform }> = ({ platform }) =
 
 export const affSalesSheets = (m: ReportAffMonth | null): { name: string; rows: Record<string, string | number>[] }[] =>
   m ? [
-    { name: "Affiliate nguoi ban", rows: m.top.map((c, i) => ({ "#": i + 1, "Tên": c.who, "Kênh chính": c.main ? chName(c.main) : "", "Doanh số": Math.round(c.gmv), "Đơn": c.orders, "Hủy, trả": m.cells ? Math.round(c.void) : "", "Lượt xem": c.views ?? "", "Lượt nhấp": c.clicks ?? "", "Khách mới": c.newBuyers ?? "" })) },
-    ...(m.products.length ? [{ name: "Affiliate san pham", rows: m.products.map((p, i) => ({ "#": i + 1, "Sản phẩm": p.name, "Doanh số": Math.round(p.gmv), "Số món": p.items, "Hủy, trả": Math.round(p.void) })) }] : [])
+    { name: "Affiliate nguoi ban", rows: m.top.map((c, i) => ({ "#": i + 1, "Tên": c.who, "Kênh chính": c.main ? chName(c.main) : "", "Doanh số": Math.round(c.gmv), "Đơn": c.orders, "Huỷ, trả": m.cells ? Math.round(c.void) : "", "Lượt xem": c.views ?? "", "Lượt nhấp": c.clicks ?? "", "Khách mới": c.newBuyers ?? "" })) },
+    ...(m.products.length ? [{ name: "Affiliate san pham", rows: m.products.map((p, i) => ({ "#": i + 1, "Sản phẩm": p.name, "Doanh số": Math.round(p.gmv), "Số lượng bán": p.items, "Huỷ, trả": Math.round(p.void) })) }] : [])
   ] : [];

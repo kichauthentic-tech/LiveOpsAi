@@ -120,7 +120,7 @@ describe("report Shopee có phần cả shop", () => {
     expect(html).toMatch(/id="mr-customers"[^]*?Khách hàng/);
     expect(html).toContain("Khuyến mãi &amp; voucher");
     expect(html).toContain("1,19B");
-    expect(html).toContain("Bối cảnh cả shop");
+    expect(html).toContain("Bối cảnh toàn shop");
     expect(html).toContain("Đã loại khỏi xếp hạng");
     expect(html).toContain("Nguồn lưu lượng của từng nguồn doanh số");
     expect(html).toContain("Livestream của người bán");
@@ -149,13 +149,13 @@ describe("report Shopee có phần cả shop", () => {
   test("chưa có file cả shop: vẫn đủ trang, ops thấy cần tải file nào, brand không thấy lời nhắc", () => {
     const ops = render(snap(null));
     expect(ops).not.toMatch(/NaN|undefined|Infinity|\[object/);
-    expect(ops).toContain("File cả shop");
-    expect(render(snap(null), false)).not.toContain("File cả shop");
+    expect(ops).toContain("File toàn shop");
+    expect(render(snap(null), false)).not.toContain("File toàn shop");
   });
   test("so với tháng trước cùng ngày khi có bản chụp tháng trước", () => {
     const html = render(snap(full, full));
     expect(html).not.toMatch(/NaN|undefined|Infinity|\[object/);
-    expect(html).not.toContain("chưa có file cả shop nên chưa so");
+    expect(html).not.toContain("chưa có file toàn shop nên chưa so");
   });
 });
 
@@ -177,7 +177,7 @@ describe("quà tặng Shopee ghi giá", () => {
   test("report nói đã trừ bao nhiêu ở Tổng quan và Kênh bán, không trừ hai lần", () => {
     const html = render(snap(cut));
     expect(html).toMatch(/đã trừ [\d,]+[MB] quà tặng/);
-    expect(html).toContain("hàng quà tặng khỏi Thẻ sản phẩm");
+    expect(html).toContain("quà tặng khỏi Thẻ sản phẩm");
     // Chỉ nhắc ROAS có thể thấp hơn khi file không có doanh số Ads theo ngày để kiểm.
     expect(html).not.toContain("ROAS thực tế có thể thấp hơn");
     expect(render(snap({ ...cut, gift: { sales: gift } }))).toContain("ROAS thực tế có thể thấp hơn");

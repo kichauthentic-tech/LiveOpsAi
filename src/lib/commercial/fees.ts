@@ -218,8 +218,8 @@ export function settleMonth(terms: CommercialTerms, input: SettlementInput): Set
     } else if (f.kind === "ads_mgmt") {
       needs.push("ads");
       if (input.adsSpend === undefined) {
-        missing.push("Chi tiêu Ads tháng này");
-        lines.push({ key: `ads:${f.id}`, label: f.label || "Phí quản lý Ads", amount: f.minFee, detail: f.minFee > 0 ? `chưa nhập chi tiêu Ads — tạm lấy mức tối thiểu` : "chưa nhập chi tiêu Ads" });
+        missing.push("Ads cost tháng này");
+        lines.push({ key: `ads:${f.id}`, label: f.label || "Phí quản lý Ads", amount: f.minFee, detail: f.minFee > 0 ? `chưa nhập Ads cost — tạm lấy mức tối thiểu` : "chưa nhập Ads cost" });
         baseFees += f.minFee;
       } else {
         const fee = Math.max(f.minFee, (input.adsSpend * f.pct) / 100);

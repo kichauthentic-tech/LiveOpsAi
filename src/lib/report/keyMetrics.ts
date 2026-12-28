@@ -160,9 +160,9 @@ export type KeyMetricGroup = "result" | "traffic" | "conversion" | "basket";
 export const KEY_METRIC_GROUPS: { group: KeyMetricGroup; label: string; hint: string }[] = byLang(
   () => [
     { group: "result", label: t("Kết quả", "Results"), hint: t("GMV và sản lượng trên số giờ live.", "GMV and volume over live hours.") },
-    { group: "traffic", label: t("Lưu lượng", "Traffic"), hint: t("TikTok phân phối phiên tới bao nhiêu người và giữ họ ở lại bao lâu.", "How many people TikTok shows the session to and how long they stay.") },
+    { group: "traffic", label: t("Lưu lượng", "Traffic"), hint: t("Số người TikTok phân phối phiên tới và thời gian họ ở lại xem.", "How many people TikTok shows the session to and how long they stay.") },
     { group: "conversion", label: t("Chuyển đổi", "Conversion"), hint: t("Người xem thấy giỏ hàng, bấm vào, rồi chốt đơn.", "Viewers see the cart, click, then order.") },
-    { group: "basket", label: t("Giỏ hàng", "Basket"), hint: t("Một đơn gồm mấy sản phẩm, giá bao nhiêu.", "How many items per order, at what price.") }
+    { group: "basket", label: t("Giỏ hàng", "Basket"), hint: t("Số sản phẩm và giá trị mỗi đơn.", "Items and value per order.") }
   ],
   []
 );

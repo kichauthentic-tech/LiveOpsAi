@@ -97,7 +97,7 @@ export const DayAbsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: (m: 
   const rows = dayAbsRows(months, tabs);
   const label = (k: string) => KEY_METRICS.find((d) => d.key === k)!;
   return (
-    <Panel title="Số đo từng loại ngày" icon={<Table2 className="w-4 h-4" />} sub={`Mỗi loại ngày là một nhóm cột ${months.map((m) => monthLabel(m.month)).join(", ")} cùng màu nhận diện · ô tô màu theo thay đổi so với tháng liền trước (xanh tăng, đỏ giảm, đậm hơn khi lớn) · viền sáng = đổi từ 10%`}>
+    <Panel title="Số đo từng loại ngày" icon={<Table2 className="w-4 h-4" />} sub={`Mỗi loại ngày là một nhóm cột ${months.map((m) => monthLabel(m.month)).join(", ")} cùng màu nhận diện · ô tô màu theo thay đổi so với tháng liền trước (xanh tăng, đỏ giảm, đậm hơn khi lớn) · viền sáng = thay đổi từ 10% trở lên`}>
       <div className="overflow-x-auto -mx-1">
         <table className="w-full text-2xs border-collapse" style={{ minWidth: 220 + tabs.length * months.length * 74 }}>
           <thead>
@@ -247,7 +247,7 @@ export const RankBadge: React.FC<{ prevRank: number | null; rank: number; prevLi
 type HostPair = { key: string; name: string; x: ScatterAxis; y: ScatterAxis; pick: (m: ReturnType<typeof dayTypeMetrics>) => [number | null, number | null]; cap: string };
 
 const HOST_PAIRS: HostPair[] = [
-  { key: "traffic", name: `${METRIC.viewsPerHour} × ${METRIC.gmvPerHour}`, x: { title: METRIC.viewsPerHour, fmt: (v) => Math.round(v).toLocaleString(numLocale()) }, y: { title: METRIC.gmvPerHour, fmt: fmtVndShort }, pick: (m) => [m.viewsPerHour, m.gmvPerHour], cap: "Host ở góc trên-phải kéo được cả traffic lẫn doanh thu mỗi giờ." },
+  { key: "traffic", name: `${METRIC.viewsPerHour} × ${METRIC.gmvPerHour}`, x: { title: METRIC.viewsPerHour, fmt: (v) => Math.round(v).toLocaleString(numLocale()) }, y: { title: METRIC.gmvPerHour, fmt: fmtVndShort }, pick: (m) => [m.viewsPerHour, m.gmvPerHour], cap: "Host ở góc trên-phải tạo được cả traffic lẫn doanh thu mỗi giờ." },
   { key: "conv", name: `${METRIC.liveCtr} × ${METRIC.ctor}`, x: { title: METRIC.liveCtr, fmt: (v) => `${fmtFixed(v, 1)}%` }, y: { title: METRIC.ctor, fmt: pct2 }, pick: (m) => [m.liveCtr, m.ctor], cap: "LIVE CTR đo khả năng giữ người xem vào phiên; CTOR đo khả năng chuyển lượt nhấp thành đơn." },
   { key: "basket", name: `${METRIC.ctor} × ${METRIC.aov}`, x: { title: METRIC.ctor, fmt: pct2 }, y: { title: METRIC.aov, fmt: fmtVndShort }, pick: (m) => [m.ctor, m.aov], cap: "Host chốt đơn nhiều nhưng giá trị đơn thấp (góc trên-trái) cần thử bán combo." }
 ];

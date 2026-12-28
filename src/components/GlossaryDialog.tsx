@@ -16,7 +16,7 @@ interface Props {
 const OPS_STEPS: { step: string; where: string; why: string }[] = [
   { step: "Một lần cho mỗi brand × sàn: cách thu phí, giá (đơn giá/giờ hoặc % hoa hồng, tỷ lệ hoàn huỷ), hợp đồng + giờ cam kết mỗi tháng, phòng live mặc định", where: "CRM → \"Hợp đồng & giá\" trên thẻ brand", why: "Chỗ nhập duy nhất. Lưu hợp đồng là app tự chia giờ cam kết ra từng tháng; thiếu giá thì P&L và Dashboard không tính được doanh thu, lợi nhuận." },
   { step: "Lập Kế Hoạch Tháng: giờ cam kết của tháng (mặc định theo hợp đồng), lưới ca, target từng ca, khung ngày Campaign — rồi bấm Chốt", where: "Kế Hoạch Tháng", why: "Chốt xong mới có ca để talent đăng ký; target tháng = tổng target các ca. Tháng brand mua thêm/bớt giờ thì sửa giờ cam kết ngay ở đây." },
-  { step: "Talent đăng ký rảnh, OPS chốt Host + Trợ live cho từng ca", where: "Điều Phối Lịch Live (xếp nháp, công bố tuần, hoặc chốt ngay một ca gấp; talent đăng ký ở Đăng Ký Ca)", why: "Ca chốt người xong mới thành ca thật trên lịch." },
+  { step: "Talent đăng ký ca, OPS chốt Host + Trợ live cho từng ca", where: "Điều Phối Lịch Live (xếp nháp, công bố tuần, hoặc chốt ngay một ca gấp; talent đăng ký ở Đăng Ký Ca)", why: "Ca chốt người xong mới thành ca thật trên lịch." },
   { step: "Cuối ca: giao ca — tải lên file số liệu của sàn (TikTok Creator-Live-Performance / Shopee Live List) trên máy phòng live", where: "Bảng Vận Hành → bấm vào ca (Cửa sổ Ca Live) → Giao ca", why: "Giữ ranh giới số giữa 2 ca chung một phòng live." },
   { step: "Hằng tuần: tải file của từng kênh từ sàn, thả vào Chốt số ca", where: "Chốt số ca", why: `TikTok còn cập nhật ${platformText("GMV", "all")} nhiều giờ sau khi tắt live; số đối soát là số cuối.` },
   { step: "Hết tháng (brand có chạy Ads): tải file \"Campaign overview data\" theo ngày (hoặc 2 file Live + Product campaign data theo ngày) từ TikTok Ads", where: "Nhập Ads (trong từng brand)", why: "Report Tháng phần 6 lấy chi phí Ads, ROI, ROI theo loại ngày từ file này." },
@@ -25,7 +25,7 @@ const OPS_STEPS: { step: string; where: string; why: string }[] = [
 ];
 
 const TALENT_STEPS: { step: string; where: string; why: string }[] = [
-  { step: "Đăng ký những ca bạn rảnh", where: "Đăng ký ca", why: "Ops chốt người từ danh sách đăng ký." },
+  { step: "Đăng ký những ca bạn rảnh", where: "Đăng ký ca", why: "OPS chốt người từ danh sách đăng ký." },
   { step: "Xem ca đã được chốt cho bạn", where: "Ca của tôi", why: "" },
   { step: "Có ca mới / ca đổi giờ: bấm \"Đã xem\" để báo đã nhận lịch", where: "Ca Của Tôi (thanh trên cùng)", why: "Chưa bấm thì OPS sẽ nhắn/gọi nhắc trước giờ ca." },
   { step: "Không đi được ca: bấm vào ca → báo bận (ghi lý do)", where: "Ca Của Tôi → bấm vào ca", why: "OPS nhận thông báo để thay người; ca chưa đổi gì cho tới khi OPS xử lý." }
@@ -43,7 +43,7 @@ const TERMS: { term: string; meaning: string }[] = [
   { term: "Đổi người giữa ca", meaning: "Host hoặc trợ live vào thay / ra sớm giữa chừng. Ghi ở Sửa ca → \"Đổi người giữa ca\": ai làm từ giờ nào đến giờ nào. Ca vẫn là một ca (một GMV); lương, giờ làm, trùng lịch và hiệu suất tính theo giờ từng người." },
   { term: "Giao ca", meaning: "Hết ca, trợ live (ca không có trợ thì OPS) mở ca → Giao ca. Cả hai sàn cùng một cách: tải lên file số liệu tải từ sàn (TikTok: Creator-Live-Performance; Shopee: Live List) rồi chọn sự cố — ca nối (nhiều ca chung một phòng/phiên live) vẫn tải lên file mới nhất, app tự trừ lần tải lên của ca trước. Số lúc giao ca thường thấp hơn số chốt 16–23% vì đơn còn về sau; số chốt lấy từ file đối soát cuối kỳ. Chuông nhắc 15 phút sau giờ hết ca." },
   { term: "Trùng người", meaning: "Một người (host hay trợ live) chỉ làm một ca tại một thời điểm, bất kể brand hay sàn. App không cho chốt/sửa ca đưa người vào ca thứ hai cùng giờ; chỗ trùng đã có trên lịch hiện viền đỏ, ở Bảng Vận Hành và trong Việc cần làm. Hai ca nối đuôi (ca này hết đúng giờ ca kia bắt đầu) không tính là trùng." },
-  { term: `${platformText("Target GMV", "all")} tháng · ${platformText("KPI GMV", "all")} · Tổng target`, meaning: `${platformText("Target GMV", "all")} tháng: số OPS đặt để chia xuống ca. ${platformText("KPI GMV", "all")}: số brand giao cho cả shop, chỉ để Report so. Tổng target: cộng target từng ca — Dashboard dùng số này.` },
+  { term: `${platformText("Target GMV", "all")} tháng · ${platformText("KPI GMV", "all")} · Tổng target`, meaning: `${platformText("Target GMV", "all")} tháng: số OPS đặt để chia xuống ca. ${platformText("KPI GMV", "all")}: số brand giao cho toàn shop, chỉ để Report so. Tổng target: cộng target từng ca — Dashboard dùng số này.` },
   { term: "Ngày Campaign (D-Day, Mid-Month, Pay Day)", meaning: "Các đợt sale trong tháng. Mặc định D-Day = ngày trùng tháng (10/10), Mid-Month 13–15, Pay Day 23–25; đổi ở Kế Hoạch Tháng." },
   { term: "Cam kết giờ", meaning: "Số giờ live brand mua mỗi tháng theo hợp đồng; tính theo giờ ca trong lịch. Điều khoản nhập ở CRM, số riêng của một tháng sửa ở Kế Hoạch Tháng." },
   { term: "Số tự khai", meaning: "Số host/trợ live tự nhập trong report ca. Tin cậy thấp nhất." },

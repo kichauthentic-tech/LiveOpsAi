@@ -92,13 +92,13 @@ export const AffiliateYfbPicker: React.FC<YfbPickerProps> = ({ book, prev, marks
               {scan.fresh.length > 0 && (
                 <label className="flex items-start gap-1.5 text-xs text-[var(--text)]">
                   <input type="checkbox" className="mt-0.5" checked={withFresh} onChange={(e) => setWithFresh(e.target.checked)} />
-                  <span>Đánh dấu cả {fmtNum(scan.fresh.length, 0)} tài khoản chưa có đơn, sau này ra đơn thì tự tính cho YFB. Chỉ chọn khi đã book thật: {scan.fresh.slice(0, 8).join(", ")}{scan.fresh.length > 8 ? "…" : ""}</span>
+                  <span>Đánh dấu cả {fmtNum(scan.fresh.length, 0)} tài khoản chưa có đơn, sau này có đơn thì tự tính cho YFB. Chỉ chọn khi đã book thật: {scan.fresh.slice(0, 8).join(", ")}{scan.fresh.length > 8 ? "…" : ""}</span>
                 </label>
               )}
               {!scan.exact.length && !scan.maybe.length && !scan.fresh.length && <p className="text-xs text-[var(--text-muted)]">Không thấy tài khoản nào khớp. Tên thật hoặc biệt danh thì app không nhận ra, hãy chọn ở danh sách bên dưới.</p>}
               <div className="flex gap-2">
                 <button className={main} disabled={busy || !chosen.length} onClick={() => void save(chosen.map((k) => creator(k, true)), () => setText(""))}>Đánh dấu {fmtNum(chosen.length, 0)} {noun} của YFB</button>
-                <button className={btn} disabled={busy} onClick={() => setText("")}>Xóa chữ đã dán</button>
+                <button className={btn} disabled={busy} onClick={() => setText("")}>Xoá chữ đã dán</button>
               </div>
             </div>
           )}

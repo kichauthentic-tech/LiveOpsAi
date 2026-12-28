@@ -86,7 +86,7 @@ describe("ghép file KOL vào sổ đơn Shopee", () => {
   });
   test("trang Affiliate của Report Shopee: có tỷ lệ hủy, kênh, từng ngày; không lộ hoa hồng; bản tiếng Anh không lẫn tiếng Việt", () => {
     const m = reportAffMonth(book()), page = () => renderToStaticMarkup(React.createElement(AffiliateSalesPage, { no: "9", title: "Affiliate", platform: "Shopee", m: { ...m, products: [] }, prev: null, camps: null, canManage: false })).replace(/<[^>]+>/g, " ");
-    const out = page(); expect(out).toMatch(/Hủy hoặc trả hàng\s+52%/); expect(out).toContain("Facebook"); expect(out).not.toMatch(/hoa hồng|35\.000/i);
+    const out = page(); expect(out).toMatch(/Huỷ hoặc trả hàng\s+52%/); expect(out).toContain("Facebook"); expect(out).not.toMatch(/hoa hồng|35\.000/i);
     setDisplayLang("en"); try { expect(page()).not.toMatch(/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i); } finally { setDisplayLang("vi"); }
   });
 });

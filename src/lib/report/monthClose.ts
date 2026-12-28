@@ -178,7 +178,7 @@ export function closeRow(i: CloseRowInput): CloseCell[] {
         const noData = done.filter(isUnconfirmedPast).length;
         const noHost = done.filter((s) => !s.hostId && !s.hostName).length;
         const parts = [noData ? `${noData} ca chưa có số liệu` : null, noHost ? `${noHost} ca chưa gán host` : null].filter(Boolean);
-        return parts.length ? { key: col.key, state: "partial", text: parts.join(" · ") } : { key: col.key, state: "ok", text: `${done.length} ca đủ số` };
+        return parts.length ? { key: col.key, state: "partial", text: parts.join(" · ") } : { key: col.key, state: "ok", text: `${done.length} ca đủ số liệu` };
       }
       case "reconcile": {
         if (done.length === 0) return { key: col.key, state: "na", text: "—" };

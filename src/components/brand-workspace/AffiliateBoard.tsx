@@ -25,7 +25,7 @@ export type AffiliateDataTab = "overview" | "creators" | "content" | "orders" | 
 
 const CH_NAME: Record<AffChannel, string> = { video: "Video", live: "LIVE", card: "Trang trưng bày", external: "Quảng cáo ngoài TikTok", facebook: "Facebook", social: "Zalo, Instagram, TikTok, YouTube", web: "Website, app hoàn tiền", other: "Khác" };
 const CH_COLOR: Record<AffChannel, string> = { video: "#199e70", live: "#3987e5", card: "#c98500", external: "#9a6fd8", facebook: "#9a6fd8", social: "#d1608f", web: "#c98500", other: "#8d93a3" };
-const ST_NAME: Record<AffStatus, string> = { settled: "Đã trả hoa hồng", pending: "Chờ trả hoa hồng", unpaid: "Khách chưa thanh toán", void: "Hủy hoặc trả hàng", invalid: "Không hợp lệ", other: "Trạng thái khác" };
+const ST_NAME: Record<AffStatus, string> = { settled: "Đã trả hoa hồng", pending: "Chờ trả hoa hồng", unpaid: "Khách chưa thanh toán", void: "Huỷ hoặc trả hàng", invalid: "Không hợp lệ", other: "Trạng thái khác" };
 
 const pct = (a: number, b: number, d = 0) => (b > 0 ? `${fmtFixed((a / b) * 100, d)}%` : "—");
 const shiftMonth = (m: string, k: number) => { const [y, mo] = m.split("-").map(Number), d = new Date(Date.UTC(y, mo - 1 + k, 1)); return d.toISOString().slice(0, 7); };
@@ -116,18 +116,18 @@ const Overview: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatTile frame="card" label={`GMV nhờ ${noun}`} value={fmtVndShort(sum.gmv)} hint={was((b) => fmtVndShort(b.sum.gmv))} title={lines ? "Gồm cả đơn sau đó hủy hoặc trả" : "Cột Doanh thu trong file KOL của Shopee"} />
-        {lines && <StatTile frame="card" label="Hủy hoặc trả hàng" value={pct(sum.void, sum.gmv)} hint={was((b) => pct(b.sum.void, b.sum.gmv)) ?? fmtVndShort(sum.void)} title={`${fmtVndFull(sum.void)} trên ${fmtVndFull(sum.gmv)}`} />}
+        <StatTile frame="card" label={`GMV từ ${noun}`} value={fmtVndShort(sum.gmv)} hint={was((b) => fmtVndShort(b.sum.gmv))} title={lines ? "Gồm cả đơn sau đó huỷ hoặc trả" : "Cột Doanh thu trong file KOL của Shopee"} />
+        {lines && <StatTile frame="card" label="Huỷ hoặc trả hàng" value={pct(sum.void, sum.gmv)} hint={was((b) => pct(b.sum.void, b.sum.gmv)) ?? fmtVndShort(sum.void)} title={`${fmtVndFull(sum.void)} trên ${fmtVndFull(sum.gmv)}`} />}
         {!lines && <StatTile frame="card" label="Lượt nhấp" value={fmtNum(book.creators.reduce((a, c) => a + (c.clicks ?? 0), 0), 0)} hint={was((b) => fmtNum(b.creators.reduce((a, c) => a + (c.clicks ?? 0), 0), 0))} />}
         <StatTile frame="card" label="Số đơn" value={fmtNum(sum.orders, 0)} hint={was((b) => fmtNum(b.sum.orders, 0))} />
         <StatTile frame="card" label={`${noun} có đơn`} value={fmtNum(sellers(book), 0)} hint={was((b) => fmtNum(sellers(b), 0))} />
-        <StatTile frame="card" label={lines ? "Hoa hồng phải trả" : "Hoa hồng ước tính"} value={fmtVndShort(sum.paid + sum.due)} hint={`${pct(sum.paid + sum.due, sum.kept, 1)} ${lines ? "GMV không bị hủy" : "GMV"}`} title={lines ? "Đã trả cộng còn chờ, không tính đơn hủy" : undefined} />
+        <StatTile frame="card" label={lines ? "Hoa hồng phải trả" : "Hoa hồng ước tính"} value={fmtVndShort(sum.paid + sum.due)} hint={`${pct(sum.paid + sum.due, sum.kept, 1)} ${lines ? "GMV không bị huỷ" : "GMV"}`} title={lines ? "Đã trả cộng còn chờ, không tính đơn huỷ" : undefined} />
       </div>
       {lines && <Card title="GMV mỗi ngày"><DayChart book={book} /></Card>}
       <div className={lines ? "grid lg:grid-cols-2 gap-4" : ""}>
         {lines && (
-          <Card title="Khách mua từ đâu">
-            <Table cols={[{ h: "Kênh", left: true }, { h: "GMV" }, { h: "Tỷ trọng" }, { h: "Hủy, trả" }, { h: "Đơn" }]}
+          <Card title="Kênh khách mua">
+            <Table cols={[{ h: "Kênh", left: true }, { h: "GMV" }, { h: "Tỷ trọng" }, { h: "Huỷ, trả" }, { h: "Đơn" }]}
               rows={byChannel(lines).sort((a, b) => b.s.gmv - a.s.gmv).map(({ ch, s }) => ({ key: ch, cells: [<><Dot ch={ch} />{CH_NAME[ch]}</>, fmtVndShort(s.gmv), pct(s.gmv, sum.gmv), pct(s.void, s.gmv), fmtNum(s.orders, 0)] }))} />
           </Card>
         )}
@@ -137,7 +137,7 @@ const Overview: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
       </div>
       {lines && (
         <Card title={`Sản phẩm ${noun === "KOL" ? noun : "creator"} bán được`} note="Mỗi dòng là một sản phẩm trên shop, gộp mọi phân loại.">
-          <PagedTable label="sản phẩm" cols={[{ h: "Sản phẩm", left: true }, { h: "GMV" }, { h: "Hủy, trả" }, { h: "Số món" }]} list={byProduct(lines)} id={(p) => p.pid} cells={(p) => [p.name, fmtVndShort(p.s.gmv), pct(p.s.void, p.s.gmv), fmtNum(p.s.items, 0)]} />
+          <PagedTable label="sản phẩm" cols={[{ h: "Sản phẩm", left: true }, { h: "GMV" }, { h: "Huỷ, trả" }, { h: "Số lượng bán" }]} list={byProduct(lines)} id={(p) => p.pid} cells={(p) => [p.name, fmtVndShort(p.s.gmv), pct(p.s.void, p.s.gmv), fmtNum(p.s.items, 0)]} />
         </Card>
       )}
     </div>
@@ -149,7 +149,7 @@ const Compare: React.FC<Record<"whole" | "yfb" | "rest", AffBook> & { was: Recor
   const orders = !!books.whole.lines;
   return (
     <Card title="YFB campaign so với toàn shop">
-      <Table cols={[{ h: "Phần", left: true }, { h: "GMV" }, { h: "Tỷ trọng" }, ...(was ? [{ h: prevLabel }] : []), { h: "Đơn" }, { h: "GMV mỗi đơn" }, ...(orders ? [{ h: "Hủy, trả" }] : []), { h: `${noun} có đơn` }, { h: "Hoa hồng" }, { h: "% hoa hồng" }]}
+      <Table cols={[{ h: "Phần", left: true }, { h: "GMV" }, { h: "Tỷ trọng" }, ...(was ? [{ h: prevLabel }] : []), { h: "Đơn" }, { h: "GMV mỗi đơn" }, ...(orders ? [{ h: "Huỷ, trả" }] : []), { h: `${noun} có đơn` }, { h: "Hoa hồng" }, { h: "% hoa hồng" }]}
         rows={([["yfb", "YFB campaign"], ["rest", "Ngoài YFB"], ["whole", "Toàn shop"]] as const).map(([k, label]) => {
           const { sum, creators } = books[k];
           return { key: k, cells: [<b>{label}</b>, fmtVndShort(sum.gmv), pct(sum.gmv, books.whole.sum.gmv), ...(was ? [fmtVndShort(was[k].sum.gmv)] : []), fmtNum(sum.orders, 0), sum.orders ? fmtVndShort(sum.gmv / sum.orders) : "—", ...(orders ? [pct(sum.void, sum.gmv)] : []), fmtNum(creators.filter((c) => c.orders > 0).length, 0), fmtVndShort(sum.paid + sum.due), pct(sum.paid + sum.due, sum.kept, 1)] };
@@ -167,7 +167,7 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
   const list = book.creators.filter((c) => (find ? `${c.who} ${c.account ?? ""}`.toLowerCase().includes(find) : !book.trafficTo || c.orders > 0 || c.gmv > 0));
   const idle = orders ? clicksNoOrder(book) : [], extra = book.creators.filter((c) => (c.unmatched?.gmv ?? 0) > 0);
   const gone = prev ? prev.creators.filter((c) => c.gmv > 0 && !book.creators.some((x) => id(x) === id(c) && x.gmv > 0)) : [];
-  const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Hủy, trả" }] : []), ...(views ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(buyers ? [{ h: "Khách mới" }] : []), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
+  const cols: Col[] = [{ h: noun, left: true }, ...(orders ? [{ h: "Kênh chính", left: true }] : []), { h: "GMV" }, ...(prev ? [{ h: prevLabel }] : []), ...(orders ? [{ h: "Huỷ, trả" }] : []), ...(views ? [{ h: "Lượt xem video" }] : []), ...(traffic ? [{ h: "Lượt nhấp" }] : []), { h: "Đơn" }, ...(buyers ? [{ h: "Khách mới" }] : []), { h: "Hoa hồng" }, { h: "% hoa hồng" }];
   return (
     <div className="space-y-4">
       <Card title={`${fmtNum(book.creators.length, 0)} ${noun}, ${fmtNum(book.creators.filter((c) => c.orders > 0).length, 0)} có đơn`}>
@@ -190,8 +190,8 @@ const Creators: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
         {list.length === 0 && <p className="text-xs text-[var(--text-muted)]">Không có {noun} nào khớp.</p>}
       </Card>
       {idle.length > 0 && (
-        <Card title={`${fmtNum(idle.length, 0)} ${noun} có khách nhấp mà chưa ra đơn`}>
-          <PagedTable cols={[{ h: noun, left: true }, { h: "Lượt nhấp" }, { h: "Lượt xem video" }, { h: "Video mới" }, { h: "Buổi LIVE" }]} label={`${noun} chưa ra đơn`} list={idle} id={id} cells={(c) => [c.who, fmtNum(c.clicks, 0), fmtNum(c.views, 0), fmtNum(c.videos, 0), fmtNum(c.lives, 0)]} />
+        <Card title={`${fmtNum(idle.length, 0)} ${noun} có lượt nhấp nhưng chưa có đơn`}>
+          <PagedTable cols={[{ h: noun, left: true }, { h: "Lượt nhấp" }, { h: "Lượt xem video" }, { h: "Video mới" }, { h: "Buổi LIVE" }]} label={`${noun} chưa có đơn`} list={idle} id={id} cells={(c) => [c.who, fmtNum(c.clicks, 0), fmtNum(c.views, 0), fmtNum(c.videos, 0), fmtNum(c.lives, 0)]} />
         </Card>
       )}
       {gone.length > 0 && (
@@ -248,14 +248,14 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
     <div className="space-y-4">
       {loaded.error && <p className="text-sm text-[var(--danger)]">{loaded.error}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile frame="card" label="Video ra đơn" value={fmtNum(video.view.sold.length, 0)} hint={video.made === null ? undefined : `Đăng trong tháng: ${fmtNum(video.made, 0)}`} title="Video ra đơn có thể đã đăng từ tháng trước" />
+        <StatTile frame="card" label="Video có đơn" value={fmtNum(video.view.sold.length, 0)} hint={video.made === null ? undefined : `Đăng trong tháng: ${fmtNum(video.made, 0)}`} title="Video có đơn có thể đã đăng từ tháng trước" />
         <StatTile frame="card" label="GMV từ video" value={fmtVndShort(video.gmv)} hint={video.file && video.gmv > 0 ? `${pct(video.view.oldGmv, video.gmv)} từ video đăng trước tháng ${+month.slice(5)}` : `${pct(video.gmv, book.sum.gmv)} GMV affiliate`} title={`${pct(video.gmv, book.sum.gmv)} GMV affiliate`} />
-        <StatTile frame="card" label="Buổi live ra đơn" value={fmtNum(live.view.sold.length, 0)} hint={live.made === null ? undefined : `Đã live: ${fmtNum(live.made, 0)} buổi`} />
+        <StatTile frame="card" label="Buổi live có đơn" value={fmtNum(live.view.sold.length, 0)} hint={live.made === null ? undefined : `Đã live: ${fmtNum(live.made, 0)} buổi`} />
         <StatTile frame="card" label="GMV từ buổi live" value={fmtVndShort(live.gmv)} hint={`${pct(live.gmv, book.sum.gmv)} GMV affiliate`} />
       </div>
-      <Card title="Video ra đơn" note="Bấm tên để mở video trên TikTok.">
+      <Card title="Video có đơn" note="Bấm tên để mở video trên TikTok.">
         {note(video, "Video affiliate")}
-        {video.view.sold.length > 0 && <PagedTable label="video ra đơn" cols={[{ h: video.file ? "Video" : "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: video.file ? "Ngày đăng" : "Ngày có đơn" }, ...(video.file ? [{ h: "Lượt xem" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(video.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+        {video.view.sold.length > 0 && <PagedTable label="video có đơn" cols={[{ h: video.file ? "Video" : "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: video.file ? "Ngày đăng" : "Ngày có đơn" }, ...(video.file ? [{ h: "Lượt xem" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(video.both ? [{ h: prevLabel }] : []), { h: "Huỷ, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
           list={video.view.sold} id={(c) => c.cid} cells={(c) => [
             <VideoName who={c.who} id={c.cid} title={c.stat?.title} />, products(c), video.file ? (day(c.stat)) : days(c), ...stat(video.file, c.stat),
             fmtVndShort(c.s.gmv), ...was(video, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
@@ -263,13 +263,13 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
         {video.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ video.</p>}
       </Card>
       {video.view.idle.length > 0 && (
-        <Card title={`${fmtNum(video.view.idle.length, 0)} video có khách nhấp mà chưa ra đơn`} note={`Từ ${MIN_CLICKS} lượt nhấp trở lên.`}>
-          <PagedTable label="video chưa ra đơn" cols={[{ h: "Video", left: true }, { h: "Ngày đăng" }, { h: "Lượt xem" }, { h: "Lượt nhấp" }]} list={video.view.idle} id={(c) => c.id} cells={(c) => [<VideoName who={c.who} id={c.id} title={c.title} />, day(c), fmtNum(c.seen, 0), fmtNum(c.clicks, 0)]} />
+        <Card title={`${fmtNum(video.view.idle.length, 0)} video có lượt nhấp nhưng chưa có đơn`} note={`Từ ${MIN_CLICKS} lượt nhấp trở lên.`}>
+          <PagedTable label="video chưa có đơn" cols={[{ h: "Video", left: true }, { h: "Ngày đăng" }, { h: "Lượt xem" }, { h: "Lượt nhấp" }]} list={video.view.idle} id={(c) => c.id} cells={(c) => [<VideoName who={c.who} id={c.id} title={c.title} />, day(c), fmtNum(c.seen, 0), fmtNum(c.clicks, 0)]} />
         </Card>
       )}
-      <Card title="Buổi live ra đơn">
+      <Card title="Buổi live có đơn">
         {note(live, "Live affiliate")}
-        {live.view.sold.length > 0 && <PagedTable label="buổi live ra đơn" cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: live.file ? "Bắt đầu" : "Ngày có đơn" }, ...(live.file ? [{ h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(live.both ? [{ h: prevLabel }] : []), { h: "Hủy, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
+        {live.view.sold.length > 0 && <PagedTable label="buổi live có đơn" cols={[{ h: "Creator", left: true }, { h: "Sản phẩm", left: true }, { h: live.file ? "Bắt đầu" : "Ngày có đơn" }, ...(live.file ? [{ h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }] : []), { h: "GMV" }, ...(live.both ? [{ h: prevLabel }] : []), { h: "Huỷ, trả" }, { h: "Đơn" }, { h: "Hoa hồng" }]}
           list={live.view.sold} id={(c) => c.cid} cells={(c) => [
             <b>{c.who}</b>, products(c), live.file ? (c.stat ? `${dm(c.stat.at.slice(0, 10))} ${c.stat.at.slice(11)}` : "—") : days(c), ...(live.file ? [c.stat ? hours(c.stat.minutes) : "—"] : []), ...stat(live.file, c.stat),
             fmtVndShort(c.s.gmv), ...was(live, c.cid), pct(c.s.void, c.s.gmv), fmtNum(c.s.orders, 0), fmtVndShort(c.s.paid + c.s.due)
@@ -277,8 +277,8 @@ const Contents: React.FC<{ book: AffBook; prev: AffBook | null; prevLabel: strin
         {live.view.sold.length === 0 && <p className="text-xs text-[var(--text-muted)]">Tháng này chưa có đơn từ buổi live.</p>}
       </Card>
       {lives.length > 0 && (
-        <Card title="Creator nào live, ra được gì">
-          <PagedTable label="creator có live" cols={[{ h: "Creator", left: true }, { h: "Buổi live" }, { h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }, { h: "Buổi ra đơn" }, { h: "GMV" }]}
+        <Card title="Kết quả live của từng creator">
+          <PagedTable label="creator có live" cols={[{ h: "Creator", left: true }, { h: "Buổi live" }, { h: "Thời lượng" }, { h: "Hiển thị" }, { h: "Lượt nhấp" }, { h: "Buổi có đơn" }, { h: "GMV" }]}
             list={lives} id={(c) => c.who} cells={(c) => [<b>{c.who}</b>, fmtNum(c.lives, 0), hours(c.minutes), fmtNum(c.seen, 0), fmtNum(c.clicks, 0), fmtNum(c.sold, 0), fmtVndShort(c.gmv)]} />
         </Card>
       )}
@@ -293,14 +293,14 @@ const Orders: React.FC<{ book: AffBook; noun: string }> = ({ book, noun }) => {
   const seg = (on: boolean) => `text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${on ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`;
   return (
     <div className="space-y-4">
-      <Card title="Đơn và hoa hồng theo trạng thái" note="Đơn hủy hoặc trả hàng không phải trả hoa hồng. Phần chờ trả là số ước tính.">
+      <Card title="Đơn và hoa hồng theo trạng thái" note="Đơn huỷ hoặc trả hàng không phải trả hoa hồng. Phần chờ trả là số ước tính.">
         <Table cols={[{ h: "Trạng thái", left: true }, { h: "Đơn" }, { h: "GMV" }, { h: "Hoa hồng" }]} rows={stats.map((x) => ({ key: x.st, cells: [ST_NAME[x.st], fmtNum(x.orders, 0), fmtVndFull(x.gmv), x.st === "void" ? "—" : fmtVndFull(x.commission)] }))} />
       </Card>
       <Card title="Chi tiết" note={`Gộp theo ngày, ${noun}, sản phẩm. App không lưu mã đơn.`}>
         <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Lọc trạng thái">
           {[null, ...stats.map((x) => x.st)].map((x) => <button key={x ?? "all"} aria-pressed={st === x} onClick={() => setSt(x)} className={seg(st === x)}>{x ? ST_NAME[x] : "Tất cả"}</button>)}
         </div>
-        <PagedTable key={st ?? "all"} label="chi tiết đơn" cols={[{ h: "Ngày", left: true }, { h: noun, left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số món" }, { h: "GMV" }, { h: "Hoa hồng" }]}
+        <PagedTable key={st ?? "all"} label="chi tiết đơn" cols={[{ h: "Ngày", left: true }, { h: noun, left: true }, { h: "Sản phẩm", left: true }, { h: "Kênh", left: true }, { h: "Trạng thái", left: true }, { h: "Số lượng bán" }, { h: "GMV" }, { h: "Hoa hồng" }]}
           list={list} id={(l, i) => `${i}|${l.d}|${l.who}|${l.pid}`} cells={(l) => [dm(l.d), l.name || l.who, l.product, <span className="whitespace-nowrap"><Dot ch={l.ch} />{CH_NAME[l.ch]}</span>, ST_NAME[l.st], fmtNum(l.items, 0), fmtVndFull(l.gmv), l.st === "void" ? "—" : fmtVndFull(l.st === "settled" ? l.act : l.est)]} />
       </Card>
     </div>
@@ -346,13 +346,13 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
   if (ready.error) return <p className="text-sm text-[var(--danger)]">{ready.error}</p>;
   if (!book || !whole) return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)] space-y-3">
-      <p className="font-bold text-[var(--text)]">Chưa có số Affiliate tháng {fmtMonth(month)}</p>
+      <p className="font-bold text-[var(--text)]">Chưa có số liệu Affiliate tháng {fmtMonth(month)}</p>
       <p>{missingHint}</p>
       {onOpenDataRaw && <button onClick={onOpenDataRaw} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-bold">Mở Dữ Liệu Gốc</button>}
     </div>
   );
   const seg = (on: boolean) => `text-xs font-bold px-3 py-1.5 rounded-xl border whitespace-nowrap ${on ? "seg-on" : "bg-[var(--surface-elevated)] text-[var(--text-muted)] border-[var(--border)] hover:bg-[var(--surface-hover)]"}`;
-  const pm = +shiftMonth(month, -1).slice(5), otherFile = " Hai tháng khác loại file nên chưa so.", prevLabel = full ? `Tháng ${pm}` : `Tháng ${pm} cùng kỳ`;
+  const pm = +shiftMonth(month, -1).slice(5), otherFile = " Hai tháng khác loại file nên chưa so sánh được.", prevLabel = full ? `Tháng ${pm}` : `Tháng ${pm} cùng kỳ`;
   return (
     <div className="space-y-4">
       {at?.error && <p className="text-sm text-[var(--danger)]">{at.error}</p>}
@@ -367,7 +367,7 @@ export const AffiliateBoard: React.FC<{ tab: AffiliateDataTab; platform: ReportP
         </div>
       )}
       {side === "yfb" && tab !== "yfb" && book.sum.gmv === 0 && <p className="text-sm text-[var(--text)]">{noun} YFB chưa có đơn kỳ này.</p>}
-      {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? (!ready.prev.lines !== !book.lines ? otherFile : " Chưa so được với tháng trước vì tháng này chưa hết.") : ""}</p>}
+      {!full && <p className="text-xs text-[var(--text-muted)]">Số từ {dm(book.from)} đến {dm(book.to)}.{!prev && ready.prev ? (!ready.prev.lines !== !book.lines ? otherFile : " Chưa so sánh được với tháng trước vì tháng này chưa hết.") : ""}</p>}
       {full && !prev && ready.prev && <p className="text-xs text-[var(--text-muted)]">{otherFile.trim()}</p>}
       {book.invalid && <p className="text-xs text-[var(--text-muted)]">Chưa cộng {fmtNum(book.invalid.orders, 0)} đơn Shopee ghi không hợp lệ ({fmtVndShort(book.invalid.gmv)}).</p>}
       {tab === "yfb" && at && !at.error && (at.marks

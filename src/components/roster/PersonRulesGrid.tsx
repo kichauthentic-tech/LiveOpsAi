@@ -256,7 +256,7 @@ export const PersonRulesGrid: React.FC<{
     for (let r = range.r0; r <= range.r1; r++) lines.push(vCols.slice(range.c0, range.c1 + 1).map((c) => (rows[r] ? cellText(rows[r], c, ctx) : "")).join("\t"));
     e.clipboardData.setData("text/plain", lines.join("\n"));
     e.preventDefault();
-    setNote(`Đã chép ${lines.length} dòng`);
+    setNote(`Đã copy ${lines.length} dòng`);
   };
   const onPaste = (e: React.ClipboardEvent) => {
     if (editing) return;
@@ -318,9 +318,9 @@ export const PersonRulesGrid: React.FC<{
   // ---- chép luật sang tháng mới ------------------------------------------------------------------------------------------
   const copyFrom = async (mode: "copy" | "reset") => {
     const prev = await loadMonthRules(addMonths(month, -1));
-    if (prev.length === 0) return setNote(`${monthLabel(addMonths(month, -1))} chưa có luật nào để chép`);
+    if (prev.length === 0) return setNote(`${monthLabel(addMonths(month, -1))} chưa có luật nào để copy`);
     await rules.replaceAll(copyRulesToMonth(prev, month, mode));
-    setNote(mode === "copy" ? `Đã chép luật từ ${monthLabel(addMonths(month, -1))}, sửa tiếp trong bảng` : "Đã mở tháng mới, mọi người theo giờ tối đa app tự tính");
+    setNote(mode === "copy" ? `Đã copy luật từ ${monthLabel(addMonths(month, -1))}, sửa tiếp trong bảng` : "Đã mở tháng mới, mọi người theo giờ tối đa app tự tính");
   };
 
   const months = useMemo(() => {
@@ -574,19 +574,19 @@ export const PersonRulesGrid: React.FC<{
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-[var(--text-muted)]">
         <span>{total} người · {dual.size} người 2 vai · {storedCount} dòng có luật riêng</span>
         <InfoDot label="Bảng luật">
-          Mỗi người một dòng, mỗi cột là một luật. Mọi số là mức tối đa MỀM: Tự xếp ưu tiên người còn dưới mức đó, hết người mới vượt (ca không bị bỏ trống). Brand / sàn gõ x = không nhận (luật cứng). Chữ nghiêng xám là app tự tính, chấm là bạn đã đặt tay. Người làm 2 vai có dòng Host và dòng Trợ: giờ tối đa brand / sàn ở dòng nào chỉ tính giờ của vai đó; giờ tối đa tháng dùng chung. Ô gạch "chỉ Host / chỉ Trợ" theo hồ sơ vai ở Talent Pool. Tự xếp lịch của tháng này đọc đúng bảng này.
+          Mỗi người một dòng, mỗi cột là một luật. Mọi số là mức tối đa MỀM: Tự xếp ưu tiên người còn dưới mức đó, hết người mới vượt (ca không bị bỏ trống). Brand / sàn nhập x = không nhận (luật cứng). Chữ nghiêng xám là app tự tính, chấm là bạn đã đặt tay. Người làm 2 vai có dòng Host và dòng Trợ: giờ tối đa brand / sàn ở dòng nào chỉ tính giờ của vai đó; giờ tối đa tháng dùng chung. Ô gạch "chỉ Host / chỉ Trợ" theo hồ sơ vai ở Talent Pool. Tự xếp lịch của tháng này đọc đúng bảng này.
         </InfoDot>
         {locked && (
           <span className="inline-flex items-center gap-1 font-bold">
             <Lock size={11} aria-hidden /> Đã khoá: {monthLabel(month)} đã kết thúc nên tự khoá, chỉ để xem
           </span>
         )}
-        {rules.backend === "local" && <span>· Chưa lưu chung (nhắn admin cập nhật hệ thống)</span>}
+        {rules.backend === "local" && <span>· Chưa lưu chung (liên hệ admin để cập nhật hệ thống)</span>}
         {!locked && !readOnly && storedCount === 0 && rules.backend !== "loading" && (
           <span className="inline-flex items-center gap-2">
             <b>{monthLabel(month)} chưa có luật riêng</b>
             <button type="button" className={chip(true)} onClick={() => void copyFrom("copy")}>
-              Chép luật từ {monthLabel(addMonths(month, -1))}
+              Copy luật từ {monthLabel(addMonths(month, -1))}
             </button>
           </span>
         )}
@@ -668,9 +668,9 @@ export const PersonRulesGrid: React.FC<{
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-[var(--text-faint)]">
         <span>↑↓←→ di chuyển</span>
-        <span>Enter / gõ để sửa</span>
+        <span>Enter / nhập để sửa</span>
         <span>Shift+bấm chọn vùng</span>
-        <span>Ctrl+C / V chép dán từ Excel, Google Sheet</span>
+        <span>Ctrl+C / V copy, dán từ Excel, Google Sheet</span>
         <span>Ctrl+D điền xuống</span>
         <span>Del xoá về mức app tự tính</span>
         <span>Ctrl+Z hoàn tác</span>

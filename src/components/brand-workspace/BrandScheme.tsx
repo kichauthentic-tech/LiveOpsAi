@@ -69,9 +69,9 @@ export const BrandScheme: React.FC<Props> = ({ brandId, currentRole, platformSco
       await saveBrandGanttFile(brandId, m, f.name, html);
       await reload();
       setMonth(m);
-      setNote(`Đã đưa sơ đồ Gantt tháng ${monthLabel(m)} lên.`);
+      setNote(`Đã tải lên sơ đồ Gantt tháng ${monthLabel(m)}.`);
     } catch (e) {
-      setNote(errorMessage(e, "Không đưa file lên được"));
+      setNote(errorMessage(e, "Không tải được file lên"));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -90,7 +90,7 @@ export const BrandScheme: React.FC<Props> = ({ brandId, currentRole, platformSco
       <PageHeader
         icon={GanttChartSquare}
         title="Scheme & Giá"
-        description="Sơ đồ Gantt chương trình khuyến mãi từng tháng (giá, voucher, quà, combo, campaign sàn, chồng chéo) và bảng giá dự kiến so với giá bán thực tế. Mỗi tháng đưa file Gantt mới lên."
+        description="Sơ đồ Gantt chương trình khuyến mãi từng tháng (giá, voucher, quà, combo, campaign sàn, chồng chéo) và bảng giá dự kiến so với giá bán thực tế. Mỗi tháng tải lên một file Gantt mới."
         tabs={
           <div className="inline-flex rounded-lg border border-[var(--border)] p-0.5">
             {VIEWS.map((v) => (
@@ -126,7 +126,7 @@ export const BrandScheme: React.FC<Props> = ({ brandId, currentRole, platformSco
             {canEdit && (
               <>
                 <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded bg-[var(--accent)] text-white disabled:opacity-50">
-                  <Upload className="w-3.5 h-3.5" /> {busy ? "Đang đưa lên…" : "Đưa Gantt tháng mới lên (.html)"}
+                  <Upload className="w-3.5 h-3.5" /> {busy ? "Đang tải lên…" : "Tải Gantt tháng mới lên (.html)"}
                 </button>
                 <input ref={fileRef} type="file" accept=".html,text/html" className="hidden" onChange={(e) => void onFile(e.target.files?.[0] ?? null)} />
               </>
@@ -152,7 +152,7 @@ export const BrandScheme: React.FC<Props> = ({ brandId, currentRole, platformSco
           {note && <div className="text-xs rounded border border-[var(--border)] bg-[var(--surface)] px-3 py-2">{note}</div>}
           {files && !file && (
             <div className="rounded border border-dashed border-[var(--border)] p-6 text-sm text-[var(--text-muted)]">
-              Chưa có sơ đồ Gantt nào.{canEdit ? " Bấm “Đưa Gantt tháng mới lên” và chọn file Gantt (.html) của tháng." : " Nhờ vận hành đưa file lên."}
+              Chưa có sơ đồ Gantt nào.{canEdit ? " Bấm “Tải Gantt tháng mới lên” và chọn file Gantt (.html) của tháng." : " Liên hệ vận hành để tải file lên."}
             </div>
           )}
           {file && (

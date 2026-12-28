@@ -255,7 +255,7 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   })]);
   const sanBars = campaigns.result();
   // TikTok có số đơn Flash Sale theo ngày, chỉ không tách theo từng campaign.
-  if (promoDays.length) for (const b of sanBars.platform) if (/flash sale/i.test(b.name) && !b.idle) b.detail = (b.detail ?? "").replace("Sàn không cho biết số đơn", "Số đơn chung của Flash Sale TikTok ở Đơn từng ngày");
+  if (promoDays.length) for (const b of sanBars.platform) if (/flash sale/i.test(b.name) && !b.idle) b.detail = (b.detail ?? "").replace("Sàn không cung cấp số đơn", "Số đơn chung của Flash Sale TikTok ở Đơn từng ngày");
   // File của tháng liền trước: để trừ ra đơn riêng của tháng (số trong file là luỹ kế).
   const before = shiftMonth(months[0], -1);
   const [prevPromo, ordersBefore, trafficBefore, customersBefore] = await Promise.all([fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null), orderBefore("tiktok", brandId, months),

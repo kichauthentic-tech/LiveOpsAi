@@ -50,7 +50,7 @@ const PERIOD_TYPES: Record<ReportPlatform, { type: DataRawReportType; label: str
     { type: "shopee_voucher", label: "Voucher" },
     { type: "shopee_discount", label: "Discount" },
     { type: "shopee_composition", label: "Sales Composition" },
-    { type: "shopee_shop_products", label: "Sản phẩm cả shop" },
+    { type: "shopee_shop_products", label: "Sản phẩm toàn shop" },
     { type: "shopee_orders", label: "Đơn hàng" },
     { type: "shopee_kol", label: "KOL" }
   ]

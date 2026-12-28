@@ -119,7 +119,7 @@ export const BrandLiveBasket: React.FC<Props> = ({ brandId, currentRole, brandSk
           <span className="font-bold text-[var(--text)] text-sm">Giỏ hiện tại</span>
           {canEdit && last && liveTotal > 0 && basket.length > 0 && (
             <span className="text-xs text-[var(--text-muted)]">
-              Giỏ phủ {pct(basketLive, liveTotal)} {term} live {lastLabel} ({fmtVndShort(basketLive)} / {fmtVndShort(liveTotal)})
+              Độ phủ giỏ live {pct(basketLive, liveTotal)} {term} live {lastLabel} ({fmtVndShort(basketLive)} / {fmtVndShort(liveTotal)})
             </span>
           )}
         </div>
@@ -137,7 +137,7 @@ export const BrandLiveBasket: React.FC<Props> = ({ brandId, currentRole, brandSk
                     max={basket.length}
                     defaultValue={i + 1}
                     disabled={busy}
-                    title="Gõ số thứ tự mới rồi Enter — sản phẩm nhảy tới hạng đó"
+                    title="Nhập số thứ tự mới rồi Enter — sản phẩm chuyển tới hạng đó"
                     onBlur={(e) => Number(e.target.value) !== i + 1 && reorder(s, Number(e.target.value))}
                     onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                     className="w-12 p-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] text-[var(--text)] font-mono font-bold text-center"
@@ -164,8 +164,8 @@ export const BrandLiveBasket: React.FC<Props> = ({ brandId, currentRole, brandSk
                 </div>
                 {canEdit && (
                   <div className="flex items-center gap-0.5">
-                    <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="p-1.5 rounded-lg text-[var(--text-faint)] hover:bg-[var(--surface-elevated)] disabled:opacity-30" title="Đẩy lên"><ArrowUp className="w-3.5 h-3.5" /></button>
-                    <button disabled={busy || i === basket.length - 1} onClick={() => move(i, 1)} className="p-1.5 rounded-lg text-[var(--text-faint)] hover:bg-[var(--surface-elevated)] disabled:opacity-30" title="Đẩy xuống"><ArrowDown className="w-3.5 h-3.5" /></button>
+                    <button disabled={busy || i === 0} onClick={() => move(i, -1)} className="p-1.5 rounded-lg text-[var(--text-faint)] hover:bg-[var(--surface-elevated)] disabled:opacity-30" title="Chuyển lên"><ArrowUp className="w-3.5 h-3.5" /></button>
+                    <button disabled={busy || i === basket.length - 1} onClick={() => move(i, 1)} className="p-1.5 rounded-lg text-[var(--text-faint)] hover:bg-[var(--surface-elevated)] disabled:opacity-30" title="Chuyển xuống"><ArrowDown className="w-3.5 h-3.5" /></button>
                     <button disabled={busy} onClick={() => remove(s)} className="p-1.5 rounded-lg text-[var(--danger)] hover:bg-red-950/80" title="Bỏ khỏi giỏ"><X className="w-3.5 h-3.5" /></button>
                   </div>
                 )}

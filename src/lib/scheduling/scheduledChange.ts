@@ -35,7 +35,7 @@ export function planScheduledChange(base: LiveSession, next: ScheduleEdit, today
     : timeChanged && next.date < today ? "dời sang ngày đã qua"
     : hasStaffSegments(base) ? "ca đang chia người theo đoạn giờ"
     : peopleChanged && !next.hostId ? "bỏ trống host"
-    : timeChanged && hasSessionData(base) ? "ca đã có số"
+    : timeChanged && hasSessionData(base) ? "ca đã có số liệu"
     : "";
   return { ...out, viaRoster: !why, directWhy: why };
 }

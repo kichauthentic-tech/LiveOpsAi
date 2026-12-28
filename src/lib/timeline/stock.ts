@@ -130,7 +130,7 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
       scored.push({ w: weight, bar: { id: `s${i}${tone}${start}`, lane: "stock", name, start, end, orders: null, gmv: null, tone, detail, item: p.short } });
     const isOut = (d: string) => (p.stock.get(d) ?? 0) <= OUT_MAX;
     const out = runs(days, isOut).filter((r) => r.n >= OUT_DAYS);
-    out.forEach((r) => add(`Hết ${p.short}`, r.start, r.end, "bad", r.start === days[0] ? "Hết từ trước kỳ có số liệu" : `Còn ${vn(p.stock.get(addDays(r.start, -1)) ?? 0)} cái hôm trước`, w * 2 + r.n));
+    out.forEach((r) => add(`Hết ${p.short}`, r.start, r.end, "bad", r.start === days[0] ? "Hết từ trước kỳ có số liệu" : `Còn ${vn(p.stock.get(addDays(r.start, -1)) ?? 0)} sản phẩm hôm trước`, w * 2 + r.n));
     if (p.variants > 2 && p.mainVariants.length) {
       const thin = runs(days, (d) => !isOut(d) && (p.mainStock.get(d) ?? 0) <= OUT_MAX).filter((r) => r.n >= OUT_DAYS);
       thin.forEach((r) => add(`Hết loại bán chính: ${p.short}`, r.start, r.end, "bad", p.mainVariants.slice(0, 4).join(", "), w * 1.5 + r.n));
@@ -139,7 +139,7 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
     if (p.variants >= 2 && p.variants <= 3) {
       for (const s of p.skus.filter((x) => x.sold >= Math.max(3, p.totalSold * 0.25))) {
         for (const r of runs(days, (d) => !isOut(d) && (s.stock.get(d) ?? 0) <= OUT_MAX).filter((x) => x.n >= OUT_DAYS))
-          add(`Hết ${p.short} ${s.name}`, r.start, r.end, "bad", `Loại khác còn ${vn(p.stock.get(r.end) ?? 0)} cái`, s.sold * 2 + r.n);
+          add(`Hết ${p.short} ${s.name}`, r.start, r.end, "bad", `Loại khác còn ${vn(p.stock.get(r.end) ?? 0)} sản phẩm`, s.sold * 2 + r.n);
       }
     }
     // Hàng về: nhập trong ngày ≥ 20 cái và ít nhất gấp rưỡi tồn hôm trước (bỏ hàng hoàn, bù lẻ).
@@ -147,10 +147,10 @@ export function stockBars(products: ProductStock[], sellers: Set<string> = new S
       const before = p.stock.get(addDays(d, -1)) ?? 0;
       if (d === days[0] || q < 20 || q < before * 1.5) continue;
       const next = out.find((r) => r.start > d);
-      add(`Về ${vn(q)} cái: ${p.short}`, d, next ? addDays(next.start, -1) : days[days.length - 1], "ok", `Hôm trước còn ${vn(before)} cái`, w * 1.5 + 5);
+      add(`Về ${vn(q)} sản phẩm: ${p.short}`, d, next ? addDays(next.start, -1) : days[days.length - 1], "ok", `Hôm trước còn ${vn(before)} sản phẩm`, w * 1.5 + 5);
     }
     const idle = runs(days, (d) => (p.stock.get(d) ?? 0) >= IDLE_MIN_STOCK && (p.sold.get(d) ?? 0) <= 0).filter((r) => r.n >= IDLE_DAYS);
-    idle.forEach((r) => add(`Không ra đơn: ${p.short}`, r.start, r.end, "mid", `Tồn ${vn(p.stock.get(r.end) ?? 0)} cái`, w + r.n / 2));
+    idle.forEach((r) => add(`Không có đơn: ${p.short}`, r.start, r.end, "mid", `Tồn ${vn(p.stock.get(r.end) ?? 0)} sản phẩm`, w + r.n / 2));
   });
   return scored
     .sort((a, b) => b.w - a.w)

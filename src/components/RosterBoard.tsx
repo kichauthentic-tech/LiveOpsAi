@@ -138,7 +138,7 @@ type Section = "plan" | "people" | "next" | "checks" | "absence" | "matrix" | "h
 const MORE: { id: Section; label: string }[] = [
   { id: "plan", label: "Xếp cả tháng theo mục tiêu" },
   { id: "people", label: "Luật đặt giờ từng người" },
-  { id: "checks", label: "Kiểm lịch (mọi lỗi + cảnh báo)" },
+  { id: "checks", label: "Kiểm tra lịch (mọi lỗi + cảnh báo)" },
   { id: "absence", label: "Báo nghỉ theo người" },
   { id: "matrix", label: "Ma trận kênh" },
   { id: "hours", label: "Giờ & chi phí" },
@@ -150,7 +150,7 @@ const SECTION_TITLE: Record<Section, string> = {
   plan: "Xếp cả tháng theo mục tiêu",
   people: "Luật đặt giờ từng người",
   next: "Mở lịch tháng sau",
-  checks: "Kiểm lịch",
+  checks: "Kiểm tra lịch",
   absence: "Báo nghỉ theo người",
   matrix: "Ma trận kênh",
   hours: "Giờ & chi phí",
@@ -161,7 +161,7 @@ const SECTION_TITLE: Record<Section, string> = {
 const STAFF: UserRole[] = ["ceo", "admin", "operations", "trainer"];
 /** Từ 0234 trùng giờ người không chặn công bố — nêu đích danh trong hộp xác nhận để sửa sau. */
 const clashNotice = (list: readonly RosterIssue[]) =>
-  list.length === 0 ? "" : `⚠ ${list.length} chỗ trùng người (sửa sau): ${list.slice(0, 6).map((i) => i.text).join("; ")}${list.length > 6 ? "…" : ""}.`;
+  list.length === 0 ? "" : `⚠ ${list.length} lượt trùng người (sửa sau): ${list.slice(0, 6).map((i) => i.text).join("; ")}${list.length > 6 ? "…" : ""}.`;
 const loadMode = (): RankMode => {
   try {
     const m = localStorage.getItem("roster.mode");
@@ -664,7 +664,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         showToast("Ca đã lên lịch phải có host — chọn người thay trước, hoặc huỷ ca.");
         return;
       }
-      const reason = presetReason ?? (await prompt(`Lý do đổi ${role === "host" ? "host" : "trợ live"} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký${shift.date < today ? "" : ", người bị rút nhận thông báo"})`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc gõ lý do khác" }));
+      const reason = presetReason ?? (await prompt(`Lý do đổi ${role === "host" ? "host" : "trợ live"} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký${shift.date < today ? "" : ", người bị rút nhận thông báo"})`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc nhập lý do khác" }));
       if (!reason?.trim()) return;
       const saved = await rosterReassign(shift.sessionId!, hostId, coId ?? null, reason.trim());
       p.onSessionUpdated(saved);
@@ -709,7 +709,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       // Ca đang có trợ: gỡ trợ trước (ghi lý do như đổi người) vì DB không cho gắn No Asst khi còn trợ.
       const dropped = value ? shift.coHostId : undefined;
       if (dropped) {
-        const reason = presetReason ?? (await prompt(`Lý do bỏ trợ ${nameOf(dropped)} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký)`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc gõ lý do khác" }));
+        const reason = presetReason ?? (await prompt(`Lý do bỏ trợ ${nameOf(dropped)} ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} (ghi vào nhật ký)`, { choices: changeReasonChoices(true, false), placeholder: "Hoặc nhập lý do khác" }));
         if (!reason?.trim()) return;
         const saved = await rosterReassign(shift.sessionId!, shift.hostId!, null, reason.trim());
         p.onSessionUpdated(saved);
@@ -739,7 +739,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         showToast("Đã dời ca mở");
         return;
       }
-      const reason = await prompt(`Lý do dời ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} sang ${dayLabel(v.date)} ${v.startTime}–${v.endTime}`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc gõ lý do khác" });
+      const reason = await prompt(`Lý do dời ca ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime} sang ${dayLabel(v.date)} ${v.startTime}–${v.endTime}`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc nhập lý do khác" });
       if (!reason?.trim()) return;
       const saved = await rosterMoveSession(shift.sessionId!, v.date, v.startTime, v.endTime, reason.trim());
       p.onSessionUpdated(saved);
@@ -759,7 +759,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           showToast("Đã huỷ ca mở — hiện gạch ngang trên lịch, bấm vào để mở lại");
           return;
         }
-        if (!(await confirm(`Bỏ ca mở ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}? Lượt báo rảnh của ca này cũng mất.`, { danger: true, confirmLabel: "Bỏ ca" }))) return;
+        if (!(await confirm(`Bỏ ca mở ${shift.brandName} ${dayLabel(shift.date)} ${shift.startTime}–${shift.endTime}? Lượt đăng ký của ca này cũng mất.`, { danger: true, confirmLabel: "Bỏ ca" }))) return;
         await p.onDeleteSlot(shift.slotId!);
         setSelectedKey(null);
         return;
@@ -782,7 +782,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         return;
       }
       const what = hostId ? `Mở lại ca ${label} với host ${nameOf(hostId)}${coHostId ? `, trợ ${nameOf(coHostId)}` : ", chưa có trợ"}` : `Mở lại ca ${label} thành ca mở để xếp người`;
-      const reason = await prompt(`${what} — lý do (ghi vào nhật ký)`, { choices: ["Brand chạy lại ca này", "Huỷ nhầm", "Lịch sheet đổi lại"], placeholder: "Hoặc gõ lý do khác" });
+      const reason = await prompt(`${what} — lý do (ghi vào nhật ký)`, { choices: ["Brand mở lại ca này", "Huỷ nhầm", "Lịch sheet đổi lại"], placeholder: "Hoặc nhập lý do khác" });
       if (!reason?.trim()) return;
       const r = await rosterReopenCancelled(shift.sessionId!, reason.trim(), hostId, coHostId);
       await p.onScheduleChanged();
@@ -1135,7 +1135,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       await navigator.clipboard.writeText(text);
       showToast(ok);
     } catch {
-      showToast("Trình duyệt chặn chép — thử lại bằng Chrome/Safari bản mới");
+      showToast("Trình duyệt chặn copy — thử lại bằng Chrome/Safari bản mới");
     }
   };
   const nudge = (month: string) => {
@@ -1146,7 +1146,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       return;
     }
     const text = `Nhắc đăng ký ca tháng ${Number(month.slice(5))}${st.deadline ? ` trước ${fmtWhen(st.deadline)}` : ""}: ${missing.join(", ")}. Vào app → Đăng ký ca: ${window.location.origin}/nhan-su-ca`;
-    void copyText(text, `Đã chép tin nhắc ${missing.length} người chưa đăng ký — dán vào nhóm Zalo`);
+    void copyText(text, `Đã copy tin nhắc ${missing.length} người chưa đăng ký — dán vào nhóm Zalo`);
   };
   const onMonthAction = (kind: MonthAction, month: string) => {
     if (kind === "next") {
@@ -1308,7 +1308,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
               <button
                 type="button"
                 onClick={() => p.onOpenVacancies?.(viewMonth)}
-                title="Mở màn Ca thiếu người (menu trái): mọi ca còn thiếu host / trợ, chép ảnh / chữ gửi nhóm Zalo"
+                title="Mở màn Ca thiếu người (menu trái): mọi ca còn thiếu host / trợ, copy ảnh / chữ gửi nhóm Zalo"
                 className={`px-2.5 py-1.5 rounded-lg border font-bold tabular-nums ${shortCount > 0 ? "border-amber-400/60 text-amber-300 hover:text-amber-200" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
               >
                 Ca thiếu người · {shortCount} ↗
@@ -1345,7 +1345,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 value={findId}
                 onChange={(id) => { setFindId(id); if (id) setPersonOn(false); setSelectedKey(null); setQuick(null); }}
                 emptyLabel="Mọi người"
-                searchPlaceholder="Gõ tên talent…"
+                searchPlaceholder="Nhập tên talent…"
                 options={pickableTalents(p.talents, today, monthShifts.flatMap((s) => [s.hostId, s.coHostId])).filter((t) => t.role === "Host" || t.role === "Assistant").map((t) => ({ value: t.id, label: talentShortName(t) })).sort((a, b) => a.label.localeCompare(b.label, "vi"))}
                 className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-bold"
               />
@@ -1448,7 +1448,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           </div>
           {filterPid && gridChannels.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-              {nameOf(filterPid)} {xepPid ? "không đăng ký hay giữ ca nào" : "không giữ ca nào"}{(weekCounts?.size ?? 0) > 0 ? " tuần này — chọn tuần có số ở hàng Tuần." : " trong tháng này."}
+              {nameOf(filterPid)} {xepPid ? "không đăng ký hay giữ ca nào" : "không giữ ca nào"}{(weekCounts?.size ?? 0) > 0 ? " tuần này — chọn tuần có số liệu ở hàng Tuần." : " trong tháng này."}
             </p>
           ) : (
           <WeekGrid pastOf={pastOf} weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => { setQuick(null); void onGridSelect(k); }} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }} />

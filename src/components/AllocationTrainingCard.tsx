@@ -134,7 +134,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
           </div>
 
           <div className="text-xs">
-            <p className="font-bold text-[var(--text-muted)] mb-1">Backtest: dùng tháng trước đoán tháng sau</p>
+            <p className="font-bold text-[var(--text-muted)] mb-1">Backtest: dùng tháng trước dự báo tháng sau</p>
             {result.folds.length === 0 ? (
               <p className="text-[var(--text-muted)]">Chưa đủ dữ liệu để backtest (cần một tháng có ≥ 15 ca và ≥ {params.allocMinMonths} tháng lịch sử trước nó).</p>
             ) : (
@@ -172,7 +172,7 @@ export const AllocationTrainingCard: React.FC<Props> = ({ brandId, sessions, par
               <li>Thêm tham số tương ứng vào <code>EngineParams</code> (<code>engineParams.ts</code>, nhóm Target) — nó tự hiện ở cột Tham số.</li>
               <li>Mở lại bảng này cho CẢ HAI sàn và các brand: chỉ nâng khi sai số gộp thấp hơn ở ≥ 2 tháng và không kém đi ở brand khác.</li>
               <li>Chạy <code>npx vitest run tests/allocationModel.test.ts</code>, rồi ghi số đo vào <code>docs/WORKSPACE_HISTORY.md</code>.</li>
-              <li>Đã thử và KHÔNG giúp (khỏi thử lại): thứ trong tuần, tuần trong tháng, tương tác loại ngày × khung, ô trực tiếp n ≥ 5, vị trí ngày trong D-Day cho MỌI kênh, trọng số tháng gần, cắt ngoại lệ, học chung nhiều brand. Chưa đủ dữ liệu thử: Ads theo ca, nội dung ca.</li>
+              <li>Đã thử và KHÔNG giúp (không cần thử lại): thứ trong tuần, tuần trong tháng, tương tác loại ngày × khung, ô trực tiếp n ≥ 5, vị trí ngày trong D-Day cho MỌI kênh, trọng số tháng gần, cắt ngoại lệ, học chung nhiều brand. Chưa đủ dữ liệu thử: Ads theo ca, nội dung ca.</li>
             </ol>
           </Explain>
         </>

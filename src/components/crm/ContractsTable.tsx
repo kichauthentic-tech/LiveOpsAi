@@ -44,7 +44,7 @@ export const ContractsTable: React.FC<Props> = ({ brands, channels, periods, rat
               <th className={TH}>Thu phí</th>
               <th className={TH}>% hoàn</th>
               <th className={TH}>Từ ngày</th>
-              <th className={TH}>Kiểm</th>
+              <th className={TH}>Kiểm tra</th>
             </tr>
           </thead>
           <tbody>

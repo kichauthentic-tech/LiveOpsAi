@@ -78,7 +78,7 @@ describe("đơn từng ngày", () => {
     expect(get("LIVE GMV Max", { ads })!.cells.slice(0, 2)).toEqual([2, undefined]);
   });
   it("chưa có file đơn thì lấy đơn của Shop Analytics; chưa có gì thì không có dòng", () => {
-    expect(get("Đơn cả shop", { orders: [] })!.total).toBe(80);
+    expect(get("Đơn toàn shop", { orders: [] })!.total).toBe(80);
     expect(orderDayRows(input({ orders: [], promos: [], days: days.map((d) => ({ ...d, orders: null })) }))).toEqual([]);
   });
   it("gập dòng ít đơn và dòng không ra đơn", () => {

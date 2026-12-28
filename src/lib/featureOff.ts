@@ -7,7 +7,7 @@
 //
 // `what` viết dưới dạng việc người dùng đang muốn làm, chữ thường, không chấm cuối: "ghi sổ dự báo", "gửi bản tin cho brand".
 
-export const FEATURE_OFF_HINT = "nhắn admin cập nhật hệ thống";
+export const FEATURE_OFF_HINT = "liên hệ admin để cập nhật hệ thống";
 
 /** Câu hiện trên màn: chỉ việc chưa làm được + ai xử lý. */
 export function featureOffText(what: string): string {

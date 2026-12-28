@@ -55,7 +55,7 @@ describe("ngày cao điểm trong Daily", () => {
     expect(withPeaks(rows, peaks).map((r) => [r.key, (r as { part?: string }).part])).toEqual([["daily", undefined], ["daily", "peak"], ["daily", "rest"], ["dday", undefined]]);
     expect(peakNote(peaks, "GMV/giờ")).toContain("giảm 34%");
     expect(peakNote([], "GMV/giờ")).toBeNull();
-    expect(peakHeadline(peaks, "GMV/giờ", -14)).toContain("thì Daily giảm 34%");
+    expect(peakHeadline(peaks, "GMV/giờ", -14)).toContain("Không tính 3 ngày cao nhất mỗi tháng, Daily giảm 34%");
     expect(peakHeadline([], "GMV/giờ", -14)).toBeNull();
   });
 });
@@ -120,21 +120,21 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     expect(h).toContain("MUA 1 TẶNG 1, 24/6: 7 đơn");
     expect(h).toContain("MUA 1 TẶNG 1, 25/6: 9 đơn");
     expect(h).toContain("Dài · 50 đơn");
-    // Tên chương trình không ra đơn nằm trong mục gập, ngoài mặt chỉ có số đếm.
-    expect(h).toMatch(/<details><summary>1 chương trình không ra đơn<\/summary><p>Mã trống\./);
+    // Tên chương trình không có đơn nằm trong mục gập, ngoài mặt chỉ có số đếm.
+    expect(h).toMatch(/<details><summary>1 chương trình không có đơn<\/summary><p>Mã trống\./);
     expect(h).not.toContain("sàn chỉ cho tổng đơn cả đợt");
-    expect(h).not.toMatch(/Từng giai đoạn trong tháng|Những gì đã đổi|Voucher, giảm giá: đơn mỗi ngày/);
-    expect(html(page(x))).toMatch(/Từng giai đoạn trong tháng.*Voucher, giảm giá: đơn mỗi ngày/s);
+    expect(h).not.toMatch(/Các giai đoạn trong tháng|Những gì đã đổi|Voucher, giảm giá: đơn mỗi ngày/);
+    expect(html(page(x))).toMatch(/Các giai đoạn trong tháng.*Voucher, giảm giá: đơn mỗi ngày/s);
   });
   test("Flash Sale: đơn từng ngày, phần không rõ ngày nói ra; bản chụp cũ vẽ thanh và chỉ nhắc ops", () => {
     const run = { start: D(5), end: D(7), slots: [], count: 3, orders: 12, gmv: 1 };
     const h = flow(page(c({ flash: [{ ...run, daily: { [D(5)]: 4, [D(7)]: 7 } }] }), true));
     expect(h).toContain("3 khung giờ, 7/6: 7 đơn");
     expect(h).toContain("3 khung giờ · 12 đơn. 1 đơn không rõ ngày");
-    expect(h).not.toContain("để có đơn Flash Sale từng ngày");
+    expect(h).not.toContain("để có đơn Flash Sale theo ngày");
     const old = c({ flash: [run] });
     expect([lacksDaily(old), lacksDaily(c({ flash: [{ ...run, daily: null }] }))]).toEqual([true, false]);
-    expect(flow(page(old, true))).toMatch(/data-export-hide[^>]*>Bấm (?:"|&quot;)Cập nhật số liệu[^<]*Flash Sale từng ngày/);
+    expect(flow(page(old, true))).toMatch(/data-export-hide[^>]*>Bấm (?:"|&quot;)Cập nhật số liệu[^<]*Flash Sale theo ngày/);
     expect(flow(page(old))).not.toContain("Cập nhật số liệu");
   });
   test("Shopee: đơn mỗi ngày theo loại khuyến mãi, không cộng dòng Tất cả; bỏ khối doanh số còn lại", () => {
@@ -142,9 +142,9 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     const promoDays = shopeePromoDays([row(D(1), 9, "Tất cả"), row(D(1), 5, "Khuyến Mãi"), row(D(2), 2, "Combo Khuyến Mãi"), row(D(2), 0, "Mua Kèm Deal Sốc")], [row(D(3), 6)]);
     expect(promoDays.map((x) => [x.lane, x.type])).toEqual([["voucher", ""], ["price", "Khuyến Mãi"], ["combo", "Combo Khuyến Mãi"]]);
     const h = flow(page(c({ promoDays, days: days.map((d) => ({ ...d, placed: d.gmv * 2, refunded: 0 })) }), false, "Shopee"));
-    expect(h).toContain("Voucher, cả shop, 3/6: 6 đơn");
-    expect(h).toContain("Giảm giá, cả shop, 1/6: 5 đơn");
-    expect(h).not.toContain("Doanh số Shopee ghi và phần còn lại");
+    expect(h).toContain("Voucher, toàn shop, 3/6: 6 đơn");
+    expect(h).toContain("Giảm giá, toàn shop, 1/6: 5 đơn");
+    expect(h).not.toContain("Doanh số Shopee ghi nhận và phần còn lại sau huỷ, trả");
   });
   test("ngày bán vọt ngoài khung campaign: chỉ ops thấy lời nhắc, không vào file gửi brand", () => {
     const x = c({ days: days.map((d, i) => ({ ...d, gmv: i >= 27 ? 2e7 : 1e6, orders: i >= 27 ? 200 : 10 })) });
@@ -179,7 +179,7 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     const sale = { name: "Flash Sale Deal Chớp Nhoáng", start: D(1), end: D(30), orders: null, gmv: null };
     const h = flow(page(c({ programs: programs(D(30)), platform: [sale], saleItems: { [D(3)]: 8 } })));
     expect(h).toContain("Mã 1, 2/6: 4 đơn");
-    expect(h).toContain("Flash Sale của TikTok, 3/6: 8 món");
+    expect(h).toContain("Flash Sale của TikTok, 3/6: 8 sản phẩm");
     expect(h).not.toContain("Deal Chớp Nhoáng");
     expect(flow(page(c({ platform: [sale] })))).toContain("Deal Chớp Nhoáng");
   });
@@ -192,8 +192,8 @@ describe("trang Diễn biến: chỉ còn biểu đồ", () => {
     expect(b.days.map((d) => d.parts.reduce((a, v) => a + v, d.other))).toEqual(days.map((d) => d.gmv));
     expect([b.days[1].placed, b.days[1].paid, b.days[25].placed]).toEqual([0, null, null]);
     const h = html(React.createElement("div", { dangerouslySetInnerHTML: { __html: monthBoardHtml(b, [], [], "GMV") } }));
-    expect(h).toMatch(/Kênh khác.*Đơn đặt.*Chưa có số.*Khách trả.*Ads.*Giờ live/s);
-    expect(monthBoardHtml(boardOf(c({}), new Map(), { parts: [], ads: null, book: null }), [], [], "GMV")).not.toMatch(/Đơn đặt|Khách trả|Ads|Giờ live/);
+    expect(h).toMatch(/Kênh khác.*Đơn đặt.*Chưa có số liệu.*Khách thực trả.*Ads.*Giờ live/s);
+    expect(monthBoardHtml(boardOf(c({}), new Map(), { parts: [], ads: null, book: null }), [], [], "GMV")).not.toMatch(/Đơn đặt|Khách thực trả|Ads|Giờ live/);
   });
   test("bản tiếng Anh không lẫn tiếng Việt", () => {
     setDisplayLang("en");

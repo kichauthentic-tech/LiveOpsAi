@@ -336,7 +336,7 @@ export interface ExportAccount {
   landing?: string | null;
 }
 
-const STATUS_LABEL: Record<WaveStatus, string> = { done: "đã xong", live: "đang chạy", next: "sắp tới" };
+const STATUS_LABEL: Record<WaveStatus, string> = { done: "đã xong", live: "đang diễn ra", next: "sắp tới" };
 
 // ---------------------------------------------------------------------------
 // Xuất Excel — đúng những gì đã hiện trên màn hình, mỗi dòng thuộc MỘT tài khoản (không dòng tổng gộp)

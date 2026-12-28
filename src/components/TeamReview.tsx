@@ -197,7 +197,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
       <PageHeader
         icon={ClipboardCheck}
         title="Review Đội Live"
-        description="Đội đổi gì qua từng tháng, rồi đi vào từng người. Hiệu suất chỉ kết luận khi gộp nhiều tháng mà vẫn rõ — một tháng GMV/giờ chủ yếu là may rủi."
+        description="Đội đổi gì qua từng tháng, rồi đi vào từng người. Hiệu suất chỉ kết luận khi gộp nhiều tháng mà vẫn rõ — một tháng GMV/giờ chủ yếu là biến động ngẫu nhiên."
         actions={
           <>
             <MonthPicker value={month} onChange={setMonth} max={thisMonth} arrows ariaLabel="Tháng review" />
@@ -214,9 +214,9 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
         <p className="text-2xs text-[var(--text-muted)] flex items-start gap-1.5">
           {quality.manual > 0 && <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px text-amber-400" />}
           <span>
-            <b className="text-[var(--text)]">{fmtMonth(month)}{month === thisMonth ? " (đang chạy)" : ""}</b> · {quality.total} ca có số:{" "}
+            <b className="text-[var(--text)]">{fmtMonth(month)}{month === thisMonth ? " (chưa hết tháng)" : ""}</b> · {quality.total} ca có số liệu:{" "}
             <span className="font-bold text-emerald-400">{quality.reconciled} đã đối soát</span>, <span className="font-bold text-sky-400">{quality.snapshot} số lúc giao ca</span>
-            {quality.manual > 0 && <>, <span className="font-bold text-amber-400">{quality.manual} tự khai tay</span></>}.
+            {quality.manual > 0 && <>, <span className="font-bold text-amber-400">{quality.manual} tự khai</span></>}.
           </span>
         </p>
       </PageHeader>
@@ -231,7 +231,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr] items-start [&>*]:min-w-0">
         <div className={CARD}>
-          <h3 className="text-xs font-black text-[var(--text)]">Giờ live và người qua {WINDOW} tháng</h3>
+          <h3 className="text-xs font-black text-[var(--text)]">Giờ live và số người trong {WINDOW} tháng</h3>
           <TeamChart team={team} />
         </div>
         <div className={CARD}>
@@ -240,7 +240,7 @@ export function TeamReview({ sessions, talents, brands, swaps }: Props) {
             <InfoDot label="Cách đếm">Số host làm ≥{MIN_SHIFTS_MONTH} ca ở kênh đó trong tháng. Còn ≤{THIN_BENCH} người thì một người nghỉ là kênh hụt ca.</InfoDot>
           </h3>
           <BenchTable team={team.slice(-3)} channels={channels} />
-          {thin.length > 0 && <p className="text-2xs text-[var(--danger)] mt-2">Số đỏ = còn ≤{THIN_BENCH} host — một người nghỉ là hụt ca.</p>}
+          {thin.length > 0 && <p className="text-2xs text-[var(--danger)] mt-2">Số đỏ = còn ≤{THIN_BENCH} host — một người nghỉ là thiếu ca.</p>}
         </div>
       </div>
 
@@ -412,14 +412,14 @@ function watchAction(w: WatchItem, sessions: LiveSession[], month: string, chann
       const plat = w.channelKey ? channels.get(w.channelKey)?.platform : undefined;
       const keys = f && plat ? FUNNEL_KEYS[plat].filter((k) => k !== "gph" && f[k] != null) : [];
       const weak = keys.sort((a, b) => f![a]! - f![b]!)[0];
-      return weak && f![weak]! < 0.95 ? `Xem lại ca kém nhất; tập ${FUNNEL_HINT[weak]}` : "Xem lại ca kém nhất cùng trainer";
+      return weak && f![weak]! < 0.95 ? `Xem lại ca hiệu suất thấp nhất; tập ${FUNNEL_HINT[weak]}` : "Xem lại ca hiệu suất thấp nhất cùng trainer";
     }
     case "perfAbove": return "Ghi nhận; có thể kèm người mới";
     case "rising": return "Ghi nhận đà tăng";
-    case "overload": return "Hỏi xem có quá sức không; cân lại giờ tháng sau";
+    case "overload": return "Trao đổi về khối lượng làm; cân lại giờ tháng sau";
     case "swing": return "Kiểm tra có chủ ý không";
     case "late": return "Nhắc giờ có mặt; hỏi nguyên nhân";
-    case "newcomer": return "Xem replay vài ca; kèm host giỏi";
+    case "newcomer": return "Xem lại vài ca; ghép với host hiệu suất cao";
   }
 }
 
@@ -561,11 +561,11 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
             Chỉ số theo kênh, từng tháng
             <InfoDot label="Cách đọc">
               1,0 = mức chung của kênh trong tháng (GMV/giờ đã gỡ ngày Campaign và khung giờ, cùng cách Leader Board). Chấm mờ = dưới {MIN_SHIFTS_MONTH} ca.
-              Một tháng lên xuống chủ yếu là may rủi — nhìn xu hướng và dải 3 tháng.
+              Một tháng lên xuống chủ yếu là biến động ngẫu nhiên — nhìn xu hướng và dải 3 tháng.
             </InfoDot>
           </h4>
           {series.length === 0 ? (
-            <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Trợ live không chấm theo GMV." : `Chưa làm host ca nào có số trong ${WINDOW} tháng.`}</p>
+            <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Trợ live không chấm theo GMV." : `Chưa làm host ca nào có số liệu trong ${WINDOW} tháng.`}</p>
           ) : (
             <>
               <IndexChart series={series} months={months} color={brandColor} channels={channels} />
@@ -592,7 +592,7 @@ const Profile: React.FC<ProfileProps> = ({ id, name, roleText, items, isAssistan
         </div>
 
         <div>
-          <h4 className={H4}>{funnel ? `Hụt ở khâu nào · ${channelLabel(channels.get(funnel.key))} ${monthShort(funnel.month)}` : "Hụt ở khâu nào"}</h4>
+          <h4 className={H4}>{funnel ? `Phễu yếu ở khâu nào · ${channelLabel(channels.get(funnel.key))} ${monthShort(funnel.month)}` : "Phễu yếu ở khâu nào"}</h4>
           {!funnel ? (
             <p className="text-xs text-[var(--text-faint)] mt-2">{isAssistantProfile ? "Trợ live không chấm phễu bán hàng." : `Chưa tháng nào có ≥${MIN_SHIFTS_MONTH} ca host trong một kênh.`}</p>
           ) : (
@@ -785,7 +785,7 @@ const ReviewNote: React.FC<{ talentId: string; month: string }> = ({ talentId, m
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={2000} className={`${area} mt-1`} placeholder="Điểm mạnh, điểm cần cải thiện tháng này" />
         </label>
         <label className="text-2xs font-bold text-[var(--text-muted)]">Việc cần làm (tháng sau đối chiếu)
-          <textarea value={action} onChange={(e) => setAction(e.target.value)} rows={3} maxLength={1000} className={`${area} mt-1`} placeholder="Ví dụ: xem lại 3 ca kém nhất, tập mở ca giữ chân" />
+          <textarea value={action} onChange={(e) => setAction(e.target.value)} rows={3} maxLength={1000} className={`${area} mt-1`} placeholder="Ví dụ: xem lại 3 ca hiệu suất thấp nhất, tập mở ca giữ chân" />
         </label>
       </div>
       <div className="mt-2 flex items-center justify-end gap-3">

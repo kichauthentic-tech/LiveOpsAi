@@ -132,11 +132,11 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       const all = [...data.promos.bars, ...data.platform].filter((b) => b.lane === l.key && b.start <= end && b.end >= start);
       const p = pickBars(all, max);
       shown.push(...p.shown);
-      lanes[l.key] = { sub: p.hidden.length ? `+${p.hidden.length} loại khác` : undefined, empty: noFile(l.key) ? "Chưa có file" : l.key === "platform" ? "Không đăng ký campaign nào" : l.key === "flash" ? "Không có khung nào" : "Không chương trình nào ra đơn" };
+      lanes[l.key] = { sub: p.hidden.length ? `+${p.hidden.length} loại khác` : undefined, empty: noFile(l.key) ? "Chưa có file" : l.key === "platform" ? "Không đăng ký campaign nào" : l.key === "flash" ? "Không có khung nào" : "Không chương trình nào có đơn" };
     }
     const cov = stockCoverage(data.stock);
     // Sàn không có lịch sử kho thì không vẽ làn Hàng.
-    if (spec.sources.some((s) => s.key === "stock")) lanes.stock = { sub: cov ? `từ ${dm(cov.start)}` : undefined, empty: cov ? "Không có hàng nào hết" : "Chưa có file tồn kho" };
+    if (spec.sources.some((s) => s.key === "stock")) lanes.stock = { sub: cov ? `từ ${dm(cov.start)}` : undefined, empty: cov ? "Không có sản phẩm nào hết hàng" : "Chưa có file tồn kho" };
     shown.push(...stock);
     const noteBars = Object.entries(notes).filter(([d]) => d >= start && d <= end).sort().map(([d, text]): TimelineBar => ({ id: `n${d}`, lane: "note", name: text, start: d, end: d, orders: null, gmv: null }));
     if (noteBars.length) { lanes.note = { empty: "" }; shown.push(...noteBars); }
@@ -207,10 +207,10 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       icon={ChartNoAxesCombined}
       title={`Analytics — ${brandName}`}
       description={tab === "orders"
-        ? "Khách đặt giờ nào, trả bao nhiêu, vì sao hủy."
-        : tab === "traffic" ? "Khách vào thẻ sản phẩm từ đâu, nguồn nào ra đơn."
-        : tab === "customers" ? "Khách mới hay khách quen, cái gì kéo họ vào."
-        : `${spec.words.gmv} mỗi ngày và mọi thứ thay đổi trong tháng trên cùng một trục. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
+        ? "Thời điểm đặt hàng, giá trị đơn và lý do huỷ."
+        : tab === "traffic" ? "Nguồn truy cập sản phẩm và nguồn tạo đơn."
+        : tab === "customers" ? "Khách mới, khách quen và nguồn của từng nhóm."
+        : `${spec.words.gmv} mỗi ngày và mọi thay đổi trong tháng trên cùng một trục thời gian. Rê chuột để xem từng ngày, bấm một thanh hoặc một mốc để so trước và sau.`}
       tabs={(
         <div className="flex gap-1.5 overflow-x-auto" role="group" aria-label="Phần phân tích">
           {ANALYTICS_TABS.map((t) => <button key={t.id} aria-pressed={t.id === tab} onClick={() => setTab(t.id)} className={seg(t.id === tab)}>{t.label}</button>)}
@@ -297,7 +297,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
         )}
       </div>
       <div ref={chartRef}>
-        {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} labels={spec.groupLabels} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số đơn từng ngày của kỳ này</div>) : (
+        {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} labels={spec.groupLabels} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số liệu đơn từng ngày của kỳ này</div>) : (
           <>
             <div className="tl-strip" aria-live="polite">
               {sel ? <SelStrip spec={spec} days={view.basis} liveOnly={view.liveOnly} bars={view.bars} sel={sel} onClose={() => setSel(null)} /> : <DayStrip key={shownDay === pinned ? `p${pinned}` : "h"} spec={spec} nums={view.nums} days={view.days} bars={view.bars} date={shownDay} note={notes?.[shownDay]} canNote={!hover || hover === pinned} onNote={onNote} />}
@@ -308,19 +308,19 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       </div>
       {!grid && (
         <div className="tl-key">
-          {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số livestream</span>}
+          {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số liệu livestream</span>}
           {view.days.some((d) => d.bigOrders) && <span>Cột ghi số đơn: ngày có đơn rất lớn, không tính vào mức mỗi ngày của giai đoạn</span>}
-          {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: bị tắt sớm, không rõ ngày</span>}
+          {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: đã dừng sớm, không rõ ngày dừng</span>}
         </div>
       )}
 
       {(view.findings.length > 0 || orders || traffic || who.length === 1) && (
         <section className="space-y-3 pt-5">
-          <h2>Đọc được gì</h2>
+          <h2>Nhận định</h2>
           <div className="tl-rd">
             {view.findings.map((f) => <button key={f.title} onClick={() => focus(f.title, f.start, f.end)}><h3>{f.title}</h3><p>{f.body}</p></button>)}
-            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Xem theo giờ, theo kênh và lý do hủy.</p></button>}
-            {traffic && <button onClick={() => { setTab("traffic"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{trafficHeadline(traffic.cur, spec.words.gmv)}</h3><p>Xem khách đến từ đâu.</p></button>}
+            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Xem theo giờ, theo kênh và lý do huỷ.</p></button>}
+            {traffic && <button onClick={() => { setTab("traffic"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{trafficHeadline(traffic.cur, spec.words.gmv)}</h3><p>Xem nguồn khách.</p></button>}
             {who.length === 1 && <button onClick={() => { setTab("customers"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{customerHeadline(lastWho)}</h3><p>Xem khách mới và khách quen.</p></button>}
           </div>
         </section>
@@ -337,8 +337,8 @@ const DayStrip: React.FC<{ spec: TimelineSpec; nums: NumLane[]; days: TimelineDa
   const prev = mean(between(days, addDays(date, -7), addDays(date, -1)), "gmv");
   const first = days[0].date;
   const changes = [
-    ...bars.filter((b) => b.start === date && b.start !== first && !b.undated).map((b) => ({ color: barColor(b), text: b.lane === "stock" || b.lane === "note" ? b.name : b.lane === "camp" ? `Mở ${b.name}` : `Bật ${b.name}` })),
-    ...bars.filter((b) => addDays(b.end, 1) === date && b.lane !== "stock" && b.lane !== "note" && !b.undated).map((b) => ({ color: "var(--tl-rest)", text: `${b.endEstimated ? "Tắt khoảng ngày này: " : "Hết "}${b.name}` }))
+    ...bars.filter((b) => b.start === date && b.start !== first && !b.undated).map((b) => ({ color: barColor(b), text: b.lane === "stock" || b.lane === "note" ? b.name : b.lane === "camp" ? `Bắt đầu ${b.name}` : `Bắt đầu ${b.name}` })),
+    ...bars.filter((b) => addDays(b.end, 1) === date && b.lane !== "stock" && b.lane !== "note" && !b.undated).map((b) => ({ color: "var(--tl-rest)", text: `${b.endEstimated ? "Dừng khoảng ngày này: " : "Kết thúc "}${b.name}` }))
   ];
   const run = bars.filter((b) => b.start <= date && b.end >= date && b.orders !== 0 && !b.idle && b.lane !== "note").map((b) => ({ color: barColor(b), text: b.name }));
   const ratio = d.gmv != null && prev ? d.gmv / prev : null;
@@ -350,7 +350,7 @@ const DayStrip: React.FC<{ spec: TimelineSpec; nums: NumLane[]; days: TimelineDa
         <h3>{WEEKDAY[new Date(`${date}T00:00:00Z`).getUTCDay()]}, {dm(date)}</h3>
         <div className="tl-big">{d.gmv != null ? mil(d.gmv) : d.liveGmv != null ? mil(d.liveGmv) : "–"}</div>
         <div className="text-xs">
-          {d.gmv == null ? "Chỉ có số livestream" : d.bigOrders ? `Có đơn rất lớn, trung bình ${mil(d.gmv / d.orders!)} một đơn` : ratio == null ? "" : ratio >= 1.15 ? <span className="text-[var(--success)]">Cao hơn 7 ngày trước {vn(ratio, 1)} lần</span> : ratio <= 0.85 ? <span className="text-[var(--danger)]">Thấp hơn 7 ngày trước {vn((1 - ratio) * 100)}%</span> : "Ngang 7 ngày trước"}
+          {d.gmv == null ? "Chỉ có số liệu livestream" : d.bigOrders ? `Có đơn rất lớn, trung bình ${mil(d.gmv / d.orders!)} một đơn` : ratio == null ? "" : ratio >= 1.15 ? <span className="text-[var(--success)]">Cao hơn 7 ngày trước {vn(ratio, 1)} lần</span> : ratio <= 0.85 ? <span className="text-[var(--danger)]">Thấp hơn 7 ngày trước {vn((1 - ratio) * 100)}%</span> : "Ngang 7 ngày trước"}
         </div>
         {d.orders != null && <div className="text-xs text-[var(--text-muted)]">{vn(d.orders)} đơn, {vn(d.visitors ?? 0)} {spec.words.visit}</div>}
         {draft != null ? (
@@ -361,13 +361,13 @@ const DayStrip: React.FC<{ spec: TimelineSpec; nums: NumLane[]; days: TimelineDa
         ) : canNote && <button className="tl-btn mt-1.5" onClick={() => { setErr(null); setDraft(note ?? ""); }}>{note ? "Sửa ghi chú" : "Ghi chú ngày này"}</button>}
         {err && <div className="text-xs text-[var(--danger)]">{err}</div>}
       </div>
-      <div><h3>Đổi trong ngày</h3><Items items={changes} empty="Không có gì mới" /></div>
+      <div><h3>Thay đổi trong ngày</h3><Items items={changes} empty="Không có thay đổi" /></div>
       <div><h3>Đang chạy</h3><Items items={run} empty="Không có chương trình" /></div>
       <div>
         <h3>Số khác</h3>
         <div className={`tl-kvs${kv > 6 ? " two" : ""}`}>
         {spec.segments.map((g) => <div key={g.key} className="tl-kv"><span>{g.label}</span><b>{g.key === "live" ? (d.live == null && !d.hours ? "Không live" : `${mil(d.live ?? d.liveGmv ?? 0)}${d.hours ? `, ${vn(d.hours, 1)} giờ` : ""}`) : d[g.key] != null ? mil(d[g.key]!) : "–"}</b></div>)}
-        {nums.map((l) => { const v = d[l.key]; return <div key={l.key} className="tl-kv"><span>{l.short}</span><b>{v != null ? numText(l, v) : "Chưa có số"}</b></div>; })}
+        {nums.map((l) => { const v = d[l.key]; return <div key={l.key} className="tl-kv"><span>{l.short}</span><b>{v != null ? numText(l, v) : "Chưa có số liệu"}</b></div>; })}
         </div>
       </div>
     </div>
@@ -379,18 +379,18 @@ const SelStrip: React.FC<{ spec: TimelineSpec; liveOnly: boolean; days: Timeline
   const c = compareAround(days, bars, sel.start, sel.end, sel.bar);
   const rows = [{ t: "7 ngày trước", v: c.before }, { t: sel.point ? "7 ngày từ mốc" : "Trong lúc này", v: c.during }, ...(sel.point ? [] : [{ t: "7 ngày sau", v: c.after }])];
   const top = Math.max(...rows.map((r) => r.v.gmv ?? 0), 1);
-  const near = c.near.map((x) => ({ color: x.kind === "off" ? "var(--tl-rest)" : barColor(x.bar), text: x.kind === "short" ? `Đang thiếu: ${x.bar.item}` : x.kind === "off" ? `Hết ${x.bar.name}` : x.bar.lane === "stock" ? x.bar.name : x.bar.lane === "camp" ? `Mở ${x.bar.name}` : `Bật ${x.bar.name}` }));
+  const near = c.near.map((x) => ({ color: x.kind === "off" ? "var(--tl-rest)" : barColor(x.bar), text: x.kind === "short" ? `Đang thiếu: ${x.bar.item}` : x.kind === "off" ? `Kết thúc ${x.bar.name}` : x.bar.lane === "stock" ? x.bar.name : x.bar.lane === "camp" ? `Bắt đầu ${x.bar.name}` : `Bắt đầu ${x.bar.name}` }));
   const h = (v: number | null) => (v == null ? "–" : `${vn(v, 1)} giờ`);
   return (
     <div className="sel">
       <div><h3>{sel.sub}</h3><b className="block text-[15px] leading-tight line-clamp-4" title={sel.title}>{sel.title}</b><button className="tl-btn mt-1.5" onClick={onClose}>Bỏ chọn</button></div>
       <div><h3>{liveOnly ? spec.words.live : spec.words.gmv} mỗi ngày</h3><div className="tl-cmp">{rows.map((r, i) => <div key={r.t}><span>{r.t}</span><u style={{ width: `${((r.v.gmv ?? 0) / top) * 100}%`, background: i === 1 ? "var(--accent)" : "var(--tl-rest)" }} /><b>{r.v.gmv == null ? "–" : mil(r.v.gmv)}</b></div>)}</div></div>
-      <div><h3>Cùng đổi trong 2 ngày quanh đó</h3><Items items={near} empty="Không có gì khác" /></div>
+      <div><h3>Thay đổi khác trong vòng 2 ngày</h3><Items items={near} empty="Không có thay đổi khác" /></div>
       <div>
         {sel.bar?.orders != null ? (
-          <><h3>{sel.bar.lane === "platform" ? "Voucher của sàn, cả đợt" : "Theo file khuyến mãi"}</h3><div className="tl-kv"><span>{spec.words.gmv} có dùng</span><b>{mil(sel.bar.gmv ?? 0)}</b></div><div className="tl-kv"><span>Đơn có dùng</span><b>{vn(sel.bar.orders)}</b></div><div className="text-xs text-[var(--text-muted)]">{sel.bar.lane === "platform" || sel.bar.slots ? sel.bar.detail : `${sel.bar.lifetime ? "Tính từ lúc bật" : "Trong kỳ đang xem"}, một đơn có thể dùng nhiều chương trình`}</div></>
+          <><h3>{sel.bar.lane === "platform" ? "Voucher của sàn, cả đợt" : "Theo file khuyến mãi"}</h3><div className="tl-kv"><span>{spec.words.gmv} có dùng</span><b>{mil(sel.bar.gmv ?? 0)}</b></div><div className="tl-kv"><span>Đơn có dùng</span><b>{vn(sel.bar.orders)}</b></div><div className="text-xs text-[var(--text-muted)]">{sel.bar.lane === "platform" || sel.bar.slots ? sel.bar.detail : `${sel.bar.lifetime ? "Tính từ khi bắt đầu" : "Trong kỳ đang xem"}, một đơn có thể dùng nhiều chương trình`}</div></>
         ) : (
-          <><h3>Giờ live mỗi ngày</h3><div className="tl-kv"><span>7 ngày trước</span><b>{h(c.before.hours)}</b></div><div className="tl-kv"><span>{sel.point ? "7 ngày từ mốc" : "Trong lúc này"}</span><b>{h(c.during.hours)}</b></div>{sel.bar?.detail && <div className="text-xs text-[var(--text-muted)] mt-1">{sel.bar.detail}</div>}{!sel.bar && near.length > 1 && <div className="text-xs text-[var(--text-muted)] mt-1">Nhiều thứ đổi cùng lúc, chưa tách riêng được</div>}</>
+          <><h3>Giờ live mỗi ngày</h3><div className="tl-kv"><span>7 ngày trước</span><b>{h(c.before.hours)}</b></div><div className="tl-kv"><span>{sel.point ? "7 ngày từ mốc" : "Trong lúc này"}</span><b>{h(c.during.hours)}</b></div>{sel.bar?.detail && <div className="text-xs text-[var(--text-muted)] mt-1">{sel.bar.detail}</div>}{!sel.bar && near.length > 1 && <div className="text-xs text-[var(--text-muted)] mt-1">Nhiều yếu tố thay đổi cùng lúc, chưa tách riêng được</div>}</>
         )}
       </div>
     </div>

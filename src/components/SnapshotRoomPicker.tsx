@@ -116,7 +116,7 @@ export function SnapshotRoomPicker({ session: s, rows, fileName, untilMin, previ
         ) : (
           <>
             Ca này = <b>{totals.rooms} {noun}</b> · <b className="font-mono">{platformText("GMV", prof.id)} {fmtVndFull(totals.gmv)} · {fmtCount(totals.orders)} đơn · {fmtCount(totals.views)} {viewsWord}</b>
-            <span className="text-2xs opacity-80"> (số cộng dồn của {noun}; ca nối cùng {noun} app tự trừ lần tải lên trước)</span>
+            <span className="text-2xs opacity-80"> (số luỹ kế của {noun}; ca nối cùng {noun} app tự trừ lần tải lên trước)</span>
           </>
         )}
       </div>

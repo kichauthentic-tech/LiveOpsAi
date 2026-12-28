@@ -179,9 +179,9 @@ const SessionRow: React.FC<{
             onClick={(e) => { e.stopPropagation(); onZeroSales(s); }}
             onKeyDown={(e) => e.stopPropagation()}
             className="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--text)] hover:border-[var(--accent)] min-h-[24px]"
-            title="Ca có live nhưng không bán được đơn nào: ghi GMV 0, giờ live = giờ kế hoạch. Có file số liệu thì mở ca → Giao ca thay vì bấm nút này."
+            title="Ca có live nhưng không phát sinh đơn: ghi GMV 0, giờ live = giờ kế hoạch. Có file số liệu thì mở ca → Giao ca thay vì bấm nút này."
           >
-            Bán 0
+            Không có đơn
           </button>
         )}
         {noRoom && <span className="text-amber-300">chưa có phòng</span>}
@@ -203,7 +203,7 @@ const SessionRow: React.FC<{
 };
 
 const SlotRow: React.FC<{ r: Extract<Row, { kind: "slot" }>; brand: Brand | undefined; expected?: number | null; showExpected: boolean; open: boolean; onOpen: (id: string) => void; onToggle?: () => void }> = ({ r, brand, expected, showExpected, open, onOpen, onToggle }) => (
-  <div role="button" tabIndex={0} onClick={() => onOpen(r.slot.id)} onKeyDown={onKeyOpen(() => onOpen(r.slot.id))} className={`${ROW_CLS} bg-rose-500/[0.06] hover:bg-rose-500/10`} title="Xem ai đã báo rảnh — xếp người ở Điều Phối Lịch Live">
+  <div role="button" tabIndex={0} onClick={() => onOpen(r.slot.id)} onKeyDown={onKeyOpen(() => onOpen(r.slot.id))} className={`${ROW_CLS} bg-rose-500/[0.06] hover:bg-rose-500/10`} title="Xem ai đã đăng ký — xếp người ở Điều Phối Lịch Live">
     <span className="font-mono text-sm font-black text-[var(--text)] w-[104px] shrink-0">{r.startTime.slice(0, 5)}–{r.endTime.slice(0, 5)}</span>
     <span className="flex items-center gap-1.5 min-w-0 sm:w-[168px] shrink-0">
       <BrandLogo brand={brand} size="xs" />
@@ -263,7 +263,7 @@ const NeedsQueue: React.FC<{
         <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] gap-3 items-center">
           <span className="text-xl font-black tabular-nums text-rose-300 text-right">{first.n}</span>
           <span className="min-w-0 text-xs text-[var(--text-muted)]">
-            <b className="block text-sm text-[var(--text)]">chỗ trùng người {dayLabel(first.date)}</b>
+            <b className="block text-sm text-[var(--text)]">lượt trùng người {dayLabel(first.date)}</b>
             {first.people.join(", ")}
             {rest.length > 0 && ` · thêm ${rest.map((r) => `${r.n} chỗ ${fmtDay(r.date)}`).join(", ")}`}
           </span>
@@ -318,11 +318,11 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   // "Bán 0" (07/11, đề xuất dự báo): ca qua giờ không có số mà ops biết là có live, không đơn nào. Trước đó ca nằm mãi ở "chưa có số" và
   // dự báo vẫn chiếu doanh số cho nó (JOCKEY T10: 6 ca ⇒ dự báo cuối tháng cao hơn thực tế 19%).
   const zeroSales = async (s: LiveSession) => {
-    if (!(await confirm(`Xác nhận ca ${s.brandName} ${s.startTime}–${s.endTime} ngày ${s.date.slice(8)}/${s.date.slice(5, 7)} CÓ live nhưng bán 0 đồng?\n\nGMV ghi 0, giờ live = giờ kế hoạch.`))) return;
+    if (!(await confirm(`Xác nhận ca ${s.brandName} ${s.startTime}–${s.endTime} ngày ${s.date.slice(8)}/${s.date.slice(5, 7)} CÓ live nhưng không có đơn?\n\nGMV ghi 0, giờ live = giờ kế hoạch.`))) return;
     try {
       const fresh = await confirmZeroSales(s.id);
       onSessionsUpdated(sessions.map((x) => (x.id === s.id ? fresh : x)));
-      setZeroMsg(`Đã ghi ca ${s.startTime}–${s.endTime} ${s.date.slice(8)}/${s.date.slice(5, 7)} bán 0.`);
+      setZeroMsg(`Đã ghi ca ${s.startTime}–${s.endTime} ${s.date.slice(8)}/${s.date.slice(5, 7)} không có đơn.`);
     } catch (e) {
       setZeroMsg(`Không ghi được: ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -218,7 +218,7 @@ export async function createOrReplaceDataRawImport(
     }
     // check_violation trên report_type: loại file mới (vd ads_campaign_overview, 0137) mà DB chưa chạy migration mở loại đó.
     if (batchError.code === "23514" && /report_type/.test(batchError.message ?? "")) {
-      throw featureOffError("nhận loại file này", "DB chưa mở report_type — migration 0137 Ads TikTok, 0139 Shopee, 0142 Ads Shopee, 0192 Shop+/Product Ads, 0193 file cả shop Shopee, 0264 tồn kho TikTok, 0265 đơn hàng, 0266 đơn affiliate");
+      throw featureOffError("nhận loại file này", "DB chưa mở report_type — migration 0137 Ads TikTok, 0139 Shopee, 0142 Ads Shopee, 0192 Shop+/Product Ads, 0193 file toàn shop Shopee, 0264 tồn kho TikTok, 0265 đơn hàng, 0266 đơn affiliate");
     }
     throw batchError;
   }
@@ -232,7 +232,7 @@ export async function deleteDataRawImport(importId: string): Promise<void> {
   const { data, error } = await supabase.from("brand_dataraw_imports").delete().eq("id", importId).select("id");
   if (error) throw error;
   invalidateRawRowsCache(importId);
-  assertAffected(data, "xoá import Dữ Liệu Gốc");
+  assertAffected(data, "xoá file Dữ Liệu Gốc");
 }
 
 // Danh sách batch rút gọn tối đa (không `columns`/`summary`) — dùng làm "dấu" nhận biết file nào đã

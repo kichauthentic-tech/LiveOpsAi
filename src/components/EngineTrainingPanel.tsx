@@ -128,7 +128,7 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
         {/* Nửa trái: engine đã học gì */}
         <div className="xl:col-span-2 space-y-4">
           <div role="tablist" className="flex flex-wrap gap-1.5">
-            {([["forecast", "Dự báo GMV"], ["alloc", "Chia target"], ["learned", "Engine đã học"], ["eval", "KH vs thực tế"]] as const).map(([k, label]) => (
+            {([["forecast", "Dự báo GMV"], ["alloc", "Chia target"], ["learned", "Engine đã học"], ["eval", "Kế hoạch và thực tế"]] as const).map(([k, label]) => (
               <button key={k} type="button" role="tab" aria-selected={leftView === k} onClick={() => setLeftView(k)} className={`min-h-6 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${leftView === k ? "seg-on" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>{label}</button>
             ))}
           </div>
@@ -156,10 +156,10 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
             ) : (
               <div className="text-xs space-y-3">
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1">
-                  <span className="text-[var(--text-muted)]" title={`Ca đã đối soát, có ${platformText("GMV", histPlatform)} > 0 và có giờ — ca ${platformText("GMV", histPlatform)} 0 không dạy được engine`}>Ca đối soát có {platformText("GMV", histPlatform)}</span><b className="text-[var(--text)] text-right">{history.sessions} · {history.months} tháng</b>
+                  <span className="text-[var(--text-muted)]" title={`Ca đã đối soát, có ${platformText("GMV", histPlatform)} > 0 và có giờ — ca ${platformText("GMV", histPlatform)} 0 không dùng để huấn luyện engine`}>Ca đối soát có {platformText("GMV", histPlatform)}</span><b className="text-[var(--text)] text-right">{history.sessions} · {history.months} tháng</b>
                   <span className="text-[var(--text-muted)]">Khoảng</span><b className="text-[var(--text)] text-right">{history.firstDate ? fmtDateVn(history.firstDate) : "—"} → {history.lastDate ? fmtDateVn(history.lastDate) : "—"}</b>
                   <span className="text-[var(--text-muted)]">{platformText("GMV/giờ", histPlatform)} trung bình brand</span><b className="text-[var(--text)] text-right">{fmtM(history.brandGmvPerHour)}</b>
-                  <span className="text-[var(--text-muted)]">Đủ dữ liệu để tin</span><b className={`text-right ${history.enough ? "text-emerald-400" : "text-amber-400"}`}>{history.enough ? "có" : `chưa (cần ≥ ${draft.minHistorySessions} ca, ${draft.minHistoryMonths} tháng)`}</b>
+                  <span className="text-[var(--text-muted)]">Đủ dữ liệu để tin cậy</span><b className={`text-right ${history.enough ? "text-emerald-400" : "text-amber-400"}`}>{history.enough ? "có" : `chưa (cần ≥ ${draft.minHistorySessions} ca, ${draft.minHistoryMonths} tháng)`}</b>
                 </div>
                 <div>
                   <p className="font-bold text-[var(--text-muted)] mb-1">Ngày Campaign</p>
@@ -202,7 +202,7 @@ export const EngineTrainingPanel: React.FC<Props> = ({ brands, sessions, shiftSl
           </div>}
 
           {leftView === "eval" && <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
-            <h3 data-section="KH vs thực tế" className="text-sm font-bold text-[var(--text)]">Kế hoạch vs thực tế (tự hiệu chỉnh)</h3>
+            <h3 data-section="Kế hoạch và thực tế" className="text-sm font-bold text-[var(--text)]">Kế hoạch và thực tế (tự hiệu chỉnh)</h3>
             {!evaluation ? (
               <p className="text-xs text-[var(--text-muted)]">Brand chưa có kế hoạch tháng nào đã chốt → chưa có gì để so. Sau tháng đầu tiên chốt kế hoạch và đối soát, engine tự chỉnh {platformText("GMV/giờ", histPlatform)} từng ô theo sai số.</p>
             ) : (

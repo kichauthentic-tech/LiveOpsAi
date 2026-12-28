@@ -63,7 +63,7 @@ export const HostPerformancePanel: React.FC<{
     {
       // Cột chính để so host (Report Tháng chuyên sâu 2026-09-26): backtest CROCS — so mặt bằng từng tháng không
       // dự báo được tháng sau (Spearman −0,04) ⇒ gộp nhiều tháng, chỉ tô màu khi khoảng tin cậy nằm hẳn một phía.
-      label: `So trung bình ${relMonths} tháng`,
+      label: `So với trung bình ${relMonths} tháng`,
       onlyAll: true,
       bold: true,
       value: (_m, h) => {
@@ -79,7 +79,7 @@ export const HostPerformancePanel: React.FC<{
       }
     },
     {
-      label: "So trung bình tháng này",
+      label: "So với trung bình tháng này",
       onlyAll: true,
       value: (_m, h) => {
         if (!h) return "—";
@@ -137,7 +137,7 @@ export const HostPerformancePanel: React.FC<{
             <span style={{ color: PAL.green }}>Xanh</span> / <span style={{ color: PAL.red }}>đỏ</span> = cao hơn / thấp hơn trung bình có ý nghĩa (gộp {relMonths} tháng, khoảng tin cậy 95%; rê chuột để xem khoảng).
           </p>
           <MethodNote className="mt-0.5">
-            So trung bình = GMV/giờ của host so với trung bình các host cùng tháng × loại ngày × buổi (ngày/tối) của từng phiên. Chỉ tô{" "}
+            So với trung bình = GMV/giờ của host so với trung bình các host cùng tháng × loại ngày × buổi (ngày/tối) của từng phiên. Chỉ tô{" "}
             <span style={{ color: PAL.green }}>xanh</span> / <span style={{ color: PAL.red }}>đỏ</span> khi gộp {relMonths} tháng mà khoảng tin cậy 95% vẫn
             nằm hẳn trên / dưới mức trung bình (rê chuột để xem khoảng). Số của riêng tháng này để tham khảo: một tháng vài phiên thì chênh
             15–25% vẫn có thể là ngẫu nhiên.
@@ -145,7 +145,7 @@ export const HostPerformancePanel: React.FC<{
         </div>
       ) : (
         <p className="text-2xs mb-2" style={{ color: PAL.muted }}>
-          <span style={{ color: PAL.green }}>▲ xanh</span> / <span style={{ color: PAL.red }}>▼ đỏ</span> = cao / thấp hơn cột Cả team từ {DAY_TYPE_DIFF_THRESHOLD}% trở lên (cùng loại ngày). Host
+          <span style={{ color: PAL.green }}>▲ xanh</span> / <span style={{ color: PAL.red }}>▼ đỏ</span> = cao / thấp hơn cột Toàn team từ {DAY_TYPE_DIFF_THRESHOLD}% trở lên (cùng loại ngày). Host
           chỉ có 1 phiên không so. Dùng để hiểu yếu tố nào tác động tới GMV/giờ, không dùng để xếp hạng host (xếp hạng xem tab Cả tháng).
         </p>
       )}
@@ -153,7 +153,7 @@ export const HostPerformancePanel: React.FC<{
         head={[
           "Chỉ số",
           // Cả team đứng ngay sau tên chỉ số: là mốc so sánh nên phải luôn thấy, không bị đẩy khuất khi bảng cuộn ngang.
-          "Cả team",
+          "Toàn team",
           // Host dưới ngưỡng ca ghi thẳng trên tiêu đề (không làm mờ cột — user thấy cột đậm/nhạt khó hiểu).
           ...hosts.map((h) => `${shortName(h.name)}${!isAll && h.m.sessions < MIN_SESSIONS_TO_COMPARE ? ` · ${h.m.sessions} phiên` : ""}`)
         ]}
@@ -175,7 +175,7 @@ export const HostPerformancePanel: React.FC<{
                   key={h.key}
                   className={`py-2 px-3 text-right font-mono whitespace-nowrap ${r.bold ? "font-bold" : ""}`}
                   style={{ color: arrow === "up" ? PAL.green : arrow === "down" ? PAL.red : PAL.cream }}
-                  title={d != null ? `${h.name}: ${d >= 0 ? "+" : "−"}${fmtFixed(Math.abs(d), 0)}% so với Cả team` : thin ? `${h.name}: ${h.m.sessions} phiên — quá ít để so` : h.name}
+                  title={d != null ? `${h.name}: ${d >= 0 ? "+" : "−"}${fmtFixed(Math.abs(d), 0)}% so với Toàn team` : thin ? `${h.name}: ${h.m.sessions} phiên — quá ít để so sánh` : h.name}
                 >
                   {r.value(h.m, h)}
                   {arrow === "up" ? " ▲" : arrow === "down" ? " ▼" : ""}

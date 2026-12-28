@@ -343,7 +343,7 @@ export function validateTerms(t: CommercialTerms): TermsIssue[] {
     if (f.kind === "fixed_monthly" && f.amount <= 0) out.push({ level: "error", text: "Phí cố định chưa có số tiền." });
     if (f.kind === "fixed_monthly" && f.overageRate > 0 && f.includedHours <= 0) out.push({ level: "warn", text: "Đã khai giá giờ vượt nhưng chưa khai số giờ đã gồm trong phí cố định." });
     if (f.kind === "ads_mgmt" && f.pct <= 0 && f.minFee <= 0) out.push({ level: "error", text: "Phí quản lý Ads chưa có % hoặc mức tối thiểu." });
-    if (f.kind === "affiliate_booking" && f.perCreator <= 0 && f.pctOfAffiliateGmv <= 0) out.push({ level: "error", text: "Phí booking creator chưa có số." });
+    if (f.kind === "affiliate_booking" && f.perCreator <= 0 && f.pctOfAffiliateGmv <= 0) out.push({ level: "error", text: "Phí booking creator chưa có số liệu." });
     if (f.kind === "per_hour") {
       for (const r of f.rules) {
         if (ruleIsUnconditional(r) && !(r.mode === "multiplier" && r.value === 1)) out.push({ level: "error", text: `Luật giá “${r.label || "chưa đặt tên"}” áp cho MỌI giờ — chọn ngày / khung giờ.` });
@@ -446,9 +446,9 @@ export function priceWarnings(t: CommercialTerms, otherHourlyRates: number[]): s
     else if (hourly.rate * 3 < med) out.push(`${vnd(hourly.rate)}/giờ chỉ ${Math.round((hourly.rate / med) * 100)}% mức chung ${vnd(med)} — thiếu số 0?`);
   }
   const pct = feeOf(t, "pct_nmv");
-  if (pct && pct.pct > 40) out.push(`${pct.pct}% doanh số cao bất thường — kiểm lại.`);
+  if (pct && pct.pct > 40) out.push(`${pct.pct}% doanh số cao bất thường — kiểm tra lại.`);
   const ads = feeOf(t, "ads_mgmt");
-  if (ads && ads.pct > 30) out.push(`Phí quản lý Ads ${ads.pct}% cao bất thường — kiểm lại.`);
+  if (ads && ads.pct > 30) out.push(`Phí quản lý Ads ${ads.pct}% cao bất thường — kiểm tra lại.`);
   return out;
 }
 

@@ -48,6 +48,17 @@ const BANNED: [RegExp, string][] = [
   [/ngăn chi tiết|Tải người|Hỏi tải|đòn bẩy|[Đđ]ầu mối|ngắm không mua/, "bảng chi tiết / khối lượng làm / cách xử lý / người xử lý"],
   [/[Tt]rung vị/, "mức giữa"],
   [/\bPFM\b|(?<![\p{L}_])(TB|ĐK)(?![\p{L}_])/u, "hiệu suất / trung bình / đăng ký"],
+  // Rà câu từ 28/12: một nghĩa một từ, bỏ khẩu ngữ còn sót.
+  [/(?<!\p{L})[Gg]õ(?!\p{L})/u, "nhập"],
+  [/[Cc]hép (tin|chữ|ảnh|link|luật|tuần|từ)|[Đđ]ã chép|Sao chép/, "Copy"],
+  [/báo rảnh|đăng ký rảnh/, "đăng ký ca / lượt đăng ký"],
+  [/may rủi/, "biến động ngẫu nhiên"],
+  [/(?<!\p{L})(chưa|không|mà|nào) ra đơn|phong độ|đồng lương/u, "có đơn / hiệu suất / cast"],
+  [/vì đâu|[Ss]ức bán|đẹp giả|tụt giả|Tiền tác động/, "nguyên nhân / năng suất / cao (thấp) hơn thực tế / Tác động GMV"],
+  [/so mức thường|kịp target|[Đđ]áng tăng/, "so với mức thường / đạt target / nên tăng"],
+  [/[Cc]hi tiêu Ads|Ads đã chi/, "Ads cost"],
+  [/Lịch Sử Import|Xác Nhận Import|[Bb]atch Dữ Liệu Gốc|(?<!\p{L})import này/u, "file / tải lên"],
+  [/(?<!\p{L})cả shop(?!\p{L})|nhắn admin|nửa giữa|(?<!thay )đổi (từ|dưới) \d/u, "toàn shop / liên hệ admin / 50% số phiên ở giữa / thay đổi từ … trở lên"],
   [/[Nn]hượng ca|cap ảnh|Up lúc|\bOPs\b|(ca|nhờ|chờ|báo|hỏi) OP(?![\p{L}_])/u, "Nhường ca / chụp ảnh / Tải lên lúc / OPS"]
 ];
 
@@ -100,8 +111,8 @@ test("chữ trong hàm SQL bản mới nhất không dùng khẩu ngữ", () => 
     }
     for (const d of sql.matchAll(/drop\s+function\s+(?:if\s+exists\s+)?([\w.]+)/gi)) latest.delete(d[1].toLowerCase().replace(/^public\./, ""));
   }
-  // 0253 thay chữ NGAY TRÊN định nghĩa đang chạy (pg_get_functiondef), không chép lại thân hàm — áp cùng bảng thay trước khi xét.
-  const patched = [...readFileSync(join(dir, "0253_plain_words.sql"), "utf8").matchAll(/\['([^']+)', '([^']+)'\]/g)];
+  // 0253, 0275 thay chữ NGAY TRÊN định nghĩa đang chạy (pg_get_functiondef), không chép lại thân hàm — áp cùng bảng thay trước khi xét.
+  const patched = ["0253_plain_words.sql", "0275_wording_dec28.sql"].flatMap((f) => [...readFileSync(join(dir, f), "utf8").matchAll(/\['([^']+)', '([^']+)'\]/g)]);
   expect(patched.length).toBeGreaterThan(5);
   const hits: string[] = [];
   for (const [fn, [file, body]] of latest)

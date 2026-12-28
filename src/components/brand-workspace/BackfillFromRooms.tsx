@@ -81,7 +81,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
     const [start, end] = monthBounds(month);
     fetchBackfillPayloads(brandId, platform, start, end)
       .then((payloads) => { if (alive) setRows(payloads); })
-      .catch((e) => { if (alive) setError(`Không đọc được batch tháng này: ${errorMessage(e)}`); })
+      .catch((e) => { if (alive) setError(`Không đọc được dữ liệu tháng này: ${errorMessage(e)}`); })
       .finally(() => { if (alive) setLoadingRows(false); });
     return () => { alive = false; };
   }, [brandId, platform, month]);
@@ -450,7 +450,7 @@ export const BackfillFromRooms: React.FC<Props> = ({ platform, brandId, brandNam
                   onClick={() => setDraft((prev) => copyFromPreviousMonth(grid, prevGrid, prev, toolOnlyEmpty))}
                   className="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:bg-[var(--surface-hover)] disabled:opacity-50 text-[var(--text)] font-bold flex items-center gap-1"
                 >
-                  <CalendarDays className="w-3 h-3" /> Sao chép {monthLabel(prevMonthOf(month))}
+                  <CalendarDays className="w-3 h-3" /> Copy {monthLabel(prevMonthOf(month))}
                 </button>
                 {Object.keys(draft).length > 0 && (
                   <button type="button" onClick={() => setDraft({})} className="text-[var(--text-muted)] hover:text-[var(--text)] underline">

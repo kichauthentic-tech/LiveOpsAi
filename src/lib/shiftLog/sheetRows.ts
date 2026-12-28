@@ -299,7 +299,7 @@ export function toSheetRow(s: FeedSession, report: FeedReport | undefined, segs:
 
   let source = SOURCE_LABEL[s.data_source ?? ""] ?? "";
   if (!happened && state === "active") source = "Chưa live";
-  else if (s.data_source === "manual" && !pos(s.actual_gmv)) source = "Chưa có số";
+  else if (s.data_source === "manual" && !pos(s.actual_gmv)) source = "Chưa có số liệu";
 
   return {
     id: s.id,

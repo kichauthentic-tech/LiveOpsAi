@@ -9,7 +9,7 @@ import { rankBadge, type ScatterPoint } from "../../../lib/report/reportVisuals"
 import { fmtInt, fmtPct } from "./format";
 import { fmtP, heat, scatter, tbl } from "./demoCharts";
 import type { PageMetric } from "./ui";
-import { numLocale, t as tr } from "../../../lib/displayLang";
+import { monthShort, numLocale, t as tr } from "../../../lib/displayLang";
 import { normalizeSkuName } from "../../../lib/dataraw/monthlyProductSlice";
 import type { OrderBook } from "../../../lib/orders/orderView";
 import type { ReportChanges } from "../../../lib/report/monthChanges";
@@ -67,10 +67,10 @@ export function productsKpis(d: ProductsPageData): PageMetric[] {
   if (d.skuRank?.skusFor80Pct != null && d.skuRank.sellingSkus > 0) {
     const g = platformText("GMV", d.variant === "shopee" ? "Shopee" : "TikTok");
     const share = fmtFixed((d.skuRank.skusFor80Pct / d.skuRank.sellingSkus) * 100, 0);
-    out.push({ label: tr("Độ tập trung SKU", "SKU concentration"), value: `${fmtInt(d.skuRank.skusFor80Pct)} / ${fmtInt(d.skuRank.sellingSkus)}`, note: tr(`SKU đầu bảng tạo 80% ${g} (${share}%)`, `top SKUs making 80% of ${g} (${share}%)`) });
+    out.push({ label: tr("Độ tập trung SKU", "SKU concentration"), value: `${fmtInt(d.skuRank.skusFor80Pct)} / ${fmtInt(d.skuRank.sellingSkus)}`, note: tr(`SKU top tạo 80% ${g} (${share}%)`, `top SKUs making 80% of ${g} (${share}%)`) });
   }
   if (d.promo?.totalDiscount != null && d.promo.totalDiscount > 0) {
-    out.push({ label: tr("Tiền giảm giá khuyến mãi", "Promotion discounts"), value: fmtVndShort(d.promo.totalDiscount), note: promoCountNote(d.promo) + (d.promoPrev?.comparable && d.promoPrev.totalDiscount > 0 ? ` · ${tr("so", "vs")} ${d.promoPrev.label} ${promoChg((d.promo.totalDiscount / d.promoPrev.totalDiscount - 1) * 100)}` : "") });
+    out.push({ label: tr("Tiền giảm giá khuyến mãi", "Promotion discounts"), value: fmtVndShort(d.promo.totalDiscount), note: promoCountNote(d.promo) + (d.promoPrev?.comparable && d.promoPrev.totalDiscount > 0 ? ` · ${tr("so với", "vs")} ${d.promoPrev.label} ${promoChg((d.promo.totalDiscount / d.promoPrev.totalDiscount - 1) * 100)}` : "") });
   }
   return out;
 }
@@ -170,7 +170,7 @@ export function skuExtras(sku: SkuMoves | null, book: OrderBook | null, changes:
 }
 type Extra = { h: string; cell: (name: string) => string | { t: string; c?: string } };
 const extraCols = (x: SkuExtras): Extra[] => [
-  ...(x.cancel ? [{ h: tr("Đơn hủy", "Cancelled"), cell: (name: string) => { const c = x.cancel!.get(normalizeSkuName(name)); return !c ? { t: "—", c: "nt" } : { t: `${fmtInt((c.x / c.n) * 100)}%<br><span class="nt">${c.x}/${c.n} ${tr("đơn", "orders")}</span>` }; } }] : []),
+  ...(x.cancel ? [{ h: tr("Đơn huỷ", "Cancelled"), cell: (name: string) => { const c = x.cancel!.get(normalizeSkuName(name)); return !c ? { t: "—", c: "nt" } : { t: `${fmtInt((c.x / c.n) * 100)}%<br><span class="nt">${c.x}/${c.n} ${tr("đơn", "orders")}</span>` }; } }] : []),
   ...(x.stock ? [{ h: `${tr("Tồn", "Stock")} ${dm(x.stock.at)}`, cell: (name: string) => { const v = x.stock!.left[normalizeSkuName(name)]; return v == null ? { t: "—", c: "nt" } : v <= 1 ? { t: tr("hết", "out"), c: "dn" } : fmtInt(v); } }] : [])
 ];
 
@@ -242,7 +242,7 @@ export const ProductsPageBody: React.FC<{
             <div className="pns">
               {tr(
                 `${shopee ? "Tỷ trọng Product Clicks = Product Clicks của sản phẩm ÷ tổng của nhóm · " : ""}Kích thước điểm = ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} · màu = thay đổi hạng so với tháng ${data.prevMonthNo} · đường nét đứt = trung vị Top ${data.points.length}.`,
-                `${shopee ? "Product Clicks share = the product's Product Clicks ÷ the group total · " : ""}Dot size = ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} · colour = rank change vs month ${data.prevMonthNo} · dashed line = top-${data.points.length} median.`
+                `${shopee ? "Product Clicks share = the product's Product Clicks ÷ the group total · " : ""}Dot size = ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} · colour = rank change vs ${monthShort(data.prevMonthNo)} · dashed line = top-${data.points.length} median.`
               )}
             </div>
             <div dangerouslySetInnerHTML={{ __html: shopee ? skuScatterHtml(data.points, { xl: tr("Tỷ trọng Product Clicks", "Product Clicks share"), yl: SHOPEE_CONV }) : skuScatterHtml(data.points) }} />
@@ -256,7 +256,7 @@ export const ProductsPageBody: React.FC<{
         {giftHas && (
           <div className="pn">
             <div className="pnh">{tr(`Quà tặng kèm và ${METRIC.upt}, ${data.giftPeriodLabel}`, `Free gifts and ${METRIC.upt}, ${data.giftPeriodLabel}`)}</div>
-            <div className="pns">{tr(`Quà tặng: sản phẩm giá dưới ${data.giftMaxPriceLabel}/món. ${METRIC.upt} không tính quà tặng phản ánh cách bán thực.`, `Gifts: items priced under ${data.giftMaxPriceLabel}. ${METRIC.upt} excluding gifts reflects actual selling.`)}</div>
+            <div className="pns">{tr(`Quà tặng: sản phẩm giá dưới ${data.giftMaxPriceLabel}/sản phẩm. ${METRIC.upt} không tính quà tặng phản ánh đúng số sản phẩm bán được.`, `Gifts: items priced under ${data.giftMaxPriceLabel}. ${METRIC.upt} excluding gifts reflects actual selling.`)}</div>
             <div className="tw">
               <table
                 dangerouslySetInnerHTML={{
@@ -275,8 +275,8 @@ export const ProductsPageBody: React.FC<{
           <div className="pnh">{tr(`Top ${sku.rows.length} SKU theo ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv}`, `Top ${sku.rows.length} SKUs by ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv}`)}</div>
           <div className="pns">
             {tr(
-              `Nguồn file ${shopee ? "Product List của Shopee Live · Sales(Placed Order)" : "Sản Phẩm"}${curDaysLabel} · hạng so với tháng ${data.prevMonthNo}${sku.gmvNotComparable ? ` · cột ± GMV để trống vì file tháng trước phủ nhiều tháng, GMV không tách riêng được từng tháng` : sku.perDay ? ` · % tính trên ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} mỗi ngày` : ""}${shopee ? "" : ` · Seller LIVE Direct chỉ tính đơn chốt ngay trong phiên, không gồm đơn về sau như Seller LIVE ở trang ${lean ? "Kết quả" : "Toàn shop"}`}.`,
-              `Source: ${shopee ? "Shopee Live Product List · Sales(Placed Order)" : "Product file"}${curDaysLabel} · rank vs month ${data.prevMonthNo}${sku.gmvNotComparable ? ` · ± GMV left blank: the previous file spans several months, so GMV can't be split by month` : sku.perDay ? ` · % based on ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} per day` : ""}${shopee ? "" : ` · Seller LIVE Direct counts only orders closed during the session, not later orders as in Seller LIVE on the ${lean ? "results" : "shop"} page`}.`
+              `Nguồn file ${shopee ? "Product List của Shopee Live · Sales(Placed Order)" : "Sản Phẩm"}${curDaysLabel} · hạng so với tháng ${data.prevMonthNo}${sku.gmvNotComparable ? ` · cột ± GMV để trống vì file tháng trước phủ nhiều tháng, GMV không tách riêng được từng tháng` : sku.perDay ? ` · % tính trên ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} mỗi ngày` : ""}${shopee ? "" : ` · Seller LIVE Direct chỉ tính đơn chốt ngay trong phiên, không gồm đơn phát sinh sau đó như Seller LIVE ở trang ${lean ? "Kết quả" : "Toàn shop"}`}.`,
+              `Source: ${shopee ? "Shopee Live Product List · Sales(Placed Order)" : "Product file"}${curDaysLabel} · rank vs ${monthShort(data.prevMonthNo)}${sku.gmvNotComparable ? ` · ± GMV left blank: the previous file spans several months, so GMV can't be split by month` : sku.perDay ? ` · % based on ${shopee ? METRIC_SHOPEE.gmv : METRIC.gmv} per day` : ""}${shopee ? "" : ` · Seller LIVE Direct counts only orders closed during the session, not later orders as in Seller LIVE on the ${lean ? "results" : "shop"} page`}.`
             )}
           </div>
           <div className="tw">

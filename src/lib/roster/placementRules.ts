@@ -10,7 +10,7 @@ import { getCampaignDayInfo } from "../campaignDays";
 
 export type DayKind = "weekend" | "camp" | "regular";
 export const DAY_KINDS: readonly DayKind[] = ["weekend", "camp", "regular"];
-export const DAY_KIND_LABEL: Record<DayKind, string> = { weekend: "Thứ 6-7-CN", camp: "Campaign", regular: "Ngày thường" };
+export const DAY_KIND_LABEL: Record<DayKind, string> = { weekend: "Thứ 6-7-CN", camp: "Campaign", regular: "Ngày Daily" };
 
 export interface RuleClause {
   /** Chỉ áp cho brand này; thiếu = mọi brand. */

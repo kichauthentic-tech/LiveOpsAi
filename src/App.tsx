@@ -746,7 +746,7 @@ export default function App() {
           value={brandScope}
           allowAll={tabScope === "all"}
           onChange={(v) => pickBrandScope(currentBrandId!, v)}
-          note={withNote && tabScope === "one" ? "Màn này làm trên một kênh" : undefined}
+          note={withNote && tabScope === "one" ? "Màn này xem theo từng kênh" : undefined}
         />
       );
     }
@@ -757,7 +757,7 @@ export default function App() {
         value={agencyScope}
         allowAll={tabScope === "all"}
         onChange={pickAgencyScope}
-        note={withNote && tabScope === "one" ? "Màn này làm trên một kênh" : undefined}
+        note={withNote && tabScope === "one" ? "Màn này xem theo từng kênh" : undefined}
       />
     );
   };
@@ -883,7 +883,7 @@ export default function App() {
       });
       setAuditLogs((prev) => [created, ...prev]);
     } catch (e) {
-      console.error("Không thể ghi audit log:", e);
+      console.error("Không ghi được nhật ký thao tác:", e);
     }
   };
 
@@ -939,13 +939,13 @@ export default function App() {
       setUsers((prev) => prev.filter((u) => u.id !== userId));
       if (target) {
         await pushAuditLog({
-          action: `Xóa tài khoản người dùng`,
-          details: `Đã xóa tài khoản ${target.name} (${target.email}) khỏi hệ thống`,
+          action: `Xoá tài khoản người dùng`,
+          details: `Đã xoá tài khoản ${target.name} (${target.email}) khỏi hệ thống`,
           category: "User Status"
         });
       }
     } catch (e) {
-      showToast(`Không thể xóa tài khoản: ${errorMessage(e)}`);
+      showToast(`Không thể xoá tài khoản: ${errorMessage(e)}`);
     }
   };
 
@@ -1081,7 +1081,7 @@ export default function App() {
       await deleteTalent(id);
       setTalents(prev => prev.filter(t => t.id !== id));
     } catch (e) {
-      showToast(`Không thể xóa Talent: ${errorMessage(e)}`);
+      showToast(`Không thể xoá Talent: ${errorMessage(e)}`);
     }
   };
 
@@ -1107,7 +1107,7 @@ export default function App() {
       await deleteStudio(id);
       setStudios(prev => prev.filter(s => s.id !== id));
     } catch (e) {
-      showToast(`Không thể xóa Studio: ${errorMessage(e)}`);
+      showToast(`Không thể xoá Studio: ${errorMessage(e)}`);
     }
   };
 
@@ -1121,7 +1121,7 @@ export default function App() {
       // trùng ở state cục bộ và lúc insert thật chạy tới DB — DB vẫn là nguồn chặn trùng cuối
       // cùng (qr_code unique, 0001_init.sql). Dịch lỗi Postgres thô thành thông báo dễ hiểu (M7).
       if (typeof e === "object" && e !== null && "code" in e && (e as { code?: string }).code === "23505") {
-        showToast(`Mã QR "${newEquipment.qrCode}" vừa bị thiết bị khác dùng mất — vui lòng đổi mã khác rồi thử lại.`);
+        showToast(`Mã QR "${newEquipment.qrCode}" vừa được gán cho thiết bị khác — chọn mã khác rồi thử lại.`);
       } else {
         showToast(`Không thể tạo thiết bị: ${errorMessage(e)}`);
       }
@@ -1140,7 +1140,7 @@ export default function App() {
       await deleteEquipment(id);
       setEquipments(prev => prev.filter(e => e.id !== id));
     } catch (e) {
-      showToast(`Không thể xóa thiết bị: ${errorMessage(e)}`);
+      showToast(`Không thể xoá thiết bị: ${errorMessage(e)}`);
     }
   };
 
@@ -1166,7 +1166,7 @@ export default function App() {
       await deleteBrand(id);
       setBrands(prev => prev.filter(b => b.id !== id));
     } catch (e) {
-      showToast(`Không thể xóa Brand: ${errorMessage(e)}`);
+      showToast(`Không thể xoá Brand: ${errorMessage(e)}`);
     }
   };
 
@@ -1177,7 +1177,7 @@ export default function App() {
   // đổi phòng/ngày dựng bản sửa từ đúng bản đó. Chỉ trường khác base được ghi (0178).
   const handleUpdateSession = async (updatedSession: LiveSession, base?: LiveSession): Promise<boolean> => {
     if (isSessionMonthClosed(monthlyReports, updatedSession) || (base && isSessionMonthClosed(monthlyReports, base))) {
-      showToast(`Không thể cập nhật Live Session: ${CLOSED_MONTH_NOTICE}`);
+      showToast(`Không thể cập nhật ca live: ${CLOSED_MONTH_NOTICE}`);
       return false;
     }
     try {
@@ -1185,7 +1185,7 @@ export default function App() {
       setSessions(prev => prev.map(s => s.id === saved.id ? saved : s));
       return true;
     } catch (e) {
-      showToast(`Không thể cập nhật Live Session: ${errorMessage(e)}`);
+      showToast(`Không thể cập nhật ca live: ${errorMessage(e)}`);
       return false;
     }
   };
@@ -1276,7 +1276,7 @@ export default function App() {
   const handleDeleteSession = async (id: string) => {
     const target = sessions.find((x) => x.id === id);
     if (target && isSessionMonthClosed(monthlyReports, target)) {
-      showToast(`Không thể xóa Live Session: ${CLOSED_MONTH_NOTICE}`);
+      showToast(`Không thể xoá ca live: ${CLOSED_MONTH_NOTICE}`);
       return;
     }
     try {
@@ -1285,7 +1285,7 @@ export default function App() {
       // 0097: trigger DB đã trả slot đã chốt về 'open' — đồng bộ lại state slot.
       setShiftSlots((prev) => prev.map((sl) => (sl.sessionId === id ? { ...sl, status: "open", sessionId: undefined } : sl)));
     } catch (e) {
-      showToast(`Không thể xóa Live Session: ${errorMessage(e)}`);
+      showToast(`Không thể xoá ca live: ${errorMessage(e)}`);
     }
   };
   // Huỷ ca (0097): RPC đổi ca + slot trong 1 transaction; trigger 0083 tự báo host/trợ nếu ca chưa diễn ra.
@@ -1365,7 +1365,7 @@ export default function App() {
     requests: swaps.items,
     talents,
     create: (input: CreateSwapInput) =>
-      runSwap(async () => void (await createShiftSwap(input)), "Đã gửi — chờ người kia đồng ý, rồi trainer/OPS duyệt. Lịch chưa đổi.", "Không gửi được"),
+      runSwap(async () => void (await createShiftSwap(input)), "Đã gửi — chờ người nhận đồng ý, rồi trainer/OPS duyệt. Lịch chưa đổi.", "Không gửi được"),
     respond: (id: string, accept: boolean) =>
       runSwap(() => respondShiftSwap(id, accept), accept ? "Đã đồng ý — chờ trainer/OPS duyệt." : "Đã từ chối.", "Không trả lời được"),
     cancel: (id: string) => runSwap(() => cancelShiftSwap(id), "Đã thu hồi yêu cầu.", "Không thu hồi được"),
@@ -1510,7 +1510,7 @@ export default function App() {
       setBrandPlatformRateHistory(await fetchBrandPlatformRateHistory());
       return true;
     } catch (e) {
-      showToast(`Không thể lưu tỷ lệ hoàn hủy: ${errorMessage(e)}`);
+      showToast(`Không thể lưu tỷ lệ hoàn huỷ: ${errorMessage(e)}`);
       return false;
     }
   };
@@ -1886,7 +1886,7 @@ export default function App() {
                 ? autoCollapse
                   ? "Mở rộng menu (Ctrl/Cmd + B) — menu tự thu gọn khi cửa sổ hẹp hơn 1440px"
                   : "Mở rộng menu (Ctrl/Cmd + B)"
-                : "Thu gọn menu cho rộng chỗ nội dung (Ctrl/Cmd + B)"
+                : "Thu gọn menu để mở rộng nội dung (Ctrl/Cmd + B)"
             }
             aria-label={sidebarCollapsed ? "Mở rộng menu" : "Thu gọn menu"}
             aria-expanded={!sidebarCollapsed}
@@ -1974,13 +1974,12 @@ export default function App() {
                       <>
                         Hợp đồng của brand này ở CRM đang là <strong className="text-[var(--text)]">Đã xong</strong>, nên workspace
                         của brand không còn mở. Số liệu cũ vẫn xem được ở Sổ Ca, Review Đội Live và P&L. Muốn mở lại thì đổi
-                        trạng thái hợp đồng ở CRM. Đây không phải chuyện quyền truy cập.
+                        trạng thái hợp đồng ở CRM. Đây không phải lỗi quyền truy cập.
                       </>
                     ) : (
                       <>
                         Đường link trỏ tới brand <strong className="text-[var(--text)]">&quot;{brandLinkIssue.slug}&quot;</strong>,
-                        nhưng danh sách brand không có brand nào như vậy — có thể brand đã đổi tên. Đây không phải chuyện quyền
-                        truy cập.
+                        nhưng danh sách brand không có brand nào như vậy — có thể brand đã đổi tên. Đây không phải lỗi quyền truy cập.
                       </>
                     )}
                   </p>
@@ -2023,8 +2022,7 @@ export default function App() {
                 <div className="space-y-2">
                   <h2 className="text-xl font-black text-[var(--text)]">Không tải được Ma Trận Phân Quyền</h2>
                   <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                    Đây KHÔNG phải là bạn bị thu quyền — app chưa đọc được bảng phân quyền nên chưa
-                    biết bạn mở được tab nào. Thử lại, hoặc đăng nhập lại nếu phiên đã hết hạn.
+                    Quyền của bạn không bị thu hồi — app chưa tải được bảng phân quyền. Thử lại, hoặc đăng nhập lại nếu phiên đã hết hạn.
                   </p>
                 </div>
                 <div className="p-4 bg-[var(--surface-base)] border border-[var(--border)] rounded-xl text-left text-xs font-mono text-[var(--text-muted)] break-words">
@@ -2060,8 +2058,7 @@ export default function App() {
                 <div className="space-y-2">
                   <h2 className="text-xl font-black text-[var(--text)]">Tài khoản của bạn không mở được trang này</h2>
                   <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                    Trang <strong className="text-[var(--text)]">&quot;{tabLabel}&quot;</strong> không
-                    nằm trong phần việc của vai trò <strong className="text-[var(--text)]">{roleLabel(currentRole)}</strong>.
+                    Trang <strong className="text-[var(--text)]">&quot;{tabLabel}&quot;</strong> không thuộc quyền của vai trò <strong className="text-[var(--text)]">{roleLabel(currentRole)}</strong>.
                     {currentTabNavItem?.perm ? " Người quản trị mở quyền này ở Phân Quyền & Role." : " Trang này dành cho vai trò khác."}
                   </p>
                 </div>

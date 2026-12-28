@@ -17,6 +17,9 @@ export function setDisplayLang(lang: DisplayLang): void {
 /** Chữ theo ngôn ngữ đang hiện: `t("Tổng quan", "Overview")`. Viết cặp ngay tại chỗ dùng để sửa câu Việt là thấy câu Anh. */
 export const t = (vi: string, en: string): string => (current === "en" ? en : vi);
 
+/** Số đếm trong câu tiếng Anh: "1 day" / "3 days". */
+export const enCount = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 /** Locale định dạng số: vi-VN "1,2B · 4,5%" / en-US "1.2B · 4.5%". */
 export const numLocale = (): string => (current === "en" ? "en-US" : "vi-VN");
 

@@ -213,7 +213,7 @@ const RunRateHead: React.FC<{ vm: AccountVM; onNavigate: (tab: string) => void }
               <p>Run-rate theo kế hoạch: các ca đã live đạt <b className="text-[var(--text)]">{money(t.actual)}</b> trên target của chính các ca đó <b className="text-[var(--text)]">{money(t.targetToDate)}</b>, {ahead ? "vượt" : "thiếu"} <b style={{ color: ahead ? "var(--success)" : rrColor }}>{money(gap)}</b> so với tiến độ.</p>
               {card && (
                 <p>
-                  {fc ? <>{lead} cuối tháng <b className="text-[var(--text)]">~{money(fc.p50)}</b> (khoảng {money(Math.max(0, fc.lo))}–{money(fc.hi)}){pF != null && <>, <b className="text-[var(--text)]">{pct(pF)}</b> target</>}.</> : card.newChannel ? "Kênh mới (dưới 15 ca lịch sử): chưa dự báo cuối tháng." : "Chưa đủ số + lịch để dự báo cuối tháng."}
+                  {fc ? <>{lead} cuối tháng <b className="text-[var(--text)]">~{money(fc.p50)}</b> (khoảng {money(Math.max(0, fc.lo))}–{money(fc.hi)}){pF != null && <>, <b className="text-[var(--text)]">{pct(pF)}</b> target</>}.</> : card.newChannel ? "Kênh mới (dưới 15 ca lịch sử): chưa dự báo cuối tháng." : "Chưa đủ số liệu + lịch để dự báo cuối tháng."}
                   {card.need && <> Để đạt target cần <b className="text-[var(--text)]">{money(card.need.perHour)}/giờ</b> cho {Math.round(card.need.hours)} giờ live còn trong lịch{card.need.blended != null && <> (hiện đạt {money(card.need.blended)}/giờ)</>}.</>}
                 </p>
               )}
@@ -238,7 +238,7 @@ const RunRateHead: React.FC<{ vm: AccountVM; onNavigate: (tab: string) => void }
             <div className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 leading-snug">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-px text-amber-300" />
               <div className="flex-1 min-w-0 space-y-0.5">
-                {tentative && <p>Run-rate gồm {r.tail.shifts} ca sau ngày đủ số{vm.completeThrough ? ` (${ddmm(vm.completeThrough)})` : ""}{r.tail.lastShift ? `, tới ca ${r.tail.lastShift.startTime}–${r.tail.lastShift.endTime} ${ddmm(r.tail.lastShift.date)}` : ""}, mỗi ca so với target đúng ca đó{r.tail.unreconciled > 0 ? `; ${r.tail.unreconciled} ca chưa đối soát nên còn đổi` : ""}.</p>}
+                {tentative && <p>Run-rate gồm {r.tail.shifts} ca sau ngày đủ số liệu{vm.completeThrough ? ` (${ddmm(vm.completeThrough)})` : ""}{r.tail.lastShift ? `, tới ca ${r.tail.lastShift.startTime}–${r.tail.lastShift.endTime} ${ddmm(r.tail.lastShift.date)}` : ""}, mỗi ca so với target đúng ca đó{r.tail.unreconciled > 0 ? `; ${r.tail.unreconciled} ca chưa đối soát nên còn đổi` : ""}.</p>}
                 {vm.missingSessions > 0 && <p>{vm.missingSessions} ca đã live chưa có số liệu{vm.oldestMissing ? `, cũ nhất ${ddmm(vm.oldestMissing)}` : ""}{r.noDataCount - r.noDataWaiting > 0 ? ": run-rate có thể thấp hơn thực tế." : ": chưa vào run-rate, có số liệu là tự cập nhật."}</p>}
               </div>
               {vm.missingSessions > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="font-bold underline underline-offset-2 hover:text-amber-100 min-h-[24px]">Mở Sổ Ca</button>}
@@ -363,7 +363,7 @@ const ScopeFunnel: React.FC<{ platform: ReportPlatform; scope: LensScope; sessio
   const views = useMemo((): FunnelView[] => {
     const l = { pairs: new Map<string, string>(), cur: scope.cur.filter(isCountable), prev: scope.base.filter(isCountable) };
     const funnel = profileOf(platform).liveFunnel(l, estimateFunnelCv(sessions));
-    const empty = `Mới ${l.cur.length} ca kỳ này và ${l.prev.length} ca kỳ so — cần ≥ ${MIN_COMPARE_SESSIONS} ca có số ở mỗi kỳ.`;
+    const empty = `Mới ${l.cur.length} ca kỳ này và ${l.prev.length} ca kỳ so — cần ≥ ${MIN_COMPARE_SESSIONS} ca có số liệu ở mỗi kỳ.`;
     return [{ key: "mtd", tab: scope.by, sub: `${scope.label} so với ${scope.baseLabel}`, funnel: funnel ? { ...funnel, windowTab: scope.label } : null, empty: funnel ? null : empty, note: null }];
   }, [platform, scope, sessions]);
   return (
@@ -399,7 +399,7 @@ const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope; childre
   };
   return (
     <Card>
-      <BlockHead nav="Năng suất" title={`Năng suất · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về bình quân mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} />
+      <BlockHead nav="Năng suất" title={`Năng suất · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về trung bình mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} />
       {curGot.length === 0 ? (
         <p className="text-sm text-[var(--text-muted)]">Không có ca có số liệu trong {scope.label}. Chọn ngày, đợt hoặc ca khác.</p>
       ) : (

@@ -90,7 +90,7 @@ const METRIC_VI = {
   expense: "Expense", // Shopee Live Ads: chi phí
   refunds: "Refunds",
   refundRate: "Refund rate",
-  returnCancelRate: "Tỷ lệ hoàn hủy",
+  returnCancelRate: "Tỷ lệ hoàn huỷ",
   roas: "ROAS",
   acos: "ACOS", // Shopee Ads: chi phí ÷ doanh số từ Ads
   adsCost: "Ads cost",
@@ -296,17 +296,17 @@ export const METRIC_HINT: Record<string, string> = byLang(() =>
   [METRIC.share]: "Percentage of the total"
       }
     : {
-  [METRIC.gmv]: "Gross Merchandise Value — tổng giá trị đơn đã đặt, trước hoàn hủy",
-  [METRIC.totalGmv]: "GMV cả shop, mọi kênh: Seller LIVE + Affiliate LIVE + Video + Product card",
+  [METRIC.gmv]: "Gross Merchandise Value — tổng giá trị đơn đã đặt, trước hoàn huỷ",
+  [METRIC.totalGmv]: "GMV toàn shop, mọi kênh: Seller LIVE + Affiliate LIVE + Video + Product card",
   [METRIC.liveGmv]: "GMV các phiên live do YFB vận hành",
   [METRIC.directGmv]: "GMV đơn chốt ngay trong phiên live (TikTok: LIVE GMV)",
   [METRIC.indirectGmv]: "GMV đơn về sau từ người đã xem phiên (TikTok: LIVE indirect GMV)",
   [METRIC.attributedGmv]: "Direct GMV + Indirect GMV (TikTok: LIVE-attributed GMV)",
-  [METRIC.kpiGmv]: "KPI GMV cả shop brand giao trong tháng",
+  [METRIC.kpiGmv]: "KPI GMV toàn shop brand giao trong tháng",
   [METRIC.targetGmv]: "GMV mục tiêu của live trong kỳ/phiên (Kế Hoạch Tháng; affiliate: target theo creator)",
   [METRIC.pctTarget]: "Thực đạt ÷ Target",
   [METRIC.runRate]: "Thực đạt ÷ target các ca kế hoạch có ngày ≤ ngày cuối có số liệu (ca huỷ trước ngày dồn target sang ca sau, ca ngoài kế hoạch target = 0)",
-  [METRIC.nmv]: "Net Merchandise Value ước tính = GMV × (1 − tỷ lệ hoàn hủy)",
+  [METRIC.nmv]: "Net Merchandise Value ước tính = GMV × (1 − tỷ lệ hoàn huỷ)",
   [METRIC.orders]: "Số đơn hàng",
   [METRIC.skuOrders]: "Số đơn tính theo SKU (1 đơn nhiều SKU đếm nhiều lần)",
   [METRIC.itemsSold]: "Số sản phẩm bán ra",
@@ -314,7 +314,7 @@ export const METRIC_HINT: Record<string, string> = byLang(() =>
   [METRIC.liveHours]: "Tổng thời lượng live (giờ)",
   [METRIC.gmvPerHour]: "GMV ÷ Giờ live",
   [METRIC.views]: "Lượt xem phiên live",
-  [METRIC.avgView]: "Thời gian xem trung bình mỗi lượt xem (giây), bình quân theo Views — chỉ các ca có số liệu Avg. view",
+  [METRIC.avgView]: "Thời gian xem trung bình mỗi lượt xem (giây), tính theo Views — chỉ các ca có số liệu Avg. view",
   [METRIC.newFollowers]: "Người theo dõi mới có được trong phiên live (cột New followers của TikTok)",
   [METRIC.viewsPerHour]: "Views ÷ Giờ live",
   [METRIC.liveImpressions]: "Lượt hiển thị phiên live trên feed/đề xuất",
@@ -365,7 +365,7 @@ export const METRIC_HINT: Record<string, string> = byLang(() =>
   [METRIC.conversionRate]: "Shopee Live Ads — Conversion Rate: Orders ÷ Views của chiến dịch",
   [METRIC.expense]: "Shopee Live Ads — Expense: chi phí chiến dịch trong kỳ",
   [METRIC.refundRate]: "Refunds ÷ GMV — hoàn tiền thực tế của shop trong kỳ",
-  [METRIC.returnCancelRate]: "Tỷ lệ hoàn hủy giả định nhập ở CRM (Hợp đồng & giá), dùng để ước tính NMV",
+  [METRIC.returnCancelRate]: "Tỷ lệ hoàn huỷ giả định nhập ở CRM (Hợp đồng & giá), dùng để ước tính NMV",
   [METRIC.acos]: "Shopee Ads — ACOS: Expense ÷ doanh số từ Ads (nghịch đảo của ROAS)",
   [METRIC.roas]: "GMV ÷ Ads cost (Shopee Live Ads: GMV ÷ Expense)",
   [METRIC.share]: "Phần trăm trên tổng"
@@ -397,7 +397,7 @@ const SHOPEE_SHOP_VI = {
   visits: "Số lượt truy cập",
   productClicks: "Lượt nhấp vào sản phẩm",
   orderConversion: "Tỷ lệ chuyển đổi đơn hàng",
-  cancelledOrders: "Đơn đã hủy",
+  cancelledOrders: "Đơn đã huỷ",
   refundedOrders: "Đơn đã hoàn trả / hoàn tiền",
   buyers: "Số người mua",
   newBuyers: "Người mua mới",

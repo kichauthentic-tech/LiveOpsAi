@@ -98,7 +98,7 @@ describe("Việc cần làm", () => {
   test("mức theo hạn (25/10): trùng người / chưa phòng trong 48 giờ ⇒ việc ngày, mở đúng ngày; xa hơn ⇒ vàng / việc tháng", () => {
     // Ca 20/10, hôm nay 06/10: còn 14 ngày.
     const far = buildTodos(input([ca("a"), ca("b", { startTime: "19:00", studioId: "" })]));
-    expect(far.find((x) => x.id === "person-clash")).toMatchObject({ level: "medium", title: "1 chỗ trùng người, sớm nhất 20/10", tab: "calendar", view: "day:2026-10-20" });
+    expect(far.find((x) => x.id === "person-clash")).toMatchObject({ level: "medium", title: "1 lượt trùng người, sớm nhất 20/10", tab: "calendar", view: "day:2026-10-20" });
     expect(far.find((x) => x.id === "no-room")).toBeUndefined();
     expect(far.find((x) => x.id === "no-room-later")).toMatchObject({ level: "low", title: "1 ca sau 48 giờ chưa có phòng live" });
     // Ngày mai 07/10.

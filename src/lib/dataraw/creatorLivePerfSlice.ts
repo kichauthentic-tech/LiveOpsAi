@@ -113,7 +113,7 @@ export function mapCreatorLivePerfRows(columns: DataRawColumn[], rawRows: Record
     if (col) colKey[key] = col;
   }
   if (!colKey.startTime) {
-    throw new Error('Batch Dữ Liệu Gốc này không có cột "Start Time" — chọn đúng report Creator-Live-Performance.');
+    throw new Error('File Dữ Liệu Gốc này không có cột "Start Time" — chọn đúng report Creator-Live-Performance.');
   }
 
   const out: CreatorLivePerfRow[] = [];

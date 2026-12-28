@@ -44,7 +44,7 @@ export function platformBars(rows: CampaignRow[], asOf: string): TimelineBar[] {
     const start = date(r.start), end = date(r.end), idle = !!r.products && r.active === 0 && start <= asOf && end >= asOf;
     out.push({
       id: `pf${out.length}`, lane: "platform", name: campaignName(r.name), start, end, orders: null, gmv: null, products: r.products ?? undefined, idle: idle || undefined,
-      detail: idle ? `${vn(r.products!)} sản phẩm đã đăng ký đều hết hạn` : r.products && r.products > 1 ? `${vn(r.products)} sản phẩm đăng ký. Sàn không cho biết số đơn` : "Sàn không cho biết số đơn"
+      detail: idle ? `${vn(r.products!)} sản phẩm đã đăng ký đều hết hạn` : r.products && r.products > 1 ? `${vn(r.products)} sản phẩm đăng ký. Sàn không cung cấp số đơn` : "Sàn không cung cấp số đơn"
     });
   }
   for (const r of rows.filter((x) => x.t === "result")) waveOf(r).results.push(r);
@@ -54,7 +54,7 @@ export function platformBars(rows: CampaignRow[], asOf: string): TimelineBar[] {
     out.push({
       id: `pf${out.length}`, lane: "platform", name: `Voucher sàn ${waveTag([...w.regs, ...w.results].map((r) => r.name), w.start)}`, start: w.start, end: w.end,
       orders: got.length ? sum("orders") : null, gmv: got.length ? sum("sales") : null, products: w.regs.reduce((a, r) => a + (r.products ?? 0), 0) || undefined,
-      detail: [regs, got.length ? "" : "Sàn không cho biết số đơn"].filter(Boolean).join(". ") || undefined
+      detail: [regs, got.length ? "" : "Sàn không cung cấp số đơn"].filter(Boolean).join(". ") || undefined
     });
   }
   return out.sort((a, b) => a.start.localeCompare(b.start));
@@ -136,7 +136,7 @@ export function platformFindings(days: TimelineDay[], all: TimelineBar[], flash:
     const before = all.filter((b) => b.orders != null && b !== now && b.start < now.start), best = [...before].sort((x, y) => y.orders! - x.orders!)[0];
     const less = !!best && best.orders! >= now.orders! * 2;
     const ds = between(days, now.start, now.end), shop = ds.reduce((t, d) => t + (d.gmv ?? 0), 0), whole = now.start >= a && now.end <= z && ds.every((d) => d.gmv != null);
-    const share = whole && shop > 0 ? `, bằng ${vn((now.gmv! / shop) * 100, now.gmv! / shop < 0.1 ? 1 : 0)}% ${gmvName} cả shop những ngày đó` : "";
+    const share = whole && shop > 0 ? `, bằng ${vn((now.gmv! / shop) * 100, now.gmv! / shop < 0.1 ? 1 : 0)}% ${gmvName} toàn shop những ngày đó` : "";
     const others = before.filter((b) => b !== best).map((b) => `${b.name.replace("Voucher sàn ", "")} ${vn(b.orders!)} đơn`);
     out.push({
       title: `${now.name} ${less ? "chỉ " : ""}ra ${ran(now)}${less ? `, đợt ${best.name.replace("Voucher sàn ", "")} ra ${ran(best)}` : ""}`,
@@ -157,7 +157,7 @@ export function platformFindings(days: TimelineDay[], all: TimelineBar[], flash:
     const n = zero.reduce((t, b) => t + (b.count ?? 1), 0), slots = zero.flatMap((b) => b.slots ?? []);
     const views = zero.reduce((t, b) => t + (b.views ?? 0), 0), clicks = zero.reduce((t, b) => t + (b.clicks ?? 0), 0);
     out.push({
-      title: `${n} khung Flash Sale không ra đơn nào`,
+      title: `${n} khung Flash Sale không có đơn nào`,
       body: `${slots.length ? `${slotText(slots)}.` : ""}${views ? ` ${vn(views)} lượt xem, ${vn(clicks)} lượt nhấp.` : ""}`.trim(),
       start: cut(zero[0]).start, end: cut(zero[zero.length - 1]).end
     });

@@ -115,7 +115,7 @@ describe("tính tháng", () => {
     expect(settleMonth(t, { sessions: [], adsSpend: 100_000_000 }).total).toBe(10_000_000);
     expect(settleMonth(t, { sessions: [], adsSpend: 10_000_000 }).total).toBe(3_000_000);
     const none = settleMonth(t, { sessions: [] });
-    expect(none.missing).toContain("Chi tiêu Ads tháng này");
+    expect(none.missing).toContain("Ads cost tháng này");
   });
   test("phí booking creator: theo đầu creator + % GMV affiliate", () => {
     const t = withFees([{ ...(newFee("affiliate_booking") as Extract<FeeComponent, { kind: "affiliate_booking" }>), perCreator: 500_000, pctOfAffiliateGmv: 3 }], { services: ["affiliate"] });
@@ -256,7 +256,7 @@ describe("Kế Toán: doanh thu hợp đồng theo điều khoản", () => {
     const zero = buildMonthClose(closeInput(t, two, { adsSpendAuto: { "b|TikTok": { total: 345_600_000, days: 25 } }, monthFeeInputs: [{ id: "m", brandId: "b", platform: "TikTok", periodMonth: "2026-10-01", adsSpend: 0 }] }));
     expect(zero.contracts[0].settlement!.lines.find((l) => l.key.startsWith("ads:"))!.amount).toBe(6_912_000);
     const none = buildMonthClose(closeInput(t, two));
-    expect(none.contracts[0].settlement!.missing.join(" ")).toMatch(/Chi tiêu Ads/);
+    expect(none.contracts[0].settlement!.missing.join(" ")).toMatch(/Ads cost/);
   });
 
   test("phí cố định + giờ: doanh thu = tổng ca + phí cố định; có bảng tính", () => {
@@ -280,7 +280,7 @@ describe("Kế Toán: doanh thu hợp đồng theo điều khoản", () => {
     const none = buildMonthClose(closeInput(t, []));
     expect(none.contracts).toHaveLength(0); // không có ca ⇒ chưa có dòng hợp đồng (phí Ads không gắn ca)
     const withCa = buildMonthClose(closeInput(t, [live()]));
-    expect(withCa.estimateNotes.join(" ")).toMatch(/thiếu Chi tiêu Ads/);
+    expect(withCa.estimateNotes.join(" ")).toMatch(/thiếu Ads cost/);
     const filled = buildMonthClose(closeInput(t, [live()], { monthFeeInputs: [{ id: "i", brandId: "b", platform: "TikTok", periodMonth: "2026-10-01", adsSpend: 50_000_000 }] }));
     expect(filled.contracts[0].revenue).toBe(5_000_000);
   });

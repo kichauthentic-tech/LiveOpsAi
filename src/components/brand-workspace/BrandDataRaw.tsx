@@ -213,20 +213,20 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
         setExpandedId(batch.id);
       }
     } catch (e) {
-      fail(errorMessage(e, "Không tạo được import."));
+      fail(errorMessage(e, "Không lưu được file."));
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (importId: string) => {
-    if (!(await confirm("Xoá import này? Toàn bộ dòng dữ liệu đi kèm sẽ mất, không khôi phục được.", { danger: true }))) return;
+    if (!(await confirm("Xoá file này? Toàn bộ dòng dữ liệu đi kèm sẽ mất, không khôi phục được.", { danger: true }))) return;
     try {
       await deleteDataRawImport(importId);
       setImportList((prev) => (prev?.items ? { ...prev, items: prev.items.filter((i) => i.id !== importId) } : prev));
       if (expandedId === importId) setExpandedId(null);
     } catch (e) {
-      setError(errorMessage(e, "Không xoá được import."));
+      setError(errorMessage(e, "Không xoá được file."));
     }
   };
 
@@ -272,11 +272,11 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
       <PageHeader
         icon={Database}
         title={`Dữ Liệu Gốc — ${brandName}`}
-        description={<>Nơi lưu nguyên trạng report Excel tải tay từ {prof.sellerCenterLabel} mỗi tuần/tháng (workspace này chỉ có file của sàn {platform}). Đây là cơ sở để dựng report, sau này cần tra chỉ số nào chỉ cần mở lại import đúng kỳ. Tải lại file trong cùng một tháng sẽ thay bản cũ của tháng đó {prof.dataRawReplaceNote}.</>}
+        description={<>Nơi lưu nguyên trạng report Excel tải tay từ {prof.sellerCenterLabel} mỗi tuần/tháng (workspace này chỉ có file của sàn {platform}). Đây là cơ sở để dựng report, sau này cần tra chỉ số nào chỉ cần mở lại file đúng kỳ. Tải lại file trong cùng một tháng sẽ thay bản cũ của tháng đó {prof.dataRawReplaceNote}.</>}
       >
         {prof.wholeShopFiles && (
           <div className="flex flex-wrap gap-2 mb-2">
-            {([["live", "File LIVE"], ["shop", "File cả shop"]] as const).map(([id, label]) => (
+            {([["live", "File LIVE"], ["shop", "File toàn shop"]] as const).map(([id, label]) => (
               <button
                 key={id}
                 onClick={() => setSection(id)}
@@ -325,7 +325,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
       /* Upload */
       <div className="bg-[var(--surface)] p-6 rounded-2xl border border-[var(--border)] shadow-sm space-y-4">
         <h3 className="font-bold text-[var(--text)] text-sm flex items-center gap-2">
-          <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Import File — {activeTab.label}
+          <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Tải file lên — {activeTab.label}
         </h3>
         <p className="text-xs text-[var(--text-muted)]">{activeTab.hint}</p>
 
@@ -356,7 +356,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
             {replaceTarget && !mergeStock && (
               <div className="bg-amber-950/40 border border-amber-800/50 text-amber-400 text-xs font-semibold p-3 rounded-xl flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Đã có import tháng này ({replaceTarget.rowCount} dòng, tải lúc {new Date(replaceTarget.importedAt).toLocaleString("vi-VN")}) — xác nhận sẽ <span className="underline">THAY THẾ</span> toàn bộ bằng {parsedPreview.rows.length} dòng mới, không cộng dồn.</span>
+                <span>Đã có file tháng này ({replaceTarget.rowCount} dòng, tải lúc {new Date(replaceTarget.importedAt).toLocaleString("vi-VN")}) — xác nhận sẽ <span className="underline">THAY THẾ</span> toàn bộ bằng {parsedPreview.rows.length} dòng mới, không cộng dồn.</span>
               </div>
             )}
 
@@ -379,7 +379,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
             </div>
             <div className="flex gap-2">
               <button onClick={handleConfirmImport} disabled={loading || !replace.ready} className="bg-[var(--accent)] text-[var(--accent-contrast)] font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
-                {loading ? "Đang lưu..." : mergeStock ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác Nhận Import"}
+                {loading ? "Đang lưu..." : mergeStock ? "Xác Nhận Ghép Vào Tháng Này" : replaceTarget ? "Xác Nhận Ghi Đè Tháng Này" : "Xác nhận tải lên"}
               </button>
               <button onClick={() => { setParsedPreview(null); setFileName(""); }} className="bg-[var(--surface-hover)] text-[var(--text-muted)] font-bold px-4 py-2 rounded-xl text-xs">
                 Huỷ
@@ -392,7 +392,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
 
       {/* Import history — nhóm theo tháng, chỉ nhóm gần nhất mở sẵn */}
       <div className="bg-[var(--surface)] p-4 rounded-2xl border border-[var(--border)] shadow-sm space-y-2">
-        <h4 className="font-bold text-[var(--text)] text-xs">Lịch Sử Import{loadedImports ? ` (${loadedImports.length})` : ""}</h4>
+        <h4 className="font-bold text-[var(--text)] text-xs">Lịch sử tải lên{loadedImports ? ` (${loadedImports.length})` : ""}</h4>
         {listFailed ? (
           <p className="text-xs text-[var(--text-muted)]">
             Chưa tải được danh sách.{" "}
@@ -401,7 +401,7 @@ export const BrandDataRaw: React.FC<BrandDataRawProps> = ({ platform, brandId, b
         ) : !loadedImports ? (
           <p className="text-xs text-[var(--text-faint)]">Đang tải...</p>
         ) : groups.length === 0 ? (
-          <p className="text-xs text-[var(--text-faint)]">Chưa có import nào cho loại report này.</p>
+          <p className="text-xs text-[var(--text-faint)]">Chưa có file nào cho loại report này.</p>
         ) : (
           <div className="space-y-1">
             {groups.map(([monthKey, groupImports]) => (

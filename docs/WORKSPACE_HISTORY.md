@@ -6829,3 +6829,21 @@ Bước 1 của P&L cả agency. Đề xuất https://claude.ai/artifact/RHsutJD
 **Lỗi chỉ thấy khi mở số thật:** trang Khung giờ làm vỡ cả report TikTok vì `head()` không có mục "slots" (tsc và test không bắt); thanh tab tràn khi đủ 11 mục; trục cột khung giờ tối thiểu 5M làm cột FUJIWA lùn sát đáy.
 
 **Test:** `tests/reportFlow.test.ts`, `reportNewPages`, `shopeeReportRender`, `shopeeShopReport`.
+
+## Rà câu từ toàn app (2026-12-28)
+
+**User:** "check lại câu từ từ ngữ trong app sử dụng từ ngữ cho hay, thuật ngữ chuyên ngành có thể sử dụng tiếng anh".
+
+**Cách làm:** đọc hết chuỗi hiển thị (trích bằng TypeScript AST), viết luật thay và chỉ áp trong chuỗi, chữ JSX, mẩu template; tên biến, comment, tên cột file sàn không đổi. Khoảng 170 file trong `src`.
+
+**Không đụng:** hướng dẫn cho AI (`askData`, `askContext`, `roster/chat/tools`), tên cột trong `lib/dataraw`, `lib/orders`, `lib/traffic`, `lib/customers`, khoá đã lưu "Số món".
+
+**Bẫy:** "GMV mỗi lượt xem" bị `metricGlossary.test` chặn, phải dùng `METRIC.gmvPerView`; thay "có số" bằng "có số liệu" làm hỏng "có số tiền"; chữ "tỷ lệ" đứng ngay sau `}` bị `uiReadability.test` hiểu là đơn vị tiền "tỷ"; MonthPlan sát trần 950 từ nên thêm chữ phải bớt chữ.
+
+**DB:** `0275_wording_dec28.sql` thay chữ ngay trên hàm đang chạy như 0253.
+
+**Kiểm:** typecheck, lint, test, build; xem trên số thật Dashboard, Bảng Vận Hành, Điều Phối, Kế Hoạch Tháng, Báo Cáo Tuần, P&L, Report Tháng FUJIWA T11 (chỉ xem, không lưu).
+
+**Đợt 2 (cùng ngày):** user: "Xem nốt màn còn lại", "có chữ Hàng ở report tháng nữa, nhớ check report tháng kỹ vì cái đó gửi brand". Dựng report TikTok (số giả) và Shopee (file mẫu Franklin T10 trong tests/fixtures) bằng một test tạm, xuất chữ từng trang ở vi, en, bố cục mới và cũ rồi đọc; mở HTML trong trình duyệt để xem thanh tab và bảng, không chỗ nào tràn. Lỗi thật tìm được: `PAGE_LABEL` của report Shopee dựng lúc nạp file nên bản EN ghi "Nguyên nhân: not enough data"; "rank vs month 10"; nguồn truy cập Shopee không dịch; nhãn "giảm ít hơn các kênh còn lại" hiện cả khi livestream +15%.
+
+**Chưa xem trên số thật:** Report Tháng trang 2–11, các màn Brand, app talent (phiên đăng nhập trong trình duyệt đã hết).

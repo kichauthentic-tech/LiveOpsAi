@@ -118,7 +118,7 @@ export function accountRow(card: ChannelCard, sessions: LiveSession[] = []): Acc
     } else if (card.state === "off") {
       tone = "off";
       // Có ca live trước đó = tạm dừng; chưa từng có ca (brand mới, hợp đồng bắt đầu tháng sau) = chưa chạy.
-      status = `${lastLive ? "Tạm dừng" : "Chưa chạy"} tháng ${Number(card.month.slice(5))}`;
+      status = `${lastLive ? "Tạm dừng" : "Chưa live"} tháng ${Number(card.month.slice(5))}`;
       rescue = NONE;
       rank = 900;
     } else {

@@ -978,7 +978,7 @@ export async function setSessionActuals(sessionId: string, v: { gmv: number; liv
 export async function confirmZeroSales(sessionId: string): Promise<LiveSession> {
   const { error } = await supabase.rpc("confirm_zero_sales", { p_session_id: sessionId });
   if (error) {
-    if (error.code === "PGRST202" || error.code === "42883") throw featureOffError("xác nhận ca bán 0", "migration 0201 — rpc confirm_zero_sales");
+    if (error.code === "PGRST202" || error.code === "42883") throw featureOffError("xác nhận ca không có đơn", "migration 0201 — rpc confirm_zero_sales");
     throw error;
   }
   return fetchSessionById(sessionId);

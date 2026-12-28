@@ -5,7 +5,7 @@ import { Panel, ReportTable } from "./ui";
 import { fmtFixed, fmtVndShort } from "../../../lib/format";
 import { errorMessage } from "../../../lib/errorMessage";
 import { salesTerm } from "../../../lib/metricGlossary";
-import { monthLong, monthShort, t as tr } from "../../../lib/displayLang";
+import { enCount, monthLong, monthShort, t as tr } from "../../../lib/displayLang";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { parseRatePct, planSums, type RefundTrackRow } from "../../../lib/report/nextMonthPlan";
 import { featureOffText } from "../../../lib/featureOff";
@@ -136,7 +136,7 @@ export const NextLivePlanPanel: React.FC<{ nextMonth: string; curLabel: string; 
       <div className="pns">
         {fromApp
           ? tr(`Giờ live và Target ${S} cộng từ các phiên trong Kế Hoạch Tháng ${nextLabel}. `, `Live hours and Target ${S} summed from the sessions in the ${monthLong(Number(nextLabel))} month plan. `)
-          : tr(`Tự điền Giờ live và Target ${S} cho từng loại ngày (chưa có Kế Hoạch Tháng chốt). `, `Live hours and Target ${S} entered per day type (no locked month plan yet). `)}
+          : tr(`Nhập Giờ live và Target ${S} cho từng loại ngày (chưa có Kế Hoạch Tháng chốt). `, `Live hours and Target ${S} entered per day type (no locked month plan yet). `)}
         {tr(
           `Bảng tính ${S}/giờ yêu cầu và so với ${S}/giờ đã đạt tháng ${curLabel}; đánh dấu khi chênh từ 10% trở lên.`,
           `The table calculates the required ${S}/hour and compares it with the ${S}/hour achieved in ${monthLong(Number(curLabel))}, flagging gaps of 10% or more.`
@@ -187,7 +187,7 @@ export const NextLivePlanPanel: React.FC<{ nextMonth: string; curLabel: string; 
           {fromApp && cancelled && cancelled.count > 0
             ? tr(
                 ` Giờ live không gồm ${cancelled.count} phiên đã huỷ${cancelled.target > 0 ? `; Target vẫn gồm ${mvn(cancelled.target)} của các phiên này theo Kế Hoạch Tháng` : ""}.`,
-                ` Live hours exclude ${cancelled.count} cancelled session(s)${cancelled.target > 0 ? `; the Target still includes their ${mvn(cancelled.target)} as in the month plan` : ""}.`
+                ` Live hours exclude ${enCount(cancelled.count, "cancelled session")}${cancelled.target > 0 ? `; the Target still includes their ${mvn(cancelled.target)} as in the month plan` : ""}.`
               )
             : ""}
         </span>
@@ -265,7 +265,7 @@ export const BookingPlanPanel: React.FC<{
             <tr>
               <th>{tr("Ngày", "Date")}</th><th>Creator</th><th>{tr("Loại ngày", "Day type")}</th><th>{tr("Khung giờ", "Time slot")}</th><th>{tr("Giờ live", "Live hours")}</th>
               <th>{tr("Target GMV (triệu)", "Target GMV (M)")}</th><th>{tr("Budget Ads (triệu)", "Ads budget (M)")}</th><th>{tr("GMV/giờ yêu cầu", "Required GMV/hour")}</th><th>{tr("ROAS yêu cầu", "Required ROAS")}</th>
-              <th>{tr(`GMV/giờ ${cT} (so)`, `GMV/hour ${cT} (vs)`)}</th><th></th>
+              <th>{tr(`GMV/giờ ${cT} (so sánh)`, `GMV/hour ${cT} (vs)`)}</th><th></th>
             </tr>
           </thead>
           <tbody>
@@ -325,7 +325,7 @@ export const RefundTrackPanel: React.FC<{
     const raw = text[month] ?? "";
     const v = clear ? null : parseRatePct(raw);
     if (!clear && v == null) {
-      setError(`Chưa đọc được tỷ lệ "${raw}" — gõ số 0–100, ví dụ 37,5.`);
+      setError(`Chưa đọc được tỷ lệ "${raw}" — nhập số 0–100, ví dụ 37,5.`);
       return;
     }
     setBusy(month);
@@ -342,7 +342,7 @@ export const RefundTrackPanel: React.FC<{
   };
   const anyOld = rows.some((r) => r.needsReupload);
   return (
-    <Panel title="Theo dõi hoàn hủy theo tháng" icon={<Undo2 className="w-4 h-4" />} sub="Refund rate = Refunds ÷ Total GMV (file Shop Analytics). Tạm tính = từ file; Chốt = tỷ lệ OPS nhập sau khi sàn chốt (cuối tháng + 15 ngày).">
+    <Panel title="Theo dõi hoàn huỷ theo tháng" icon={<Undo2 className="w-4 h-4" />} sub="Refund rate = Refunds ÷ Total GMV (file Shop Analytics). Tạm tính = từ file; Chốt = tỷ lệ OPS nhập sau khi sàn chốt (cuối tháng + 15 ngày).">
       <ReportTable head={["Tháng", "Mẫu file", "Refund rate từ file", "Trạng thái", "Refund rate chốt", "NMV"]} leftCols={[1, 3]}>
         {rows.map((r, idx) => (
           <tr key={r.month} style={rowStyle(idx)}>
@@ -377,13 +377,13 @@ export const RefundTrackPanel: React.FC<{
                 <span className="font-mono" style={{ color: PAL.cream }}>{r.finalRate != null ? `${fmtFixed(r.finalRate, 1)}%` : "—"}</span>
               )}
             </td>
-            <td className="py-2 px-3 text-right whitespace-nowrap font-semibold" style={{ color: r.status === "final" ? PAL.green : PAL.gold }}>{r.status === "final" ? "số thật" : "ước tính"}</td>
+            <td className="py-2 px-3 text-right whitespace-nowrap font-semibold" style={{ color: r.status === "final" ? PAL.green : PAL.gold }}>{r.status === "final" ? "số thực tế" : "ước tính"}</td>
           </tr>
         ))}
       </ReportTable>
       {error && <p className="text-xs font-semibold mt-2" style={{ color: PAL.red }}>{error}</p>}
       <p className="text-2xs mt-2" style={{ color: PAL.muted }}>
-        NMV của tháng chưa chốt luôn là ước tính (LIVE GMV × (1 − Refund rate)); khi OPS nhập tỷ lệ chốt, tháng đó chuyển sang số thật và các tháng sau dùng tỷ lệ này để ước tính.
+        NMV của tháng chưa chốt luôn là ước tính (LIVE GMV × (1 − Refund rate)); khi OPS nhập tỷ lệ chốt, tháng đó chuyển sang số thực tế và các tháng sau dùng tỷ lệ này để ước tính.
         {anyOld && " Các tháng mẫu cũ (28 cột, thiếu cột Tổng doanh thu) chưa so sánh được với mẫu mới cho tới khi tải lại file Shop Analytics của tháng đó."}
       </p>
     </Panel>

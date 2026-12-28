@@ -91,7 +91,7 @@ ok("enough = false dù agency 48 ca", borrowed.enough === false);
 const bs = suggestMonthPlan(borrowed, C);
 ok("giờ xếp được ca (đường cụt của Đ12 đã mở)", bs.slots.length > 0, `slots=${bs.slots.length}`);
 ok("độ tin cậy kẹp ở 'low'", bs.confidence === "low", bs.confidence);
-ok("note nói rõ đang MƯỢN", bs.notes.some((n) => /mượn HÌNH DẠNG/i.test(n)), JSON.stringify(bs.notes));
+ok("note nói rõ đang MƯỢN", bs.notes.some((n) => /tham khảo PHÂN BỔ/i.test(n)), JSON.stringify(bs.notes));
 ok("note nói rõ MỨC là giả định của người", bs.notes.some((n) => /GIẢ ĐỊNH của bạn/i.test(n)));
 
 // 6) Dự báo tỷ lệ thuận với mức nhập — gấp đôi mức thì gấp đôi tiền, không đổi số ca.

@@ -720,15 +720,15 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     // dự báo y như dự báo học từ chính brand mình, và đó mới là chỗ nguy hiểm thật sự của Đ12.
     const b = history.borrowedFrom;
     notes.push(
-      `Brand chưa có ca đối soát nào. Đang mượn HÌNH DẠNG lịch sử toàn agency (${b.sessions} ca · ${b.brands} brand · ${b.months} tháng): khung giờ/thứ nào tốt hơn, hệ số D-Day/lễ/khuyến mãi, lợi suất giảm dần.`
+      `Brand chưa có ca đối soát nào. Đang tham khảo PHÂN BỔ lịch sử toàn agency (${b.sessions} ca · ${b.brands} brand · ${b.months} tháng): khung giờ/thứ nào tốt hơn, hệ số D-Day/lễ/khuyến mãi, lợi suất giảm dần.`
     );
     notes.push(
-      `MỨC thì không mượn được — đang dùng ${fmtVndFull(history.brandGmvPerHour)}/giờ ${b.levelSource}. Toàn bộ số tiền dưới đây tỷ lệ thuận với con số đó: nó là GIẢ ĐỊNH của bạn, không phải dự báo engine học được.`
+      `MỨC GMV/giờ không tham khảo được — đang dùng ${fmtVndFull(history.brandGmvPerHour)}/giờ ${b.levelSource}. Toàn bộ số tiền dưới đây tỷ lệ thuận với con số đó: đây là GIẢ ĐỊNH của bạn, không phải dự báo của engine.`
     );
   } else if (!history.enough) {
     notes.push(
       history.sessions === 0
-        ? "Brand chưa có ca đối soát nào — không có lịch sử để gợi ý. Dùng quy tắc lặp, hoặc mượn hình dạng toàn agency (nhập GMV/giờ kỳ vọng)."
+        ? "Brand chưa có ca đối soát nào — không có lịch sử để gợi ý. Dùng quy tắc lặp, hoặc tham khảo phân bổ toàn agency (nhập GMV/giờ kỳ vọng)."
         : `Lịch sử còn ít (${history.sessions} ca, ${history.months} tháng; cần ≥ ${P.minHistorySessions} ca và ≥ ${P.minHistoryMonths} tháng) — gợi ý chỉ để tham khảo.`
     );
   }
@@ -812,10 +812,10 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
     const band = frameBandOf(cand.start);
     const parts: string[] = [];
     if (fe[k].on && Math.abs(fe[k].mult[band] - 1) >= 0.03) {
-      parts.push(`khung ${FRAME_BANDS[band].label} ×${fmtFixed(fe[k].mult[band], 2)} so cùng ngày (${k === "daily" ? "ngày thường" : "ngày Campaign"}${fe[k].check ? "" : ", chưa đủ tháng để kiểm"})`);
+      parts.push(`khung ${FRAME_BANDS[band].label} ×${fmtFixed(fe[k].mult[band], 2)} so cùng ngày (${k === "daily" ? "ngày Daily" : "ngày Campaign"}${fe[k].check ? "" : ", chưa đủ tháng để kiểm"})`);
     }
     const pr = frameProven(fe, k, band);
-    if (pr < 1) parts.push(pr >= 0.93 ? `khung chưa live ${k === "daily" ? "ngày thường" : "ngày Campaign"}` : pr >= 0.85 ? "khung mới live 1–2 ca" : "khung chưa từng live");
+    if (pr < 1) parts.push(pr >= 0.93 ? `khung chưa live ${k === "daily" ? "ngày Daily" : "ngày Campaign"}` : pr >= 0.85 ? "khung mới live 1–2 ca" : "khung chưa từng live");
     return parts.join(" · ");
   };
   const marginalScore = (cand: Candidate, state: Candidate[], targetHours: number) => {
@@ -975,7 +975,7 @@ export function suggestMonthPlan(history: HistorySummary, c: SuggestConstraints)
       notes.push(`Khuôn ngày Campaign học từ lịch sử: ${raised.map((b) => `${label[b]} ~${fmtFixed(history.campHoursPerDay[b], 0)}h/ngày`).join(", ")} → xếp đủ giờ ngày Campaign trước (tới ${raised.map((b) => `${dayCapOf(b)} ca`).join("/")}), phần còn lại mới chia cho ngày Daily (tối đa ${maxPerDay} ca); tối đa ca/ngày của kế hoạch được nâng theo khi áp gợi ý.`);
     }
   }
-  if (c.calibration && c.calibration.size > 0) notes.push(`Đã hiệu chỉnh GMV/giờ theo kế hoạch vs thực tế các tháng trước (${c.calibration.size} khung 2 giờ có dữ liệu, so với lệch chung của kênh).`);
+  if (c.calibration && c.calibration.size > 0) notes.push(`Đã hiệu chỉnh GMV/giờ theo kế hoạch và thực tế các tháng trước (${c.calibration.size} khung 2 giờ có dữ liệu, so với lệch chung của kênh).`);
   // Chế độ target: trần giờ = sức chứa khung (mọi ngày còn lại × giờ khung), dừng khi dự báo chạm target.
   const capacityHours = [...new Set(candidates.map((x) => x.date))].length * ((winEnd - winStart) / 60);
   const main = greedy(stopAtTarget ? capacityHours : committed);

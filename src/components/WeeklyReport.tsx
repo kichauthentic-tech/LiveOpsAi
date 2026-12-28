@@ -166,7 +166,7 @@ const DailyChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
                   <div style={tooltipBox}>
                     <p className="font-bold">{DOW[dowOf(d.date)]} {dm(d.date)}{d.bucket !== "daily" && <span style={{ color: bucketColor(d.bucket) }}> · {bucketShort(d.bucket)}</span>}</p>
                     <p>Target: <b>{fmtVndFull(d.target)}</b></p>
-                    <p>Thực đạt: <b>{d.state === "done" ? fmtVndFull(d.actual ?? 0) : d.state === "waiting" ? "chưa có số" : "chưa tới ngày"}</b></p>
+                    <p>Thực đạt: <b>{d.state === "done" ? fmtVndFull(d.actual ?? 0) : d.state === "waiting" ? "chưa có số liệu" : "chưa tới ngày"}</b></p>
                     {d.pct != null && <p>Đạt: <b>{pctStr(d.pct)}</b> · {d.sessions} ca</p>}
                   </div>
                 );
@@ -280,7 +280,7 @@ const CampaignTable: React.FC<{ list: CampaignLine[]; month: string }> = ({ list
           <th className="py-1.5 pr-3 font-medium text-right">Target</th>
           <th className="py-1.5 pr-3 font-medium text-right">Thực đạt</th>
           <th className="py-1.5 pr-3 font-medium text-right">Dự báo</th>
-          <th className="py-1.5 pr-3 font-medium text-right" title="Năng suất cần trên giờ còn lại trong lịch để đạt target, so với mức thường đạt ở cùng loại ngày">Cần / thường đạt (mỗi giờ)</th>
+          <th className="py-1.5 pr-3 font-medium text-right" title="Năng suất cần trên giờ còn lại trong lịch để đạt target, so với mức thường đạt ở cùng loại ngày">Cần đạt / mức thường (mỗi giờ)</th>
           <th className="py-1.5 font-medium text-right">Ca chưa host</th>
         </tr>
       </thead>
@@ -335,7 +335,7 @@ const MetricsTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
               <th className="py-1.5 pr-3 font-medium">Chỉ số</th>
               <th className="py-1.5 pr-3 font-medium text-right">Kỳ này <span className="font-normal">({M.groups[g].sessions} ca)</span></th>
               {M.cols.map((c, i) => (
-                <th key={c.key} className={`py-1.5 px-3 font-medium text-right ${i === 0 ? "bg-[var(--surface-hover)]" : ""}`} title={`${dm(c.from)}–${dm(c.to)} · ${c.sessions} ca có số`}>
+                <th key={c.key} className={`py-1.5 px-3 font-medium text-right ${i === 0 ? "bg-[var(--surface-hover)]" : ""}`} title={`${dm(c.from)}–${dm(c.to)} · ${c.sessions} ca có số liệu`}>
                   {c.label} <span className="font-normal">({c.sessions} ca)</span>
                 </th>
               ))}
@@ -373,7 +373,7 @@ const MetricsTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
 
 const FindingList: React.FC<{ list: Finding[]; tone: "good" | "bad" }> = ({ list, tone }) => {
   const color = tone === "good" ? C.good : C.bad;
-  if (list.length === 0) return <p className="text-xs text-[var(--text-muted)]">{tone === "good" ? "Chưa có điểm nào vượt rõ mức thường." : "Không có điểm nào lệch xấu rõ so mức thường."}</p>;
+  if (list.length === 0) return <p className="text-xs text-[var(--text-muted)]">{tone === "good" ? "Chưa có điểm nào vượt rõ mức thường." : "Không có chỉ số nào giảm rõ so với mức thường."}</p>;
   return (
     <ol className="space-y-2">
       {list.map((f, i) => (
@@ -402,8 +402,8 @@ const NextWeekBlock: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatTile frame="box" label="Target tuần sau" value={fmtVndShort(n.target)} hint={`${n.slots} ca · ${fmtFixed(n.hours, 0)}h${n.campDays.length ? ` · có ${n.campDays.map((c) => bucketShort(c.bucket)).join(", ")}` : ""}`} />
         <StatTile frame="box" label="Dự báo (mức thường)" value={fmtVndShort(n.base)} tone={toneClass(pBase)} hint={pBase != null ? `${pctStr(pBase)} target` : "chưa đủ ca để đo"} />
-        <StatTile frame="box" label="Dự báo (phong độ kỳ này)" value={fmtVndShort(n.momentum)} tone={toneClass(pMom)} hint={n.momentumRatio != null ? `${pctStr(pMom)} target · năng suất ×${fmtFixed(n.momentumRatio, 2)}` : "—"} />
-        <StatTile frame="box" label="Cần / thường đạt mỗi giờ" value={<span>{fmtVndShort(n.needPerHour)} <span className="text-[var(--text-faint)] text-sm">/ {fmtVndShort(n.usualPerHour)}</span></span>} tone={n.needPerHour != null && n.usualPerHour != null && n.needPerHour > n.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint="target ÷ giờ lịch so mức thường" />
+        <StatTile frame="box" label="Dự báo (hiệu suất kỳ này)" value={fmtVndShort(n.momentum)} tone={toneClass(pMom)} hint={n.momentumRatio != null ? `${pctStr(pMom)} target · năng suất ×${fmtFixed(n.momentumRatio, 2)}` : "—"} />
+        <StatTile frame="box" label="Cần đạt / mức thường mỗi giờ" value={<span>{fmtVndShort(n.needPerHour)} <span className="text-[var(--text-faint)] text-sm">/ {fmtVndShort(n.usualPerHour)}</span></span>} tone={n.needPerHour != null && n.usualPerHour != null && n.needPerHour > n.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint="target ÷ giờ lịch so với mức thường" />
         <StatTile frame="box" label="Ca chưa có host" value={`${n.noHost}`} tone={n.noHost > 0 ? "text-[var(--warning)]" : undefined} hint={n.noHost > 0 ? "cần xếp trước khi chạy" : "đủ người"} />
       </div>
       <div className="h-40">
@@ -440,7 +440,7 @@ const span = (from: string, to: string) => `${dm(from)}–${dm(to)}`;
 
 const GrowthTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
   const g = a.growth;
-  if (!g) return <p className="text-xs text-[var(--text-muted)]">Kỳ này chưa ngày nào có số.</p>;
+  if (!g) return <p className="text-xs text-[var(--text-muted)]">Kỳ này chưa ngày nào có số liệu.</p>;
   const campDiff = g.windows.filter((w) => w.campDays !== g.campDays);
   return (
     <div className="space-y-2">
@@ -472,7 +472,7 @@ const GrowthTable: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
         </table>
       </div>
       <p className="text-2xs text-[var(--text-faint)]">
-        Số thực so số thực, tính các ca đã có số; % = kỳ này so với cột đó, tô khi ≥ 10%.
+        Số thực so số thực, tính các ca đã có số liệu; % = kỳ này so với cột đó, tô khi ≥ 10%.
         {campDiff.map((w) => ` ${w.label} có ${w.campDays} ngày campaign, kỳ này ${g.campDays}.`).join("")}
       </p>
     </div>
@@ -505,18 +505,18 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
       </div>
 
       {/* 1 — kỳ này */}
-      <Step n={1} title="Kỳ này đạt được gì" line={pct == null ? "Chưa có số để so target." : <>Tới {a.growth ? dm(a.growth.to) : "—"}: <b className="text-[var(--text)]">{fmtVndShort(r.actual)}</b> / {fmtVndShort(T)} target = <b className={toneClass(pct)}>{pctStr(pct)}</b>{yoy?.change != null && <> · {a.growth?.windows[0].label.replace("Cùng", "cùng")}: <b style={{ color: changeColor(yoy.change, true, yoy.big) }}>{growthText(yoy.change)}</b></>}{topGap && Math.abs(topGap.value) > T * WA.minShare && <> · lệch lớn nhất: <b>{topGap.label} {money(topGap.value)}</b></>}</>} />
+      <Step n={1} title="Kết quả kỳ này" line={pct == null ? "Chưa có số liệu để so target." : <>Tới {a.growth ? dm(a.growth.to) : "—"}: <b className="text-[var(--text)]">{fmtVndShort(r.actual)}</b> / {fmtVndShort(T)} target = <b className={toneClass(pct)}>{pctStr(pct)}</b>{yoy?.change != null && <> · {a.growth?.windows[0].label.replace("Cùng", "cùng")}: <b style={{ color: changeColor(yoy.change, true, yoy.big) }}>{growthText(yoy.change)}</b></>}{topGap && Math.abs(topGap.value) > T * WA.minShare && <> · lệch lớn nhất: <b>{topGap.label} {money(topGap.value)}</b></>}</>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile frame="card" label="Thực đạt / target" value={fmtVndShort(r.actual)} tone={toneClass(pct)} hint={T > 0 ? `${pctStr(pct)} của ${fmtVndShort(T)}` : "chưa có target"} />
         <StatTile frame="card" label={r.actual - T >= 0 ? "Vượt target" : "Còn thiếu"} value={T > 0 ? fmtVndShort(Math.abs(r.actual - T)) : "—"} tone={r.actual - T >= 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} />
         <StatTile frame="card" label={profileOf(w.platform).names.gmvPerHour} value={fmtVndShort(r.gmvPerHour)} tone={a.productivity == null ? undefined : a.productivity >= 1.1 ? "text-[var(--success)]" : a.productivity <= 0.9 ? "text-[var(--danger)]" : undefined} hint={a.productivity != null ? `${pctStr(a.productivity)} mức thường cùng loại ngày` : "chưa đủ ca để so"} />
-        <StatTile frame="card" label="Giờ live · ca" value={`${fmtFixed(r.hours, 1)}h`} hint={`${r.sessions} ca có số${r.waiting ? ` · ${r.waiting} chưa có số` : ""}${r.cancelled ? ` · ${r.cancelled} huỷ` : ""}`} />
+        <StatTile frame="card" label="Giờ live · ca" value={`${fmtFixed(r.hours, 1)}h`} hint={`${r.sessions} ca có số liệu${r.waiting ? ` · ${r.waiting} chưa có số liệu` : ""}${r.cancelled ? ` · ${r.cancelled} huỷ` : ""}`} />
       </div>
       <Card title="Tăng trưởng so cùng kỳ"><GrowthTable a={a} /></Card>
       <div className="grid lg:grid-cols-2 gap-4">
-        <Card title="Target vs thực đạt từng ngày" hint="Gạch màu dưới ngày = ngày campaign."><DailyChart w={w} /></Card>
-        <Card title="Vì sao lệch target — quy ra tiền" hint="Target → ca không chạy → mức target so năng suất thường → từng chỉ số phễu → ca mở thêm → thực đạt. Các phần cộng đúng bằng chênh lệch.">
-          {a.gap ? <GapChart gap={a.gap} /> : <p className="text-xs text-[var(--text-muted)]">Chưa tách được: cần kế hoạch tháng đã chốt và ≥ {WA.minBase} ca có số trong {baseLabelOf(w.month)}.</p>}
+        <Card title="Target và thực đạt từng ngày" hint="Gạch màu dưới ngày = ngày campaign."><DailyChart w={w} /></Card>
+        <Card title="Nguyên nhân lệch target theo GMV" hint="Target → ca không live → mức target so năng suất thường → từng chỉ số phễu → ca mở thêm → thực đạt. Các phần cộng đúng bằng chênh lệch.">
+          {a.gap ? <GapChart gap={a.gap} /> : <p className="text-xs text-[var(--text-muted)]">Chưa tách được: cần kế hoạch tháng đã chốt và ≥ {WA.minBase} ca có số liệu trong {baseLabelOf(w.month)}.</p>}
         </Card>
       </div>
 
@@ -526,8 +526,8 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
         <div className="grid grid-cols-2 gap-3 content-start">
           <StatTile frame="card" label="Run-rate tới nay" value={pctStr(m.runRate)} tone={toneClass(m.runRate)} hint={`${fmtVndShort(m.actual)} / ${fmtVndShort(m.targetToDate)}${m.asOf ? ` · tới ${dm(m.asOf)}` : ""}`} />
           <StatTile frame="card" label="Target tháng" value={fmtVndShort(m.target)} hint={`còn ${fmtVndShort(m.remainingTarget)}`} />
-          <StatTile frame="card" label="Dự báo cuối tháng" value={fmtVndShort(m.forecast?.p50 ?? m.keepPace)} tone={toneClass(m.forecastPct)} hint={<>{m.forecast ? `${fmtVndShort(m.forecast.lo)} – ${fmtVndShort(m.forecast.hi)}${m.landing ? ` · ${m.landing}` : ""}` : "kênh mới: giữ nhịp hiện tại"}{a.prevMonthGmv ? <span className="block">tháng trước {fmtVndShort(a.prevMonthGmv)} ({signed(fcOf(m) != null ? (fcOf(m) as number) / a.prevMonthGmv - 1 : null)})</span> : null}</>} />
-          <StatTile frame="card" label="Cần / thường đạt mỗi giờ" value={<span>{fmtVndShort(m.needPerHour)} <span className="text-sm text-[var(--text-faint)]">/ {fmtVndShort(m.usualPerHour)}</span></span>} tone={m.needPerHour != null && m.usualPerHour != null && m.needPerHour > m.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint={`${fmtFixed(m.remainingHours, 0)}h còn trong lịch`} />
+          <StatTile frame="card" label="Dự báo cuối tháng" value={fmtVndShort(m.forecast?.p50 ?? m.keepPace)} tone={toneClass(m.forecastPct)} hint={<>{m.forecast ? `${fmtVndShort(m.forecast.lo)} – ${fmtVndShort(m.forecast.hi)}${m.landing ? ` · ${m.landing}` : ""}` : "kênh mới: giữ tiến độ hiện tại"}{a.prevMonthGmv ? <span className="block">tháng trước {fmtVndShort(a.prevMonthGmv)} ({signed(fcOf(m) != null ? (fcOf(m) as number) / a.prevMonthGmv - 1 : null)})</span> : null}</>} />
+          <StatTile frame="card" label="Cần đạt / mức thường mỗi giờ" value={<span>{fmtVndShort(m.needPerHour)} <span className="text-sm text-[var(--text-faint)]">/ {fmtVndShort(m.usualPerHour)}</span></span>} tone={m.needPerHour != null && m.usualPerHour != null && m.needPerHour > m.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint={`${fmtFixed(m.remainingHours, 0)}h còn trong lịch`} />
         </div>
         <Card title="Luỹ kế tháng và hướng dự báo"><CumChart w={w} forecast={m.forecast?.p50 ?? m.keepPace} /></Card>
       </div>
@@ -548,13 +548,13 @@ export const ChannelSection: React.FC<{ row: Row; brand?: Pick<Brand, "name" | "
       </div>
 
       {/* 6 — tuần sau */}
-      <Step n={6} title={`Dự báo tuần sau · ${dm(a.next.from)}–${dm(a.next.to)}`} line="Giờ trong lịch × GMV/giờ thường đạt cùng loại ngày; bản thứ hai nhân thêm phong độ kỳ này." />
+      <Step n={6} title={`Dự báo tuần sau · ${dm(a.next.from)}–${dm(a.next.to)}`} line="Giờ trong lịch × GMV/giờ thường đạt cùng loại ngày; bản thứ hai nhân thêm hiệu suất kỳ này." />
       <Card title="Lịch và dự báo"><NextWeekBlock a={a} /></Card>
 
       <p className="text-2xs text-[var(--text-faint)]">
         {w.targetSource === "plan" ? "Target: Kế Hoạch Tháng đã chốt (ca mở thêm target 0)." : w.targetSource === "sessions" ? "Kế hoạch tháng chưa chốt — target lấy từ target từng ca." : "Chưa có target."}
         {w.manualCount > 0 && ` ${w.manualCount} ca trong kỳ là số tự khai, chưa có file giao ca/đối soát — còn có thể lệch.`}
-        {` Mức thường = ${baseLabelOf(w.month)} cùng loại ngày (${a.baseline.count.get("all") ?? 0} ca có số ${dm(a.baseline.from)}–${dm(a.baseline.to)}).`}
+        {` Mức thường = ${baseLabelOf(w.month)} cùng loại ngày (${a.baseline.count.get("all") ?? 0} ca có số liệu ${dm(a.baseline.from)}–${dm(a.baseline.to)}).`}
       </p>
     </section>
   );
@@ -576,7 +576,7 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatTile frame="card" label="Kỳ này: thực đạt / target" value={fmtVndShort(A)} tone={toneClass(T > 0 ? A / T : null)} hint={T > 0 ? `${pctStr(A / T)} của ${fmtVndShort(T)}` : "—"} />
-        <StatTile frame="card" label={`So ${yoyLabel.replace("Cùng", "cùng")}`} value={growthText(allYoy)} tone={allYoy == null || Math.abs(allYoy) < 10 ? undefined : allYoy > 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} hint={pmGmv > 0 ? `${fmtVndShort(pmGmv)} → ${fmtVndShort(cm)}` : "tháng trước chưa chạy"} />
+        <StatTile frame="card" label={`So ${yoyLabel.replace("Cùng", "cùng")}`} value={growthText(allYoy)} tone={allYoy == null || Math.abs(allYoy) < 10 ? undefined : allYoy > 0 ? "text-[var(--success)]" : "text-[var(--danger)]"} hint={pmGmv > 0 ? `${fmtVndShort(pmGmv)} → ${fmtVndShort(cm)}` : "tháng trước chưa live"} />
         <StatTile frame="card" label="Dự báo cuối tháng / target" value={fmtVndShort(mF)} tone={toneClass(mT > 0 ? mF / mT : null)} hint={mT > 0 ? `${pctStr(mF / mT)} của ${fmtVndShort(mT)}` : "—"} />
         <StatTile frame="card" label="Tuần sau: dự báo / target" value={fmtVndShort(nB)} tone={toneClass(nT > 0 ? nB / nT : null)} hint={nT > 0 ? `${pctStr(nB / nT)} của ${fmtVndShort(nT)}` : "chưa có lịch"} />
         <StatTile frame="card" label="Account theo dự báo tháng" value={`${rows.filter((r) => (r.a.month.forecastPct ?? 0) >= 1).length} đạt · ${rows.filter((r) => r.a.month.forecastPct != null && r.a.month.forecastPct < 1).length} hụt`} hint={`${rows.length} account`} />
@@ -590,7 +590,7 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
                 <th className="py-1.5 pr-3 font-medium text-right">Kỳ này</th>
                 <th className="py-1.5 pr-3 font-medium text-right" title="GMV kỳ này so đúng những ngày đó của tháng trước">{yoyLabel}</th>
                 <th className="py-1.5 pr-3 font-medium text-right" title="GMV kỳ này so kỳ liền trước cùng số ngày">Kỳ liền trước</th>
-                <th className="py-1.5 pr-3 font-medium text-right" title="GMV/giờ so mức thường cùng loại ngày">Năng suất</th>
+                <th className="py-1.5 pr-3 font-medium text-right" title="GMV/giờ so với mức thường cùng loại ngày">Năng suất</th>
                 <th className="py-1.5 pr-3 font-medium text-right">Run-rate tháng</th>
                 <th className="py-1.5 pr-3 font-medium w-[18%]">Dự báo cuối tháng / target</th>
                 <th className="py-1.5 pr-3 font-medium text-right">Campaign kế tiếp</th>
@@ -614,7 +614,7 @@ export const OverviewBlock: React.FC<{ rows: Row[] }> = ({ rows }) => {
                       return (
                         <td key={i} className="py-2 pr-3 text-right tabular-nums whitespace-nowrap">
                           <b style={{ color: changeColor(v?.change ?? null, true, v?.big ?? false) }}>{growthText(v?.change)}</b>
-                          <span className="block text-2xs text-[var(--text-muted)]">{v?.v == null ? "chưa chạy" : `từ ${fmtVndShort(v.v)}`}</span>
+                          <span className="block text-2xs text-[var(--text-muted)]">{v?.v == null ? "chưa live" : `từ ${fmtVndShort(v.v)}`}</span>
                           {i === 0 && perH?.vals[0].change != null && <span className="block text-2xs text-[var(--text-faint)]">GMV/giờ {growthText(perH.vals[0].change)}</span>}
                         </td>
                       );
@@ -687,12 +687,12 @@ export const WeeklyReport: React.FC<WeeklyReportProps> = ({ platform, today, bra
     const num = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? "" : Math.round(v * 1000) / 1000);
     downloadSheetsAsXlsx(
       [
-        { name: "Tong quan", rows: rows.map(({ w, a }) => ({ Account: w.name, "Sàn": w.platform, "Từ": w.from, "Đến": w.to, "Target tới nay": w.range.targetToDate, "Thực đạt": w.range.actual, "% target": num(w.range.targetToDate > 0 ? w.range.actual / w.range.targetToDate : null), "Cùng kỳ tháng trước": num(growthRow(a, "gmv")?.vals[0].v), "% so cùng kỳ": num(growthRow(a, "gmv")?.vals[0].change != null ? (growthRow(a, "gmv")!.vals[0].change as number) / 100 : null), "Kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].v), "% so kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].change != null ? (growthRow(a, "gmv")!.vals[1].change as number) / 100 : null), "Cả tháng trước": num(a.prevMonthGmv), "Năng suất so mức thường": num(a.productivity), "Giờ live": num(w.range.hours), "GMV/giờ": num(w.range.gmvPerHour), "Target tháng": a.month.target ?? "", "Run-rate tháng": num(a.month.runRate), "Dự báo cuối tháng": num(a.month.forecast?.p50 ?? a.month.keepPace), "Dự báo / target": num(a.month.forecastPct), "Target tuần sau": a.next.target, "Dự báo tuần sau": num(a.next.base), "Điểm chính": a.oneLine })) },
+        { name: "Tong quan", rows: rows.map(({ w, a }) => ({ Account: w.name, "Sàn": w.platform, "Từ": w.from, "Đến": w.to, "Target tới nay": w.range.targetToDate, "Thực đạt": w.range.actual, "% target": num(w.range.targetToDate > 0 ? w.range.actual / w.range.targetToDate : null), "Cùng kỳ tháng trước": num(growthRow(a, "gmv")?.vals[0].v), "% so cùng kỳ": num(growthRow(a, "gmv")?.vals[0].change != null ? (growthRow(a, "gmv")!.vals[0].change as number) / 100 : null), "Kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].v), "% so kỳ liền trước": num(growthRow(a, "gmv")?.vals[1].change != null ? (growthRow(a, "gmv")!.vals[1].change as number) / 100 : null), "Cả tháng trước": num(a.prevMonthGmv), "Năng suất so với mức thường": num(a.productivity), "Giờ live": num(w.range.hours), "GMV/giờ": num(w.range.gmvPerHour), "Target tháng": a.month.target ?? "", "Run-rate tháng": num(a.month.runRate), "Dự báo cuối tháng": num(a.month.forecast?.p50 ?? a.month.keepPace), "Dự báo / target": num(a.month.forecastPct), "Target tuần sau": a.next.target, "Dự báo tuần sau": num(a.next.base), "Điểm chính": a.oneLine })) },
         { name: "Tang truong", rows: rows.flatMap(({ w, a }) => (a.growth ? a.growth.rows.map((m) => ({ Account: w.name, "Chỉ số": m.label, "Kỳ này": num(m.cur), ...Object.fromEntries(a.growth!.windows.flatMap((x, i) => [[x.label, num(m.vals[i].v)], [`% so ${x.label}`, num(m.vals[i].change)]])) })) : [])) },
-        { name: "Highlight - cai thien", rows: rows.flatMap(({ w, a }) => [...a.highlights, ...a.improvements].map((f) => ({ Account: w.name, Loại: f.tone === "good" ? "Highlight" : "Cần cải thiện", "Kết luận": f.title, "Số": f.evidence, "Vì sao": f.reason ?? "", "Làm gì": f.action ?? "", "Tiền tác động": num(f.amount) }))) },
+        { name: "Highlight - cai thien", rows: rows.flatMap(({ w, a }) => [...a.highlights, ...a.improvements].map((f) => ({ Account: w.name, Loại: f.tone === "good" ? "Highlight" : "Cần cải thiện", "Kết luận": f.title, "Số": f.evidence, "Vì sao": f.reason ?? "", "Làm gì": f.action ?? "", "Tác động GMV": num(f.amount) }))) },
         { name: "Campaign", rows: rows.flatMap(({ w, a }) => a.campaigns.map((c) => ({ Account: w.name, "Đợt": c.label, "Trạng thái": STATUS_TEXT[c.status], Target: c.target, "Thực đạt": c.actual, "% target": num(c.pct), "Dự báo": num(c.forecast), "Dự báo / target": num(c.forecastPct), "Cần GMV/giờ": num(c.needPerHour), "Thường đạt GMV/giờ": num(c.usualPerHour), "Ca chưa host": c.noHost }))) },
         { name: "Key metrics 3 thang", rows: rows.flatMap(({ w, a }) => a.metrics.rows.flatMap((m) => a.metrics.groups.map((g, gi) => ({ Account: w.name, "Chỉ số": m.label, "Nhóm ngày": g.label, "Kỳ này": num(m.byGroup[gi].cur), ...Object.fromEntries(a.metrics.cols.flatMap((c, ci) => [[c.label, num(m.byGroup[gi].vals[ci].v)], [`% so ${c.label}`, num(m.byGroup[gi].vals[ci].change)]])) })))) },
-        { name: "Tung ca", rows: rows.flatMap(({ w, a }) => a.sessions.map((r) => ({ Account: w.name, "Ngày": r.session.date, "Giờ": `${r.session.startTime?.slice(0, 5)}-${r.session.endTime?.slice(0, 5)}`, "Loại ngày": CAMP_DAY_BUCKET_LABEL[r.bucket], Host: r.session.hostName ?? "", Target: r.target, GMV: r.state === "done" ? r.agg.gmv : "", "% target": num(r.pct), "Giờ live": num(r.hours), "GMV/giờ so mức thường": num(r.ratio), "Đánh giá": r.targetHigh ? "Target cao" : r.verdict === "up" ? "Phát huy" : r.verdict === "down" ? "Cần lưu ý" : r.verdict === "nodata" ? "Thiếu số" : "", "Lý do": r.reason ?? "", "Gợi ý": r.action ?? "" }))) },
+        { name: "Tung ca", rows: rows.flatMap(({ w, a }) => a.sessions.map((r) => ({ Account: w.name, "Ngày": r.session.date, "Giờ": `${r.session.startTime?.slice(0, 5)}-${r.session.endTime?.slice(0, 5)}`, "Loại ngày": CAMP_DAY_BUCKET_LABEL[r.bucket], Host: r.session.hostName ?? "", Target: r.target, GMV: r.state === "done" ? r.agg.gmv : "", "% target": num(r.pct), "Giờ live": num(r.hours), "GMV/giờ so với mức thường": num(r.ratio), "Đánh giá": r.targetHigh ? "Target cao" : r.verdict === "up" ? "Phát huy" : r.verdict === "down" ? "Cần lưu ý" : r.verdict === "nodata" ? "Thiếu số" : "", "Lý do": r.reason ?? "", "Gợi ý": r.action ?? "" }))) },
         { name: "Tuan sau", rows: rows.flatMap(({ w, a }) => a.next.byDay.map((d) => ({ Account: w.name, "Ngày": d.date, "Loại ngày": CAMP_DAY_BUCKET_LABEL[d.bucket], "Số ca": d.slots, Target: d.target, "Dự báo mức thường": num(d.base), "Ca chưa host": d.noHost }))) }
       ],
       `BaoCaoTuan_${platform}_${bounds.from}_${bounds.to}.xlsx`

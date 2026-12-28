@@ -192,7 +192,7 @@ export function compareAround(days: TimelineDay[], bars: TimelineBar[], a: strin
   return { before: pick(addDays(a, -7), addDays(a, -1)), during: pick(a, b), after: pick(addDays(b, 1), addDays(b, 7)), near };
 }
 
-const list = (xs: string[], n = 2): string => xs.slice(0, n).join(", ") + (xs.length > n ? ` và ${xs.length - n} thứ khác` : "");
+const list = (xs: string[], n = 2): string => xs.slice(0, n).join(", ") + (xs.length > n ? ` và ${xs.length - n} yếu tố khác` : "");
 
 /** Quãng yếu nhất = chuỗi giai đoạn "low" liền nhau hụt nhiều tiền nhất so với mức trung bình của kỳ (hai đợt yếu sát nhau là một). */
 export function weakest(days: TimelineDay[], stages: Stage[]): Stage | null {
@@ -203,7 +203,7 @@ export function weakest(days: TimelineDay[], stages: Stage[]): Stage | null {
   for (const r of runs) {
     const ds = between(days, r[0].start, r[r.length - 1].end);
     const lack = nums(ds, "gmv").reduce((a, g) => a + base - g, 0);
-    if (ds.length >= 3 && (!best || lack > best.lack)) best = { s: { ...stageOf(ds, r.length > 1 ? "Quãng yếu" : r[0].label), tone: "low" }, lack };
+    if (ds.length >= 3 && (!best || lack > best.lack)) best = { s: { ...stageOf(ds, r.length > 1 ? "Giai đoạn yếu" : r[0].label), tone: "low" }, lack };
   }
   return best?.s ?? null;
 }
@@ -224,14 +224,14 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
   // Hàng hết từ đầu kỳ không giải thích được vì sao riêng quãng này yếu.
   const short = (s: Stage) => bars.filter((b) => b.lane === "stock" && b.tone === "bad" && b.start > days[0].date && runsThrough(b, s));
   const blind = (s: Stage) => !!noPromo?.has(s.start.slice(0, 7)) || !!noPromo?.has(s.end.slice(0, 7));
-  const BLIND = "Chưa có file khuyến mãi nên chưa biết chương trình nào bật hay tắt lúc đó.";
+  const BLIND = "Chưa có file khuyến mãi nên chưa biết chương trình nào bắt đầu hay kết thúc lúc đó.";
   if (rated.length >= 3) {
     const top = [...rated].sort((a, b) => b.gmvPerDay! - a.gmvPerDay!)[0];
     const low = weakest(days, stages);
     const on = started(top);
-    const programs = on.length === 0 ? `${blind(top) ? BLIND : "Không có chương trình hay hàng mới nào bật quanh lúc đó."} Giờ live ${vn(top.hoursPerDay, 1)} giờ mỗi ngày.`
+    const programs = on.length === 0 ? `${blind(top) ? BLIND : "Không có chương trình hoặc đợt về hàng nào quanh thời điểm đó."} Giờ live ${vn(top.hoursPerDay, 1)} giờ mỗi ngày.`
         : on.length === 1 ? `Cùng lúc có ${on[0].name}.`
-        : `Cùng lúc có ${list(on.map((b) => b.name), 3)}. Nhiều thứ đổi cùng lúc nên chưa tách được thứ nào kéo mạnh nhất.`;
+        : `Cùng lúc có ${list(on.map((b) => b.name), 3)}. Nhiều yếu tố đổi cùng lúc nên chưa tách được yếu tố nào tác động mạnh nhất.`;
     const up = why(top);
     out.push({
       title: `${span(top.start, top.end)} ${who}bán mạnh nhất, ${mil(top.gmvPerDay!)} mỗi ngày`,
@@ -244,7 +244,7 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
       if (s.length) parts.push(list(s.map((b) => b.name)));
       if (e.length) parts.push(`Vừa kết thúc ${list(e.map((b) => b.name))}`);
       if (before && before.hoursPerDay > low.hoursPerDay * 1.25) parts.push(`Giờ live từ ${vn(before.hoursPerDay, 1)} còn ${vn(low.hoursPerDay, 1)} giờ mỗi ngày`);
-      out.push({ title: `${span(low.start, low.end)} ${who}yếu nhất, ${mil(low.gmvPerDay!)} mỗi ngày`, body: parts.length ? `${parts.join(". ")}.` : blind(low) ? BLIND : "Không thấy chương trình nào kết thúc hay hàng nào hết quanh lúc đó.", start: low.start, end: low.end });
+      out.push({ title: `${span(low.start, low.end)} ${who}yếu nhất, ${mil(low.gmvPerDay!)} mỗi ngày`, body: parts.length ? `${parts.join(". ")}.` : blind(low) ? BLIND : "Không có chương trình nào kết thúc hoặc sản phẩm nào hết hàng quanh thời điểm đó.", start: low.start, end: low.end });
     }
   }
   for (const b of bars.filter((x) => x.lane === "stock" && x.tone === "bad").slice(0, 2)) {
@@ -262,20 +262,20 @@ export function buildFindings(days: TimelineDay[], bars: TimelineBar[], stages: 
     };
     const off = d.now < d.before * 0.1;
     out.push({
-      title: `${l.short} ${off ? "gần như tắt" : "tụt"} ở ${span(d.start, d.end)}`,
+      title: `${l.short} ${off ? "gần như tắt" : "giảm"} ở ${span(d.start, d.end)}`,
       body: `${off ? "" : `Còn ${mil(d.now)} mỗi ngày. `}7 ngày trước đó thường khoảng ${mil(d.before)} mỗi ngày.${move("clicks", "Lượt nhấp", vn)}${move("gmv", liveOnly ? w.live : w.gmv, mil)}`,
       start: d.start, end: d.end
     });
   }
   out.push(...[adsByKind(usual, lanes), flashShare(days, w), spec?.drivers && !liveOnly ? channelMix(usual, spec) : null].filter((x): x is Finding => !!x).map((f) => (usual.length < days.length && !f.title.startsWith("Flash") ? { ...f, body: `${f.body} Không tính ngày có đơn rất lớn.` } : f)));
   const idle = bars.filter((x) => x.lane === "stock" && x.tone === "mid");
-  if (idle.length) out.push({ title: "Còn hàng mà không ra đơn", body: idle.slice(0, 3).map((b) => `${b.item ?? b.name} (${(b.detail ?? "").replace("Tồn ", "còn ")}, ${span(b.start, b.end)})`).join("; ") + ".", start: idle[0].start, end: idle[0].end });
+  if (idle.length) out.push({ title: "Còn hàng nhưng không có đơn", body: idle.slice(0, 3).map((b) => `${b.item ?? b.name} (${(b.detail ?? "").replace("Tồn ", "còn ")}, ${span(b.start, b.end)})`).join("; ") + ".", start: idle[0].start, end: idle[0].end });
   const zero = bars.filter((b) => (b.lane === "voucher" || b.lane === "gift" || b.lane === "combo") && b.orders === 0 && daysBetween(b.start, b.end).length >= 5);
-  if (zero.length) out.push({ title: `${zero.length} chương trình chạy mà không ra đơn`, body: `${list(zero.map((b) => b.name), 3)}.`, start: zero[0].start, end: zero[0].end });
+  if (zero.length) out.push({ title: `${zero.length} chương trình có chạy nhưng không có đơn`, body: `${list(zero.map((b) => b.name), 3)}.`, start: zero[0].start, end: zero[0].end });
   const hours = days.reduce((a, d) => a + d.hours, 0), z = days.reduce((a, d) => a + d.zeroHours, 0);
   if (hours > 0 && z / hours >= 0.08) {
     const worst = [...stages].sort((a, b) => zeroHours(days, b) - zeroHours(days, a))[0];
-    out.push({ title: `${vn(z, 0)} giờ live không ra đơn`, body: `Bằng ${vn((z / hours) * 100)}% giờ live của kỳ, nhiều nhất ở ${span(worst.start, worst.end)} (${vn(zeroHours(days, worst), 0)} giờ).`, start: worst.start, end: worst.end });
+    out.push({ title: `${vn(z, 0)} giờ live không có đơn`, body: `Bằng ${vn((z / hours) * 100)}% giờ live của kỳ, nhiều nhất ở ${span(worst.start, worst.end)} (${vn(zeroHours(days, worst), 0)} giờ).`, start: worst.start, end: worst.end });
   }
   return out.slice(0, 6);
 }
@@ -314,8 +314,8 @@ export function bigOrders(days: TimelineDay[], w: Words, spec?: TimelineSpec, gi
     const top = [...gifts].sort((a, b) => b.sales - a.sales)[0], at = ds.length ? ds : known;
     const same = ds.length > 0 && gift <= sum(ds, "gmv") && gift >= sum(ds, "gmv") * 0.6;
     return {
-      title: `${mil(gift)} ${name} là hàng quà tặng, ${vn((gift / total) * 100)}% cả kỳ`,
-      body: `${top.name.replace(/^\(quà tặng không bán\)\s*/i, "").replace(/\s*\([^)]*\)?$/, "").slice(0, 50).trim()}, sàn vẫn ghi giá vào ${name}. Trừ ra còn ${mil(total - gift)}.${same ? ` Nằm ở ${ds.length} ngày có đơn rất lớn: ${dates}${sum(ds, "cancelled") >= gift * 0.98 ? ", đơn đã hủy" : ""}.` : ""}`,
+      title: `${mil(gift)} ${name} là quà tặng, ${vn((gift / total) * 100)}% cả kỳ`,
+      body: `${top.name.replace(/^\(quà tặng không bán\)\s*/i, "").replace(/\s*\([^)]*\)?$/, "").slice(0, 50).trim()}, sàn vẫn ghi giá vào ${name}. Sau khi trừ còn ${mil(total - gift)}.${same ? ` Nằm ở ${ds.length} ngày có đơn rất lớn: ${dates}${sum(ds, "cancelled") >= gift * 0.98 ? ", đơn đã huỷ" : ""}.` : ""}`,
       start: at[0].date, end: at[at.length - 1].date
     };
   }
@@ -382,7 +382,7 @@ const zeroHours = (days: TimelineDay[], s: Stage) => between(days, s.start, s.en
 /** Tiêu đề kết luận của cả kỳ. */
 export function headline(days: TimelineDay[], stages: Stage[], liveOnly = false, w: Words = TIKTOK_WORDS): string {
   const r = stages.filter((s) => s.gmvPerDay != null);
-  if (!r.length) return "Chưa có số cho kỳ này";
+  if (!r.length) return "Chưa có số liệu cho kỳ này";
   const g = liveOnly ? w.live : w.gmv, lead = liveOnly ? "Livestream mạnh nhất" : "Mạnh nhất";
   const top = [...r].sort((a, b) => b.gmvPerDay! - a.gmvPerDay!)[0];
   const low = weakest(days, stages);

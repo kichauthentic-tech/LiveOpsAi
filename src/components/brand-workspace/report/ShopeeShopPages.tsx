@@ -1,12 +1,13 @@
 import React from "react";
 import { useFlow } from "./flow";
+import { platformName } from "../../../lib/platforms/enNames";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { fmtFixed } from "../../../lib/format";
 import { SHOPEE_SHOP as SS } from "../../../lib/metricGlossary";
 import { shopeeShopMonthThrough, shopeeShopSourcesThrough, shopeeShopSpikeDays, shopeeVisitsGrowth, type ShopeeShopMonth, type ShopeeShopDay, type ShopeeShopSnapshot } from "../../../lib/report/shopeeShopReport";
 import { DemoHead, DemoKpis, DemoPage, DemoPanel, DemoStack, DemoTable, Html, type DemoKpi } from "./DemoBlocks";
 import { bandLabel, esc, fmtM, fmtP, hbars, svg, tbl, TX, type TableRow } from "./demoCharts";
-import { monthLong, monthShort, numLocale, t as tr } from "../../../lib/displayLang";
+import { enCount, monthLong, monthShort, numLocale, t as tr } from "../../../lib/displayLang";
 
 // 3 trang CẢ SHOP của Report Tháng Shopee (bản 7, 31/10/2026) + các khối cả shop gắn vào trang Sản phẩm / Quảng cáo / Đơn huỷ.
 // Số lấy từ bản chụp (`shop`, `shopPrev`) — dựng từ 5 file cả shop ở Dữ Liệu Gốc. GMV = Sales(Placed Order).
@@ -26,13 +27,13 @@ const notes = (...xs: (React.ReactNode | null)[]) => xs.filter((x) => x != null)
 const nf = (v: number) => Math.round(v).toLocaleString(numLocale());
 
 /** Nhãn nhỏ "Bối cảnh cả shop" đặt đầu panel: phần ngoài phạm vi vận hành của YFB. */
-export const ContextTag: React.FC = () => <span style={{ fontSize: 11, color: "var(--muted)", border: "1px solid var(--line)", borderRadius: 99, padding: "1px 8px", marginLeft: 8 }}>{tr("Bối cảnh cả shop", "Whole-shop context")}</span>;
+export const ContextTag: React.FC = () => <span style={{ fontSize: 11, color: "var(--muted)", border: "1px solid var(--line)", borderRadius: 99, padding: "1px 8px", marginLeft: 8 }}>{tr("Bối cảnh toàn shop", "Whole-shop context")}</span>;
 
 const MissingFile: React.FC<{ what: string; canManage: boolean; gift?: boolean }> = ({ what, canManage, gift }) => (
   <p className="pns">
     {gift
-      ? tr("Mục này chưa hiện số: file Shopee không tách được phần hàng quà tặng không bán, mà quà tặng đang bị ghi vào doanh số. Có file đã loại SKU quà tặng thì mục này hiện lại.", "Not shown yet: the Shopee file cannot separate non-sale gift items, which are being counted as sales. This section returns once a file without gift SKUs is available.")
-      : canManage ? `Chưa có file ${what} của tháng này — tải ở Dữ Liệu Gốc, nhóm "File cả shop".` : tr("Chưa có số liệu cho phần này trong tháng.", "No data for this section this month yet.")}
+      ? tr("Mục này tạm ẩn số liệu vì file Shopee tính cả quà tặng không bán vào doanh số. Số liệu sẽ hiện khi có file đã loại SKU quà tặng.", "Not shown yet: the Shopee file cannot separate non-sale gift items, which are being counted as sales. This section returns once a file without gift SKUs is available.")
+      : canManage ? `Chưa có file ${what} của tháng này — tải ở Dữ Liệu Gốc, nhóm "File toàn shop".` : tr("Chưa có số liệu cho phần này trong tháng.", "No data for this section this month yet.")}
   </p>
 );
 
@@ -66,15 +67,15 @@ export const shopeeShopHeadlines = (shop: ShopeeShopSnapshot | null | undefined,
   return {
     growth: tr(
       `${SS.totalSales} ${fmtM(shop.placed)}, ${shop.newBuyers > 0 && shop.buyers > 0 ? `${pc(ratio(shop.newBuyers, shop.buyers), 0)} số người mua là ${SS.newBuyers.toLowerCase()}` : `chưa tách ${SS.newBuyers.toLowerCase()}`}${newShare ? `, mang ${pc(newShare.share, 0)} doanh số` : ""}${spikes.days.length ? `. ${spikes.days.length} ngày có đơn lớn tạo ${pc(spikes.share * 100, 0)} doanh số tháng.` : "."}`,
-      `${SS.totalSales} ${fmtM(shop.placed)}, ${shop.newBuyers > 0 && shop.buyers > 0 ? `${pc(ratio(shop.newBuyers, shop.buyers), 0)} of buyers are ${SS.newBuyers.toLowerCase()}` : `${SS.newBuyers.toLowerCase()} not separated yet`}${newShare ? `, bringing ${pc(newShare.share, 0)} of sales` : ""}${spikes.days.length ? `. ${spikes.days.length} day(s) with large orders made ${pc(spikes.share * 100, 0)} of the month's sales.` : "."}`
+      `${SS.totalSales} ${fmtM(shop.placed)}, ${shop.newBuyers > 0 && shop.buyers > 0 ? `${pc(ratio(shop.newBuyers, shop.buyers), 0)} of buyers are ${SS.newBuyers.toLowerCase()}` : `${SS.newBuyers.toLowerCase()} not separated yet`}${newShare ? `, bringing ${pc(newShare.share, 0)} of sales` : ""}${spikes.days.length ? `. ${enCount(spikes.days.length, "day")} with large orders made ${pc(spikes.share * 100, 0)} of the month's sales.` : "."}`
     ),
-    channels: `${SS.productCard} ${pc(ratio(cur.card, cur.total), 0)}, ${SS.sellerLive} ${pc(ratio(cur.live, cur.total), 1)}, ${SS.affiliate} ${pc(ratio(cur.affiliate, cur.total), 1)}, ${SS.sellerVideo} ${pc(ratio(cur.video, cur.total), 1)}${prev ? "" : tr(". Tháng trước chưa có file cả shop để so", ". No whole-shop file for last month to compare")}.`,
+    channels: `${SS.productCard} ${pc(ratio(cur.card, cur.total), 0)}, ${SS.sellerLive} ${pc(ratio(cur.live, cur.total), 1)}, ${SS.affiliate} ${pc(ratio(cur.affiliate, cur.total), 1)}, ${SS.sellerVideo} ${pc(ratio(cur.video, cur.total), 1)}${prev ? "" : tr(". Tháng trước chưa có file toàn shop để so sánh", ". No whole-shop file for last month to compare")}.`,
     promo: shop.discount || shop.voucher
       ? tr(
           `${all ? `${pc(ratio(all.sales, shop.placed), 0)} doanh số đi qua ${SS.promotion.toLowerCase()}` : ""}${all && shop.voucher ? ", " : ""}${shop.voucher ? `${SS.voucher} tạo ${pc(ratio(shop.voucher.sales, shop.placed), 0)} với ${SS.cost.toLowerCase()} ${pc(ratio(shop.voucher.cost, shop.voucher.sales), 1)} doanh số ${SS.voucher}` : ""}.`,
           `${all ? `${pc(ratio(all.sales, shop.placed), 0)} of sales went through ${SS.promotion.toLowerCase()}` : ""}${all && shop.voucher ? ", " : ""}${shop.voucher ? `${SS.voucher} drove ${pc(ratio(shop.voucher.sales, shop.placed), 0)} at a ${SS.cost.toLowerCase()} of ${pc(ratio(shop.voucher.cost, shop.voucher.sales), 1)} of ${SS.voucher} sales` : ""}.`
         )
-      : shop.gift ? tr(`Khuyến mãi và ${SS.voucher.toLowerCase()} chưa hiện số vì file chưa tách được hàng quà tặng.`, `Promotions and ${SS.voucher.toLowerCase()} are not shown yet because the file cannot separate gift items.`) : tr(`Chưa có file ${SS.voucher} / Discount.`, `No ${SS.voucher} / Discount file yet.`)
+      : shop.gift ? tr(`Khuyến mãi và ${SS.voucher.toLowerCase()} tạm ẩn số liệu vì file chưa tách được quà tặng.`, `Promotions and ${SS.voucher.toLowerCase()} are not shown yet because the file cannot separate gift items.`) : tr(`Chưa có file ${SS.voucher} / Discount.`, `No ${SS.voucher} / Discount file yet.`)
   };
 };
 
@@ -96,7 +97,7 @@ interface PageProps {
 const Empty: React.FC<PageProps> = (p) => (
   <DemoPage>
     <DemoHead no={p.no} title={p.title} headline={p.headline || tr("Chưa có file Shop Stats của tháng này.", "No Shop Stats file for this month yet.")} />
-    <DemoPanel title={tr("Chưa có dữ liệu cả shop", "No whole-shop data yet")}>
+    <DemoPanel title={tr("Chưa có dữ liệu toàn shop", "No whole-shop data yet")}>
       <MissingFile what="Shop Stats (…shopee-shop-stats…xlsx)" canManage={p.canManage} />
     </DemoPanel>
   </DemoPage>
@@ -110,14 +111,14 @@ const pointDiff = (a: number | null, b: number | null) => (a != null && b != nul
 const chgTxt = (v: number | null) => (v == null ? "—" : { t: Math.abs(v) < 0.5 ? "0%" : fmtP(v, 0), c: toneCls(v) });
 const ptTxt = (v: number | null) => (v == null ? "—" : { t: `${v >= 0 ? "+" : "−"}${fmtFixed(Math.abs(v), 1)} ${tr("điểm", "pts")}`, c: Math.abs(v) < 0.5 ? "nt" : v > 0 ? "up" : "dn" });
 const cut = (trend: ShopeeShopMonth[]) => trend[trend.length - 1].throughDay;
-const periodSub = (trend: ShopeeShopMonth[]) => tr(`Cùng kỳ 1–${cut(trend)} mỗi tháng; cột "so TN" là tháng này so với tháng N.`, `Same period 1–${cut(trend)} each month; the "vs" columns compare this month with that month.`);
+const periodSub = (trend: ShopeeShopMonth[]) => tr(`Cùng kỳ 1–${cut(trend)} mỗi tháng; cột "so với TN" là tháng này so với tháng N.`, `Same period 1–${cut(trend)} each month; the "vs" columns compare this month with that month.`);
 
 /** Bảng 3 tháng: mỗi dòng một chỉ số, % tháng này so tháng trước và so 2 tháng trước. */
 const trendTable = (trend: ShopeeShopMonth[], rows: { name: string; vals: (number | null)[]; fmt: (v: number) => string; kind?: "pct" | "pt"; bold?: boolean }[]) => {
   const names = trend.map(monthName);
   const last = trend.length - 1;
   return tbl(
-    [tr("Chỉ số", "Metric"), ...names, `${tr("so", "vs")} ${monthShort(trend[last - 1].month)}`, ...(trend.length > 2 ? [`${tr("so", "vs")} ${monthShort(trend[0].month)}`] : [])],
+    [tr("Chỉ số", "Metric"), ...names, `${tr("so với", "vs")} ${monthShort(trend[last - 1].month)}`, ...(trend.length > 2 ? [`${tr("so với", "vs")} ${monthShort(trend[0].month)}`] : [])],
     rows.map((r) => {
       const chg = (i: number) => (r.kind === "pt" ? ptTxt(pointDiff(r.vals[i], r.vals[last])) : chgTxt(pctChange(r.vals[i], r.vals[last])));
       return [r.bold ? `<b>${esc(r.name)}</b>` : esc(r.name), ...r.vals.map((v) => (v == null ? "—" : r.fmt(v))), chg(last - 1), ...(trend.length > 2 ? [chg(0)] : [])];
@@ -199,7 +200,7 @@ const TrendChannelsPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) =
   const bars = th.map((x, i) => `<div class="nm">${esc(monthName(trend[i]))}<small>${fmtM(x.placed)}</small></div><div class="trk" style="display:flex;overflow:hidden">${parts.map(([, color, f]) => `<div style="width:${ratio(f(x), x.placed) ?? 0}%;background:${color}"></div>`).join("")}</div><div class="v">${pc(ratio(x.live + x.affLive, x.placed))} live</div>`).join("");
   const last = th.length - 1;
   const html = tbl(
-    [tr("Nguồn doanh số", "Sales source"), ...trend.map((m) => `% ${monthName(m)}`), `${monthName(trend[last])} ${tr("so", "vs")} ${monthName(trend[last - 1])}`],
+    [tr("Nguồn doanh số", "Sales source"), ...trend.map((m) => `% ${monthName(m)}`), `${monthName(trend[last])} ${tr("so với", "vs")} ${monthName(trend[last - 1])}`],
     parts.map(([name, , f]) => [esc(name), ...th.map((x) => pc(ratio(f(x), x.placed))), ptTxt(pointDiff(ratio(f(th[last - 1]), th[last - 1].placed), ratio(f(th[last]), th[last].placed)))])
   );
   return (
@@ -235,7 +236,7 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
   const { lean } = useFlow();
   if (!shop) return <Empty {...p} />;
   const through = shop.throughDay;
-  const vs = `${tr("so", "vs")} ${p.prevLabel}`;
+  const vs = `${tr("so với", "vs")} ${p.prevLabel}`;
   const mix = shop.buyerMix;
   const newG = mix?.groups.find((g) => g.name === "new"), oldG = mix?.groups.find((g) => g.name === "existing");
   const spikes = shopeeShopSpikeDays(shop);
@@ -243,7 +244,7 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
     // Gộp trùng 29/11: bỏ ô Tổng doanh số — cùng số đã ở ô đầu trang Tổng quan (Đơn đã xác nhận nằm ở trang Đơn huỷ).
     { lab: SS.visits, val: nf(shop.visits), note: notes(chgNote(shopeeVisitsGrowth(shop, prev), vs), `${SS.orderConversion.toLowerCase()} ${pc(ratio(shop.orders, shop.visits), 2)}`) },
     { lab: SS.buyers, val: nf(shop.buyers), note: notes(`${nf(shop.newBuyers)} ${SS.newBuyers.toLowerCase()}, ${nf(shop.oldBuyers)} ${SS.existingBuyers.toLowerCase()}`) },
-    { lab: `${tr("Doanh số từ", "Sales from")} ${SS.newBuyers.toLowerCase()}`, val: newG ? fmtM(newG.sales) : "—", note: newG ? `${pc(newG.share, 0)} ${tr("doanh số", "of sales")} · ${nf(newG.buyers)} ${tr("người mua", "buyers")}` : shop.gift ? tr("chưa tách được hàng quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.salesComposition}` }
+    { lab: `${tr("Doanh số từ", "Sales from")} ${SS.newBuyers.toLowerCase()}`, val: newG ? fmtM(newG.sales) : "—", note: newG ? `${pc(newG.share, 0)} ${tr("doanh số", "of sales")} · ${nf(newG.buyers)} ${tr("người mua", "buyers")}` : shop.gift ? tr("chưa tách được quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.salesComposition}` }
   ];
   const buyerBars = mix && newG && oldG
     ? hbars([
@@ -265,7 +266,7 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
         {shop.gift && (
           <p className="pns">
             {tr(
-              `Đã trừ ${fmtM(shop.gift.sales)} hàng quà tặng không bán khỏi ${SS.totalSales.toLowerCase()}. Số theo ngày là ước lượng (chia theo doanh số hủy của các ngày có đơn quà tặng); ${SS.orders.toLowerCase()}, ${SS.buyers.toLowerCase()} và ${SS.orderConversion.toLowerCase()} còn gồm đơn quà tặng nên chưa chính xác.`,
+              `Đã trừ ${fmtM(shop.gift.sales)} quà tặng không bán khỏi ${SS.totalSales.toLowerCase()}. Số theo ngày là ước lượng (chia theo doanh số huỷ của các ngày có đơn quà tặng); ${SS.orders.toLowerCase()}, ${SS.buyers.toLowerCase()} và ${SS.orderConversion.toLowerCase()} còn gồm đơn quà tặng nên chưa chính xác.`,
               `${fmtM(shop.gift.sales)} of non-sale gift items was removed from ${SS.totalSales.toLowerCase()}. Daily figures are estimates (allocated by cancelled sales on days with gift orders); ${SS.orders.toLowerCase()}, ${SS.buyers.toLowerCase()} and ${SS.orderConversion.toLowerCase()} still include gift orders, so they are not exact.`
             )}
           </p>
@@ -273,8 +274,8 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
         {spikes.days.length > 0 && (
           <p className="pns">
             {tr(
-              `${spikes.days.length} ngày (${spikes.days.map((d) => d.d).join(", ")}) mỗi ngày trên 3 lần trung vị, cộng lại ${fmtM(spikes.days.reduce((a, d) => a + d.placed, 0))}, bằng ${pc(spikes.share * 100, 0)} doanh số tháng và chỉ có ${spikes.days.reduce((a, d) => a + d.orders, 0)} đơn. Doanh số cả shop nhảy theo vài đơn giá trị cao, không theo đều từng ngày.`,
-              `${spikes.days.length} day(s) (${spikes.days.map((d) => d.d).join(", ")}) each above 3× the median, totalling ${fmtM(spikes.days.reduce((a, d) => a + d.placed, 0))}, ${pc(spikes.share * 100, 0)} of the month's sales from only ${spikes.days.reduce((a, d) => a + d.orders, 0)} orders. Whole-shop sales jump with a few high-value orders rather than evenly by day.`
+              `${spikes.days.length} ngày (${spikes.days.map((d) => d.d).join(", ")}) có doanh số trên 3 lần trung vị, tổng cộng ${fmtM(spikes.days.reduce((a, d) => a + d.placed, 0))}, bằng ${pc(spikes.share * 100, 0)} doanh số tháng và chỉ có ${spikes.days.reduce((a, d) => a + d.orders, 0)} đơn. Doanh số toàn shop biến động theo vài đơn giá trị cao, không đều giữa các ngày.`,
+              `${enCount(spikes.days.length, "day")} (${spikes.days.map((d) => d.d).join(", ")}) each above 3× the median, totalling ${fmtM(spikes.days.reduce((a, d) => a + d.placed, 0))}, ${pc(spikes.share * 100, 0)} of the month's sales from only ${spikes.days.reduce((a, d) => a + d.orders, 0)} orders. Whole-shop sales jump with a few high-value orders rather than evenly by day.`
             )}
           </p>
         )}
@@ -343,7 +344,7 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
       if (!rs.length) return [];
       const head = rs[0];
       const sub = rs.slice(1).filter((s) => s.sales > 0);
-      return [{ grp: esc(srcBlockLabel(b)) }, ...[head, ...sub].map((s, i) => [i === 0 ? `<b>${esc(s.source)}</b>` : `<span class="nt" style="padding-left:14px">${esc(s.source)}</span>`, fmtM(s.sales), pc(ratio(s.sales, head.sales > 0 ? head.sales : total)), s.orders > 0 ? nf(s.orders) : "—", s.clicks > 0 ? nf(s.clicks) : "—"])];
+      return [{ grp: esc(srcBlockLabel(b)) }, ...[head, ...sub].map((s, i) => [i === 0 ? `<b>${esc(platformName(s.source))}</b>` : `<span class="nt" style="padding-left:14px">${esc(platformName(s.source))}</span>`, fmtM(s.sales), pc(ratio(s.sales, head.sales > 0 ? head.sales : total)), s.orders > 0 ? nf(s.orders) : "—", s.clicks > 0 ? nf(s.clicks) : "—"])];
     })
     .flat();
   const adsRows = shop.sources.filter((s) => s.block === "ads" && (s.sales > 0 || s.cost > 0));
@@ -354,28 +355,28 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
       <DemoPanel
         title={`${SS.totalSales} ${tr("theo nguồn doanh số", "by sales source")}`}
         sub={multi
-          ? tr(`Đơn đã đặt, ngày 1–${shop.throughDay} mỗi tháng (${months.map((m) => m.label).join(", ")}). % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders, days 1–${shop.throughDay} of each month (${months.map((m) => m.label).join(", ")}). % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)
-          : tr(`Đơn đã đặt, tới ngày ${shop.throughDay}. % so ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders through day ${shop.throughDay}. % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)}
+          ? tr(`Đơn đã đặt, ngày 1–${shop.throughDay} mỗi tháng (${months.map((m) => m.label).join(", ")}). % so với ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders, days 1–${shop.throughDay} of each month (${months.map((m) => m.label).join(", ")}). % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)
+          : tr(`Đơn đã đặt, tới ngày ${shop.throughDay}. % so với ${p.prevLabel} cùng ngày. Bốn nguồn đầu cộng đúng ${SS.totalSales.toLowerCase()}.`, `Placed orders through day ${shop.throughDay}. % vs ${p.prevLabel}, same days. The first four sources add up exactly to ${SS.totalSales.toLowerCase()}.`)}
       >
         <DemoTable html={chanHtml} />
-        {shop.gift && <p className="pns">{tr(`Đã trừ ${fmtM(shop.gift.sales)} hàng quà tặng khỏi ${SS.productCard}.`, `${fmtM(shop.gift.sales)} of gift items was removed from ${SS.productCard}.`)}</p>}
+        {shop.gift && <p className="pns">{tr(`Đã trừ ${fmtM(shop.gift.sales)} quà tặng khỏi ${SS.productCard}.`, `${fmtM(shop.gift.sales)} of gift items was removed from ${SS.productCard}.`)}</p>}
         <p className="pns">{tr(`${SS.affiliate} ở bảng này chỉ gồm đơn từ video và livestream của KOL.`, `${SS.affiliate} here covers only orders from KOL videos and livestreams.`)}</p>
-        {!prevS && <p className="pns">{tr(`${p.prevLabel} chưa có file cả shop nên chưa so được.`, `${p.prevLabel} has no whole-shop file, so no comparison yet.`)}</p>}
+        {!prevS && <p className="pns">{tr(`${p.prevLabel} chưa có file toàn shop nên chưa so sánh được.`, `${p.prevLabel} has no whole-shop file, so no comparison yet.`)}</p>}
       </DemoPanel>
       <TrendChannelsPanel trend={p.trend} />
       <DemoPanel title={`${SS.traffic} ${tr("của từng nguồn doanh số", "for each sales source")}`} sub={<>{tr("Doanh số (Đơn đã đặt) theo nguồn lưu lượng dẫn vào đơn.", "Sales (placed orders) by the traffic source leading to the order.")}<ContextTag /></>}>
         <DemoTable html={tbl([SS.traffic, tr("Doanh số", "Sales"), tr("% trong nguồn doanh số", "% within sales source"), tr("Đơn", "Orders"), SS.productClicks], srcHtml)} />
-        {shop.gift && <p className="pns">{tr(`Chỉ hiện nguồn lưu lượng tổng của ${SS.productCard}: các nguồn con (Tìm kiếm, Đề xuất, Khác…) còn gồm hàng quà tặng nên chưa hiện.`, `Only the total traffic for ${SS.productCard} is shown: the sub-sources (Search, Recommendation, Other…) still include gift items.`)}</p>}
+        {shop.gift && <p className="pns">{tr(`Chỉ hiện nguồn lưu lượng tổng của ${SS.productCard}: các nguồn con (Tìm kiếm, Đề xuất, Khác…) còn gồm quà tặng nên chưa hiện.`, `Only the total traffic for ${SS.productCard} is shown: the sub-sources (Search, Recommendation, Other…) still include gift items.`)}</p>}
         {(shop.sources.find((s) => s.block === "card" && s.source === "Khác")?.share ?? 0) > 30 && (
           <p className="pns">
-            {tr(`Nguồn "Khác" chiếm phần lớn ${SS.productCard}; Shopee không cho biết đây là nguồn gì.`, `The "Other" source makes up most of ${SS.productCard}; Shopee does not say what it is.`)}{" "}
-            {p.canManage && spikes.days.length > 0 && <span data-export-hide>Chỉ OPS thấy: phần này có thể cùng nhóm với các đơn lớn ở những ngày doanh số nhảy, cần xác nhận với brand.</span>}
+            {tr(`Nguồn "Khác" chiếm phần lớn ${SS.productCard}; Shopee không ghi rõ nguồn.`, `The "Other" source makes up most of ${SS.productCard}; Shopee does not say what it is.`)}{" "}
+            {p.canManage && spikes.days.length > 0 && <span data-export-hide>Chỉ OPS thấy: phần này có thể cùng nhóm với các đơn lớn ở những ngày doanh số tăng đột biến, cần xác nhận với brand.</span>}
           </p>
         )}
       </DemoPanel>
       {adsRows.length > 0 && !p.adsElsewhere && (
         <DemoPanel title={`${tr("Doanh số qua", "Sales via")} ${SS.shopeeAds}`} sub={tr(`Chồng lên các nguồn doanh số, đã nằm trong ${SS.totalSales.toLowerCase()}, không cộng thêm.`, `Overlaps the sales sources; already included in ${SS.totalSales.toLowerCase()}, not added on top.`)}>
-          <DemoTable html={tbl([tr("Loại quảng cáo", "Ad type"), tr("Doanh số", "Sales"), SS.cost, "ROAS"], adsRows.map((s) => [esc(s.source), fmtM(s.sales), s.cost > 0 ? fmtM(s.cost) : "—", s.roas > 0 ? fmtFixed(s.roas, 1) : "—"]))} />
+          <DemoTable html={tbl([tr("Loại quảng cáo", "Ad type"), tr("Doanh số", "Sales"), SS.cost, "ROAS"], adsRows.map((s) => [esc(platformName(s.source)), fmtM(s.sales), s.cost > 0 ? fmtM(s.cost) : "—", s.roas > 0 ? fmtFixed(s.roas, 1) : "—"]))} />
         </DemoPanel>
       )}
       {p.insight}
@@ -390,13 +391,13 @@ export const ShopeePromoPage: React.FC<PageProps> = (p) => {
   const d = shop.discount, v = shop.voucher;
   const all = d?.types.find((t) => t.type === "Tất cả");
   const tiles: DemoKpi[] = [
-    { lab: `${tr("Doanh số qua", "Sales via")} ${SS.promotion.toLowerCase()}`, val: all ? fmtM(all.sales) : "—", note: all ? `${pc(ratio(all.sales, shop.placed), 0)} ${SS.totalSales.toLowerCase()} · ${all.orders} ${tr("đơn", "orders")}` : shop.gift ? tr("chưa tách được hàng quà tặng", "gift items not separated yet") : tr("chưa có file Discount", "no Discount file yet") },
-    { lab: `${tr("Doanh số qua", "Sales via")} ${SS.voucher}`, val: v ? fmtM(v.sales) : "—", note: v ? `${pc(ratio(v.sales, shop.placed), 0)} ${SS.totalSales.toLowerCase()} · ${v.orders} ${tr("đơn", "orders")}` : shop.gift ? tr("chưa tách được hàng quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.voucher}` },
+    { lab: `${tr("Doanh số qua", "Sales via")} ${SS.promotion.toLowerCase()}`, val: all ? fmtM(all.sales) : "—", note: all ? `${pc(ratio(all.sales, shop.placed), 0)} ${SS.totalSales.toLowerCase()} · ${all.orders} ${tr("đơn", "orders")}` : shop.gift ? tr("chưa tách được quà tặng", "gift items not separated yet") : tr("chưa có file Discount", "no Discount file yet") },
+    { lab: `${tr("Doanh số qua", "Sales via")} ${SS.voucher}`, val: v ? fmtM(v.sales) : "—", note: v ? `${pc(ratio(v.sales, shop.placed), 0)} ${SS.totalSales.toLowerCase()} · ${v.orders} ${tr("đơn", "orders")}` : shop.gift ? tr("chưa tách được quà tặng", "gift items not separated yet") : `${tr("chưa có file", "no file yet:")} ${SS.voucher}` },
     { lab: `${SS.cost} ${SS.voucher}`, val: v ? fmtM(v.cost) : "—", note: v ? `${pc(ratio(v.cost, v.sales), 1)} ${tr("doanh số", "of sales")} ${SS.voucher}` : undefined },
     { lab: `${SS.voucher} (${SS.claimed})`, val: v ? nf(v.claims) : "—", note: v ? `${SS.usageRate} ${pc(ratio(v.orders, v.claims), 1)}` : undefined }
   ];
-  const typeHtml = d ? tbl([tr("Loại", "Type"), tr("Doanh số", "Sales"), tr("Đơn", "Orders"), tr("Người mua", "Buyers")], d.types.map((t) => [esc(t.type), fmtM(t.sales), String(t.orders), String(t.buyers)])) : "";
-  const vouHtml = v?.list.length ? tbl([tr("Tên mã giảm giá", "Voucher"), tr("Loại Voucher", "Voucher type"), tr("Trạng thái", "Status"), tr("Doanh số", "Sales"), SS.cost, `${SS.cost} / ${tr("doanh số", "sales")}`], v.list.map((x) => [esc(x.name), esc(x.type), esc(x.status), fmtM(x.sales), x.cost > 0 ? fmtM(x.cost) : "—", x.sales > 0 ? pc(ratio(x.cost, x.sales), 1) : "—"]), [0]) : "";
+  const typeHtml = d ? tbl([tr("Loại", "Type"), tr("Doanh số", "Sales"), tr("Đơn", "Orders"), tr("Người mua", "Buyers")], d.types.map((t) => [esc(platformName(t.type)), fmtM(t.sales), String(t.orders), String(t.buyers)])) : "";
+  const vouHtml = v?.list.length ? tbl([tr("Tên mã giảm giá", "Voucher"), tr("Loại Voucher", "Voucher type"), tr("Trạng thái", "Status"), tr("Doanh số", "Sales"), SS.cost, `${SS.cost} / ${tr("doanh số", "sales")}`], v.list.map((x) => [esc(x.name), esc(x.type), esc(platformName(x.status)), fmtM(x.sales), x.cost > 0 ? fmtM(x.cost) : "—", x.sales > 0 ? pc(ratio(x.cost, x.sales), 1) : "—"]), [0]) : "";
   return (
     <DemoPage>
       <DemoHead no={p.no} title={p.title} headline={p.headline} />
@@ -419,18 +420,18 @@ export const ShopeePromoPage: React.FC<PageProps> = (p) => {
 
 /** Sản phẩm cả shop (gắn dưới trang Sản phẩm): hàng quà tặng xếp riêng, không tính vào top. */
 export const ShopeeShopProductsPanel: React.FC<{ shop: ShopeeShopSnapshot | null; canManage: boolean }> = ({ shop, canManage }) => {
-  if (!shop?.products) return <DemoPanel title={tr("Sản phẩm cả shop", "Whole-shop products")}><MissingFile what="Sản phẩm cả shop (producttraffic_Product_Card…xlsx)" canManage={canManage} /></DemoPanel>;
+  if (!shop?.products) return <DemoPanel title={tr("Sản phẩm toàn shop", "Whole-shop products")}><MissingFile what="Sản phẩm toàn shop (producttraffic_Product_Card…xlsx)" canManage={canManage} /></DemoPanel>;
   const real = shop.products.filter((x) => !x.gift).slice(0, 10);
   const gifts = shop.products.filter((x) => x.gift);
   const max = Math.max(...real.map((x) => x.sales), 1);
   const bars = hbars(real.map((x) => ({ name: x.name.length > 58 ? `${x.name.slice(0, 56)}…` : x.name, sub: `${SS.productClicks.toLowerCase()} ${nf(x.clicks)} · ${SS.orderConversion.toLowerCase()} ${pc(x.conversion, 2)}`, value: x.sales, text: fmtM(x.sales), cls: "" })), max);
   return (
-    <DemoPanel title={tr("Top sản phẩm cả shop", "Top whole-shop products")} sub={<>{tr(`Doanh số (Đơn đã đặt), mọi nguồn. ${shop.productCount} sản phẩm có số.`, `Sales (placed orders), all sources. ${shop.productCount} products with data.`)}<ContextTag /></>}>
+    <DemoPanel title={tr("Top sản phẩm toàn shop", "Top products, whole shop")} sub={<>{tr(`Doanh số (Đơn đã đặt), mọi nguồn. ${shop.productCount} sản phẩm có số liệu.`, `Sales (placed orders), all sources. ${shop.productCount} products with data.`)}<ContextTag /></>}>
       <Html className="hb" html={bars} />
       {gifts.length > 0 && (
         <p className="pns">
           {tr("Đã loại khỏi xếp hạng", "Excluded from the ranking")}: {gifts.map((g) => `${g.name} (${fmtM(g.sales)}, ${pc(ratio(g.sales, shop.placed + (shop.gift?.sales ?? 0)), 0)} ${SS.totalSales.toLowerCase()} ${tr("trước khi trừ", "before the deduction")}, ${SS.orderConversion.toLowerCase()} ${pc(g.conversion, 1)})`).join("; ")}.{" "}
-          {tr("Hàng quà tặng không bán nhưng Shopee vẫn ghi doanh số.", "Gift items are not sold, but Shopee still records sales for them.")}{canManage && <span data-export-hide> Chỉ OPS thấy: hỏi brand hàng này gắn vào đơn combo hay ghi nhận sai.</span>}
+          {tr("Quà tặng không bán nhưng Shopee vẫn ghi nhận doanh số.", "Gift items are not sold, but Shopee still records sales for them.")}{canManage && <span data-export-hide> Chỉ OPS thấy: hỏi brand quà tặng này gắn vào đơn combo hay ghi nhận sai.</span>}
         </p>
       )}
     </DemoPanel>
@@ -447,7 +448,7 @@ export const ShopeeShopAdsPanel: React.FC<{ shop: ShopeeShopSnapshot | null }> =
     <DemoPanel title={`${SS.shopeeAds} ${tr("trong", "in")} ${SS.totalSales.toLowerCase()}`} sub={tr(`Doanh số Shopee quy cho quảng cáo, nằm trong ${SS.totalSales.toLowerCase()}, không cộng thêm.`, `Sales Shopee attributes to ads, included in ${SS.totalSales.toLowerCase()}, not added on top.`)}>
       <p className="pns">
         {tr("Doanh số qua", "Sales via")} {SS.shopeeAds} {fmtM(shop.channels.ads)}{/* Chưa kiểm được Ads có lẫn quà tặng ⇒ không chia cho tổng đã trừ. */}{giftUnchecked ? "" : `, ${pc(ratio(shop.channels.ads, shop.placed), 0)} ${SS.totalSales.toLowerCase()}`}; {SS.cost.toLowerCase()} {fmtM(cost)}, {tr("ROAS chung", "overall ROAS")} {cost > 0 ? fmtFixed(shop.channels.ads / cost, 1) : "—"}.
-        {giftUnchecked && ` ${tr("Shopee có thể tính cả hàng quà tặng vào số này, nên ROAS thực tế có thể thấp hơn.", "Shopee may count gift items here, so actual ROAS may be lower.")}`}
+        {giftUnchecked && ` ${tr("Shopee có thể tính cả quà tặng vào số này, nên ROAS thực tế có thể thấp hơn.", "Shopee may count gift items here, so actual ROAS may be lower.")}`}
       </p>
     </DemoPanel>
   );

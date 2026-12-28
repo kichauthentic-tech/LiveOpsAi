@@ -40,7 +40,7 @@ const CARD = "bg-[var(--surface)] border border-[var(--border)] rounded-2xl";
 /** "+22% so trung vị"; làm tròn về 0 thì không ghi dấu (1,00 hiện "−0%" dễ đọc thành tụt). */
 const pctVsMedian = (index: number) => {
   const p = Math.round((index - 1) * 100) || 0; // || 0: Math.round(-0,4) = -0 in ra "-0"
-  return `${p > 0 ? "+" : ""}${fmtNum(p, 0)}% so mức giữa`;
+  return `${p > 0 ? "+" : ""}${fmtNum(p, 0)}% so với mức giữa`;
 };
 
 const initials = (name: string) => {
@@ -285,7 +285,7 @@ const CampaignView: React.FC<{ events: CampaignEvent[]; payouts: TargetPayout[];
           ))}
         </div>
         <span className="text-2xs text-[var(--text-faint)]">
-          {scoring === "event" ? <>Cả đợt đạt ≥ 100% target ⇒ Mức 1, ≥ 120% ⇒ Mức 2.<InfoDot label="Vì sao chấm theo đợt">Một ca chỉ khoảng 20 đơn nên ca lẻ đạt hay hụt phần lớn là may rủi — chấm cả đợt công bằng hơn.</InfoDot></> : "Từng ca tự đạt ≥ 100% / ≥ 120% target ca."}
+          {scoring === "event" ? <>Cả đợt đạt ≥ 100% target ⇒ Mức 1, ≥ 120% ⇒ Mức 2.<InfoDot label="Vì sao chấm theo đợt">Một ca chỉ khoảng 20 đơn nên ca lẻ đạt hay hụt phần lớn là biến động ngẫu nhiên — chấm cả đợt công bằng hơn.</InfoDot></> : "Từng ca tự đạt ≥ 100% / ≥ 120% target ca."}
         </span>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -356,7 +356,7 @@ const CampaignView: React.FC<{ events: CampaignEvent[]; payouts: TargetPayout[];
               {upcoming.length > 0 && (
                 <div className={`${CARD} p-4 flex flex-wrap items-center justify-between gap-2`}>
                   <p className="text-xs text-[var(--text-muted)]">
-                    <b className="text-[var(--text)]">{upcoming.length} ca sắp live</b> · chưa có số
+                    <b className="text-[var(--text)]">{upcoming.length} ca sắp live</b> · chưa có số liệu
                   </p>
                   <button
                     type="button"

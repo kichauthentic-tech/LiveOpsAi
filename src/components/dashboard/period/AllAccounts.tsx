@@ -74,11 +74,11 @@ export const AllAccounts: React.FC<{
         <div className="space-y-2">
           <div className={`hidden xl:grid ${COLS} gap-4 px-4 text-2xs font-semibold text-[var(--text-faint)] items-end`}>
             <span>Account</span>
-            <Head info="Đã đạt ÷ target của các ca tới ngày có số (cùng số với đồng hồ RUN-RATE ở trang Account).">Run-rate tới nay</Head>
+            <Head info="Đã đạt ÷ target của các ca tới ngày có số liệu (cùng số với đồng hồ RUN-RATE ở trang Account).">Run-rate tới nay</Head>
             <Head info={closed ? "Đã đạt cả tháng ÷ target tháng." : "Dự báo của thẻ kênh: thực đạt + các ca còn trong lịch theo GMV/giờ gần đây."}>{closed ? "Kết quả tháng" : "Dự báo cuối tháng"}</Head>
-            <Head info="Các phần cộng đúng bằng số đang thiếu so với target tới nay. Dòng đậm = phần thiếu lớn nhất. Số xanh (+) = phần đó đang bù lại. Rê chuột vào từng dòng để xem ai xử lý.">Đang thiếu vì đâu</Head>
-            <Head info="GMV/giờ target cần trên cả lịch tháng so với GMV/giờ thực tế 28 ngày trước ngày 1 (ngày Campaign: 56 ngày). Biết ngay từ ngày chốt kế hoạch.">Target so với sức bán</Head>
-            <span>Ngày gần nhất có số</span>
+            <Head info="Các phần cộng đúng bằng số đang thiếu so với target tới nay. Dòng đậm = phần thiếu lớn nhất. Số xanh (+) = phần đó đang bù lại. Rê chuột vào từng dòng để xem ai xử lý.">Nguyên nhân hụt target</Head>
+            <Head info="GMV/giờ target cần trên cả lịch tháng so với GMV/giờ thực tế 28 ngày trước ngày 1 (ngày Campaign: 56 ngày). Biết ngay từ ngày chốt kế hoạch.">Target so với năng suất</Head>
+            <span>Ngày gần nhất có số liệu</span>
             <span className="hidden 2xl:block">Giờ live</span>
             <span className="hidden 2xl:block">Xu hướng 5 tháng</span>
             <span />
@@ -149,7 +149,7 @@ const AccountLine: React.FC<{ r: Row; brand: Brand | undefined; closed: boolean;
 
       <div className="min-w-0">
         <Label>Run-rate tới nay</Label>
-        {off ? <span className="text-xs text-[var(--text-faint)]">không chạy tháng này</span>
+        {off ? <span className="text-xs text-[var(--text-faint)]">không vận hành tháng này</span>
           : noPlan ? <span className="text-xs text-amber-300 font-bold">{c.planStatus === "draft" ? "Kế hoạch chưa chốt" : "Chưa lập kế hoạch"}</span>
           : <>
             <b className="block text-xl font-black tabular-nums leading-none" style={{ color: TONE_VAR[tone] }}>{pct(rr)}</b>
@@ -166,25 +166,25 @@ const AccountLine: React.FC<{ r: Row; brand: Brand | undefined; closed: boolean;
         {!c.target ? <span className="text-xs text-[var(--text-faint)]">{off ? "—" : "chưa có target"}</span>
           : closed ? <><b className="block text-[15px] font-black tabular-nums">{pct((c.pace?.actual ?? c.monthActual) / c.target)}</b><span className="block text-2xs text-[var(--text-faint)] tabular-nums">{money(c.pace?.actual ?? c.monthActual)} / target {money(c.target)}</span></>
           : fc != null ? <><b className="block text-[15px] font-black tabular-nums">~{money(fc)}</b><span className="block text-2xs text-[var(--text-faint)] tabular-nums">= {pct(fc / c.target)} target {money(c.target)}</span></>
-          : <><b className="block text-[15px] text-[var(--text-muted)]">—</b><span className="block text-2xs text-[var(--text-faint)]">{c.newChannel ? "kênh mới, chưa dự báo" : "chưa đủ số để dự báo"}</span></>}
+          : <><b className="block text-[15px] text-[var(--text-muted)]">—</b><span className="block text-2xs text-[var(--text-faint)]">{c.newChannel ? "kênh mới, chưa dự báo" : "chưa đủ số liệu để dự báo"}</span></>}
       </div>
 
       <div className="min-w-0 col-span-2 md:col-span-1">
-        <Label>Đang thiếu vì đâu</Label>
+        <Label>Nguyên nhân hụt target</Label>
         {off || noPlan ? <span className="text-xs text-[var(--text-faint)]">—</span> : <BridgeLines b={r.bridge} />}
       </div>
 
       <div className="min-w-0">
-        <Label>Target so với sức bán</Label>
+        <Label>Target so với năng suất</Label>
         {off || noPlan ? <span className="text-xs text-[var(--text-faint)]">—</span> : <DifficultyCell b={r.bridge} />}
       </div>
 
       <div className="min-w-0">
-        <Label>Ngày gần nhất có số</Label>
+        <Label>Ngày gần nhất có số liệu</Label>
         {r.last ? <>
           <b className="block text-[15px] font-black tabular-nums">{money(r.last.gmv)}</b>
           <span className="block text-2xs text-[var(--text-faint)] tabular-nums">{ddmm(r.last.date)} · {r.last.shifts} ca{r.last.target > 0 ? ` · đạt ${pct(r.last.gmv / r.last.target)} target ngày` : ""}</span>
-        </> : <span className="text-xs text-[var(--text-faint)]">chưa có ca có số</span>}
+        </> : <span className="text-xs text-[var(--text-faint)]">chưa có ca có số liệu</span>}
       </div>
 
       <div className="min-w-0 hidden 2xl:block">

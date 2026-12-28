@@ -41,7 +41,7 @@ export default function SearchSelect({
   className = "",
   disabled,
   ariaLabel,
-  searchPlaceholder = "Gõ tên để tìm…",
+  searchPlaceholder = "Nhập tên để tìm…",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");

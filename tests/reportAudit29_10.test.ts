@@ -22,16 +22,16 @@ describe("A1/A2 · trang NMV không nhắc 'hủy' khi chưa có số hủy, nó
     })
   );
   it("nhãn thanh và chú giải dùng 'hoàn', không 'hoàn hủy'", () => {
-    expect(html).not.toContain("hoàn hủy");
+    expect(html).not.toContain("hoàn huỷ");
     expect(html).toContain("Hoàn ước tính");
-    expect(html).toContain("chưa gồm đơn hủy");
+    expect(html).toContain("chưa gồm đơn huỷ");
   });
   it("tháng report ghi nguồn tỷ lệ đang trừ, tháng trước dùng tỷ lệ tại ngày xuất file", () => {
     expect(html).toContain("tỷ lệ đã chốt gần nhất (tháng 2026-08)");
     expect(html).toContain("tỷ lệ tại ngày xuất file");
   });
   it("tiêu đề trang không hứa số hủy", () => {
-    expect(SECTIONS.find((s) => s.id === "nmv")!.title).not.toMatch(/hủy/i);
+    expect(SECTIONS.find((s) => s.id === "nmv")!.title).not.toMatch(/huỷ/i);
   });
 });
 
@@ -154,7 +154,7 @@ describe("B11 · Insight NMV không tự mâu thuẫn", () => {
     const b = nmvBlocks({ ...base, curProvisional: true, prevProvisional: false });
     expect(b.observe).toContain("chưa so sánh được");
     expect(b.observe).not.toContain("điểm");
-    expect(b.impact).toContain("không so chênh trực tiếp");
+    expect(b.impact).toContain("không so sánh trực tiếp");
   });
   it("cùng mức chín ⇒ vẫn in chênh, Tác động không nói 'không so sánh'", () => {
     const b = nmvBlocks({ ...base, curProvisional: false, prevProvisional: false });
@@ -216,7 +216,7 @@ describe("N4 · Target tháng gồm ca huỷ", () => {
   });
   it("bảng kế hoạch ghi chú phần chênh với Target tháng", () => {
     const h = renderToStaticMarkup(React.createElement(SummaryDemoPage, summaryProps({ liveTargetMonth: 5.15e9, cancelledTarget: 40e6 })));
-    expect(h).toContain("gồm 40M của ca kế hoạch đã huỷ");
+    expect(h).toContain("gồm 40M của phiên kế hoạch đã huỷ");
     expect(renderToStaticMarkup(React.createElement(SummaryDemoPage, summaryProps({ cancelledTarget: 0 })))).not.toContain("ca kế hoạch đã huỷ");
   });
 });

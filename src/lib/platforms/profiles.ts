@@ -86,7 +86,7 @@ const SHOPEE_METRICS_SET: PlatformMetricSet = {
     const m = t as ShopeeKeyMetrics;
     const out: { tone: "warn" | "faint"; text: string }[] = [];
     if (m.sessions > 0 && m.atcViewers < m.viewers * 0.5)
-      out.push({ tone: "warn", text: `Mới ${m.atc > 0 || m.atcViewers > 0 ? "một phần" : "chưa ca nào"} có số liệu ${METRIC.atc} (${Math.round((m.atcViewers / (m.viewers || 1)) * 100)}% ${METRIC.viewers}) — ${METRIC.atcRate} và ${METRIC.gmvPerAtc} chỉ phản ánh những ca đó. Đủ số khi ca có file Live List (tải lên lúc giao ca hoặc ở Chốt số ca).` });
+      out.push({ tone: "warn", text: `Mới ${m.atc > 0 || m.atcViewers > 0 ? "một phần" : "chưa ca nào"} có số liệu ${METRIC.atc} (${Math.round((m.atcViewers / (m.viewers || 1)) * 100)}% ${METRIC.viewers}) — ${METRIC.atcRate} và ${METRIC.gmvPerAtc} chỉ phản ánh những ca đó. Đủ số liệu khi ca có file Live List (tải lên lúc giao ca hoặc ở Chốt số ca).` });
     if (m.orders === 0) out.push({ tone: "faint", text: `${METRIC.orders}, ${METRIC.abs} và ${METRIC.itemsSoldShopee} của ca Shopee chỉ có từ file Live List (tải lên lúc giao ca hoặc ở Chốt số ca); ca chưa có file chỉ có GMV và ${METRIC.viewers} khai tay.` });
     return out;
   },
@@ -207,7 +207,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
       conversionLever: "flash deal/voucher, kịch bản chốt đơn",
       lowConversionTip: "Khung này có Views tốt trong lịch sử nhưng CVR thấp — ưu tiên ưu đãi chốt đơn (flash deal, voucher). ",
       hasOrderFunnel: true,
-      inSessionTip: "Trong ca, OPS so bằng mắt với dashboard TikTok: Views thấp → tăng traffic (Ads, nội dung mở phiên); LIVE CTR/CVR thấp → tối ưu ưu đãi/kịch bản chốt đơn; chi phí Ads vượt kế hoạch → giảm ngân sách."
+      inSessionTip: "Trong ca, OPS đối chiếu với dashboard TikTok: Views thấp → tăng traffic (Ads, nội dung mở phiên); LIVE CTR/CVR thấp → tối ưu ưu đãi/kịch bản chốt đơn; chi phí Ads vượt kế hoạch → giảm ngân sách."
     },
     liveFileWhere: "TikTok Streamer (Creator Center)",
     liveFileRowNoun: "phòng",
@@ -254,7 +254,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
       conversionLever: "xu/voucher live, flash deal giờ vàng, kịch bản tăng ATC",
       lowConversionTip: "Khung này có Viewers tốt trong lịch sử nhưng tỷ lệ chốt đơn thấp — ưu tiên xu/voucher live để tăng ATC. ",
       hasOrderFunnel: false,
-      inSessionTip: "Trong ca, OPS so bằng mắt với dashboard Shopee Creator Center: Viewers thấp → tăng traffic; ATC thấp → xu/voucher live, flash deal giờ vàng."
+      inSessionTip: "Trong ca, OPS đối chiếu với dashboard Shopee Creator Center: Viewers thấp → tăng traffic; ATC thấp → xu/voucher live, flash deal giờ vàng."
     },
     liveFileWhere: "Shopee Seller Centre → Shopee Live → Live List (Export)",
     liveFileRowNoun: "phiên",
@@ -271,7 +271,7 @@ export const PLATFORM_PROFILES: Record<ReportPlatform, PlatformProfile> = {
     adsFileType: "shopee_ads",
     adsFileLabel: "Shopee Live Ads Report (một dòng mỗi chiến dịch)",
     hiddenBrandTabs: [],
-    affiliate: { source: "shopee_affiliate_orders", totals: "shopee_kol", traffic: null, contents: null, plan: false, rateHints: false, creatorNoun: "KOL", missingHint: "Nhập Đơn affiliate ở Dữ Liệu Gốc, mục File cả shop." },
+    affiliate: { source: "shopee_affiliate_orders", totals: "shopee_kol", traffic: null, contents: null, plan: false, rateHints: false, creatorNoun: "KOL", missingHint: "Nhập Đơn affiliate ở Dữ Liệu Gốc, mục File toàn shop." },
     staleDataHint: "Tải file Live List từ Shopee Seller Centre rồi thả vào Chốt số ca."
   }
 };

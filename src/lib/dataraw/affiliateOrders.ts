@@ -59,7 +59,7 @@ export function parseAffiliateOrders(sheet: unknown[][], today: string): ParsedD
   const head = sheet[hi].map(s);
   const at = Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, head.findIndex((h) => (names as readonly string[]).includes(h))])) as Record<Col, number>;
   const missing = (Object.keys(COLS) as Col[]).filter((k) => at[k] < 0 && !["id", "estAds", "actAds"].includes(k)).map((k) => COLS[k][0]);
-  if (missing.length) throw new Error(head.filter(Boolean).length <= 1 ? "File không có đơn nào. Kiểm lại khoảng ngày rồi xuất lại." : `File đơn affiliate thiếu cột ${missing.join(", ")}.`);
+  if (missing.length) throw new Error(head.filter(Boolean).length <= 1 ? "File không có đơn nào. Kiểm tra lại khoảng ngày rồi xuất lại." : `File đơn affiliate thiếu cột ${missing.join(", ")}.`);
 
   const seen = new Set<string>(), sums = new Map<string, Row>(), dates: string[] = [];
   for (const r of sheet.slice(hi + 1)) {
@@ -67,7 +67,7 @@ export function parseAffiliateOrders(sheet: unknown[][], today: string): ParsedD
     const id = get("id"), m = get("at").match(/^(\d{2})\/(\d{2})\/(\d{4})/);
     if (!id || !m) continue;
     // Shop nước khác (đô la) tải nhầm vào brand Việt Nam: cộng vào là sai cả tháng.
-    if (get("currency") !== "VND") throw new Error(`File ghi tiền ${get("currency") || "không rõ"}, không phải VND. Kiểm lại đúng shop Việt Nam chưa.`);
+    if (get("currency") !== "VND") throw new Error(`File ghi tiền ${get("currency") || "không rõ"}, không phải VND. Kiểm tra lại đúng shop Việt Nam chưa.`);
     const d = `${m[3]}-${m[2]}-${m[1]}`;
     dates.push(d);
     const key = { d, who: get("who").toLowerCase(), ch: affChannel(get("type")), cid: get("cid"), pid: get("pid"), product: get("product"), st: affStatus(get("status")) };
@@ -80,7 +80,7 @@ export function parseAffiliateOrders(sheet: unknown[][], today: string): ParsedD
     o.act = n(o.act) + n(get("act")) + n(get("actAds"));
     sums.set(k, o);
   }
-  if (!dates.length) throw new Error("File không có đơn nào. Kiểm lại khoảng ngày rồi xuất lại.");
+  if (!dates.length) throw new Error("File không có đơn nào. Kiểm tra lại khoảng ngày rồi xuất lại.");
   dates.sort();
   const month = dates[0].slice(0, 7), last = dates[dates.length - 1];
   if (last.slice(0, 7) !== month) throw new Error(`File phủ nhiều tháng (${dates[0]} đến ${last}). Mỗi tháng một file: chọn "Thời gian tạo đơn hàng" đúng một tháng rồi xuất lại.`);

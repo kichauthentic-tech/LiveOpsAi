@@ -494,7 +494,7 @@ export function shopeeInsights(s: ShopeeReportSnapshot): Record<ShopeeSection, S
     if (bestSlot) points.push(`Khung ${bestSlot.label} hiệu quả nhất: ${fmtM(bestSlot.gmvPerHour ?? 0)}/giờ (${bestSlot.sessions} phiên).`);
     if (bestCamp) points.push(`${bestCamp.label}: ${fmtM(bestCamp.gmvPerHour ?? 0)}/giờ, chiếm ${pct((bestCamp.share ?? 0) * 100)} Sales.`);
     if (s.plan.hours > 0 && h.liveHours > 0) points.push(`Giờ live thực tế ${h.liveHours.toLocaleString(numLocale(), { maximumFractionDigits: 1 })}h so với ${s.plan.hours.toLocaleString(numLocale(), { maximumFractionDigits: 1 })}h theo lịch đã lên.`);
-    out.schedule = { headline: bestSlot ? `Khung giờ ${bestSlot.label} cho Sales/giờ cao nhất.` : "Lịch live theo khung giờ và loại ngày (khung nào cũng dưới 3 phiên nên chưa so được).", points, action: null };
+    out.schedule = { headline: bestSlot ? `Khung giờ ${bestSlot.label} cho Sales/giờ cao nhất.` : "Lịch live theo khung giờ và loại ngày (khung nào cũng dưới 3 phiên nên chưa so sánh được).", points, action: null };
   }
   const rankable = s.hosts.filter((x) => x.sessions >= 2);
   if (s.hosts.length > 0 && rankable.length === 0) {
@@ -539,7 +539,7 @@ export function shopeeNotes(s: ShopeeReportSnapshot, audience: "brand" | "ops" =
     }
     if (s.plan.sessions > 0) {
       n.push(`Phần Host tính từ ${s.plan.completed} ca Shopee đã diễn ra trong app (${s.quality.reconciled} đã đối soát bằng Live List, ${s.quality.manual} là số tạm tính). Số của ca là số chia cho từng ca, có thể lệch số phiên của Shopee khi một phiên dài chia cho nhiều ca.`);
-      if (s.appGmv > 0 && h.gmv > 0 && Math.abs(s.appGmv / h.gmv - 1) > 0.02) n.push(`Cộng Sales các ca trong app là ${fmtM(s.appGmv)} so với ${fmtM(h.gmv)} theo file — ${s.appGmv < h.gmv ? "đối soát Live List để số ca khớp file" : "kiểm lại ca nhập bổ sung"}.`);
+      if (s.appGmv > 0 && h.gmv > 0 && Math.abs(s.appGmv / h.gmv - 1) > 0.02) n.push(`Cộng Sales các ca trong app là ${fmtM(s.appGmv)} so với ${fmtM(h.gmv)} theo file — ${s.appGmv < h.gmv ? "đối soát Live List để số ca khớp file" : "kiểm tra lại ca nhập bổ sung"}.`);
     } else {
       n.push("Chưa có ca Shopee nào trong app cho tháng này nên không có xếp hạng host.");
     }
@@ -549,15 +549,15 @@ export function shopeeNotes(s: ShopeeReportSnapshot, audience: "brand" | "ops" =
     return n;
   }
   const n: string[] = [];
-  n.push("Sales(Placed Order) là doanh số đơn đã đặt của live; Sales(Confirmed Order) là số liệu thực tế nhận sau đơn huỷ. Shopee không cho lý do huỷ/hoàn.");
+  n.push("Sales(Placed Order) là doanh số đơn đã đặt của live; Sales(Confirmed Order) là số liệu thực tế nhận sau đơn huỷ. Shopee không cung cấp lý do huỷ/hoàn.");
   n.push(
     s.campFromPlan
       ? "Loại ngày campaign theo khung campaign đã thống nhất trong kế hoạch tháng."
       : "Loại ngày campaign theo lịch cố định (D-Day = ngày trùng tháng và 2 ngày trước, Mid-Month 13–15, Pay Day 23–25)."
   );
-  if (hasShopeeAds(s.adsSuite) && (s.adsSuite!.shop || s.adsSuite!.product)) n.push("Ads lấy từ file Seller Centre (Livestream Ads, Shop+ Ads, Product Ads), tổng cả tháng theo chiến dịch/sản phẩm — Shopee không cho số theo ngày nên không tách ROAS theo loại ngày. Doanh số của Shop+ và Product Ads có thể trùng đơn với nhau, và là một phần Sales của shop, không cộng thêm vào Sales live.");
-  else if (s.ads) n.push(`Ads lấy từ file "Livestream Ads"${s.ads.shopName ? ` của shop ${s.ads.shopName}` : ""}: ${s.ads.campaigns} chiến dịch, tổng cả tháng — Shopee không cho số theo ngày nên không tách ROAS theo loại ngày. Sales trong file Ads là một phần của Sales live, không cộng thêm.`);
-  if (s.promo) n.push("Coins Claimed và voucher (Shop Voucher Claimed, Special Live Voucher Claimed) lấy từ file overview: Shopee chỉ cho số lượng đã nhận; mỗi xu quy ra 1 đồng, chưa biết xu do shop hay Shopee tài trợ.");
+  if (hasShopeeAds(s.adsSuite) && (s.adsSuite!.shop || s.adsSuite!.product)) n.push("Ads lấy từ file Seller Centre (Livestream Ads, Shop+ Ads, Product Ads), tổng cả tháng theo chiến dịch/sản phẩm — Shopee không cung cấp số liệu theo ngày nên không tách ROAS theo loại ngày. Doanh số của Shop+ và Product Ads có thể trùng đơn với nhau, và là một phần Sales của shop, không cộng thêm vào Sales live.");
+  else if (s.ads) n.push(`Ads lấy từ file "Livestream Ads"${s.ads.shopName ? ` của shop ${s.ads.shopName}` : ""}: ${s.ads.campaigns} chiến dịch, tổng cả tháng — Shopee không cung cấp số liệu theo ngày nên không tách ROAS theo loại ngày. Sales trong file Ads là một phần của Sales live, không cộng thêm.`);
+  if (s.promo) n.push("Coins Claimed và voucher (Shop Voucher Claimed, Special Live Voucher Claimed) lấy từ file overview: Shopee chỉ cung cấp số lượng đã nhận; mỗi xu quy ra 1 đồng, chưa biết xu do shop hay Shopee tài trợ.");
   n.push("Tên chỉ số trong report này lấy đúng tên cột file Shopee (Viewers, Views, ATC, ABS, GPM…). Shopee không có Sales trực tiếp/gián tiếp, LIVE impressions, CTOR hay bảng chấm KPI theo nhóm (video, KOL). Viewers là người xem riêng biệt, không cùng cách đếm với Views của TikTok; GPM của Shopee tính trên Views, không phải Viewers.");
   return n;
 }

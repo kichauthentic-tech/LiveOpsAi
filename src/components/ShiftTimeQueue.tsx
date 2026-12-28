@@ -31,8 +31,8 @@ export const ShiftTimeQueue: React.FC<{ sessions: LiveSession[]; today: string; 
   if (issues.length === 0) return null;
 
   return (
-    <section className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-3 sm:p-4 space-y-2" aria-label="Giờ ca cần kiểm">
-      <h3 className="text-sm font-black text-[var(--text)]">Giờ ca cần kiểm <span className="tabular-nums text-amber-300">{issues.length}</span></h3>
+    <section className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.05] p-3 sm:p-4 space-y-2" aria-label="Giờ ca cần kiểm tra">
+      <h3 className="text-sm font-black text-[var(--text)]">Giờ ca cần kiểm tra <span className="tabular-nums text-amber-300">{issues.length}</span></h3>
       <ul className="space-y-1">
         {issues.map((x) => {
           const s = x.session;

@@ -49,7 +49,7 @@ export const PnlCostPanel: React.FC<{
   return (
     <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2" data-testid="pnl-costs">
       <p className="text-xs text-[var(--text-muted)]">
-        Phí quản lý mỗi account một tháng, đã gồm chi phí công ty (lương vận hành, văn phòng…). Account để trống ăn mức mặc định. Nằm trong mức Hoà vốn ở
+        Phí quản lý mỗi account một tháng, đã gồm chi phí công ty (lương vận hành, văn phòng…). Account để trống áp dụng mức mặc định. Nằm trong mức Hoà vốn ở
         P&L, Bảng Vận Hành và Điều Phối; trong tháng chia theo giờ lịch của chính account đó.
       </p>
       {legacy && (

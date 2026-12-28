@@ -40,10 +40,10 @@ export const ToneLegend: React.FC<{ extra?: string }> = ({ extra }) => (
   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs mt-2" style={{ color: PAL.muted }}>
     {(
       [
-        ["down", "suy giảm từ 10%"],
+        ["down", "giảm từ 10% trở lên"],
         ["up", "cải thiện từ 10%"],
-        ["shift", "đổi từ 10%, không đánh giá tốt/xấu"],
-        ["noise", "đổi dưới 10%"]
+        ["shift", "thay đổi từ 10% trở lên, không đánh giá tốt/xấu"],
+        ["noise", "thay đổi dưới 10%"]
       ] as [ChangeTone, string][]
     ).map(([t, l]) => (
       <span key={t} className="px-1.5 py-0.5 rounded font-bold" style={{ color: TONE_COLOR[t], background: TONE_BG[t], border: t === "noise" ? `1px solid ${PAL.line}` : undefined }}>
@@ -124,14 +124,14 @@ export const DayTypeHeatPanel: React.FC<{ rows: DayTypeFactorRow[]; windowLabel:
             );
           })}
           <td className="py-2 px-3 text-right whitespace-nowrap font-semibold" style={{ color: r.significant ? TONE_COLOR[changeTone(r.change.gmvPerHour, true)] : PAL.muted }}>
-            {r.sessionsPrev === 0 || r.sessionsCur === 0 ? "chưa đủ phiên" : r.significant ? ((r.change.gmvPerHour ?? 0) < 0 ? "giảm từ 10%" : "tăng từ 10%") : "đổi dưới 10%"}
+            {r.sessionsPrev === 0 || r.sessionsCur === 0 ? "chưa đủ phiên" : r.significant ? ((r.change.gmvPerHour ?? 0) < 0 ? "giảm ≥ 10%" : "tăng ≥ 10%") : "thay đổi dưới 10%"}
           </td>
         </tr>
       ))}
     </ReportTable>
     <ToneLegend extra={`· ${METRIC.liveHours} không đánh giá tốt/xấu vì do lịch quyết định`} />
     <MethodNote>
-      Chỉ tô khi đổi từ 10% trở lên so với tháng trước. {METRIC.gmvPerHour} = {METRIC.viewsPerHour} ×{" "}
+      Chỉ tô khi thay đổi từ 10% trở lên so với tháng trước. {METRIC.gmvPerHour} = {METRIC.viewsPerHour} ×{" "}
       {METRIC.liveCtr} × {METRIC.ctor} × {METRIC.aov}.
     </MethodNote>
   </Panel>
@@ -174,9 +174,9 @@ export const KeyMetricsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: 
       <p className="text-[12px] font-bold mb-2" style={{ color: bad.length ? PAL.red : PAL.muted }}>
         {months.length > 1
           ? bad.length
-            ? `${monthLabel(months[last].month)} so ${monthLabel(months[last - 1].month)}: ${bad.length} chỉ số suy giảm từ 10% — ${bad.join(", ")}`
-            : `${monthLabel(months[last].month)} so ${monthLabel(months[last - 1].month)}: không chỉ số nào suy giảm từ 10%`
-          : "Chưa có tháng trước để so."}
+            ? `${monthLabel(months[last].month)} so với ${monthLabel(months[last - 1].month)}: ${bad.length} chỉ số giảm từ 10% trở lên — ${bad.join(", ")}`
+            : `${monthLabel(months[last].month)} so với ${monthLabel(months[last - 1].month)}: không chỉ số nào giảm từ 10% trở lên`
+          : "Chưa có tháng trước để so sánh."}
       </p>
       <div className="overflow-x-auto -mx-1">
         <table className="w-full text-xs min-w-[620px]">
@@ -249,9 +249,9 @@ export const KeyMetricsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: 
           </tbody>
         </table>
       </div>
-      <ToneLegend extra={`· ${METRIC.liveHours} không đánh giá tốt/xấu vì do lịch quyết định · số trên mỗi tab = chỉ số suy giảm từ 10%`} />
+      <ToneLegend extra={`· ${METRIC.liveHours} không đánh giá tốt/xấu vì do lịch quyết định · số trên mỗi tab = chỉ số giảm từ 10% trở lên`} />
       <MethodNote>
-        Chỉ tô khi đổi từ 10% trở lên so với tháng liền trước. {METRIC.upt} và {METRIC.avgPrice}{" "}
+        Chỉ tô khi thay đổi từ 10% trở lên so với tháng liền trước. {METRIC.upt} và {METRIC.avgPrice}{" "}
         đổi theo quà tặng kèm (trang 4) nên không đánh giá tốt/xấu. % Target tính trên {METRIC.liveGmv} của mọi phiên, cùng số trang 1.
       </MethodNote>
     </Panel>
@@ -385,16 +385,16 @@ export const NmvPanel: React.FC<{
   nmvIsEstimate?: boolean;
 }> = ({ gmv, refundRate, refundRatePrev, windowLabel, contractRate, shopRefundOnly, refundStatus, refundNotComparable, nmvRate, nmvLabel, nmvIsEstimate }) => {
   const bars: [string, number, string][] = [];
-  if (contractRate != null) bars.push([`Theo tỷ lệ hoàn hủy trong hợp đồng (${fmtFixed(contractRate, 1)}%)`, gmv * (1 - contractRate / 100), PAL.gold]);
+  if (contractRate != null) bars.push([`Theo tỷ lệ hoàn huỷ trong hợp đồng (${fmtFixed(contractRate, 1)}%)`, gmv * (1 - contractRate / 100), PAL.gold]);
   if (refundRate != null) bars.push([`Chỉ trừ ${METRIC.refundRate} thực tế (${fmtFixed(refundRate, 1)}%${refundStatus ? `, ${refundStatus.label}` : ""})`, gmv * (1 - refundRate / 100), PAL.blue]);
   if (nmvRate != null && nmvRate !== contractRate && nmvRate !== refundRate) bars.push([`${METRIC.nmv}${nmvIsEstimate ? " ước tính" : ""} (${fmtFixed(nmvRate, 1)}%)`, gmv * (1 - nmvRate / 100), PAL.gold]);
   const max = Math.max(gmv, ...bars.map((b) => b[1]));
   return (
-    <Panel title="Hủy, hoàn & NMV" icon={<Receipt className="w-4 h-4" />} sub={`${METRIC.nmv} = ${METRIC.liveGmv} × (1 − tỷ lệ hoàn hủy) · ${METRIC.refundRate} của Shop Analytics, ${windowLabel}`}>
+    <Panel title="Huỷ, hoàn & NMV" icon={<Receipt className="w-4 h-4" />} sub={`${METRIC.nmv} = ${METRIC.liveGmv} × (1 − tỷ lệ hoàn huỷ) · ${METRIC.refundRate} của Shop Analytics, ${windowLabel}`}>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-3 mb-4">
         <KpiTile frame="plain" label={`${METRIC.refundRate} toàn shop`} value={refundRate != null ? fmtPct(refundRate) : "—"} note={refundRatePrev != null ? `tháng trước ${fmtPct(refundRatePrev)}` : refundNotComparable ?? "Shop Analytics"} />
-        <KpiTile frame="plain" label="Tỷ lệ hủy" value="—" note="cần dữ liệu Order (chưa có trong report)" />
-        <KpiTile frame="plain" label={`${METRIC.liveGmv} trước hoàn hủy`} value={fmtVndShort(gmv)} />
+        <KpiTile frame="plain" label="Tỷ lệ huỷ" value="—" note="cần dữ liệu Order (chưa có trong report)" />
+        <KpiTile frame="plain" label={`${METRIC.liveGmv} trước hoàn huỷ`} value={fmtVndShort(gmv)} />
       </div>
       <div className="space-y-2">
         {bars.map(([label, v, color]) => (
@@ -416,9 +416,9 @@ export const NmvPanel: React.FC<{
       )}
       <p className="text-2xs mt-3" style={{ color: PAL.muted }}>
         {shopRefundOnly
-          ? `${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn hủy — ${METRIC.nmv} thật sẽ thấp hơn. `
+          ? `${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn huỷ — ${METRIC.nmv} thực tế sẽ thấp hơn. `
           : ""}
-        {bars.length > 1 ? `Hai cách tính cho ${METRIC.nmv} khác nhau khi chưa có số liệu đơn hủy; ` : ""}Công thức {METRIC.nmv} nên thống nhất trong hợp đồng.
+        {bars.length > 1 ? `Hai cách tính cho ${METRIC.nmv} khác nhau khi chưa có số liệu đơn huỷ; ` : ""}Công thức {METRIC.nmv} nên thống nhất trong hợp đồng.
       </p>
     </Panel>
   );

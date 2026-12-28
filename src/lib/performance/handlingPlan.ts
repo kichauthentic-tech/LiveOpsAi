@@ -261,7 +261,7 @@ export function handlingPlan(x: PlanInput): HandlingPlan {
       id: "rate_needed",
       tone: "info",
       title: `Nếu giữ nguyên lịch: cần GMV/giờ cao hơn ${Math.round(up * 100)}%`,
-      detail: up > 0.25 ? "Mức tăng này khó đạt chỉ bằng kịch bản/ưu đãi — nên kèm thêm giờ hoặc báo brand sớm rủi ro hụt target." : "Tăng trong tầm với bằng ưu đãi và kịch bản chốt ở các ca còn lại.",
+      detail: up > 0.25 ? "Mức tăng này khó đạt chỉ bằng kịch bản/ưu đãi — nên kèm thêm giờ hoặc báo brand sớm rủi ro hụt target." : "Có thể đạt bằng ưu đãi và kịch bản chốt ở các ca còn lại.",
       gmv: null,
       hours: null,
       basis: `Cần ${fmtVndShort(needRate)}/giờ trên ${h1(remainingHours)}h còn lại, dự báo ${fmtVndShort(blendedRate)}/giờ.`

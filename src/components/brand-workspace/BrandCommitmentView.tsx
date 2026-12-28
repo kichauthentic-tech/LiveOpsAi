@@ -252,7 +252,7 @@ export const BrandCommitmentView: React.FC<BrandCommitmentViewProps> = ({
         <div className="bg-[var(--surface)] border border-[var(--accent)]/40 rounded-2xl p-5 shadow-xl space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-black text-[var(--text)] flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[var(--accent-text)]" /> {fmtMonth(current.periodMonth)} — đang chạy
+              <TrendingUp className="w-4 h-4 text-[var(--accent-text)]" /> {fmtMonth(current.periodMonth)} — chưa hết tháng
             </h3>
             <span className={`text-2xs font-bold px-2.5 py-1 rounded-full border ${STATUS_CLS[current.status]}`}>
               {STATUS_LABEL[current.status]}

@@ -71,9 +71,9 @@ test("hạn đã đặt nhưng chưa có ca mở nào chưa người → không 
 
 const h = (x: Partial<NowHours>): NowHours => ({ committed: 250, delivered: 147, deliveredPlanned: 150, estimated: 0, scheduled: 50, open: 0, remaining: 103, needScheduled: 112, extra: 62, buffer: 9, shortByReason: {}, ...x });
 
-test("một kết luận giờ mỗi kênh: thiếu / thêm là kịp target / dư / đủ / không nói gì", () => {
+test("một kết luận giờ mỗi kênh: thiếu / thêm giờ để đạt target / dư / đủ / không nói gì", () => {
   expect(channelVerdict(h({}), null)).toEqual({ tone: "bad", text: "thiếu ~62 giờ", add: 62 });
-  expect(channelVerdict(null, 6)).toEqual({ tone: "bad", text: "thêm ~6 giờ là kịp target", add: 6 });
+  expect(channelVerdict(null, 6)).toEqual({ tone: "bad", text: "thêm ~6 giờ để đạt target", add: 6 });
   expect(channelVerdict(h({ extra: -9 }), null)).toEqual({ tone: "muted", text: "dư ~9 giờ", add: 0 });
   expect(channelVerdict(h({ extra: 0.2 }), null)?.text).toBe("đủ giờ");
   expect(channelVerdict(null, null)).toBeNull();

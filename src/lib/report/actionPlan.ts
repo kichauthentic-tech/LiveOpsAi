@@ -251,7 +251,7 @@ export function gradeSummary(grades: ActionGrade[]): { met: number; missed: numb
 /** Câu mở khối kết quả: "Tháng 10: 4/6 việc đạt · 1 chưa đạt · 1 chờ chấm." */
 export function gradeHeadline(monthLabel: string, grades: ActionGrade[], final: boolean): string {
   const s = gradeSummary(grades);
-  if (!final) return `${monthLabel} chưa hết — số tới nay chỉ để theo dõi, app chấm khi đủ số cả tháng.`;
+  if (!final) return `${monthLabel} chưa hết — số tới nay chỉ để theo dõi, app chấm khi đủ số liệu cả tháng.`;
   const parts = [`${s.met}/${grades.length} việc đạt`];
   if (s.missed) parts.push(`${s.missed} chưa đạt`);
   if (s.open) parts.push(`${s.open} chưa chấm được`);

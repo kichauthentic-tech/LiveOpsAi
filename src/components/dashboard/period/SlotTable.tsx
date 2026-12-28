@@ -35,7 +35,7 @@ export const SlotTable: React.FC<{ s: Scope; within?: string }> = ({ s, within =
         sub={`${s.label} so với ${s.prevLabel} · theo giờ bắt đầu ca`}
         info={<>Chỉ số 100 = GMV/giờ trung bình của kênh trong {within}. Dưới 5 ca hiển thị mờ.</>}
       />
-      <Table head={["Khung giờ", "Sessions", "Giờ live", "GMV/giờ", "Chỉ số", "vs kỳ trước"]} empty={rows.length ? undefined : `Không có ca có số liệu trong ${s.label}.`}>
+      <Table head={["Khung giờ", "Sessions", "Giờ live", "GMV/giờ", "Chỉ số", "so với kỳ trước"]} empty={rows.length ? undefined : `Không có ca có số liệu trong ${s.label}.`}>
         {rows.map((r) => {
           const weak = r.x!.n < WEAK_SESSIONS || !r.y || r.y.n < WEAK_SESSIONS;
           return (

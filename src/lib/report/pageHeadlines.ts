@@ -1,5 +1,5 @@
 import { fmtVndShort } from "../format";
-import { t } from "../displayLang";
+import { enCount, t } from "../displayLang";
 import type { InsightBlocks } from "./pageInsights";
 
 // Tiêu đề kết luận (action title) đặt trên hàng chỉ số của mỗi trang Report Tháng. Câu mẫu có chỗ trống, điền từ cùng số
@@ -50,12 +50,12 @@ export function keyMetricsHeadline(i: KeyMetricsHeadlineInput): string {
     : "";
   if (down.length === 0 && up.length === 0)
     return shift.length
-      ? t(`Cả tháng so với ${i.prevLabel}: tỷ lệ chuyển đổi giữ trong ±10%; quy mô đổi từ 10%: ${shiftTxt}.`, `Full month vs ${i.prevLabel}: conversion rates within ±10%; scale changed 10% or more: ${shiftTxt}.`)
-      : t(`Cả tháng so với ${i.prevLabel}: không chỉ số nào tốt lên hay xấu đi từ 10%.`, `Full month vs ${i.prevLabel}: no metric improved or declined by 10% or more.`);
+      ? t(`Cả tháng so với ${i.prevLabel}: tỷ lệ chuyển đổi giữ trong ±10%; chỉ số quy mô thay đổi từ 10% trở lên: ${shiftTxt}.`, `Full month vs ${i.prevLabel}: conversion rates within ±10%; scale changed 10% or more: ${shiftTxt}.`)
+      : t(`Cả tháng so với ${i.prevLabel}: không chỉ số nào thay đổi từ 10% trở lên.`, `Full month vs ${i.prevLabel}: no metric improved or declined by 10% or more.`);
   const first = down.find((r) => !r.result) ?? down[0];
   const parts: string[] = [];
-  if (down.length) parts.push(t(`${down.length} chỉ số suy giảm từ 10% (đầu tiên trong phễu: ${first.label} ${Math.round(first.change!)}%)`, `${down.length} metric(s) declined 10% or more (first in the funnel: ${first.label} ${Math.round(first.change!)}%)`));
-  if (up.length) parts.push(t(`${up.length} chỉ số cải thiện từ 10%`, `${up.length} metric(s) improved 10% or more`));
+  if (down.length) parts.push(t(`${down.length} chỉ số giảm từ 10% trở lên (đầu tiên trong phễu: ${first.label} ${Math.round(first.change!)}%)`, `${enCount(down.length, "metric")} declined 10% or more (first in the funnel: ${first.label} ${Math.round(first.change!)}%)`));
+  if (up.length) parts.push(t(`${up.length} chỉ số cải thiện từ 10% trở lên`, `${enCount(up.length, "metric")} improved 10% or more`));
   if (shift.length) parts.push(t(`quy mô đổi: ${shiftTxt}`, `scale changes: ${shiftTxt}`));
   return t(`Cả tháng so với ${i.prevLabel}: ${parts.join("; ")}.`, `Full month vs ${i.prevLabel}: ${parts.join("; ")}.`);
 }

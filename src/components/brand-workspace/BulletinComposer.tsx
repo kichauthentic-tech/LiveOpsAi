@@ -51,9 +51,9 @@ export const BulletinComposer: React.FC<{ card: ChannelCard }> = ({ card }) => {
   const copy = async (t: string) => {
     try {
       await navigator.clipboard.writeText(t);
-      showToast("Đã chép tin — dán vào nhóm Zalo của brand.");
+      showToast("Đã copy tin — dán vào nhóm Zalo của brand.");
     } catch {
-      showToast("Trình duyệt không cho chép — bôi đen đoạn tin rồi chép tay.");
+      showToast("Trình duyệt không cho copy — bôi đen đoạn tin rồi copy.");
     }
   };
 
@@ -75,7 +75,7 @@ export const BulletinComposer: React.FC<{ card: ChannelCard }> = ({ card }) => {
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 text-sm text-[var(--text)] focus:outline-none focus:border-[var(--accent)]" />
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={send} disabled={sending} className="min-h-[32px] px-3.5 rounded-lg bg-[var(--accent)] text-sm font-bold text-white disabled:opacity-50">{sending ? "Đang gửi…" : "Gửi"}</button>
-              <button type="button" onClick={() => copy(text)} className="min-h-[32px] px-3.5 rounded-lg border border-[var(--border)] text-sm font-bold text-[var(--text)] hover:border-[var(--accent)]">Chép tin Zalo</button>
+              <button type="button" onClick={() => copy(text)} className="min-h-[32px] px-3.5 rounded-lg border border-[var(--border)] text-sm font-bold text-[var(--text)] hover:border-[var(--accent)]">Copy tin Zalo</button>
             </div>
             <p className="text-2xs text-[var(--text-faint)] leading-snug">
             Brand thấy đúng các số bên cạnh.

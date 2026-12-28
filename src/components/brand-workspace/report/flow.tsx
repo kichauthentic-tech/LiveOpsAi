@@ -48,13 +48,13 @@ export type PageId = ReportSectionId | FlowPageId;
 export const FLOW_PAGES: { id: FlowPageId; label: string; title: string }[] = byLang(
   () => [
     { id: "summary", label: t("Kết quả", "Results"), title: t("Kết quả", "Results") },
-    { id: "changes", label: t("Diễn biến", "The month"), title: t("Diễn biến tháng", "How the month went") },
+    { id: "changes", label: t("Diễn biến", "Timeline"), title: t("Diễn biến tháng", "How the month unfolded") },
     { id: "keymetrics", label: "Key Metrics", title: "Key Metrics" },
-    { id: "why", label: t("Nguyên nhân", "Why"), title: t("Vì sao livestream tăng, giảm", "Why livestream moved") },
+    { id: "why", label: t("Nguyên nhân", "Root cause"), title: t("Nguyên nhân livestream tăng, giảm", "What drove livestream results") },
     { id: "people", label: "Host", title: "Host" },
-    { id: "slots", label: t("Khung giờ", "Hours"), title: t("Khung giờ", "Hours") },
-    { id: "products", label: t("Hàng", "Products"), title: t("Hàng bán", "Products") },
-    { id: "customers", label: t("Khách", "Customers"), title: t("Khách hàng", "Customers") },
+    { id: "slots", label: t("Khung giờ", "Time slots"), title: t("Khung giờ", "Time slots") },
+    { id: "products", label: t("Sản phẩm", "Products"), title: t("Sản phẩm", "Products") },
+    { id: "customers", label: t("Khách hàng", "Customers"), title: t("Khách hàng", "Customers") },
     { id: "ads", label: "Ads", title: "Ads" },
     { id: "affiliate", label: "Affiliate", title: "Affiliate" },
     { id: "next", label: t("Tháng sau", "Next month"), title: t("Tháng sau", "Next month") }

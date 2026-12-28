@@ -55,7 +55,7 @@ export const PnlAnalysis: React.FC<{ data: PnlData; f: PnlFilter }> = ({ data, f
         </Legend>
       </Block>
 
-      <Block title={drivers ? `Lãi đổi vì đâu · ${tLabel(pm)} → ${tLabel(cur)}` : "Lãi đổi vì đâu"}>
+      <Block title={drivers ? `Nguyên nhân thay đổi lãi · ${tLabel(pm)} → ${tLabel(cur)}` : "Nguyên nhân thay đổi lãi"}>
         {!drivers?.length ? (
           <p className="text-sm text-[var(--text-faint)]">Chưa có tháng trước để so.</p>
         ) : (

@@ -125,7 +125,7 @@ export const CampTable: React.FC<{ platform: ReportPlatform; sessions: LiveSessi
               <td className={`${TD} text-[var(--text-muted)]`}>{x ? dayList(x.days, k) : "—"}</td>
               <td className={`${TD} text-[var(--text-faint)]`}>{y ? dayList(y.days, k) : "—"}</td>
               <td className={TD}>{money(gd)}</td>
-              <td className={TD}><Chg cur={gd} prev={gdB} />{gdB != null && <span className="text-[var(--text-faint)]"> vs {money(gdB)}</span>}</td>
+              <td className={TD}><Chg cur={gd} prev={gdB} />{gdB != null && <span className="text-[var(--text-faint)]"> so với {money(gdB)}</span>}</td>
               <td className={TD}>{money(gh)}</td>
               <td className={TD}><Chg cur={gh} prev={ghB} /></td>
             </tr>

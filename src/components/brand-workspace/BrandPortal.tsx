@@ -56,7 +56,7 @@ export const BrandPortal: React.FC<{
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={LayoutDashboard} title={`Tổng quan · ${name}`} description="Số tháng này YFB gửi, giờ live đã thực hiện so với cam kết, lịch 7 ngày tới và báo cáo tháng." />
+      <PageHeader icon={LayoutDashboard} title={`Tổng quan · ${name}`} description="Số tháng này YFB gửi, giờ live đã thực hiện so với cam kết, lịch 7 ngày tới và Report Tháng." />
 
       <section className="space-y-3" aria-label="Tháng này">
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
@@ -68,11 +68,11 @@ export const BrandPortal: React.FC<{
         ) : loaded.error ? (
           <p className="text-sm text-rose-400 px-1">{loaded.error}</p>
         ) : !p ? (
-          <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-5 text-sm text-[var(--text-muted)]">YFB chưa gửi bản tin tháng này. Bản tin có số liệu đã đạt so kế hoạch, dự báo cuối tháng và giờ live đã thực hiện.</p>
+          <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-5 text-sm text-[var(--text-muted)]">YFB chưa gửi bản tin tháng này. Bản tin có số liệu đã đạt so với kế hoạch, dự báo cuối tháng và giờ live đã thực hiện.</p>
         ) : (
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <StatTile frame="card" size="lg" label="Đã đạt" value={fmtVndShort(p.actual)} hint={p.target ? <>target tháng {fmtVndShort(p.target)}{p.runRate != null ? <> · <b className="text-[var(--text)]">{pct(p.runRate)}</b> so kế hoạch tới nay</> : ""}</> : "tháng này chưa có target kế hoạch"} />
+              <StatTile frame="card" size="lg" label="Đã đạt" value={fmtVndShort(p.actual)} hint={p.target ? <>target tháng {fmtVndShort(p.target)}{p.runRate != null ? <> · <b className="text-[var(--text)]">{pct(p.runRate)}</b> so với kế hoạch tới nay</> : ""}</> : "tháng này chưa có target kế hoạch"} />
               <StatTile frame="card" size="lg" label="Dự báo cuối tháng" value={p.forecast != null ? `~${fmtVndShort(p.forecast)}` : "—"} hint={p.forecast != null ? "theo lịch live còn lại và GMV/giờ gần đây" : "kênh mới, chưa đủ lịch sử để ước tính"} />
               <StatTile frame="card" size="lg" label="Giờ live đã thực hiện" value={p.hours ? `${hrs(p.hours.delivered)} / ${hrs(p.hours.committed)}` : "—"} hint={p.hours ? `cam kết hợp đồng · còn ${hrs(p.hours.scheduled)} trong lịch` : "chưa có cam kết giờ cho tháng này"}>
                 {p.hours && p.hours.committed > 0 && (
@@ -102,9 +102,9 @@ export const BrandPortal: React.FC<{
             </ul>
           )}
         </section>
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2" aria-label="Báo cáo tháng">
-          <h3 className="font-bold text-[var(--text)] flex items-center gap-2"><FileText className="w-4 h-4 text-[var(--accent-text)]" /> Báo cáo tháng</h3>
-          {published.length === 0 ? <p className="text-sm text-[var(--text-faint)]">Chưa có báo cáo tháng nào được phát hành.</p> : (
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2" aria-label="Report Tháng">
+          <h3 className="font-bold text-[var(--text)] flex items-center gap-2"><FileText className="w-4 h-4 text-[var(--accent-text)]" /> Report Tháng</h3>
+          {published.length === 0 ? <p className="text-sm text-[var(--text-faint)]">Chưa có Report Tháng nào được phát hành.</p> : (
             <ul className="divide-y divide-[var(--border)]">
               {published.map((m) => (
                 <li key={m} className="flex items-center justify-between gap-2 py-2 text-sm">

@@ -235,10 +235,10 @@ export const NowDesk: React.FC<DeskProps> = (p) => {
       </p>
       <div className="grid gap-2 grid-cols-2 lg:grid-cols-5">
         <StatTile frame="card" label="Giờ cam kết" value={`${h0(sum((r) => r.committed))} giờ`} hint={`${withCommit.length} kênh có cam kết giờ`} />
-        <StatTile frame="card" label="Đã live thật" value={`${h0(sum((r) => r.h.delivered))} giờ`} hint={lost > 0.5 ? `mất ${h0(lost)} giờ vì tắt sớm${lostLowSales >= 0.5 ? `, ${h0(lostLowSales)} giờ vì bán kém` : ""}` : undefined} />
+        <StatTile frame="card" label="Đã live thật" value={`${h0(sum((r) => r.h.delivered))} giờ`} hint={lost > 0.5 ? `mất ${h0(lost)} giờ vì tắt sớm${lostLowSales >= 0.5 ? `, ${h0(lostLowSales)} giờ vì doanh số thấp` : ""}` : undefined} />
         <StatTile frame="card" label="Còn trong lịch" value={`${h0(sum((r) => r.h.scheduled + r.h.open))} giờ`} hint="ca đã chốt + ca mở chờ chốt" />
         <StatTile frame="card" label="Cần xếp thêm" value={`${h0(toAdd)} giờ`} tone={toAdd > 0.5 ? "text-rose-400" : "text-emerald-400"} hint="để đủ cam kết" />
-        <StatTile frame="card" label="Kênh hụt target" value={String(short)} tone={short ? "text-rose-400" : "text-emerald-400"} hint={`trên ${rows.length} kênh đang chạy`} />
+        <StatTile frame="card" label="Kênh hụt target" value={String(short)} tone={short ? "text-rose-400" : "text-emerald-400"} hint={`trên ${rows.length} kênh đang vận hành`} />
       </div>
       {cm.error && <p className="text-xs text-amber-300">Không đọc được cam kết hợp đồng — cột cam kết để trống.</p>}
       {/* Một khối mỗi kênh (không phải bảng): ở màn hẹp ba phần xếp dọc, "Nên làm" không bị đẩy ra ngoài màn. */}
@@ -276,7 +276,7 @@ export const NowDesk: React.FC<DeskProps> = (p) => {
           </div>
         ))}
       </div>
-      {off.length > 0 && <p className="text-xs text-[var(--text-faint)]">Không chạy tháng này: {off.map((c) => c.name).join(", ")}.</p>}
+      {off.length > 0 && <p className="text-xs text-[var(--text-faint)]">Không vận hành tháng này: {off.map((c) => c.name).join(", ")}.</p>}
     </div>
   );
 };
@@ -346,7 +346,7 @@ export const NextDesk: React.FC<DeskProps & { registrations: ShiftRegistration[]
         <StatTile frame="card" label="Giờ cam kết" value={`${h0(committed)} giờ`} hint={`${rows.filter((x) => x.c.source !== "none").length}/${rows.length} kênh đã có cam kết`} />
         <StatTile frame="card" label="Giờ cần mở" value={`${h0(toOpen)} giờ`} />
         <StatTile frame="card" label="Đã mở" value={`${h0(opened)} giờ`} tone={opened + 0.5 < toOpen ? "text-rose-400" : "text-emerald-400"} hint="ca đã chốt + ca mở chờ đăng ký" />
-        <StatTile frame="card" label="Kế hoạch đã chốt" value={`${locked}/${rows.length}`} tone={locked < rows.length ? "text-amber-300" : "text-emerald-400"} hint="kênh đang chạy" />
+        <StatTile frame="card" label="Kế hoạch đã chốt" value={`${locked}/${rows.length}`} tone={locked < rows.length ? "text-amber-300" : "text-emerald-400"} hint="kênh đang vận hành" />
       </div>
       {cm.error && <p className="text-xs text-amber-300">Không đọc được cam kết hợp đồng — cột cam kết để trống.</p>}
       <MonthDeadline month={month} today={p.today} openSlots={rows.reduce((a, x) => a + x.r.openSlots, 0)} canWrite={!!p.canWrite} />
@@ -492,7 +492,7 @@ const MonthDeadline: React.FC<{ month: string; today: string; openSlots: number;
       } catch (e) {
         if (!isRosterBackendMissing(e)) throw e;
         r = await setRosterMonthDeadline(month, pl.deadline1);
-        note = " — chưa đặt được hạn theo đợt (nhắn admin cập nhật hệ thống), hạn đợt 1 áp cả tháng";
+        note = " — chưa đặt được hạn theo đợt (liên hệ admin để cập nhật hệ thống), hạn đợt 1 áp cả tháng";
       }
       setEdit(null);
       setNonce((n) => n + 1);

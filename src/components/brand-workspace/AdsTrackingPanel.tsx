@@ -195,7 +195,7 @@ export const AdsTrackingPanel: React.FC<Props> = ({ brandId, brandName, platform
               {preview.warnings.length > 6 && <li>… và {preview.warnings.length - 6} dòng khác</li>}
             </ul>
           )}
-          <p className="text-2xs text-amber-300">Khối dán không ghi tên brand — kiểm lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.</p>
+          <p className="text-2xs text-amber-300">Khối dán không ghi tên brand — kiểm tra lại đây đúng là Ads của <b>{brandName}</b> trước khi lưu.</p>
           <div className="flex gap-2">
             <button onClick={save} disabled={saving} className="bg-[var(--accent)] text-white font-bold px-4 py-2 rounded-xl text-xs disabled:opacity-50">
               {saving ? "Đang lưu..." : `Lưu ${preview.rows.length} ngày`}
@@ -221,7 +221,7 @@ export const AdsTrackingPanel: React.FC<Props> = ({ brandId, brandName, platform
             <Tile label="Target cả tháng" value={fmtVndShort(s.monthTarget)} note={`${s.days} ngày có target`} />
             <Tile label={through ? `Thực tế tới ${through}` : "Thực tế"} value={fmtVndShort(s.mtdActual)} note={s.spentOfMonth != null ? `${fmtFixed(s.spentOfMonth, 1)}% target cả tháng` : "chưa có ngày nào có số liệu"} />
             <Tile
-              label="So target luỹ kế"
+              label="So với target luỹ kế"
               value={pctTxt(s.runrate)}
               note={through ? `thực tế ÷ target 1–${through}` : undefined}
               tone={s.runrate == null ? undefined : Math.abs(s.runrate) <= 5 ? "ok" : "warn"}

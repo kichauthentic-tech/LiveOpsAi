@@ -681,7 +681,7 @@ function shopeeInsightsRaw(s: ShopeeReportSnapshot, p: ShopeePageModel, x: Shope
           lead: skuRows[0] && top10 > 0 ? { name: shortP(skuRows[0].name), share: (skuRows[0].gmv / top10) * 100 } : null,
           promo: null,
           rateLabel: `${METRIC.orders}/Product Clicks`,
-          promoNote: s.promo && s.promo.coins > 0 ? `${METRIC.coinsClaimed} ${s.promo.coins.toLocaleString(numLocale())} (≈ ${money(s.promo.coins)}, ${s.headline.gmv > 0 ? pctTxt((s.promo.coins / s.headline.gmv) * 100, 2) : "—"} Sales); ${METRIC.shopVoucherClaimed} ${s.promo.vouchers.toLocaleString(numLocale())}.` : t("Chưa có số khuyến mãi (file overview) của tháng.", "No promotion figures (overview file) for the month yet.")
+          promoNote: s.promo && s.promo.coins > 0 ? `${METRIC.coinsClaimed} ${s.promo.coins.toLocaleString(numLocale())} (≈ ${money(s.promo.coins)}, ${s.headline.gmv > 0 ? pctTxt((s.promo.coins / s.headline.gmv) * 100, 2) : "—"} Sales); ${METRIC.shopVoucherClaimed} ${s.promo.vouchers.toLocaleString(numLocale())}.` : t("Chưa có số liệu khuyến mãi (file overview) của tháng.", "No promotion figures (overview file) for the month yet.")
         }))
       : SHOPEE_EMPTY_BLOCKS,
     people: peopleBlocks(people, x.splitHours ? "host" : undefined),
@@ -773,7 +773,7 @@ export function shopeeCancelBlocks(cancel: ShopeeCancelMonth[]): InsightBlocks {
     cause: worst
       ? t(`Tỷ lệ huỷ cao nhất ở ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}, ${worst.orders} đơn).`, `Highest cancellation rate on ${SHOPEE_TAB_LABEL[worst.b]} (${pctTxt(worst.rate, 1)}, ${worst.orders} orders).`)
       : small
-        ? t(`Chưa so được tỷ lệ huỷ giữa các loại ngày: mỗi loại ngày dưới ${CANCEL_MIN_ORDERS} đơn, vài đơn giá trị cao huỷ là đổi cả tỷ lệ.`, `Cancellation rates cannot be compared across day types yet: each has fewer than ${CANCEL_MIN_ORDERS} orders, so a few high-value cancellations swing the rate.`)
+        ? t(`Chưa so được tỷ lệ huỷ giữa các loại ngày: mỗi loại ngày dưới ${CANCEL_MIN_ORDERS} đơn, chỉ vài đơn giá trị cao bị huỷ cũng làm tỷ lệ thay đổi nhiều.`, `Cancellation rates cannot be compared across day types yet: each has fewer than ${CANCEL_MIN_ORDERS} orders, so a few high-value cancellations swing the rate.`)
         : "—",
     impact: t(
       `${METRIC.salesConfirmed} ${money(c.confirmed)} so với ${SM.gmv} ${money(c.gmv)}, chênh ${money(c.gmv - c.confirmed)}. Số xác nhận tính tới lúc tải Live List; đơn còn chờ thanh toán có thể thành đơn xác nhận sau.`,
@@ -801,7 +801,7 @@ export function shopeeAdsBlocks(s: ShopeeReportSnapshot): InsightBlocks {
     ),
     cause: g > 0 ? t(`Sales từ Ads chiếm ${pctTxt((a.gmv / g) * 100)} Sales live; phần còn lại đến từ traffic tự nhiên và người theo dõi.`, `Sales from Ads are ${pctTxt((a.gmv / g) * 100)} of Live Sales; the rest comes from organic traffic and followers.`) : "—",
     impact: a.costPerOrder != null ? t(`Chi phí mỗi đơn từ Ads ${money(a.costPerOrder)} so với ${METRIC.abs} ${money(s.headline.abs ?? 0)}.`, `Ads cost per order ${money(a.costPerOrder)} vs ${METRIC.abs} ${money(s.headline.abs ?? 0)}.`) : "—",
-    advise: t("Shopee chỉ cho số Ads cả tháng theo chiến dịch — đề xuất tải file Ads theo từng tuần để so ROAS giữa ngày campaign và Daily.", "Shopee only provides full-month Ads figures by campaign — we suggest downloading the Ads file weekly to compare ROAS between campaign days and Daily.")
+    advise: t("Shopee chỉ cung cấp số liệu Ads cả tháng theo chiến dịch — đề xuất tải file Ads theo từng tuần để so ROAS giữa ngày campaign và Daily.", "Shopee only provides full-month Ads figures by campaign — we suggest downloading the Ads file weekly to compare ROAS between campaign days and Daily.")
   };
 }
 

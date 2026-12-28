@@ -212,7 +212,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   const moveToDay = async (session: LiveSession, targetDateStr: string): Promise<boolean> => {
     const next = { date: targetDateStr, startTime: session.startTime, endTime: session.endTime, studioId: session.studioId, hostId: session.hostId, coHostId: session.coHostId };
     if (planScheduledChange(session, next, getTodayDateString()).viaRoster && sessionActions.reschedule) {
-      const reason = await prompt(`Lý do dời ca ${session.brandName} ${session.startTime}–${session.endTime} sang ${fmtDateVn(targetDateStr)} (host/trợ được báo)`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc gõ lý do khác" });
+      const reason = await prompt(`Lý do dời ca ${session.brandName} ${session.startTime}–${session.endTime} sang ${fmtDateVn(targetDateStr)} (host/trợ được báo)`, { choices: changeReasonChoices(false, true), placeholder: "Hoặc nhập lý do khác" });
       if (!reason?.trim()) return false;
       return sessionActions.reschedule(session, next, reason);
     }
@@ -281,7 +281,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
     // Luật chung (lib/scheduling/conflicts.ts): ca chờ đăng ký còn mở cũng giữ phòng (audit 2026-09-28 mục 8).
     const conflict = studioClash(sessions, shiftSlots, { ...session, studioId: targetStudio.id }, { excludeSessionId: sessionId });
     if (conflict) {
-      showToast(`Không thể chuyển! Phòng ${targetStudio.name} đã có ${studioClashLabel(conflict)}.`, "warning");
+      showToast(`Không chuyển được: Phòng ${targetStudio.name} đã có ${studioClashLabel(conflict)}.`, "warning");
       setDraggedSessionId(null);
       return;
     }
@@ -338,7 +338,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
     const blocked = blockedMove(session, targetDateStr);
     if (blocked) {
-      showToast(`Không thể chuyển! ${blocked}`, "warning");
+      showToast(`Không chuyển được: ${blocked}`, "warning");
       setDraggedSessionId(null);
       return;
     }
@@ -368,7 +368,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
     const blocked = blockedMove(session, targetDateStr);
     if (blocked) {
-      showToast(`Không thể chuyển! ${blocked}`, "warning");
+      showToast(`Không chuyển được: ${blocked}`, "warning");
       setDraggedSessionId(null);
       return;
     }
@@ -958,7 +958,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             onChange={(e) => setSelectedBrandFilter(e.target.value)}
             className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
           >
-            <option value="ALL">Tất cả Brand Khách Hàng ({brands.length})</option>
+            <option value="ALL">Tất cả brand ({brands.length})</option>
             {brands.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}

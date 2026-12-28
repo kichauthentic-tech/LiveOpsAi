@@ -253,8 +253,8 @@ export const ChecksPanel: React.FC<{ analysis: RosterAnalysis; shifts: RosterShi
       <p className="text-xs text-[var(--text-muted)]">
         Đỏ cần sửa, vàng là cảnh báo.
         <InfoDot label="Cách đọc kiểm lịch">
-          Chạy lại sau mỗi lần đổi người. Ca thiếu host không chặn — ca vẫn mở sau công bố. Mục vàng trainer tự quyết.
-          Luật nghỉ và ngày làm liền tính cả tuần trước.
+          Chạy lại sau mỗi lần đổi người. Ca thiếu host không chặn — ca vẫn mở sau công bố. Mục vàng trainer tự quyết định.
+          Luật nghỉ và ngày làm liên tiếp tính cả tuần trước.
         </InfoDot>
       </p>
       {RULE_ORDER.map(([code, label]) => {
@@ -318,7 +318,7 @@ export const AbsencePanel: React.FC<{
       <p className="text-xs text-[var(--text-muted)]">
         Chọn người và ngày: mỗi ca hiện 3 người thay phù hợp nhất.
         <InfoDot label="Cách chọn người thay">
-          Xếp theo: đã báo rảnh giờ đó, quen kênh, giờ tuần còn thấp, không phạm luật nghỉ. Ca đã lên lịch thì đổi người ghi lý do
+          Xếp theo: đã đăng ký giờ đó, quen kênh, giờ tuần còn thấp, không phạm luật nghỉ. Ca đã lên lịch thì đổi người ghi lý do
           &quot;Báo nghỉ&quot; vào nhật ký, và người mới cùng người bị rút đều được báo.
         </InfoDot>
       </p>
@@ -514,7 +514,7 @@ export const HoursCostPanel: React.FC<{
         <section className="rounded-xl border border-[var(--border)] p-3 space-y-2">
           <h4 className="text-sm font-black text-[var(--text)]">Giảm chi phí trên nháp tuần này</h4>
           <p className="text-xs text-[var(--text-muted)]">
-            Thử đổi người ở {openDrafts} ca nháp sang người rẻ hơn ít nhất 15% trong nhóm đủ điều kiện: rảnh giờ đó, đã làm kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Ca đã công bố không tự đổi (đổi phải có lý do). Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau) nên khoản tiết kiệm này không đổi bằng doanh thu.
+            Thử đổi người ở {openDrafts} ca nháp sang người có cast thấp hơn ít nhất 15% trong nhóm đủ điều kiện: rảnh giờ đó, đã làm kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Ca đã công bố không tự đổi (đổi phải có lý do). Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau) nên khoản tiết kiệm này không đổi bằng doanh thu.
           </p>
           <div className="flex flex-wrap items-end gap-2 text-xs">
             <label className="flex flex-col gap-1">
@@ -541,7 +541,7 @@ export const HoursCostPanel: React.FC<{
               </>
             )}
           </div>
-          {costPlan && costPlan.moves.length === 0 && <p className="text-xs text-[var(--text-muted)]">Không có lần đổi nào rẻ hơn ≥ 15% mà vẫn đủ điều kiện.</p>}
+          {costPlan && costPlan.moves.length === 0 && <p className="text-xs text-[var(--text-muted)]">Không có lần đổi nào giảm cast ≥ 15% mà vẫn đủ điều kiện.</p>}
           {costPlan && costPlan.moves.length > 0 && (
             <div className="space-y-1">
               <p className="text-sm text-[var(--text)]">
@@ -672,7 +672,7 @@ export const RulesPanel: React.FC<{ rules: RosterRules; readOnly: boolean; busy:
           <span className="text-2xs text-[var(--text-muted)]">Ca qua nửa đêm luôn là ca khuya.</span>
         </label>
         {num("maxDayHours", "Giờ tối đa / ngày", "Vượt thì cảnh báo.", 0.5)}
-        {num("maxStreakDays", "Số ngày làm liền tối đa", "Ngày thứ (ngưỡng + 1) liền thì cảnh báo.")}
+        {num("maxStreakDays", "Số ngày làm liên tiếp tối đa", "Ngày thứ (ngưỡng + 1) liền thì cảnh báo.")}
         {num("minRoomChangeMinutes", "Phút tối thiểu khi đổi phòng", "Hai ca nối khác phòng mà nghỉ ít hơn thì cảnh báo.")}
       </div>
       <button type="button" disabled={readOnly || busy || JSON.stringify(draft) === JSON.stringify(rules)} onClick={() => onSave(draft)} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-40">

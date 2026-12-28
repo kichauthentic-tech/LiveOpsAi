@@ -86,7 +86,7 @@ export const AffiliateVideoTarget: React.FC<{ platform: ReportPlatform; brandId:
     let alive = true;
     loadVideoMonths(platform, brandId, month)
       .then((months) => alive && setLoaded({ key, months, error: null }))
-      .catch((e) => alive && setLoaded({ key, months: [], error: errorMessage(e, "Không đọc được số video đã nạp") }));
+      .catch((e) => alive && setLoaded({ key, months: [], error: errorMessage(e, "Không đọc được số video đã tải") }));
     return () => { alive = false; };
   }, [platform, brandId, month, key]);
   if (loaded?.key !== key) return <p className="text-sm text-[var(--text-muted)]">Đang tải số video…</p>;

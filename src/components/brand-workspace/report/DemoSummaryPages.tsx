@@ -10,7 +10,7 @@ import { parseRatePct, type RefundTrackRow } from "../../../lib/report/nextMonth
 import { DAY_TYPE_SHORT } from "./theme";
 import { columns, fmtP, hbars, pill, tbl, waterfall, type TableRow } from "./demoCharts";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, DemoStack, DemoTable, Html, pcTone, type DemoKpi } from "./DemoBlocks";
-import { t, monthLong, monthShort } from "../../../lib/displayLang";
+import { enCount, monthLong, monthShort, t } from "../../../lib/displayLang";
 
 // Ba trang dựng đúng theo bản demo Report Tháng (scratchpad/build/template.html): Tổng quan & KPI (#p1), Key Metrics (#p10),
 // Hủy, hoàn & NMV (#p2). Component chỉ nhận số đã tính ở MonthlyReportTabs.tsx và trình bày; không tự tính nghiệp vụ.
@@ -165,7 +165,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       const pp = (p.liveProjected / tm) * 100;
       kpis.push({ lab: `${t("Dự báo cuối tháng", "Month-end projection")} · ${gl}`, val: amt(p.liveProjected), note: <><span className={`pc ${pcTone(pp)}`}>{pct1(pp)}</span> {t("Target tháng", "of monthly Target")} {amt(tm)}</> });
     } else if (p.partial) {
-      kpis.push({ lab: t("Còn thiếu so Target tháng", "Remaining to monthly Target"), val: left > 0 ? amt(left) : t("Đã đạt", "Achieved"), tone: left > 0 ? undefined : "green", note: `${t("Target tháng", "Monthly Target")} ${amt(tm)}` });
+      kpis.push({ lab: t("Còn thiếu so với Target tháng", "Remaining to monthly Target"), val: left > 0 ? amt(left) : t("Đã đạt", "Achieved"), tone: left > 0 ? undefined : "green", note: `${t("Target tháng", "Monthly Target")} ${amt(tm)}` });
     } else {
       kpis.push({ lab: `${t(`Target tháng ${Number(mm)}`, `${monthLong(Number(mm))} Target`)} · ${gl}`, val: pct1((p.liveActual / tm) * 100), note: `Target ${amt(tm)} · ${left <= 0 ? t("vượt", "above by") : t("thiếu", "short by")} ${amt(Math.abs(left))}` });
     }
@@ -360,7 +360,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       <DemoPage>
         <DemoHead no={p.no} title={p.title} headline={p.headline} />
         <DemoKpis items={tiles} />
-        {p.kept && <p className="pns" style={{ fontSize: 13 }}><b style={{ color: "var(--cream)" }}>{t(`Còn lại sau hủy, trả: ${amt(p.kept.left)}`, `Kept after cancellations and returns: ${amt(p.kept.left)}`)}</b>. {t(`Đơn hủy ${amt(p.kept.cancel)}, trả hàng và hoàn tiền ${amt(p.kept.refund)}.`, `Cancelled ${amt(p.kept.cancel)}, returned and refunded ${amt(p.kept.refund)}.`)}</p>}
+        {p.kept && <p className="pns" style={{ fontSize: 13 }}><b style={{ color: "var(--cream)" }}>{t(`Còn lại sau huỷ, trả: ${amt(p.kept.left)}`, `Kept after cancellations and returns: ${amt(p.kept.left)}`)}</b>. {t(`Đơn huỷ ${amt(p.kept.cancel)}, trả hàng và hoàn tiền ${amt(p.kept.refund)}.`, `Cancelled ${amt(p.kept.cancel)}, returned and refunded ${amt(p.kept.refund)}.`)}</p>}
         {p.channelTable !== false && (
         <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={multi
           ? fullMonth
@@ -378,7 +378,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
                       <th key={c.label} style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px", whiteSpace: "nowrap" }}>{multi ? `${METRIC.gmv} ${c.label}` : METRIC.gmv}</th>
                     ))}
                     <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{t("Tỷ trọng", "Share")}</th>
-                    <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{t("So", "vs")} {p.prevMonthShort}</th>
+                    <th style={{ textAlign: "right", fontWeight: 500, padding: "6px 8px" }}>{t("So với", "vs")} {p.prevMonthShort}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -456,7 +456,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
               <DemoLegend>
                 <span>
                   {t(
-                    `Target tháng ${p.liveTargetMonth != null ? amt(p.liveTargetMonth) : ""} gồm ${amt(p.cancelledTarget)} của ca kế hoạch đã huỷ (giữ target, không có giờ kế hoạch) nên lớn hơn tổng bảng này ${amt(tTarget)}.`,
+                    `Target tháng ${p.liveTargetMonth != null ? amt(p.liveTargetMonth) : ""} gồm ${amt(p.cancelledTarget)} của phiên kế hoạch đã huỷ (giữ target, không có giờ kế hoạch) nên lớn hơn tổng bảng này ${amt(tTarget)}.`,
                     `The monthly Target ${p.liveTargetMonth != null ? amt(p.liveTargetMonth) : ""} includes ${amt(p.cancelledTarget)} from cancelled planned sessions (target kept, no planned hours), so it is larger than this table's total ${amt(tTarget)}.`
                   )}
                 </span>
@@ -530,16 +530,16 @@ export const KeyMetricsDemoPage: React.FC<{
   const head = [
     t("Chỉ số", "Metric"),
     ...months.map((m) => monthLabel(m.month)),
-    ...months.slice(1).map((m, i) => `${monthLabel(m.month)} ${t("so", "vs")} ${monthLabel(months[i].month)}`)
+    ...months.slice(1).map((m, i) => `${monthLabel(m.month)} ${t("so với", "vs")} ${monthLabel(months[i].month)}`)
   ];
   const sessionsLine = months.map((m) => m.stats[tab].sessions).join(" → ");
   return (
     <DemoPage>
       <DemoHead no={no} title={title} headline={headline} />
       <DemoPanel
-        title={t(`${KEY_METRICS.length} chỉ số, ${months.length === 3 ? "ba" : months.length} tháng ${windowNote ? `cùng kỳ ${windowNote}` : "cả tháng"}`, `${KEY_METRICS.length} metrics, ${months.length} months, ${windowNote ? `same period ${windowNote}` : "full month"}`)}
+        title={t(`${KEY_METRICS.length} chỉ số qua ${months.length} tháng, ${windowNote ? `cùng kỳ ${windowNote}` : "tính cả tháng"}`, `${KEY_METRICS.length} metrics over ${enCount(months.length, "month")}, ${windowNote ? `same period ${windowNote}` : "full month"}`)}
         sub={t(
-          `Tỷ lệ và số theo giờ tô xanh (tốt lên) / đỏ (xấu đi) khi đổi từ 10% trở lên so với tháng liền trước. ${METRIC.liveHours} và các chỉ số số lượng đi theo giờ (${METRIC.gmv}, ${METRIC.orders}, ${METRIC.itemsSold}, ${METRIC.productImpressions}, ${METRIC.productClicks}, ${METRIC.views}, ${METRIC.liveImpressions}) cùng ${METRIC.upt} (gồm quà tặng) và ${METRIC.avgPrice} tô theo chiều: tăng xanh, giảm đỏ.`,
+          `Tỷ lệ và số theo giờ tô xanh (tốt lên) / đỏ (xấu đi) khi thay đổi từ 10% trở lên so với tháng liền trước. ${METRIC.liveHours} và các chỉ số số lượng đi theo giờ (${METRIC.gmv}, ${METRIC.orders}, ${METRIC.itemsSold}, ${METRIC.productImpressions}, ${METRIC.productClicks}, ${METRIC.views}, ${METRIC.liveImpressions}) cùng ${METRIC.upt} (gồm quà tặng) và ${METRIC.avgPrice} tô theo chiều: tăng xanh, giảm đỏ.`,
           `Rates and per-hour figures turn green (better) / red (worse) when they change 10% or more vs the month before. ${METRIC.liveHours} and volume metrics that follow hours (${METRIC.gmv}, ${METRIC.orders}, ${METRIC.itemsSold}, ${METRIC.productImpressions}, ${METRIC.productClicks}, ${METRIC.views}, ${METRIC.liveImpressions}) together with ${METRIC.upt} (includes free gifts) and ${METRIC.avgPrice}, are coloured by direction: green up, red down.`
         )}
       >
@@ -679,8 +679,8 @@ export const NmvDemoPage: React.FC<{
           <DemoPanel
             title={t(`${METRIC.liveGmv} tách thành NMV ước tính và phần hoàn ước tính`, `${METRIC.liveGmv} split into estimated NMV and estimated refunds`)}
             sub={t(
-              `1–${curEndDay} mỗi tháng (cùng cửa sổ với Refund rate, tới ngày cuối file Shop Analytics) · phần hoàn = ${METRIC.liveGmv} × ${METRIC.refundRate} toàn shop (áp cho livestream, chưa gồm đơn hủy). Các tháng trước dùng tỷ lệ tại ngày xuất file${nmvSource ? `; tháng này dùng tỷ lệ ${nmvSource}` : ""}.${anyOld ? " Thanh mờ = tháng xuất bằng mẫu file Shop Analytics cũ, chưa so sánh được." : ""}`,
-              `1–${curEndDay} of each month (same window as the refund rate, through the last day of the Shop Analytics file) · refunds = ${METRIC.liveGmv} × whole-shop ${METRIC.refundRate} (applied to livestream, excluding cancellations). Earlier months use the rate as of the file export date${nmvSource ? `; this month uses ${nmvSource}` : ""}.${anyOld ? " Faded bars = months exported with the old Shop Analytics template, not comparable." : ""}`
+              `1–${curEndDay} mỗi tháng (cùng khoảng ngày với Refund rate, tới ngày cuối file Shop Analytics) · phần hoàn = ${METRIC.liveGmv} × ${METRIC.refundRate} toàn shop (áp cho livestream, chưa gồm đơn huỷ). Các tháng trước dùng tỷ lệ tại ngày xuất file${nmvSource ? `; tháng này dùng tỷ lệ ${nmvSource}` : ""}.${anyOld ? " Thanh mờ = tháng xuất bằng mẫu file Shop Analytics cũ, chưa so sánh được." : ""}`,
+              `1–${curEndDay} of each month (same date range as the refund rate, through the last day of the Shop Analytics file) · refunds = ${METRIC.liveGmv} × whole-shop ${METRIC.refundRate} (applied to livestream, excluding cancellations). Earlier months use the rate as of the file export date${nmvSource ? `; this month uses ${nmvSource}` : ""}.${anyOld ? " Faded bars = months exported with the old Shop Analytics template, not comparable." : ""}`
             )}
           >
             <Html className="hb" html={nmvHtml} />
@@ -701,7 +701,7 @@ export const NmvDemoPage: React.FC<{
       {canManage && (
       <div data-export-hide>
       <DemoPanel
-        title={t(`Theo dõi ${METRIC.refundRate} chính xác theo tháng`, `Final ${METRIC.refundRate} by month`)}
+        title={t(`Theo dõi ${METRIC.refundRate} đã chốt theo tháng`, `Final ${METRIC.refundRate} by month`)}
         sub={t(
           `Nhập ${METRIC.refundRate} chốt sau khi tải lại file Shop Analytics khi hết thời gian hoàn trả. Trạng thái và chênh lệch so với số trong report tự cập nhật.${canManage ? " Giá trị nhập lưu cho cả team." : ""}`,
           `The final ${METRIC.refundRate} is recorded after re-downloading the Shop Analytics file once the return window closes. Status and the gap to the report figure update automatically.`
@@ -712,7 +712,7 @@ export const NmvDemoPage: React.FC<{
             <thead>
               <tr>
                 <th>{t("Tháng", "Month")}</th>
-                <th className="w" style={{ minWidth: 120 }}>{t("Phạm vi và file", "Window and file")}</th>
+                <th className="w" style={{ minWidth: 120 }}>{t("Phạm vi và file", "Date range and file")}</th>
                 <th>Trong report</th>
                 <th>{t("Trạng thái", "Status")}</th>
                 <th>{t("Chốt (%)", "Final (%)")}</th>
@@ -744,7 +744,7 @@ export const NmvDemoPage: React.FC<{
                             const raw = e.currentTarget.value.trim();
                             if (!raw) return void (fin != null && save(() => onSaveFinal(r.month, null)));
                             const v = parseRatePct(raw);
-                            if (v == null) return setMsg(`Chưa đọc được tỷ lệ "${raw}" — gõ số 0–100, ví dụ 37,5.`);
+                            if (v == null) return setMsg(`Chưa đọc được tỷ lệ "${raw}" — nhập số 0–100, ví dụ 37,5.`);
                             if (v !== fin) void save(() => onSaveFinal(r.month, v));
                           }}
                         />
@@ -763,7 +763,7 @@ export const NmvDemoPage: React.FC<{
           </table>
         </div>
         <DemoLegend>
-          <span>{t(`${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn hủy; tỷ lệ hủy cần file Order. Chênh lệch tính bằng điểm phần trăm.`, `${METRIC.refundRate} covers refund value only, not cancellations; the cancellation rate needs the Order file. Gaps are in percentage points.`)}</span>
+          <span>{t(`${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn huỷ; tỷ lệ huỷ cần file Order. Chênh lệch tính bằng điểm phần trăm.`, `${METRIC.refundRate} covers refund value only, not cancellations; the cancellation rate needs the Order file. Gaps are in percentage points.`)}</span>
           <span className="st" aria-live="polite">{msg}</span>
         </DemoLegend>
       </DemoPanel>
@@ -774,7 +774,7 @@ export const NmvDemoPage: React.FC<{
           <summary>{t("Phương pháp", "Methodology")}</summary>
           <p>
             {t(
-              `NMV ước tính = ${METRIC.liveGmv} YFB × (1 − ${METRIC.refundRate} toàn shop), nguồn Shop Analytics. Tỷ lệ này tính trên mọi kênh của shop, chưa tách riêng livestream, nên chỉ là xấp xỉ. Với tháng đang chạy, ${METRIC.refundRate} chưa chốt nên NMV chỉ là ước tính tạm. ${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn hủy (cần file Order), nên NMV thực tế còn thấp hơn. ${METRIC.totalGmv} và cơ cấu kênh ở trang Toàn shop.`,
+              `NMV ước tính = ${METRIC.liveGmv} YFB × (1 − ${METRIC.refundRate} toàn shop), nguồn Shop Analytics. Tỷ lệ này tính trên mọi kênh của shop, chưa tách riêng livestream, nên chỉ là xấp xỉ. Với tháng đang chạy, ${METRIC.refundRate} chưa chốt nên NMV chỉ là ước tính tạm. ${METRIC.refundRate} chỉ gồm giá trị hoàn tiền, chưa gồm đơn huỷ (cần file Order), nên NMV thực tế còn thấp hơn. ${METRIC.totalGmv} và cơ cấu kênh ở trang Toàn shop.`,
               `Estimated NMV = YFB ${METRIC.liveGmv} × (1 − whole-shop ${METRIC.refundRate}), from Shop Analytics. The rate covers all shop channels, not livestream alone, so it is an approximation. For the current month the ${METRIC.refundRate} is not final, so NMV is provisional. ${METRIC.refundRate} covers refund value only, not cancellations (needs the Order file), so actual NMV is lower still. ${METRIC.totalGmv} and the channel mix are on the Whole shop page.`
             )}
           </p>

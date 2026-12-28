@@ -60,7 +60,7 @@ describe("campaign sàn và Flash Sale", () => {
   });
   test("vẽ đủ, tiếng Anh không sót tiếng Việt", () => {
     const c = base({ platform: [open, old, wave], flash: [flash] }), h = changes(c);
-    expect(h).toContain("Voucher sàn 6.6: 10 đơn trong 5 ngày, bằng 10% doanh số cả shop những ngày đó. Voucher sàn 5.5: 40 đơn trong 4 ngày.");
+    expect(h).toContain("Voucher sàn 6.6: 10 đơn trong 5 ngày, bằng 10% doanh số toàn shop những ngày đó. Voucher sàn 5.5: 40 đơn trong 4 ngày.");
     expect(h).toContain("2 khung giờ: 0 đơn, 208 lượt xem, 13 lượt nhấp."); expect(h).toContain("đều đã hết hạn"); expect(h).not.toMatch(BAD);
     setDisplayLang("en");
     const e = changes(c, "Shopee"); expect(e).toContain("Platform voucher 6.6"); expect(e.replace(/<[^>]+>/g, " ")).not.toMatch(VI);
@@ -80,7 +80,7 @@ describe("trang Nguồn khách", () => {
     setDisplayLang("en");
     const e = page(traffic(), false, "Shopee").replace(/<[^>]+>/g, " "); expect(e).toContain("Recommendations"); expect(e).not.toMatch(VI);
   });
-  test("quà tặng lẫn trong doanh số Shopee thì nói ra", () => { expect(page({ ...traffic(), gifts: 5e7 }, false, "Shopee")).toContain("50M quà tặng Shopee ghi giá"); });
+  test("quà tặng lẫn trong doanh số Shopee thì nói ra", () => { expect(page({ ...traffic(), gifts: 5e7 }, false, "Shopee")).toContain("50M quà tặng mà Shopee vẫn ghi giá"); });
   test("thiếu file: chỉ người trong nhà thấy lời nhắc", () => { expect(page(null, true)).toContain("Dữ Liệu Gốc"); expect(page(null)).not.toContain("Dữ Liệu Gốc"); });
 });
 
@@ -107,11 +107,11 @@ describe("số bán của creator", () => {
   test("TikTok: có ngày, kênh, người có nhấp mà chưa ra đơn; tên được thoát HTML", () => {
     expect(full.idle).toEqual({ count: 1, top: [{ who: "dung", clicks: 80, views: 900 }] });
     const h = page(full, p, "TikTok");
-    expect(h).toContain("Affiliate cả shop đạt 5M, riêng binh chiếm 60%"); expect(h).toContain("1 creator có khách nhấp mà chưa ra đơn"); expect(h).toContain("Tháng trước cùng kỳ 2M"); expect(h).not.toContain("<b>Bóng</b>"); expect(h).not.toMatch(BAD);
+    expect(h).toContain("Affiliate toàn shop đạt 5M, riêng binh chiếm 60%"); expect(h).toContain("1 creator có lượt nhấp nhưng chưa có đơn"); expect(h).toContain("Tháng trước cùng kỳ 2M"); expect(h).not.toContain("<b>Bóng</b>"); expect(h).not.toMatch(BAD);
   });
   test("Shopee: file tổng tháng thì không vẽ ngày, kênh, tỷ lệ hủy", () => {
     expect([kol.cells, kol.sellers, kol.clicks, kol.newBuyers]).toEqual([null, 1, 200, 4]); expect(affBefore(kol, kol)).toBeNull();
-    const h = page(kol, null, "Shopee"); expect(h).toContain("KOL A"); expect(h).not.toMatch(/Hủy|từng ngày|qua đâu/); expect(h).not.toMatch(BAD);
+    const h = page(kol, null, "Shopee"); expect(h).toContain("KOL A"); expect(h).not.toMatch(/Huỷ|theo ngày|qua đâu/); expect(h).not.toMatch(BAD);
   });
   test("tháng chưa ai bán được, thiếu file, tiếng Anh", () => {
     expect(page(reportAffMonth(bookFromOrders([line(D(2), "an", 0, { n: 0 })], D(1), D(20))), null, "TikTok")).not.toMatch(BAD);
