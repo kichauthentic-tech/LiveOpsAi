@@ -8,8 +8,7 @@ import { MIN_BENCH_N, WEAK_N, HALF_LIFE_DAYS } from "./performance/shiftBenchmar
 import { ELASTICITY_LOOKBACK_DAYS } from "./performance/handlingPlan";
 import { SWITCH_MIN_GAIN, SWITCH_MONTHS } from "./performance/modelScoreboard";
 import { TARGET_TIER_MIN, MIN_AWARD_SHIFTS, AWARD_SHRINK_K } from "./leaderboard/awards";
-import { FINAL_AGE_DAYS, NEAR_GMV_MIN, OFF_HOURS_MIN } from "./reconciliation/finalize";
-import { NEAR_SHIFT_MIN } from "./reconciliation/outsideRows";
+import { FINAL_AGE_DAYS, GMV_DROP_PCT, GMV_RISE_PCT, SHORT_MIN } from "./reconciliation/finalize";
 import { DURATION_DEVIATION_MIN, OT_MAX_MIN, PCT_TARGET_HIT, PCT_TARGET_LOW } from "./sessionStatus";
 import { SWAP_MAX_SEGMENTS_PER_ROLE } from "./shiftSwap/swap";
 import { INTAKE_ALLOCATE_MAX, INTAKE_ADD_MAX } from "./scheduling/targetIntake";
@@ -253,12 +252,13 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
     id: "reconciliation",
     title: "Chốt số ca",
     usedIn: "Chốt số ca",
-    summary: "Thả file là tự ghi số file sàn vào ca, giữ số cũ để khôi phục. Chỉ hỏi người ở 5 chỗ lệch.",
+    summary: "Thả file là tự ghi số file sàn vào ca, giữ số cũ để khôi phục. Mỗi ca chỉ so GMV và giờ live.",
     rules: [
       { kind: "hard", text: "Tổng các ca khác tổng file thì không ghi", where: "reconciliation/finalize.ts, groupCheck.ts" },
       { kind: "hard", text: "File kết thúc sớm hơn lần đã ghi, trùng kỳ thì không tự ghi", where: "reconciliation/finalize.ts (olderThanWritten)" },
       { kind: "soft", text: "Ca đã chốt = số file sàn tải sau khi ca kết thúc đủ số ngày này", consts: [{ label: "Tuổi ca", value: `${FINAL_AGE_DAYS} ngày` }], help: "Đo trên file tháng 11: phiên 3 đến 7 ngày tuổi còn tăng 4,7% GMV, từ 7 ngày còn 0,2%." },
-      { kind: "soft", text: "Phiên lệch giờ ca, phiên sát giờ ca mà không thuộc ca nào thì hỏi", consts: [{ label: "Lệch giờ ca", value: `trên ${OFF_HOURS_MIN} phút` }, { label: "Sát ca", value: `trong ${NEAR_SHIFT_MIN} phút, từ ${fmtVndShort(NEAR_GMV_MIN)}` }] },
+      { kind: "hard", text: "Ca nhận phiên theo mã phòng trong file giao ca; ca chưa có file mới khớp theo giờ (chồng từ 30 phút hoặc nửa phiên)", where: "DB 0276" },
+      { kind: "soft", text: "Mỗi ca hỏi khi GMV file sàn lệch số giao ca, hoặc giờ live thiếu so với giờ ca", consts: [{ label: "Giảm", value: `trên ${GMV_DROP_PCT}%` }, { label: "Tăng", value: `trên ${GMV_RISE_PCT}%` }, { label: "Thiếu giờ", value: `trên ${SHORT_MIN} phút` }] },
       { kind: "hard", text: "Snapshot không đè ca đã đối soát", where: "DB 0171–0173" }
     ]
   },

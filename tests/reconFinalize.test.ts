@@ -1,6 +1,6 @@
-// Luật bảng Chốt số ca (27/12): ca nào đã chốt, kênh nào cần tải file, file của kênh nào, và năm chỗ phải hỏi.
+// Luật bảng Chốt số ca (27/12): ca nào đã chốt, kênh nào cần tải file, file của kênh nào, và chỗ phải hỏi.
 import { describe, expect, test, vi } from "vitest";
-import { askItems, blocksWrite, channelMonths, dueByChannel, fileOnlyChannels, finalState, fixShareLabels, olderThanWritten, pickChannel } from "../src/lib/reconciliation/finalize";
+import { askItems, blocksWrite, channelMonths, dueByChannel, fileOnlyChannels, finalState, fixShareLabels, olderThanWritten, pickChannel, shiftTotals } from "../src/lib/reconciliation/finalize";
 import { mergeTikTokRooms } from "../src/lib/reconciliation/finalizeFile";
 import type { ReconCheck } from "../src/lib/reconciliation/groupCheck";
 import type { ReconciliationRow, ReconShare } from "../src/lib/db/liveReconciliation";
@@ -91,14 +91,22 @@ test("file kết thúc sớm hơn lần đã ghi và trùng kỳ ⇒ giữ lại
   expect(olderThanWritten({ periodStart: "2026-12-01", periodEnd: "2026-12-10" }, [{ ...written[0], appliedAt: undefined }])).toBe(false);
 });
 
-test("chỉ lệch tổng mới chặn ghi; phiên sát ca dưới 1 triệu không hỏi", () => {
-  const check = (kinds: string[]): ReconCheck => ({ issues: kinds.map((kind) => ({ kind, text: kind })), groups: [], orphanIssues: [] }) as unknown as ReconCheck;
-  const near = (id: string, gmv: number) => ({ id, roomId: id, gmv, bucket: "unassigned", startedAt: "2026-12-10T12:10:00+07:00", endedAt: "2026-12-10T13:00:00+07:00" }) as ReconciliationRow;
-  const items = askItems(check(["no_room", "outside_shift", "chip_stale"]), [near("small", 900_000), near("big", 2_000_000)], [ca("1", "2026-12-10")]);
-  expect(items.map((i) => i.kind)).toEqual(["split_changed", "no_room", "off_hours", "near_shift"]);
-  expect(items.at(-1)!.lines.map((l) => l.rowId)).toEqual(["big"]);
+test("mỗi ca so GMV với lúc giao ca và giờ live với giờ ca; chỉ lệch tổng mới chặn ghi", () => {
+  const check = (kinds: string[]): ReconCheck => ({ issues: kinds.map((kind) => ({ kind, text: kind, sessionId: "1" })), groups: [], orphanIssues: [] }) as unknown as ReconCheck;
+  const shifts = ["1", "2", "3", "4"].map((id) => ca(id, "2026-12-10"));
+  const list: [string, string, number, number][] = [["a", "1", 11_000_000, 120], ["b", "2", 9_000_000, 120], ["c", "3", 14_000_000, 60], ["d", "3", 1_000_000, 20], ["e", "4", 5_000_000, 100]];
+  const totals = shiftTotals(
+    list.map(([rowId, sessionId, gmv]) => ({ rowId, sessionId, gmv }) as ReconShare),
+    list.map(([id, , , durationMinutes]) => ({ id, durationMinutes }) as ReconciliationRow),
+    shifts,
+    new Map([["1", 10_000_000], ["2", 10_000_000], ["3", 10_000_000]])
+  );
+  const items = askItems(check(["no_room", "outside_shift", "chip_stale"]), [], shifts, totals);
+  expect(items.map((i) => i.kind)).toEqual(["split_changed", "no_room", "gmv_gap", "short_hours"]);
+  expect(items[2].lines.map((l) => l.sessionId)).toEqual(["3", "2"]); // +50% và -10%; +10% là bình thường
+  expect(items[3].lines.map((l) => l.sessionId)).toEqual(["3"]); // thiếu 40 phút; thiếu 20 phút thì không
   expect(blocksWrite(items)).toBe(false);
-  expect(blocksWrite(askItems(check(["sum_mismatch"]), [], []))).toBe(true);
+  expect(blocksWrite(askItems(check(["sum_mismatch"]), [], [], []))).toBe(true);
 });
 
 test("ghép file TikTok lệch kỳ: phiên trùng lấy số mới, phiên chỉ có ở bản cũ vẫn còn, kỳ phủ cả hai", () => {

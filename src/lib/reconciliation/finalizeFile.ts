@@ -6,14 +6,14 @@
 import type { LiveSession } from "../../types";
 import { createOrReplaceDataRawImport, fetchDataRawImports, fetchDataRawRows, findExistingImportForMonth } from "../db/brandDataRaw";
 import {
-  applyReconciliation, fetchReconWrites, fetchReconciliationBatches, fetchReconciliationPreview, fetchReconciliationRows, guessReconChannel,
+  applyReconciliation, fetchHandoverGmv, fetchReconWrites, fetchReconciliationBatches, fetchReconciliationPreview, fetchReconciliationRows, guessReconChannel,
   importReconciliationFromParsed, type ReconciliationBatch, type ReconciliationRow, type ReconShare
 } from "../db/liveReconciliation";
 import { parseDataRawExcel, type ParsedDataRawImport } from "../dataraw/parseDataRawExcel";
 import { liveListNeedsMerge, mergeShopeeLiveList } from "../dataraw/shopeeFiles";
 import { SNAPSHOT_FILE_TYPE, snapshotRowsFromParsed } from "../liveSnapshot/extractRooms";
 import { platformOf, type ReportPlatform } from "../reportPlatform";
-import { askItems, blocksWrite, fixShareLabels, OFF_HOURS_MIN, olderThanWritten, pickChannel, type AskItem } from "./finalize";
+import { askItems, blocksWrite, fixShareLabels, olderThanWritten, pickChannel, shiftTotals, type AskItem, type ShiftTotal } from "./finalize";
 import { checkReconGroups } from "./groupCheck";
 
 export interface ReadFile {
@@ -76,6 +76,8 @@ export interface BatchView {
   rows: ReconciliationRow[];
   shares: ReconShare[];
   asks: AskItem[];
+  /** Mỗi ca: GMV và giờ live theo file, kèm số lúc giao ca. */
+  totals: ShiftTotal[];
 }
 
 /** Đọc một lần tải: phiên, cách chia, và những chỗ cần hỏi. `sessions` có thể là ca của mọi kênh. */
@@ -90,9 +92,10 @@ export async function loadBatchView(batch: ReconciliationBatch, sessions: LiveSe
   }
   const check = checkReconGroups({
     rows, shares: map, sessions: own, appliedAt: batch.appliedAt, periodStart: batch.periodStart, periodEnd: batch.periodEnd,
-    batchCreatedAt: batch.createdAt, outsideToleranceMin: OFF_HOURS_MIN
+    batchCreatedAt: batch.createdAt
   });
-  return { batch, rows, shares: shares ?? [], asks: askItems(check, rows, own, gmvLabel) };
+  const totals = shiftTotals(shares ?? [], rows, own, await fetchHandoverGmv([...new Set((shares ?? []).map((s) => s.sessionId))]));
+  return { batch, rows, shares: shares ?? [], totals, asks: askItems(check, rows, own, totals, gmvLabel) };
 }
 
 export type HoldReason = "mismatch" | "older" | "no_match" | "no_restore";
