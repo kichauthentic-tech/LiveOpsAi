@@ -68,7 +68,7 @@ const REPORT_VIEWS: Record<ReportPlatform, { preload: () => void; pdf: boolean; 
   TikTok: {
     preload: () => void MonthlyReportTabs.preload(),
     pdf: true,
-    Render: (p) => <MonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as MonthlyReportSnapshot} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} canManage={p.canManage} forBrand={p.forBrand} showAll={p.forBrand} scope={p.scope} />
+    Render: (p) => <MonthlyReportTabs brandId={p.brandId} brandName={p.brandName} month={p.month} snapshot={p.snapshot as MonthlyReportSnapshot} liveSessions={p.liveSessions} shiftSlots={p.shiftSlots} canManage={p.canManage} forBrand={p.forBrand} showAll={p.forBrand} scope={p.scope} report={p.report} />
   },
   Shopee: {
     preload: () => void ShopeeMonthlyReportTabs.preload(),
@@ -458,6 +458,17 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
     }
   };
 
+  // Bản nháp chưa tách Video thành Seller và Affiliate: lấp từ file để hiện ngay, `stored` giữ nguyên để báo thay đổi và cập nhật vẫn đúng.
+  // Report đã phát hành thì không lấp: đội phải thấy đúng bản brand đang đọc.
+  const [filled, setFilled] = useState<{ of: StoredMonthlyReportSnapshot; snapshot: AnySnapshot } | null>(null);
+  const fillable = canManage && !isPublished && engine.fill ? stored : null;
+  useEffect(() => {
+    if (!fillable || !engine.fill) return;
+    let cancelled = false;
+    engine.fill(fillable.snapshot as AnySnapshot).then((snapshot) => !cancelled && snapshot && setFilled({ of: fillable, snapshot })).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [fillable, engine]);
+  const shownSnapshot = (filled && filled.of === fillable ? filled.snapshot : stored?.snapshot) as AnySnapshot;
   const [monthStartIso, monthEndIso2] = [`${month}-01`, end];
 
   // canManage && onOpenAdsReport: tab "Nhập Ads" bị ẩn khỏi sidebar với role brand
@@ -738,7 +749,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
               brandId={brandId}
               brandName={brandName}
               month={month}
-              snapshot={stored.snapshot as AnySnapshot}
+              snapshot={shownSnapshot}
               report={report}
               canManage={canManage}
               onReportChange={setReport}
@@ -768,7 +779,7 @@ export const BrandMonthlyReport: React.FC<BrandMonthlyReportProps> = ({ brandId,
         createPortal(
           <RtSkinContext.Provider value={exportKind === "pdf" ? "theme" : "yfb"}>
           <Suspense fallback={null}>
-            <View.Render key={shownLang} brandId={brandId} brandName={brandName} month={month} snapshot={stored.snapshot as AnySnapshot} report={report} canManage={false} forBrand onReportChange={setReport} liveSessions={sessions} shiftSlots={shiftSlots} scope={reportScope} />
+            <View.Render key={shownLang} brandId={brandId} brandName={brandName} month={month} snapshot={shownSnapshot} report={report} canManage={false} forBrand onReportChange={setReport} liveSessions={sessions} shiftSlots={shiftSlots} scope={reportScope} />
           </Suspense>
           </RtSkinContext.Provider>,
           exportHost

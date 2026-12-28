@@ -4,6 +4,7 @@ import type { StockRow } from "../dataraw/stockHistory";
 import { addDays, eachDay } from "../dateUtils";
 import { buildStages, campBars, markBigOrders } from "../timeline/build";
 import type { TimelineData } from "../timeline/load";
+import type { PromoDays } from "../timeline/shopee";
 import { productStocks, stockBars, stockCoverage } from "../timeline/stock";
 import type { FlashSlot, GiftSales, LaneKey, TimelineBar, TimelineDay } from "../timeline/types";
 
@@ -21,8 +22,10 @@ export interface ChangeDay {
   /** Shopee: doanh số đặt, phần hủy, phần trả hàng của ngày. */
   placed?: number;
   refunded?: number;
+  /** Tiền Ads của ngày. Thiếu = không có số, hoặc bản chụp trước 28/12. */
+  ads?: number;
 }
-export interface ChangeProgram { lane: LaneKey; name: string; start: string; end: string; orders: number; gmv: number; count?: number; endEstimated?: boolean; lifetime?: boolean }
+export interface ChangeProgram { lane: LaneKey; name: string; start: string; end: string; orders: number; gmv: number; count?: number; endEstimated?: boolean; lifetime?: boolean; /** Đơn từng ngày của thanh gộp nhiều lần chạy. Chương trình một ngày thì `orders` đã là đơn của ngày đó. */ daily?: Record<string, number>; /** `daily` lấy từ file đơn từng ngày (0273), có số tới ngày này. */ dailyTo?: string }
 export interface StockChange {
   kind: "out" | "in" | "idle";
   item: string;
@@ -44,12 +47,14 @@ export interface StockChange {
 /** Một đợt campaign shop đăng ký với sàn. `orders` null = sàn không cho biết số đơn. */
 export interface PlatformRun { name: string; start: string; end: string; orders: number | null; gmv: number | null; products?: number; expired?: boolean }
 /** Khung Flash Sale của shop, các ngày liền nhau gộp một dòng. */
-export interface FlashRun { start: string; end: string; slots: FlashSlot[]; count: number; orders: number | null; gmv: number | null; views?: number; clicks?: number }
+export interface FlashRun { start: string; end: string; slots: FlashSlot[]; count: number; orders: number | null; gmv: number | null; views?: number; clicks?: number; /** Đơn từng ngày; null = không tách được; thiếu = bản chụp trước 28/12. */ daily?: Record<string, number> | null }
 export interface ReportChanges {
   days: ChangeDay[];
   programs: ChangeProgram[];
   stock: StockChange[];
   stockCover: { start: string; end: string } | null;
+  /** Tồn cuối kỳ của từng sản phẩm có bán, khoá = normalizeSkuName. Thiếu = bản chụp cũ hoặc sàn không có file tồn. */
+  stockEnd?: Record<string, number>;
   camps: CampOverrides | null;
   gifts: GiftSales[];
   hasPromo: boolean;
@@ -58,7 +63,13 @@ export interface ReportChanges {
   /** Campaign sàn của tháng, và các đợt trước có số đơn để so. Thiếu = chưa có file, hoặc bản chụp cũ. */
   platform?: PlatformRun[];
   flash?: FlashRun[];
+  /** Shopee: đơn mỗi ngày theo loại khuyến mãi. Thiếu = TikTok, hoặc bản chụp trước 28/12. */
+  promoDays?: PromoDays[];
+  /** TikTok: MÓN bán mỗi ngày trong Flash Sale do sàn mở, chung mọi campaign. Đếm theo món, không theo đơn. */
+  saleItems?: Record<string, number>;
 }
+/** Bản chụp trước 28/12 chưa có đơn Flash Sale từng ngày: cập nhật số liệu là có. */
+export const lacksDaily = (c: ReportChanges | null | undefined): boolean => !!c?.flash?.some((f) => f.count > 1 && f.daily === undefined);
 
 // ---------- dựng nguyên liệu ----------
 
@@ -114,9 +125,14 @@ export function stockChanges(rows: StockRow[], sellers: Set<string>, brand: stri
   return [...picked, ...idle].sort((a, b) => a.start.localeCompare(b.start));
 }
 
+function stockEnd(rows: StockRow[], sellers: Set<string>, brand: string): Record<string, number> {
+  const end = stockCoverage(rows)!.end;
+  return Object.fromEntries(productStocks(rows, brand).map((p) => [normalizeSkuName(p.product), p] as const).filter(([k, p]) => p.totalSold > 0 || sellers.has(k)).map(([k, p]) => [k, p.stock.get(end) ?? 0]));
+}
+
 const has = (data: TimelineData, key: keyof TimelineData["sources"], month: string) => !!data.sources[key]?.months.some((m) => m.month === month && m.until);
 const platformRun = (b: TimelineBar): PlatformRun => ({ name: b.name, start: b.start, end: b.end, orders: b.orders, gmv: b.gmv, ...(b.products ? { products: b.products } : {}), ...(b.idle ? { expired: true } : {}) });
-const flashRun = (b: TimelineBar): FlashRun => ({ start: b.start, end: b.end, slots: b.slots ?? [], count: b.count ?? 1, orders: b.orders, gmv: b.gmv, ...(b.views != null ? { views: b.views } : {}), ...(b.clicks != null ? { clicks: b.clicks } : {}) });
+const flashRun = (b: TimelineBar): FlashRun => ({ start: b.start, end: b.end, slots: b.slots ?? [], count: b.count ?? 1, orders: b.orders, gmv: b.gmv, ...(b.views != null ? { views: b.views } : {}), ...(b.clicks != null ? { clicks: b.clicks } : {}), daily: b.daily ?? null });
 
 /** Đọc hỏng một nguồn thì phải báo lỗi: chụp thiếu mà im lặng là report thiếu mục không ai biết. */
 export function buildReportChanges(data: TimelineData, month: string, brand: string): ReportChanges {
@@ -126,17 +142,20 @@ export function buildReportChanges(data: TimelineData, month: string, brand: str
   const inMonth = (b: TimelineBar) => b.start <= last && b.end >= first;
   const flash = data.promos.bars.filter((b) => b.lane === "flash" && !b.undated && inMonth(b)).map(flashRun);
   return {
-    days: data.days.filter((d) => d.gmv != null).map((d) => ({ date: d.date, gmv: Math.max(0, d.gmv! - (d.cancelled ?? 0)), orders: d.orders ?? 0, visits: d.clicks ?? d.visitors ?? null, ...(d.cancelled != null || d.refunded != null ? { placed: d.gmv!, refunded: d.refunded ?? 0 } : {}) })),
+    days: data.days.filter((d) => d.gmv != null).map((d) => ({ date: d.date, gmv: Math.max(0, d.gmv! - (d.cancelled ?? 0)), orders: d.orders ?? 0, visits: d.clicks ?? d.visitors ?? null, ...(d.cancelled != null || d.refunded != null ? { placed: d.gmv!, refunded: d.refunded ?? 0 } : {}), ...(d.ads != null ? { ads: d.ads } : {}) })),
     programs: data.promos.bars.filter((b) => b.orders != null && !b.undated).map((b) => ({
       lane: b.lane, name: b.name, start: b.start, end: b.end, orders: b.orders!, gmv: b.gmv ?? 0,
-      ...(b.count && b.count > 1 ? { count: b.count } : {}), ...(b.endEstimated ? { endEstimated: true } : {}), ...(b.lifetime ? { lifetime: true } : {})
+      ...(b.count && b.count > 1 ? { count: b.count } : {}), ...(b.endEstimated ? { endEstimated: true } : {}), ...(b.lifetime ? { lifetime: true } : {}), ...(b.daily && (b.start !== b.end || b.dailyTo) ? { daily: b.daily } : {}), ...(b.daily && b.dailyTo ? { dailyTo: b.dailyTo } : {})
     })),
     stock: stockChanges(data.stock, data.sellers, brand),
     stockCover: stockCoverage(data.stock),
+    ...(data.stock.length ? { stockEnd: stockEnd(data.stock, data.sellers, brand) } : {}),
     camps: data.camps[month] ?? null,
     gifts: data.gifts,
     ...(has(data, "campaign", month) ? { platform: data.platform.filter((b) => b.start <= last && (inMonth(b) || b.orders != null)).map(platformRun) } : {}),
     ...(flash.length ? { flash } : {}),
+    ...(data.promoTypes ? { promoDays: data.promoTypes } : {}),
+    ...(data.saleItems ? { saleItems: data.saleItems } : {}),
     hasPromo: [data.sources.promo, data.sources.voucher].some((s) => s?.months.some((m) => m.month === month && m.until))
   };
 }
@@ -201,6 +220,39 @@ export function programImpacts(c: ReportChanges, max = 12): { rows: ProgramImpac
   const live = c.programs.filter((p) => inData(p, c.days) && !(c.flash && p.lane === "flash"));
   const sold = live.filter((p) => p.orders > 0).sort((a, b) => b.orders - a.orders);
   return { rows: sold.slice(0, max).map((p) => programImpact(p, c.days, c.camps)), zero: live.filter((p) => p.orders === 0 && p.lane !== "flash"), hidden: Math.max(0, sold.length - max) };
+}
+
+// ---------- hàng trên biểu đồ ----------
+
+/** Tên bỏ phần ngày giờ ops ghi kèm ("(24/12 10:00) MUA 1 TẶNG 1", "(LIVE 12/12) Quà tặng miễn phí (10:00 - 22:00)"): cùng một chương trình bật nhiều buổi. */
+export const runName = (name: string): string => programName(name).replace(/^\s*\([^)]*\d{1,2}[/.]\d{1,2}[^)]*\)\s*/, "").replace(/\s*\(\s*\d{1,2}:\d{2}[^)]*\)\s*$/, "").replace(/[\s.]+$/, "").trim() || name;
+
+export interface RunRow {
+  lane: LaneKey;
+  name: string;
+  /** Các quãng chạy không tách được đơn theo ngày. */
+  bars: { start: string; end: string; endEstimated?: boolean }[];
+  /** Đơn của từng ngày biết được. */
+  daily: Record<string, number>;
+  orders: number;
+  lifetime?: boolean;
+}
+/** Mỗi chương trình một hàng, gộp các lần chạy cùng tên. Đơn theo ngày chỉ có ở lần chạy gọn trong một ngày. */
+export function programRuns(c: ReportChanges): { rows: RunRow[]; zero: RunRow[] } {
+  if (!c.days.length) return { rows: [], zero: [] };
+  const a = c.days[0].date, z = c.days[c.days.length - 1].date, by = new Map<string, RunRow>();
+  for (const p of c.programs.filter((x) => inData(x, c.days) && !(c.flash && x.lane === "flash"))) {
+    const name = runName(p.name), key = `${p.lane}|${name.toLowerCase()}`, whole = !p.dailyTo || p.dailyTo >= (p.end < z ? p.end : z);
+    // File đơn từng ngày dừng trước ngày cuối của report: thiếu ngày thì ô và tổng đều sai, giữ thanh cả đợt.
+    const daily = (whole ? p.daily : undefined) ?? (p.start === p.end && !p.lifetime ? { [p.start]: p.orders } : null);
+    const r = by.get(key) ?? { lane: p.lane, name, bars: [], daily: {}, orders: 0 };
+    by.set(key, r);
+    if (p.lifetime && !daily) r.lifetime = true;
+    if (daily) { for (const [d, n] of Object.entries(daily)) if (d >= a && d <= z) { r.daily[d] = (r.daily[d] ?? 0) + n; r.orders += n; } }
+    else { r.bars.push({ start: p.start, end: p.end, ...(p.endEstimated ? { endEstimated: true } : {}) }); r.orders += p.orders; }
+  }
+  const all = [...by.values()].sort((x, y) => y.orders - x.orders);
+  return { rows: all.filter((r) => r.orders > 0), zero: all.filter((r) => r.orders === 0) };
 }
 
 export interface PlatformRow extends PlatformRun { days: number; perDay: number | null; /** % doanh số cả shop trong đúng những ngày đó. */ share: number | null }

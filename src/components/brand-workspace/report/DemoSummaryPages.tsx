@@ -73,6 +73,8 @@ export interface SummaryDemoProps {
   channels?: { throughDay: number; cur: ChannelSplit; prev: ChannelSplit | null; /** Tiền quà tặng đã trừ khỏi tổng (Shopee). */ giftCut?: number; prev2?: { label: string; mix: ChannelSplit | null } };
   /** Tên kênh theo sàn (Shopee dùng đúng chữ Seller Centre); vắng = tên TikTok. */
   channelNames?: ChannelNames;
+  /** Shopee: doanh số còn lại sau đơn hủy và trả hàng, một dòng dưới bốn ô số. */
+  kept?: { left: number; cancel: number; refund: number } | null;
   /** false = bỏ khối "theo kênh" (giữ 4 ô + target theo loại ngày). Shopee: trang Kênh bán ngay sau có cùng bảng theo 4 nguồn
    *  doanh số của Seller Centre (gộp trùng 29/11 — hai bảng cùng số nhưng gộp kênh khác nhau). */
   channelTable?: boolean;
@@ -90,10 +92,13 @@ export interface ChannelSplit {
   liveLinked: number;
   affiliate: number;
   video: number;
+  /** Phần của creator trong `video`. null hoặc thiếu = không tách được, bảng giữ một dòng Video. */
+  affVideo?: number | null;
   card: number | null;
 }
 
-const CH_COLOR = { sellerLive: "#e0b43c", affiliate: "#d95926", video: "#199e70", card: "#3987e5" };
+const sellerVideo = (m: ChannelSplit | null | undefined): number | null => (m?.affVideo == null ? null : Math.max(0, m.video - m.affVideo));
+export const CH_COLOR = { sellerLive: "#e0b43c", affiliate: "#d95926", video: "#199e70", affVideo: "#9a6fd8", card: "#3987e5" };
 
 const ChannelDonut: React.FC<{ parts: { color: string; v: number }[]; total: number; center: string; label: string }> = ({ parts, total, center, label }) => {
   const R = 62;
@@ -313,11 +318,17 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     // Cột GMV 3 tháng cùng ngày (tháng trước nữa · tháng trước · tháng này) — số tuyệt đối; tỷ trọng 4 tháng nằm ở trang Thị trường.
     const p2 = p.channels.prev2?.mix ?? null;
     const p2Label = p.channels.prev2?.label ?? "";
-    const rows: { name: string; v: number | null; prevV: number | null; prev2V: number | null; color: string; sub?: boolean }[] = [
-      { name: N.live, v: liveSplit, prevV: prev ? prev.liveLinked + prev.affiliate : null, prev2V: p2 ? p2.liveLinked + p2.affiliate : null, color: CH_COLOR.sellerLive },
+    const rows: { name: string; v: number | null; prevV: number | null; prev2V: number | null; color: string; sub?: boolean; /** Dòng tổng của các kênh ngay dưới: màu nằm ở từng kênh. */ group?: boolean }[] = [
+      { name: N.live, v: liveSplit, prevV: prev ? prev.liveLinked + prev.affiliate : null, prev2V: p2 ? p2.liveLinked + p2.affiliate : null, color: CH_COLOR.sellerLive, group: true },
       { name: N.sellerLive, v: cur.liveLinked, prevV: prev?.liveLinked ?? null, prev2V: p2?.liveLinked ?? null, color: CH_COLOR.sellerLive, sub: true },
       { name: N.affiliateLive, v: cur.affiliate, prevV: prev?.affiliate ?? null, prev2V: p2?.affiliate ?? null, color: CH_COLOR.affiliate, sub: true },
-      { name: N.video, v: cur.video, prevV: prev?.video ?? null, prev2V: p2?.video ?? null, color: CH_COLOR.video },
+      { name: cur.affVideo != null ? t("Tổng Video (Seller + Affiliate)", "Total Video (Seller + Affiliate)") : N.video, v: cur.video, prevV: prev?.video ?? null, prev2V: p2?.video ?? null, color: CH_COLOR.video, group: cur.affVideo != null },
+      ...(cur.affVideo != null
+        ? [
+            { name: CHANNEL.sellerVideo, v: sellerVideo(cur), prevV: sellerVideo(prev), prev2V: sellerVideo(p2), color: CH_COLOR.video, sub: true },
+            { name: CHANNEL.affiliateVideo, v: cur.affVideo, prevV: prev?.affVideo ?? null, prev2V: p2?.affVideo ?? null, color: CH_COLOR.affVideo, sub: true }
+          ]
+        : []),
       { name: N.card, v: cur.card, prevV: prev?.card ?? null, prev2V: p2?.card ?? null, color: CH_COLOR.card }
     ];
     const curShort = monthShort(p.month);
@@ -333,7 +344,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     const donut = [
       { color: CH_COLOR.sellerLive, v: cur.liveLinked },
       { color: CH_COLOR.affiliate, v: cur.affiliate },
-      { color: CH_COLOR.video, v: cur.video },
+      ...(cur.affVideo != null ? [{ color: CH_COLOR.video, v: sellerVideo(cur)! }, { color: CH_COLOR.affVideo, v: cur.affVideo }] : [{ color: CH_COLOR.video, v: cur.video }]),
       { color: CH_COLOR.card, v: cur.card ?? 0 }
     ];
     const dayRows = p.noLive ? [] : p.score.filter((r) => r.key !== "all" && r.key !== "shop");
@@ -349,6 +360,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
       <DemoPage>
         <DemoHead no={p.no} title={p.title} headline={p.headline} />
         <DemoKpis items={tiles} />
+        {p.kept && <p className="pns" style={{ fontSize: 13 }}><b style={{ color: "var(--cream)" }}>{t(`Còn lại sau hủy, trả: ${amt(p.kept.left)}`, `Kept after cancellations and returns: ${amt(p.kept.left)}`)}</b>. {t(`Đơn hủy ${amt(p.kept.cancel)}, trả hàng và hoàn tiền ${amt(p.kept.refund)}.`, `Cancelled ${amt(p.kept.cancel)}, returned and refunded ${amt(p.kept.refund)}.`)}</p>}
         {p.channelTable !== false && (
         <DemoPanel title={`${N.total} ${t("theo kênh", "by channel")}`} sub={multi
           ? fullMonth
@@ -373,7 +385,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
                   {rows.map((r) => (
                     <tr key={r.name} style={{ borderBottom: "1px solid var(--line)", color: r.sub ? "var(--muted)" : undefined, fontWeight: r.sub ? 400 : 700 }}>
                       <td style={{ padding: "9px 8px", paddingLeft: r.sub ? 26 : 8 }}>
-                        {!r.sub && <i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, marginRight: 8, background: r.color }} />}
+                        {!r.group && <i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, marginRight: 8, background: r.color }} />}
                         {r.name}
                       </td>
                       {gmvCols.map((c) => {

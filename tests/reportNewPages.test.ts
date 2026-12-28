@@ -48,7 +48,7 @@ describe("campaign sàn và Flash Sale", () => {
     } as unknown as TimelineData;
     const c = buildReportChanges(data, "2026-06", "X");
     expect(c.platform!.map((p) => [p.name, p.expired])).toEqual([["Voucher sàn 5.5", undefined], ["Mall Sale", true]]);
-    expect(c.flash).toEqual([flash]);
+    expect(c.flash).toEqual([{ ...flash, daily: null }]);
     expect(buildReportChanges({ ...data, sources: {} }, "2026-06", "X").platform).toBeUndefined();
   });
   test("Flash Sale có bảng riêng nên không lặp ở bảng voucher; mốc chốt số cắt cả hai", () => {

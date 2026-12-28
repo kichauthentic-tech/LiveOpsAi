@@ -3,9 +3,9 @@ import type { DataRawImportStamp } from "../db/brandDataRaw";
 import { fmtVndShort } from "../format";
 import { t, numLocale } from "../displayLang";
 import type { ReportPlatform } from "../reportPlatform";
-import { buildMonthlyReportSnapshot, COVERAGE_TYPES, snapshotFreshness, snapshotHeadline, type MonthlyReportSnapshot } from "./monthlySnapshot";
+import { buildMonthlyReportSnapshot, fillVideoSplit, COVERAGE_TYPES, snapshotFreshness, snapshotHeadline, type MonthlyReportSnapshot } from "./monthlySnapshot";
 import { shopeeHistoryStampsFor, shopeeSnapshotFreshness, shopeeStampsFor, type ShopeeReportSnapshot } from "./shopeeSnapshot";
-import { buildShopeeReportSnapshot } from "./shopeeSnapshotBuild";
+import { buildShopeeReportSnapshot, fillAdsDays } from "./shopeeSnapshotBuild";
 
 // Report Tháng theo sàn (0139; Bước 2 lộ trình đa sàn 07/10): TikTok và Shopee là HAI report độc lập — nguồn file, cách dựng
 // bản chụp, cách kiểm độ mới đều khác. Màn Report Tháng và Điều Phối Phát Hành gọi engine của sàn thay vì `if Shopee`.
@@ -32,6 +32,8 @@ export interface ReportFreshnessView {
 }
 
 export interface ReportEngine {
+  /** Lấp số mới thêm mà bản nháp cũ chưa có, chỉ để xem, không ghi. null = không có gì để lấp. Thiếu = sàn không cần. */
+  fill?: (s: AnySnapshot) => Promise<AnySnapshot | null>;
   build: (input: ReportBuildInput) => Promise<{ snapshot: AnySnapshot; fetched: string[]; reused: string[] }>;
   freshness: (snapshot: AnySnapshot, live: { sessions: LiveSession[]; planMonthTotals?: Map<string, number>; brandPlatformRates: BrandPlatformRate[]; stamps: DataRawImportStamp[]; month: string }) => ReportFreshnessView;
   /** Dòng "số liệu tới đâu" của bản chụp. */
@@ -49,6 +51,7 @@ const cutPrefix = (cutoff: string | null | undefined) => (cutoff ? t(`chốt s�
 const line = (label: string, a: string, b: string) => `${label}: ${a === b ? a + " (không đổi)" : `${a} → ${b}`}`;
 
 const TIKTOK_ENGINE: ReportEngine = {
+  fill: (s) => fillVideoSplit(s as MonthlyReportSnapshot),
   build: (x) => buildMonthlyReportSnapshot({ ...x, previous: (x.previous as MonthlyReportSnapshot | null) ?? null }),
   freshness: (snap, live) => {
     const f = snapshotFreshness(snap as MonthlyReportSnapshot, { sessions: live.sessions, planMonthTotals: live.planMonthTotals, brandPlatformRates: live.brandPlatformRates, imports: live.stamps });
@@ -91,6 +94,7 @@ const TIKTOK_ENGINE: ReportEngine = {
 };
 
 const SHOPEE_ENGINE: ReportEngine = {
+  fill: (s) => fillAdsDays(s as ShopeeReportSnapshot),
   build: async (x) => ({
     snapshot: await buildShopeeReportSnapshot({ brandId: x.brandId, month: x.month, sessions: x.sessions, cutoff: x.cutoff, previousCutoff: (x.previous as ShopeeReportSnapshot | null | undefined)?.cutoff ?? null }),
     fetched: [],

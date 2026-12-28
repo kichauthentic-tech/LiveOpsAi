@@ -1,4 +1,5 @@
 import React from "react";
+import { useFlow } from "./flow";
 import { isBigChange } from "../../../lib/report/changeThreshold";
 import { fmtFixed } from "../../../lib/format";
 import { SHOPEE_SHOP as SS } from "../../../lib/metricGlossary";
@@ -126,7 +127,8 @@ const trendTable = (trend: ShopeeShopMonth[], rows: { name: string; vals: (numbe
 
 /** Trang Tổng quan: doanh số theo bốn nguồn, 3 tháng cùng kỳ. */
 export const ShopeeShopTrendPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => {
-  if (trend.length < 2) return null;
+  const { lean } = useFlow();
+  if (lean || trend.length < 2) return null;
   const c = cut(trend);
   const th = trend.map((m) => shopeeShopMonthThrough(m, c));
   const html = trendTable(trend, [
@@ -146,6 +148,7 @@ export const ShopeeShopTrendPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ t
 
 /** Trang Tăng trưởng: cột doanh số 3 tháng + khách hàng. */
 const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => {
+  const { lean } = useFlow();
   if (trend.length < 2) return null;
   const c = cut(trend);
   const th = trend.map((m) => shopeeShopMonthThrough(m, c));
@@ -176,9 +179,9 @@ const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => 
   ]);
   return (
     <DemoStack>
-      <DemoPanel title={`${SS.totalSales} · ${tr("3 tháng", "3 months")}`} sub={<>{tr(`Cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}.`, `Gold = ${SS.sellerLive} and ${SS.affiliateLive}.`)} {periodSub(trend)}</>}>
+      {!lean && <DemoPanel title={`${SS.totalSales} · ${tr("3 tháng", "3 months")}`} sub={<>{tr(`Cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}.`, `Gold = ${SS.sellerLive} and ${SS.affiliateLive}.`)} {periodSub(trend)}</>}>
         <Html html={svg(W, H, chart)} />
-      </DemoPanel>
+      </DemoPanel>}
       <DemoPanel title={tr("Khách hàng 3 tháng", "Customers over 3 months")} sub={tr("Số cả tháng do Shopee tính (người mua và lượt truy cập là số duy nhất trong kỳ, không cộng được theo ngày).", "Full-month figures from Shopee (buyers and visits are unique within the period and cannot be summed by day).")}>
         <DemoTable html={html} />
       </DemoPanel>
@@ -188,7 +191,8 @@ const TrendGrowthPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => 
 
 /** Trang Kênh bán: cơ cấu bốn nguồn theo tháng (cột 100%) + thay đổi tỷ trọng. */
 const TrendChannelsPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => {
-  if (trend.length < 2) return null;
+  const { lean } = useFlow();
+  if (lean || trend.length < 2) return null;
   const c = cut(trend);
   const th = trend.map((m) => shopeeShopMonthThrough(m, c));
   const parts: [string, string, (x: (typeof th)[number]) => number][] = [[SS.productCard, COLOR.card, (x) => x.card], [SS.sellerLive, COLOR.live, (x) => x.live], [SS.sellerVideo, COLOR.video, (x) => x.video], [SS.affiliate, COLOR.aff, (x) => x.affiliate]];
@@ -228,6 +232,7 @@ const TrendPromoPanel: React.FC<{ trend: ShopeeShopMonth[] }> = ({ trend }) => {
 // ───────── Trang: Tăng trưởng & khách hàng ─────────
 export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
   const { shop, prev } = p;
+  const { lean } = useFlow();
   if (!shop) return <Empty {...p} />;
   const through = shop.throughDay;
   const vs = `${tr("so", "vs")} ${p.prevLabel}`;
@@ -249,11 +254,13 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
   const priceHtml = mix?.prices.length
     ? tbl([SS.priceBand, tr("Người mua", "Buyers"), tr("Doanh số", "Sales"), tr("% doanh số", "% of sales"), tr("Tỷ lệ chuyển đổi", "Conversion rate")], mix.prices.map((x) => [esc(bandLabel(x.band)), nf(x.buyers), fmtM(x.sales), pc(ratio(x.sales, mix.prices.reduce((a, y) => a + y.sales, 0))), pc(x.conversion, 2)]))
     : "";
+  // Khung "chưa hiện số" chỉ để ops biết còn thiếu file; đã có file mà chưa tách được quà tặng thì không cần khung trống.
+  const showMissing = !lean || (p.canManage && !mix);
   return (
     <DemoPage>
       <DemoHead no={p.no} title={p.title} headline={p.headline} />
       <DemoKpis items={tiles} />
-      <DemoPanel title={`${SS.totalSales} ${tr("mỗi ngày", "by day")}`} sub={<>{tr(`Cột xanh dương = ${SS.totalSales.toLowerCase()} (Đơn đã đặt), cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}. Dữ liệu tới ngày ${through}.`, `Blue = ${SS.totalSales.toLowerCase()} (placed orders), gold = ${SS.sellerLive} and ${SS.affiliateLive}. Data through day ${through}.`)}<ContextTag /></>}>
+      {!lean && <DemoPanel title={`${SS.totalSales} ${tr("mỗi ngày", "by day")}`} sub={<>{tr(`Cột xanh dương = ${SS.totalSales.toLowerCase()} (Đơn đã đặt), cột vàng = phần ${SS.sellerLive} và ${SS.affiliateLive}. Dữ liệu tới ngày ${through}.`, `Blue = ${SS.totalSales.toLowerCase()} (placed orders), gold = ${SS.sellerLive} and ${SS.affiliateLive}. Data through day ${through}.`)}<ContextTag /></>}>
         <Html html={dayChart(shop.days, p.monthDays)} />
         {shop.gift && (
           <p className="pns">
@@ -271,15 +278,15 @@ export const ShopeeGrowthPage: React.FC<PageProps> = (p) => {
             )}
           </p>
         )}
-      </DemoPanel>
+      </DemoPanel>}
       <TrendGrowthPanel trend={p.trend} />
       <DemoStack>
-        <DemoPanel title={`${SS.newBuyers} ${tr("và", "and")} ${SS.existingBuyers.toLowerCase()}`} sub={<>{tr("Doanh số đặt theo nhóm người mua.", "Placed sales by buyer group.")}<ContextTag /></>}>
+        {(buyerBars || showMissing) && <DemoPanel title={`${SS.newBuyers} ${tr("và", "and")} ${SS.existingBuyers.toLowerCase()}`} sub={<>{tr("Doanh số đặt theo nhóm người mua.", "Placed sales by buyer group.")}<ContextTag /></>}>
           {buyerBars ? <Html className="hb" html={buyerBars} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift && !!mix} />}
-        </DemoPanel>
-        <DemoPanel title={SS.priceBand} sub={<>{tr(`Người mua và doanh số theo khung giá, từ file ${SS.salesComposition}.`, `Buyers and sales by price band, from the ${SS.salesComposition} file.`)}<ContextTag /></>}>
+        </DemoPanel>}
+        {(priceHtml || showMissing) && <DemoPanel title={SS.priceBand} sub={<>{tr(`Người mua và doanh số theo khung giá, từ file ${SS.salesComposition}.`, `Buyers and sales by price band, from the ${SS.salesComposition} file.`)}<ContextTag /></>}>
           {priceHtml ? <DemoTable html={priceHtml} /> : <MissingFile what={`${SS.salesComposition} (sales_composition_…xlsx)`} canManage={p.canManage} gift={!!shop.gift && !!mix} />}
-        </DemoPanel>
+        </DemoPanel>}
       </DemoStack>
       {p.insight}
     </DemoPage>
@@ -362,7 +369,7 @@ export const ShopeeChannelsPage: React.FC<PageProps & { adsElsewhere?: boolean }
         {(shop.sources.find((s) => s.block === "card" && s.source === "Khác")?.share ?? 0) > 30 && (
           <p className="pns">
             {tr(`Nguồn "Khác" chiếm phần lớn ${SS.productCard}; Shopee không cho biết đây là nguồn gì.`, `The "Other" source makes up most of ${SS.productCard}; Shopee does not say what it is.`)}{" "}
-            {spikes.days.length > 0 ? tr("Phần này có thể cùng nhóm với các đơn lớn ở những ngày doanh số nhảy, cần xác nhận với brand.", "It may be the same group as the large orders on spike days; to be confirmed with the brand.") : ""}
+            {p.canManage && spikes.days.length > 0 && <span data-export-hide>Chỉ OPS thấy: phần này có thể cùng nhóm với các đơn lớn ở những ngày doanh số nhảy, cần xác nhận với brand.</span>}
           </p>
         )}
       </DemoPanel>
@@ -423,7 +430,7 @@ export const ShopeeShopProductsPanel: React.FC<{ shop: ShopeeShopSnapshot | null
       {gifts.length > 0 && (
         <p className="pns">
           {tr("Đã loại khỏi xếp hạng", "Excluded from the ranking")}: {gifts.map((g) => `${g.name} (${fmtM(g.sales)}, ${pc(ratio(g.sales, shop.placed + (shop.gift?.sales ?? 0)), 0)} ${SS.totalSales.toLowerCase()} ${tr("trước khi trừ", "before the deduction")}, ${SS.orderConversion.toLowerCase()} ${pc(g.conversion, 1)})`).join("; ")}.{" "}
-          {tr("Hàng quà tặng không bán nhưng ghi nhận doanh số — cần xác nhận với brand đây là hàng gắn vào đơn combo hay ghi nhận sai.", "Gift items are not sold but are recorded as sales — to be confirmed with the brand whether they are attached to bundle orders or recorded in error.")}
+          {tr("Hàng quà tặng không bán nhưng Shopee vẫn ghi doanh số.", "Gift items are not sold, but Shopee still records sales for them.")}{canManage && <span data-export-hide> Chỉ OPS thấy: hỏi brand hàng này gắn vào đơn combo hay ghi nhận sai.</span>}
         </p>
       )}
     </DemoPanel>

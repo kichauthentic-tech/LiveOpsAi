@@ -13,10 +13,12 @@ import { fmtFixed } from "../../../lib/format";
 import { DAY_TYPE_SHORT } from "./theme";
 import { type AttributionMonth } from "../../../lib/report/liveAttribution";
 import { numLocale, byLang, t } from "../../../lib/displayLang";
+import { PEAK_DAYS, type DayPart } from "../../../lib/report/dayPeaks";
 
 import { W, fmtM, fmtP, heat, pill, stack100, tbl, waterfall, type Cell } from "./demoCharts";
 import { featureOffText } from "../../../lib/featureOff";
 import { useRegisterStaleInsight } from "./staleInsights";
+import { leanBlocks, PartHead, useFlow } from "./flow";
 
 // Hai trang "Toàn shop & đóng góp của livestream YFB" và "Phân tích nguyên nhân" dựng theo demo Report Tháng đã chốt
 // (scratchpad/build/template.html, trang 3 và 4): cùng thứ tự khối, cùng class (demo.css, tiền tố .rt), số lấy từ dữ liệu app.
@@ -34,7 +36,10 @@ export interface DemoKpi {
   note: string;
   color?: "red" | "green";
 }
-export const DemoHead: React.FC<{ no: string; title: string; headline: string; kpis: DemoKpi[] }> = ({ no, title, headline, kpis }) => (
+export const DemoHead: React.FC<{ no: string; title: string; headline: string; kpis: DemoKpi[] }> = ({ no, title, headline, kpis }) => {
+  const { part } = useFlow();
+  if (part !== undefined) return part ? <PartHead title={part} text={headline} /> : null;
+  return (
   <>
     <div className="ph">
       <div className="pt">
@@ -52,7 +57,8 @@ export const DemoHead: React.FC<{ no: string; title: string; headline: string; k
       ))}
     </div>
   </>
-);
+  );
+};
 
 const IC_CLASS: Record<BlockKey, string> = { observe: "o", cause: "r", impact: "i", advise: "a" };
 /** Khối Insight đúng markup demo (.ins4 + .insbar). Lưu qua section_notes như PageInsight; ops sửa được, thêm "Nhận định riêng". */
@@ -64,7 +70,9 @@ export const DemoInsight: React.FC<{
   onSave: (text: string | null) => Promise<void>;
   /** Tên trang — để câu chặn Phát hành nêu đúng trang có Insight sửa tay cũ. */
   label?: string;
-}> = ({ auto, note, computedAt, canManage, onSave, label }) => {
+}> = ({ auto: full, note, computedAt, canManage, onSave, label }) => {
+  const { lean, part, insight: keep } = useFlow();
+  const auto = lean ? leanBlocks(full) : full;
   const saved = decodeEdits(note?.text);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<BlockKey | "own", string>>({ observe: "", cause: "", impact: "", advise: "", own: "" });
@@ -101,6 +109,8 @@ export const DemoInsight: React.FC<{
     void save(encodeEdits(e));
   };
   const showOwn = editing || !!shown.own;
+  // Phần đã gộp vào trang khác: chỉ hiện khi đội từng sửa tay, để không mất câu đã viết.
+  if (part !== undefined && !keep && !edited) return null;
   // Bản gửi brand: trang không có khối nào (vd chưa có Target) thì không vẽ khung Insight trống.
   if (!canManage && !showOwn && BLOCK_KEYS.every((k) => !shown[k].trim() || shown[k].trim() === "—")) return null;
   return (
@@ -194,6 +204,7 @@ const VERDICT: Record<ControlVerdict, [string, string]> = byLang(() => ({
 }));
 const chgPct = (v: number) => ({ t: fmtP(v), c: !isBigChange(v) ? "nt" : v > 0 ? "up" : "dn" });
 export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixes, mixLabels, attribution, yfbGmv, shopCur, shopPrev, window: w, inhouseLive = false, liveOnly = false, touch, fallbackHeadline, insight }) => {
+  const { lean } = useFlow();
   const rows = (["daily", "camp", "all"] as const).map((k) => control.find((r) => r.key === k)).filter((r): r is ControlRow => !!r);
   const all = control.find((r) => r.key === "all");
   const curLbl = range(w.curStart, w.curEnd), prevLbl = range(w.prevStart, w.prevEnd);
@@ -265,6 +276,7 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
   return (
     <>
       <DemoHead no={no} title={title} headline={headline} kpis={kpis} />
+      {!lean && <>
         <div className="pn">
           <div className="pnh">{t("Cơ cấu Total GMV theo kênh", "Total GMV mix by channel")}</div>
           <div className="pns">
@@ -289,6 +301,7 @@ export const DemoShopPage: React.FC<DemoShopProps> = ({ no, title, control, mixe
           <div className="pns">{t("Chưa có số: thiếu file Shop Analytics hoặc bản chụp cũ chưa lưu cột Direct/Indirect. Bấm Cập nhật số liệu để tải lại.", "No data yet: the Shop Analytics file is missing or the data snapshot predates the Direct/Indirect columns.")}</div>
         </div>
       )}
+      </>}
       <div className="pn">
         <div className="pnh">{t("So sánh livestream YFB với các kênh còn lại", "YFB livestream vs other channels")}</div>
         <div className="pns" style={{ marginBottom: 4 }}>{curLbl} {t("so với", "vs")} {prevLbl}.</div>
@@ -321,11 +334,46 @@ export interface DemoWhyProps {
   driverLabels: { from: string; to: string };
   funnel: { impressions: FunnelStageLite; views: FunnelStageLite; productImpressions: FunnelStageLite; productClicks: FunnelStageLite; orders: FunnelStageLite } | null;
   dayRows: DayTypeFactorRow[];
+  /** Hai dòng con của Daily (3 ngày cao nhất, các ngày còn lại); rỗng = không cần tách. */
+  peakRows?: DayTypeFactorRow[];
+  /** Khối đứng trước Insight. */
+  extra?: React.ReactNode;
   insight: React.ReactNode;
 }
 const nf = (v: number) => Math.round(v).toLocaleString(numLocale());
 const pct1 = (v: number) => fmtP(v, 2, false);
 const FACTOR_ORDER = DAY_TYPE_FACTORS;
+
+type DayRow = { part?: DayPart; sessionsPrev: number; sessionsCur: number; significant: boolean; few: boolean };
+/** Hai dòng con đứng ngay dưới Daily. */
+export const withPeaks = <R extends DayRow & { key: string }>(rows: R[], peaks: R[]): R[] => rows.flatMap((r) => (r.key === "daily" ? [r, ...peaks] : [r]));
+const PART_NAME: Record<DayPart, string> = byLang(() => ({ peak: t(`${PEAK_DAYS} ngày cao nhất`, `${PEAK_DAYS} best days`), rest: t("Các ngày còn lại", "All other days") }));
+/** Một dòng của bảng loại ngày, chung hai sàn: tên, % đổi từng yếu tố, đánh giá. Nhóm ít đơn thì hiện số, không tô. */
+export function factorCells(r: DayRow, name: string, changes: (number | null | undefined)[], gph: number | null | undefined): Cell[] {
+  const none = r.sessionsPrev === 0 || r.sessionsCur === 0;
+  const [verdict, k] = none ? [t("chưa đủ phiên", "not enough sessions"), "m"]
+    : r.few ? [t("ít đơn, chưa kết luận", "few orders, no conclusion"), "m"]
+    : r.significant ? [(gph ?? 0) < 0 ? t("giảm từ 10%", "down 10% or more") : t("tăng từ 10%", "up 10% or more"), (gph ?? 0) < 0 ? "r" : "g"]
+    : [t("đổi dưới 10%", "changed under 10%"), "m"];
+  return [
+    `${r.part ? `<span style="padding-left:16px">${PART_NAME[r.part]}</span>` : name}<br><span class="nt" style="font-size:11px${r.part ? ";padding-left:16px" : ""}">${r.sessionsPrev} → ${r.sessionsCur} ${t("phiên", "sessions")}</span>`,
+    ...changes.map((v, i): Cell => (v == null ? "—" : { t: fmtP(v), c: "hm", s: r.few || !isBigChange(v) ? "" : i === 0 ? heat(v, 30) : heat(v, 30) + ";box-shadow:inset 0 0 0 1.5px var(--cream);font-weight:800" })),
+    W(pill(verdict, k))
+  ];
+}
+/** Tiêu đề trang khi Daily dồn vào vài ngày: mức đổi cả tháng, rồi mức đổi sau khi bỏ các ngày đó. */
+export const peakHeadline = (rows: Parameters<typeof peakNote>[0], metric: string, change: number | null | undefined): string | null => {
+  const v = rows.find((r) => r.part === "rest" && r.significant)?.change.gmvPerHour;
+  if (v == null || change == null) return null;
+  return t(`${metric} ${fmtP(change, 0)}. Bỏ ${PEAK_DAYS} ngày cao nhất mỗi tháng thì Daily ${v < 0 ? "giảm" : "tăng"} ${fmtP(Math.abs(v), 0, false)}`, `${metric} ${fmtP(change, 0)}. Without each month's ${PEAK_DAYS} best days, Daily ${v < 0 ? "fell" : "rose"} ${fmtP(Math.abs(v), 0, false)}`);
+};
+/** Câu đọc khi Daily dồn vào vài ngày. */
+export function peakNote(rows: (DayRow & { change: { gmvPerHour?: number | null } })[], metric: string): string | null {
+  const rest = rows.find((r) => r.part === "rest"), v = rest?.change.gmvPerHour;
+  if (!rest || v == null || rest.few) return null;
+  const how = v < 0 ? t(`giảm ${fmtP(Math.abs(v), 0, false)}`, `fell ${fmtP(Math.abs(v), 0, false)}`) : t(`tăng ${fmtP(v, 0, false)}`, `rose ${fmtP(v, 0, false)}`);
+  return t(`Doanh số Daily dồn vào vài ngày. Bỏ ${PEAK_DAYS} ngày cao nhất của mỗi tháng thì ${metric} Daily ${how}.`, `Daily sales are concentrated in a few days. Without the ${PEAK_DAYS} best days of each month, Daily ${metric} ${how}.`);
+}
 
 const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevShort: string }> = ({ funnel, prevShort }) => {
   const { impressions: im, views: vw, productImpressions: pi, productClicks: pc, orders: od } = funnel;
@@ -385,7 +433,8 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
   );
 };
 
-export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, insight }) => {
+export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, peakRows = [], extra, insight }) => {
+  const { lean } = useFlow();
   const c = (p: number | null, q: number | null) => pctOf(p, q);
   const gph = c(stats.prev.gmvPerHour, stats.cur.gmvPerHour), vph = c(stats.prev.viewsPerHour, stats.cur.viewsPerHour), err = c(stats.prev.err, stats.cur.err), ctor = c(stats.prev.ctor, stats.cur.ctor);
   const col = (v: number | null): "red" | "green" | undefined => (v == null || !isBigChange(v) ? undefined : v < 0 ? "red" : "green");
@@ -395,6 +444,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
     { label: METRIC.err, value: stats.cur.err != null ? pct1(stats.cur.err) : "—", note: `${sgn(err)} ${t("so với", "vs")} ${prevShort}`, color: col(err) },
     { label: METRIC.ctor, value: stats.cur.ctor != null ? pct1(stats.cur.ctor) : "—", note: `${sgn(ctor)} ${t("so với", "vs")} ${stats.prev.ctor != null ? pct1(stats.prev.ctor) : "—"}`, color: col(ctor) }
   ];
+  const gphChange = stats.prev.gmvPerHour && stats.cur.gmvPerHour != null ? (stats.cur.gmvPerHour / stats.prev.gmvPerHour - 1) * 100 : null;
   const headline =
     (drivers &&
       whyHeadline({
@@ -423,47 +473,32 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
   const dayHtml = dayRows.length
     ? tbl(
         [t("Loại ngày", "Day type"), METRIC.liveHours, METRIC.viewsPerHour, METRIC.liveCtr, METRIC.ctor, METRIC.aov, METRIC.gmvPerHour, t("Đánh giá", "Assessment")],
-        dayRows.map((r) => {
-          const gp = r.change.gmvPerHour;
-          const [verdict, k] =
-            r.sessionsPrev === 0 || r.sessionsCur === 0
-              ? [t("chưa đủ phiên", "not enough sessions"), "m"]
-              : r.significant
-                ? [(gp ?? 0) < 0 ? t("giảm từ 10%", "down 10% or more") : t("tăng từ 10%", "up 10% or more"), (gp ?? 0) < 0 ? "r" : "g"]
-                : [t("đổi dưới 10%", "changed under 10%"), "m"];
-          return [
-            `${DAY_TYPE_SHORT[r.key]}<br><span class="nt" style="font-size:11px">${r.sessionsPrev} → ${r.sessionsCur} ${t("phiên", "sessions")}</span>`,
-            ...FACTOR_ORDER.map((f, i) => {
-              const v = r.change[f];
-              if (v == null) return "—";
-              return { t: fmtP(v), c: "hm", s: !isBigChange(v) ? "" : i === 0 ? heat(v, 30) : heat(v, 30) + ";box-shadow:inset 0 0 0 1.5px var(--cream);font-weight:800" };
-            }),
-            W(pill(verdict, k))
-          ];
-        }),
+        withPeaks(dayRows, peakRows).map((r) => factorCells(r, DAY_TYPE_SHORT[r.key], FACTOR_ORDER.map((f) => r.change[f]), r.change.gmvPerHour)),
         [7]
       )
     : "";
 
   return (
     <>
-      <DemoHead no={no} title={title} headline={headline} kpis={kpis} />
+      <DemoHead no={no} title={title} headline={peakHeadline(peakRows, METRIC.gmvPerHour, gphChange) ?? headline} kpis={kpis} />
       <div className="stk">
         <div className="pn">
           <div className="pnh">{t("Đóng góp của từng yếu tố vào thay đổi LIVE GMV", "Each factor's contribution to the LIVE GMV change")}</div>
           <div className="pns">GMV = {METRIC.liveHours} × {METRIC.viewsPerHour} × {METRIC.liveCtr} × {METRIC.ctor} × {METRIC.aov} · {windowLabel} · {t("5 phần cộng đúng mức thay đổi.", "the 5 parts add up exactly to the change.")}</div>
           {bridge ? <Html html={bridge} /> : <p className="pns">{t("Chưa đủ số của cả 2 kỳ (Giờ live, Views, Product clicks, Orders) để tách nguyên nhân.", "Not enough data in both periods (live hours, Views, Product clicks, Orders) to separate causes.")}</p>}
         </div>
-        {funnel && <FunnelPanel funnel={funnel} prevShort={prevShort} />}
+        {!lean && funnel && <FunnelPanel funnel={funnel} prevShort={prevShort} />}
       </div>
       {dayHtml && (
         <div className="pn">
           <div className="pnh">{t("Thay đổi các yếu tố theo loại ngày", "Factor changes by day type")}</div>
           <div className="pns">{t("% thay đổi tháng này so với tháng trước; mỗi loại ngày so với chính nó theo lịch Campaign. Chỉ tô ô đổi từ 10% trở lên.", "% change this month vs last month; each day type compared with itself per the Campaign calendar. Only changes of 10% or more are coloured.")}</div>
+          {peakNote(peakRows, METRIC.gmvPerHour) && <p className="pns"><b>{peakNote(peakRows, METRIC.gmvPerHour)}</b></p>}
           <Tbl html={dayHtml} />
           <div className="legend"><span>{t(`Màu xanh: tăng · màu đỏ: giảm. ${METRIC.liveHours} do lịch quyết định nên đọc kèm số giờ, không coi là tốt hay xấu.`, `Green: up · red: down. ${METRIC.liveHours} is set by the schedule, so read it alongside the hours, not as good or bad.`)}</span></div>
         </div>
       )}
+      {extra}
       {insight}
     </>
   );

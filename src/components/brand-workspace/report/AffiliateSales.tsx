@@ -1,4 +1,5 @@
 import React from "react";
+import { useFlow } from "./flow";
 import { monthLong, numLocale, t } from "../../../lib/displayLang";
 import { CHANNEL, METRIC } from "../../../lib/metricGlossary";
 import { affBefore, affChannels, affDays, affTotals, type ReportAffMonth } from "../../../lib/affiliate/reportAffiliate";
@@ -127,13 +128,16 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
 };
 
 /** Trang Affiliate khi sàn không có phần phiên live của creator. */
-export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean; /** Dòng Tiếp thị liên kết ở trang Kênh bán, để nói vì sao hai số khác nhau. */ channelSales?: number | null; yfb?: ReportAffYfb }> = ({ no, title, platform, m, prev, camps, canManage, channelSales, yfb }) => (
+export const AffiliateSalesPage: React.FC<{ no: string; title: string; platform: Platform; m: ReportAffMonth | null; prev: ReportAffMonth | null; camps: CampOverrides | null; canManage: boolean; /** Dòng Tiếp thị liên kết ở trang Kênh bán, để nói vì sao hai số khác nhau. */ channelSales?: number | null; yfb?: ReportAffYfb }> = ({ no, title, platform, m, prev, camps, canManage, channelSales, yfb }) => {
+  const { lean } = useFlow();
+  return (
   <DemoPage>
     <DemoHead no={no} title={title} headline={m ? affHeadline(m, platform) : t("Chưa có số liệu affiliate", "No affiliate data yet")} />
-    {m && channelSales != null && affTotals(m).gmv > channelSales && <p className="pns">{t(`Gồm cả đơn khách mua từ link KOL chia sẻ. Trang Kênh bán ghi ${fmtM(channelSales)} vì chỉ tính đơn từ video và livestream của KOL.`, `Includes orders from links shared by KOLs. The sales channel page shows ${fmtM(channelSales)} because it counts only orders from KOL videos and livestreams.`)}</p>}
+    {m && channelSales != null && affTotals(m).gmv > channelSales && <p className="pns">{t(`Gồm cả đơn khách mua từ link KOL chia sẻ. Trang ${lean ? "Kết quả" : "Kênh bán"} ghi ${fmtM(channelSales)} vì chỉ tính đơn từ video và livestream của KOL.`, `Includes orders from links shared by KOLs. The ${lean ? "results" : "sales channel"} page shows ${fmtM(channelSales)} because it counts only orders from KOL videos and livestreams.`)}</p>}
     {m ? <AffiliateSales m={m} prev={prev} platform={platform} camps={camps} yfb={yfb} canManage={canManage} /> : canManage && <MissingAffFile platform={platform} />}
   </DemoPage>
-);
+  );
+};
 export const MissingAffFile: React.FC<{ platform: Platform }> = ({ platform }) => (
   <DemoPanel title={t("Cần cập nhật", "Update needed")}><p className="pns">Tải file {COPY[platform].file} của tháng này lên Dữ Liệu Gốc, rồi bấm "Cập nhật số liệu" ở trên.</p></DemoPanel>
 );

@@ -1,6 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, ScatterChart, Scatter, ZAxis, ReferenceLine } from "recharts";
-import { BarChart3, ImagePlus, Scale, Table2, Users, X } from "lucide-react";
+import { BarChart3, Scale, Table2, Users } from "lucide-react";
 import { fmtFixed, fmtVndShort } from "../../../lib/format";
 import { METRIC } from "../../../lib/metricGlossary";
 import { fmtKeyMetric, KEY_METRICS } from "../../../lib/report/keyMetrics";
@@ -226,7 +226,7 @@ export const SkuScatterPanel: React.FC<{ points: ScatterPoint[] }> = ({ points }
   );
 };
 
-// ---------- huy hiệu hạng + ảnh SKU ----------
+// ---------- huy hiệu hạng ----------
 
 export const RankBadge: React.FC<{ prevRank: number | null; rank: number; prevLimit?: number | null }> = ({ prevRank, rank, prevLimit }) => {
   const b = rankBadge(prevRank, rank);
@@ -238,85 +238,6 @@ export const RankBadge: React.FC<{ prevRank: number | null; rank: number; prevLi
       title={prevRank == null ? (prevLimit != null ? `Ngoài top ${prevLimit} tháng trước` : "Không có hạng tháng trước") : `Hạng tháng trước: ${prevRank}`}
     >
       {b.text}
-    </span>
-  );
-};
-
-/** Thu nhỏ ảnh về cạnh dài ≤ 112px, JPEG — đủ nhỏ để lưu cùng ghi chú báo cáo (app chưa có file storage thật). */
-export function downscaleImage(file: File, max = 112): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith("image/")) return reject(new Error("Chỉ nhận tệp ảnh."));
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(img.width * k));
-      c.height = Math.max(1, Math.round(img.height * k));
-      const ctx = c.getContext("2d");
-      if (!ctx) return reject(new Error("Trình duyệt không xử lý được ảnh."));
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      resolve(c.toDataURL("image/jpeg", 0.8));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Không đọc được ảnh."));
-    };
-    img.src = url;
-  });
-}
-
-export const SkuThumb: React.FC<{ name: string; src?: string; editable: boolean; onSave: (dataUrl: string) => Promise<void>; onClear: () => Promise<void> }> = ({ name, src, editable, onSave, onClear }) => {
-  const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const pick = async (f: File | undefined) => {
-    if (!f) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await onSave(await downscaleImage(f));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Không lưu được ảnh.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const box = "relative w-12 h-12 rounded-lg overflow-hidden flex items-center justify-center text-center text-2xs leading-tight";
-  if (!src && !editable) return <span className={box} style={{ border: `1px dashed ${PAL.line}`, color: PAL.muted }}>—</span>;
-  return (
-    <span className="relative inline-block">
-      {src ? (
-        <span className={box} style={{ border: `1px solid ${PAL.line}`, background: "#fff" }}>
-          <img src={src} alt={name} className="w-full h-full object-contain" />
-        </span>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            void pick(e.dataTransfer.files[0]);
-          }}
-          aria-label={`Tải ảnh cho ${name}`}
-          className={`${box} cursor-pointer hover:border-[#f2c94c]`}
-          style={{ border: `1px dashed ${PAL.line}`, background: PAL.bg, color: PAL.muted }}
-        >
-          {busy ? "…" : <ImagePlus className="w-4 h-4" />}
-        </button>
-      )}
-      {src && editable && (
-        <button type="button" disabled={busy} aria-label={`Xoá ảnh ${name}`} onClick={() => void onClear()} className="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full flex items-center justify-center" style={{ background: "rgba(0,0,0,.75)", color: "#fff" }}>
-          <X className="w-3 h-3" />
-        </button>
-      )}
-      <input ref={input} type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
-      {err && <span className="block text-2xs mt-0.5" style={{ color: PAL.red }}>{err}</span>}
     </span>
   );
 };

@@ -1,7 +1,7 @@
 import { sideTotal, type AdsSide } from "../ads/adsTracking";
 import { addDays } from "../dateUtils";
 import { shopeeShopData } from "../dataraw/shopeeShop";
-import { mergeSameName, monthLast, type PromoResult } from "./promos";
+import { mergeSameName, monthLast, oneDay, type PromoResult } from "./promos";
 import type { LaneKey, TimelineBar, TimelineDay } from "./types";
 
 // File cả shop của Shopee (lib/dataraw/shopeeShop.ts) → ngày và thanh chương trình của Analytics.
@@ -85,6 +85,20 @@ export function shopeeLane(type: string): LaneKey {
 export const cleanShopeeName = (name: string): string =>
   name.replace(/^\s*\d{1,2}[./]\d{1,2}(?:\s*-\s*\d{1,2}[./]\d{1,2})?\s*\|\s*/, "").replace(/\s*\|\s*/g, " | ").replace(/\s+/g, " ").trim() || name.trim();
 
+/** Đơn mỗi ngày của cả nhóm khuyến mãi: Shopee không tách theo ngày cho từng chương trình, chỉ cho từng loại. */
+export interface PromoDays { lane: LaneKey; /** Loại khuyến mãi như Shopee ghi; "" = mọi voucher. */ type: string; daily: Record<string, number> }
+export function shopeePromoDays(promo: Row[], voucher: Row[]): PromoDays[] {
+  const by = new Map<string, PromoDays>();
+  const put = (lane: LaneKey, type: string, r: Row) => {
+    const k = `${lane}|${type}`, e = by.get(k) ?? { lane, type, daily: {} };
+    e.daily[String(r.date)] = (e.daily[String(r.date)] ?? 0) + num(r.orders);
+    by.set(k, e);
+  };
+  for (const r of voucher) if (r.t === "day") put("voucher", "", r);
+  for (const r of promo) if (r.t === "day" && r.type && !/^tất cả$/i.test(String(r.type).normalize("NFC"))) put(shopeeLane(String(r.type)), String(r.type), r);
+  return [...by.values()].filter((x) => Object.values(x.daily).some((n) => n > 0));
+}
+
 export interface ShopeePromoFile { month: string; kind: "promo" | "voucher"; rows: Row[] }
 
 export function shopeePromoBars(files: ShopeePromoFile[], months: string[]): PromoResult {
@@ -112,6 +126,6 @@ export function shopeePromoBars(files: ShopeePromoFile[], months: string[]): Pro
   const raw = [...seen.values()]
     // Chỉ có trong file tháng trước mà tháng đang xem đã có file ⇒ không còn chạy.
     .filter((e) => e.inView || months.some((m) => !has.has(`${e.kind}|${m}`) && e.start <= monthLast(m) && e.end >= `${m}-01`))
-    .map(({ kind: _k, inView: _v, ...b }) => b);
+    .map(({ kind: _k, inView: _v, ...b }) => ({ ...b, ...(b.undated ? {} : oneDay(b.start, b.end, b.orders)) }));
   return { bars: mergeSameName(raw), hiddenZero: 0 };
 }

@@ -77,6 +77,14 @@ export function slotText(slots: FlashSlot[], max = 6): string {
 }
 const sum = (a: number | null | undefined, b: number | null | undefined) => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
 
+/** Đơn từng ngày của hai phần gộp lại; một phần không tách được thì cả thanh không tách được. */
+export function mergeDaily(a?: Record<string, number>, b?: Record<string, number>): Record<string, number> | undefined {
+  if (!a || !b) return undefined;
+  const out = { ...a };
+  for (const [d, n] of Object.entries(b)) out[d] = (out[d] ?? 0) + n;
+  return out;
+}
+
 /** Các khung ở những ngày liền nhau thành một thanh. */
 export function mergeFlash(raw: TimelineBar[]): TimelineBar[] {
   const out: TimelineBar[] = [];
@@ -87,6 +95,8 @@ export function mergeFlash(raw: TimelineBar[]): TimelineBar[] {
     if (b.name !== cur.name) cur.name = "Flash Sale";
     cur.orders = sum(cur.orders, b.orders); cur.gmv = sum(cur.gmv, b.gmv);
     cur.views = sum(cur.views, b.views) ?? undefined; cur.clicks = sum(cur.clicks, b.clicks) ?? undefined;
+    // Vài khung kéo qua nhiều ngày không xếp được vào ngày nào: giữ phần biết được, `orders` vẫn là đủ.
+    cur.daily = cur.daily || b.daily ? mergeDaily(cur.daily ?? {}, b.daily ?? {}) : undefined;
     cur.lifetime = cur.lifetime || b.lifetime;
     cur.slots = [...(cur.slots ?? []), ...(b.slots ?? [])];
     cur.count = (cur.count ?? 1) + (b.count ?? 1);
@@ -108,7 +118,7 @@ export function shopeeFlashBars(rows: CampaignRow[], days: Map<string, FlashDay>
   }
   return mergeFlash([...by].map(([d, slots], i) => {
     const v = days.get(d), e = early.get(d);
-    return { id: `fs${i}`, lane: "flash", name: "Flash Sale", start: d, end: d, orders: v ? v.orders : null, gmv: v ? v.sales : null, views: v && v.views + (e?.views ?? 0), clicks: v && v.clicks + (e?.clicks ?? 0), slots, count: slots.length > 1 ? slots.length : undefined };
+    return { id: `fs${i}`, lane: "flash", name: "Flash Sale", start: d, end: d, orders: v ? v.orders : null, gmv: v ? v.sales : null, ...(v ? { daily: { [d]: v.orders } } : {}), views: v && v.views + (e?.views ?? 0), clicks: v && v.clicks + (e?.clicks ?? 0), slots, count: slots.length > 1 ? slots.length : undefined };
   }));
 }
 

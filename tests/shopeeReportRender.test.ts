@@ -45,8 +45,8 @@ describe("Report Shopee — trạng thái rỗng", () => {
     expect(html).toContain("Livestream chưa có số liệu của tháng này");
     expect(html).not.toContain("đạt 0% Target");
     expect(html).toContain("Chỉ OPS thấy");
-    // cùng khung trang với TikTok: thanh trang + trang section#mr-* (Đơn huỷ ở vị trí trang NMV)
-    for (const id of ["summary", "keymetrics", "nmv", "why", "products", "people", "ads", "next"]) expect(html).toContain(`id="mr-${id}"`);
+    // Flow 28/12: Đơn huỷ nằm trong trang Khách; Affiliate ngoài phạm vi nên không có.
+    expect([...html.matchAll(/<section id="mr-(\w+)"/g)].map((m) => m[1])).toEqual(["summary", "changes", "keymetrics", "why", "people", "slots", "products", "customers", "ads", "next"]);
     // brand: trang không có số (Đơn huỷ, Sản phẩm, Ads) bị ẩn khỏi thanh trang; Host luôn có như TikTok
     const brand = render(s, false);
     for (const id of ["nmv", "products", "ads"]) expect(brand).not.toContain(`id="mr-${id}"`);

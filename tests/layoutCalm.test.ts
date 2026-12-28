@@ -183,8 +183,8 @@ test("Report Tháng: khung ngoài không viền, ô số trong Panel không khun
   const src = read("components/brand-workspace/MonthlyReportTabs.tsx");
   expect(src).toMatch(/<div className="rt rounded-2xl" style=\{\{ background: PAL\.bg \}\} ref=\{reportTopRef\}>/);
   expect(src).not.toMatch(/<details className="rounded-xl"/);
-  // 28/10: các trang dựng lại theo demo — còn 4 ô KpiTile trong Panel ⇒ frame="plain".
-  expect(src.match(/<KpiTile (key=\{label\} )?frame="plain"/g)).toHaveLength(4);
+  // 28/10: các trang dựng lại theo demo — còn 4 ô KpiTile trong Panel ⇒ frame="plain". 28/12: ô ROI có thêm bản "Ads trên Total GMV" (chỉ một trong hai hiện).
+  expect(src.match(/<KpiTile (key=\{label\} )?frame="plain"/g)).toHaveLength(5);
   const ui = read("components/brand-workspace/report/ui.tsx");
   expect(ui).toMatch(/export const MethodNote: React\.FC/);
   expect(ui).toMatch(/className=\{STAT_LABEL_SHAPE\}/);

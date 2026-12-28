@@ -61,6 +61,8 @@ export interface ShopDayRow {
   sellerLiveIndirect: number;
   creatorVideoAttr: number;
   linkedVideoAttr: number;
+  /** File có đủ hai cột video (creator, tài khoản kết nối). */
+  videoSplit: boolean;
   /** "GMV thẻ sản phẩm" — có sẵn từng ngày trong file; null = file không có cột này. */
   productCard: number | null;
 }
@@ -124,6 +126,7 @@ export function readShopDays(columns: DataRawColumn[], rows: Record<string, unkn
       sellerLiveIndirect: g(c.sellerLiveIndirect),
       creatorVideoAttr: g(c.creatorVideoAttr),
       linkedVideoAttr: g(c.linkedVideoAttr),
+      videoSplit: !!c.creatorVideoAttr && !!c.linkedVideoAttr,
       productCard: c.productCard ? numRaw(raw[c.productCard]) : null
     });
   }

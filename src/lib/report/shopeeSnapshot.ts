@@ -590,7 +590,9 @@ export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { 
   const aff = snapshot.affiliate?.cur;
   // Bản chụp trước 27/12 (tối) để trang Affiliate chạy quá mốc chốt ⇒ phải cập nhật lại.
   const affOverCut = !!cut && !!aff?.cells && aff.to > cut;
-  const formulaChanged = affOverCut || (snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift));
+  // Trang Diễn biến thêm đơn từng ngày theo loại khuyến mãi (28/12).
+  const noDays = !!snapshot.changes?.hasPromo && !snapshot.changes.promoDays;
+  const formulaChanged = affOverCut || noDays || (snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift));
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
 }
 
