@@ -16,7 +16,7 @@ import type { SessionSpread } from "./rhythm";
 import type { CampDayBucket } from "../campaignDays";
 import { hasShopeeAds } from "../dataraw/shopeeAds";
 import { shopeeAdsHeadline, shopeeAdsSuiteBlocks } from "./shopeeAdsInsight";
-import { monthDays, type ShopeeReportSnapshot, type ShopeeStreamRow } from "./shopeeSnapshot";
+import { phienCount, monthDays, type ShopeeReportSnapshot, type ShopeeStreamRow } from "./shopeeSnapshot";
 import { byLang, numLocale, monthLong, monthShort, t } from "../displayLang";
 import type { PlanGaps } from "./nextMonthPlan";
 
@@ -90,14 +90,14 @@ export interface ShopeeCounts {
 export function shopeeCounts(rows: ShopeeStreamRow[]): ShopeeCounts {
   const rich = rows.filter((r) => r.atc != null);
   return {
-    sessions: rows.length,
+    sessions: phienCount(rows),
     hours: sum(rows, (r) => r.hours),
     gmv: sum(rows, (r) => r.gmv),
     confirmed: sum(rows, (r) => r.confirmed),
     orders: sum(rows, (r) => r.orders),
     viewers: sum(rows, (r) => r.viewers),
     rich: {
-      sessions: rich.length,
+      sessions: phienCount(rich),
       hours: sum(rich, (r) => r.hours),
       gmv: sum(rich, (r) => r.gmv),
       viewers: sum(rich, (r) => r.viewers),
@@ -336,7 +336,7 @@ export function shopeeScore(s: ShopeeReportSnapshot, model: ShopeeMonthsModel): 
       planHours,
       planHoursToDate,
       hours,
-      sessions: rows.length,
+      sessions: phienCount(rows),
       requiredPerHour: target != null && planHours ? target / planHours : null,
       gmvPerHour: ratio(actual, hours)
     };
@@ -405,7 +405,7 @@ export function shopeeCancelMonths(p: ShopeePageModel): ShopeeCancelMonth[] {
     const byBucket = Object.fromEntries(
       SHOPEE_BUCKETS.map((b) => {
         const r = rows.filter((x) => bucketOfDate(m, x.date) === b);
-        return [b, { gmv: sum(r, (x) => x.gmv), confirmed: sum(r, (x) => x.confirmed), sessions: r.length, orders: sum(r, (x) => x.orders) }];
+        return [b, { gmv: sum(r, (x) => x.gmv), confirmed: sum(r, (x) => x.confirmed), sessions: phienCount(r), orders: sum(r, (x) => x.orders) }];
       })
     ) as ShopeeCancelMonth["byBucket"];
     return { month: m.month, gmv, confirmed, cancelRate: gmv > 0 && confirmed > 0 ? (1 - confirmed / gmv) * 100 : null, byBucket };
@@ -489,8 +489,8 @@ export function shopeeSlots(p: ShopeePageModel): ShopeeSlotRow[] {
     return {
       key: d.key,
       label: d.label,
-      prev: { n: q.length, gmvPerHour: ratio(sum(q, (x) => x.gmv), sum(q, (x) => x.hours)) },
-      cur: { n: c.length, gmvPerHour: ratio(sum(c, (x) => x.gmv), sum(c, (x) => x.hours)), index: expected > 0 ? sum(c, (x) => x.gmv) / expected : null }
+      prev: { n: phienCount(q), gmvPerHour: ratio(sum(q, (x) => x.gmv), sum(q, (x) => x.hours)) },
+      cur: { n: phienCount(c), gmvPerHour: ratio(sum(c, (x) => x.gmv), sum(c, (x) => x.hours)), index: expected > 0 ? sum(c, (x) => x.gmv) / expected : null }
     };
   }).filter((r) => r.cur.n > 0 || r.prev.n > 0);
 }
@@ -839,5 +839,5 @@ export function shopeeOutsideYfb(streams: ShopeeStreamRow[], sessions: Pick<Live
   });
   const all = sum(streams, (t) => t.gmv);
   const gmv = sum(out, (t) => t.gmv);
-  return { streams: out.length, total: streams.length, gmv, hours: sum(out, (t) => t.hours), share: all > 0 ? (gmv / all) * 100 : null };
+  return { streams: phienCount(out), total: phienCount(streams), gmv, hours: sum(out, (t) => t.hours), share: all > 0 ? (gmv / all) * 100 : null };
 }
