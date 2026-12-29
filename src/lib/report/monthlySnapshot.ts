@@ -26,6 +26,7 @@ import { loadAffBook } from "../affiliate/load";
 import { reportAffMonth, type ReportAffMonth } from "../affiliate/reportAffiliate";
 import { loadReportYfb, type ReportAffYfb } from "../affiliate/reportYfb";
 import { bookFromTikTok, type TrafficBook } from "../traffic/trafficBook";
+import { customersFromTikTok, type CustomerBook } from "../customers/customerBook";
 import { buildReportChanges, cutChanges, lacksDaily, type ReportChanges } from "./monthChanges";
 import { DataRawImportStamp, fetchDataRawImportStamps } from "../db/brandDataRaw";
 import { fetchSnapshotPieces } from "../db/monthlyReportSnapshots";
@@ -145,7 +146,8 @@ export function reportWindow(month: string): string[] {
 // báo file có thay đổi, bấm Cập nhật là có.
 // orders (2026-12-27): trang "Đơn hàng", tháng report và tháng trước. Chỉ báo có thay đổi khi brand thật sự có file (như ads).
 // traffic, affiliate (2026-12-27): trang "Nguồn khách" và số bán của creator ở trang Affiliate, tháng report và tháng trước. Cùng luật với orders.
-type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads" | "changes" | "orders" | "traffic" | "affiliate";
+// customers (2026-12-29): khách mới, khách quen ở đầu trang Khách hàng, cùng file với tab Khách hàng của Analytics. Cùng luật với orders.
+type PieceKind = "creatorLive" | "topSku" | "topPromo" | "shopDays" | "cardGmv" | "skuRank" | "gifts" | "ads" | "changes" | "orders" | "traffic" | "customers" | "affiliate";
 
 const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   creatorLive: ["creator_live_performance"],
@@ -159,6 +161,7 @@ const PIECE_SOURCES: Record<PieceKind, DataRawReportType[]> = {
   changes: ["shop_analytics", "shop_promotion", "tiktok_stock_history", "tiktok_campaigns", "tiktok_promo_days"],
   orders: ["tiktok_orders"],
   traffic: ["product_card_traffic_stats"],
+  customers: ["tiktok_customers"],
   affiliate: ["tiktok_affiliate_orders", "transaction_analysis_creator_list"]
 };
 
@@ -174,6 +177,7 @@ export const REPORT_TYPE_LABEL: Partial<Record<DataRawReportType, string>> = {
   tiktok_campaigns: "Campaign sàn",
   tiktok_promo_days: "Đơn từng ngày",
   product_card_traffic_stats: "Nguồn khách",
+  tiktok_customers: "Khách hàng",
   tiktok_affiliate_orders: "Đơn affiliate",
   transaction_analysis_creator_list: "Creator affiliate"
 };
@@ -247,6 +251,8 @@ function requiredPieces(month: string, sessions: LiveSession[] | SnapshotSession
     { kind: "orders", month: shiftMonth(month, -1) },
     { kind: "traffic", month },
     { kind: "traffic", month: shiftMonth(month, -1) },
+    { kind: "customers", month },
+    { kind: "customers", month: shiftMonth(month, -1) },
     { kind: "affiliate", month },
     { kind: "affiliate", month: shiftMonth(month, -1) },
     { kind: "ads", month: shiftMonth(month, -1) }
@@ -374,6 +380,10 @@ async function fetchPiece(kind: PieceKind, brandId: string, month: string, aggMe
       const b = await fetchOverlappingBatchRows(brandId, "product_card_traffic_stats", start, end);
       return bookFromTikTok(b.rows, month, b.periodEnd);
     }
+    case "customers": {
+      const b = await fetchOverlappingBatchRows(brandId, "tiktok_customers", start, end);
+      return customersFromTikTok(b.rows, month, b.periodEnd);
+    }
     case "affiliate": {
       const b = await loadAffBook(REPORT_PLATFORM_OF_SNAPSHOT, brandId, month, sessions.flatMap((s) => s.shopTikTokHandle || []), cutoff?.startsWith(`${month}-`) ? cutoff : null);
       return b && reportAffMonth(b);
@@ -457,6 +467,8 @@ export interface SnapshotView {
   /** Nguồn khách, affiliate của tháng report và tháng trước. null = chưa có file, hoặc bản chụp dựng trước 27/12. */
   traffic: { cur: TrafficBook | null; prev: TrafficBook | null };
   affiliate: { cur: ReportAffMonth | null; prev: ReportAffMonth | null };
+  /** null = chưa có file Khách hàng, hoặc bản chụp dựng trước 29/12. */
+  customers: { cur: CustomerBook | null; prev: CustomerBook | null };
 }
 
 export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
@@ -500,6 +512,7 @@ export function snapshotView(s: MonthlyReportSnapshot): SnapshotView {
     changes: cutChanges(raw<ReportChanges>("changes", s.month), cut),
     orders: { cur: bookAt(s.month), prev: bookAt(shiftMonth(s.month, -1)) },
     traffic: { cur: raw<TrafficBook>("traffic", s.month), prev: raw<TrafficBook>("traffic", shiftMonth(s.month, -1)) },
+    customers: { cur: raw<CustomerBook>("customers", s.month), prev: raw<CustomerBook>("customers", shiftMonth(s.month, -1)) },
     affiliate: { cur: raw<ReportAffMonth>("affiliate", s.month), prev: raw<ReportAffMonth>("affiliate", shiftMonth(s.month, -1)) }
   };
 }
