@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import type { LiveSession, ShiftSlot } from "../../types";
 import { PlatformChip } from "../common/PlatformChip";
 import { useToast } from "../../hooks/useToast";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { errorMessage } from "../../lib/errorMessage";
 import { collectScheduleChannels, exportBrandSchedules, type ExportMode } from "../../lib/roster/brandScheduleExport";
 import { InfoDot } from "../common/InfoDot";
@@ -57,9 +58,11 @@ export const BrandScheduleExportDialog: React.FC<{
     }
   };
 
+  useEscapeKey(true, onClose);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Xuất lịch gửi brand">
-      <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Xuất lịch gửi brand" onClick={onClose}>
+      <div className="w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[var(--border)]">
           <div>
             <h2 className="text-sm font-black text-[var(--text)]">Xuất lịch gửi brand xác nhận</h2>

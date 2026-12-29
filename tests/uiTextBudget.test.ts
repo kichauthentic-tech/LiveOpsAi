@@ -26,7 +26,7 @@ const PER_FILE_MAX: [string, number][] = [
   ["src/lib/todoList.ts", 430],
   ["src/lib/scheduling/suggestEngine.ts", 400],
   ["src/lib/performance/handlingPlan.ts", 360],
-  ["src/components/dashboard/period/BrandTab.tsx", 110],
+  ["src/components/dashboard/period/BrandTab.tsx", 75],
 ];
 
 test("tổng chữ hiện thẳng trên màn vận hành không vượt ngân sách", () => {

@@ -9,6 +9,7 @@ import { findBrandStudioId } from "../../lib/db/brandStudios";
 import { loadRememberedBrandId, pickDefaultBrandId, rememberBrandId } from "../../lib/defaultBrand";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { BrandLogo } from "../ui/BrandLogo";
 
 // Q2 (audit 2026-09-21): con đường DUY NHẤT tạo ca ngoài Kế Hoạch Tháng là "mở ca chờ đăng ký" —
@@ -173,9 +174,11 @@ export const OpenSlotModal: React.FC<OpenSlotModalProps> = ({
 
   const input = "w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2.5 text-[var(--text)] focus:outline-none focus:border-[var(--accent)]";
 
+  useEscapeKey(true, onClose);
+
   return (
-    <div className="fixed inset-0 z-50 bg-[var(--surface-base)]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl overflow-y-auto max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Mở ca chờ đăng ký" className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl overflow-y-auto max-h-[92vh]" onClick={(e) => e.stopPropagation()}>
         <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
           <div className="flex items-center gap-2">
             <CalendarClock className="w-5 h-5 text-[var(--accent-text)]" />

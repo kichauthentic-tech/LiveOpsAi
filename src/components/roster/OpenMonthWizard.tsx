@@ -1,6 +1,7 @@
 import { platformText } from "../../lib/metricGlossary";
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 import type { BrandMonthPlan, BrandMonthlyCommitment, LiveSession, ShiftSlot } from "../../types";
 import { PlatformChip } from "../common/PlatformChip";
 import { errorMessage } from "../../lib/errorMessage";
@@ -238,6 +239,8 @@ export const OpenMonthWizard: React.FC<{
       {t}
     </span>
   ));
+
+  useEscapeKey(!running, onClose);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={`Mở lịch tháng ${m}`}>

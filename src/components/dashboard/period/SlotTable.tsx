@@ -51,11 +51,20 @@ export const SlotTable: React.FC<{ s: Scope; within?: string }> = ({ s, within =
         })}
       </Table>
       {rows.length > 0 && (
-        <p className="text-xs text-[var(--text-faint)] mt-3 leading-snug">
-          {best && worst && best !== worst
-            ? <><b className="text-[var(--text-muted)]">{slotLabel(best.bl)}</b> đang hiệu quả nhất (chỉ số {best.x!.index}, {best.x!.n} ca); <b className="text-[var(--text-muted)]">{slotLabel(worst.bl)}</b> thấp nhất (chỉ số {worst.x!.index}, {hrs(worst.x!.hours)} giờ). Chỉ so các khung từ 5 ca.</>
-            : "Chưa đủ khung nào có từ 5 ca để so khung giờ hiệu suất cao / thấp."}
-        </p>
+        best && worst && best !== worst ? (
+          <div className="grid sm:grid-cols-2 gap-2.5 mt-3">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+              <span className="text-[var(--text-muted)]">Hiệu quả nhất</span>
+              <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{slotLabel(best.bl)} · chỉ số {best.x!.index} ({best.x!.n} ca)</span>
+            </div>
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs flex items-center justify-between gap-2">
+              <span className="text-[var(--text-muted)]">Thấp nhất</span>
+              <span className="font-bold text-rose-600 dark:text-rose-400 tabular-nums">{slotLabel(worst.bl)} · chỉ số {worst.x!.index} ({hrs(worst.x!.hours)} giờ)</span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--text-faint)] mt-3 leading-snug">Chưa đủ khung nào có từ 5 ca để so khung giờ hiệu suất cao / thấp.</p>
+        )
       )}
     </Card>
   );

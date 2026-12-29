@@ -5,6 +5,7 @@ import { dateTimeRangesOverlap } from "../../lib/dateUtils";
 import { fmtDateVn } from "../../lib/format";
 import { PlatformChip } from "../common/PlatformChip";
 import { useConfirm } from "../../hooks/useConfirm";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 interface SlotDetailModalProps {
   slot: ShiftSlot;
@@ -79,9 +80,11 @@ export const SlotDetailModal: React.FC<SlotDetailModalProps> = ({
     setBusy(false);
   };
 
+  useEscapeKey(true, onClose);
+
   return (
-    <div className="fixed inset-0 z-50 bg-[var(--surface-base)]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Chi tiết ca chờ đăng ký" onClick={(e) => e.stopPropagation()} className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
         {/* Bố cục 19/10: ngày + giờ là tiêu đề (trước tiêu đề chung "Ca Chờ Đăng Ký", ngày giờ nằm trong một hộp phụ dạng
             2026-10-19 bên dưới). */}
         <div className="flex justify-between items-start gap-3 border-b border-[var(--border)] pb-3">

@@ -3,6 +3,7 @@ import { KeyRound, Copy, Check } from "lucide-react";
 import { credentialMessage, GrantResult } from "../lib/talentAccounts";
 import { loginLabel } from "../lib/loginName";
 import { useConfirm } from "../hooks/useConfirm";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 
 // Hộp hiện mật khẩu tạm MỘT lần (server không lưu lại) + lời nhắn dán Zalo. Dùng khi cấp tài khoản cho hồ sơ có sẵn
 // (TalentAccountGrants) và khi admin "Đặt lại mật khẩu" (UserRoleSettings). BulkCredentialsDialog = bảng kết quả "Cấp cho tất cả".
@@ -27,8 +28,9 @@ export function CredentialDialog({ cred, onClose }: { cred: IssuedCredential; on
     }
   };
   const title = cred.kind === "new" ? `Đã cấp tài khoản cho ${cred.name}` : `Đã đặt lại mật khẩu cho ${cred.name}`;
+  useEscapeKey(true, onClose);
   return (
-    <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-label={title} className="bg-[var(--surface)] w-full max-w-sm rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--border)]">
           <h3 className="font-bold text-sm flex items-center gap-2">
@@ -81,8 +83,9 @@ export function BulkCredentialsDialog({ results, onClose }: { results: GrantResu
     if (left > 0 && !(await confirm(`Còn ${left} người chưa copy lời nhắn. Đóng là mất mật khẩu của họ (phải Đặt lại mật khẩu). Vẫn đóng?`, { danger: true }))) return;
     onClose();
   };
+  useEscapeKey(true, () => void close());
   return (
-    <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
       <div role="dialog" aria-modal="true" aria-label="Kết quả cấp tài khoản" className="bg-[var(--surface)] w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--border)] space-y-2">
           <h3 className="font-bold text-sm flex items-center gap-2">

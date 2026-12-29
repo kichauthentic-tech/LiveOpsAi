@@ -7,6 +7,7 @@ import { BrandConfigPanel } from "./BrandConfigPanel";
 import { ContractsTable } from "./crm/ContractsTable";
 import type { TermsPeriod } from "../lib/commercial/terms";
 import { useConfirm } from "../hooks/useConfirm";
+import { useEscapeKey } from "../hooks/useEscapeKey";
 import { statusLabel } from "../lib/statusLabels";
 import { PageHeader } from "./common/PageHeader";
 import type { TabPrefetchCtx } from "../lib/db/prefetch";
@@ -113,6 +114,7 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
 
   // Brand Modal State
   const [isBrandModalOpen, setIsBrandModalOpen] = useState(false);
+  useEscapeKey(isBrandModalOpen, () => setIsBrandModalOpen(false));
   const [editingBrand, setEditingBrand] = useState<Brand | null>(null);
   const [brandName, setBrandName] = useState("");
   const [brandLogo, setBrandLogo] = useState("");
@@ -364,8 +366,8 @@ export const CrmProjects: React.FC<CrmProjectsProps> = ({
 
       {/* Brand Form Modal */}
       {isBrandModalOpen && (
-        <div className="fixed inset-0 bg-[var(--surface)]/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setIsBrandModalOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label={editingBrand ? `Sửa brand: ${editingBrand.name}` : "Thêm brand"} onClick={(e) => e.stopPropagation()} className="bg-[var(--surface)] w-full max-w-lg rounded-2xl shadow-2xl border border-[var(--border)] overflow-hidden max-h-[90vh] flex flex-col">
             <div className="bg-[var(--surface)] text-[var(--text)] px-6 py-4 flex justify-between items-center shrink-0">
               <h3 className="font-bold text-sm flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[var(--accent-text)]" />

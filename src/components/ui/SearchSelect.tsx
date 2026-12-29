@@ -167,7 +167,7 @@ export default function SearchSelect({
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={searchPlaceholder}
-              className="w-full px-3 py-2 bg-[var(--surface)] text-[var(--text)] border-b border-[var(--border)] outline-none"
+              className="w-full px-3 py-2 bg-[var(--surface)] text-[var(--text)] border-b border-[var(--border)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]/40"
             />
             <div ref={listRef} role="listbox" className="max-h-60 overflow-y-auto py-1">
               {shown.length === 0 && <div className="px-3 py-2 text-[var(--text-muted)]">Không thấy tên nào khớp</div>}

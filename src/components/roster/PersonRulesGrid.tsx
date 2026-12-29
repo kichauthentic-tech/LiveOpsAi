@@ -683,7 +683,7 @@ export const PersonRulesGrid: React.FC<{
       {pop && popRow && popCol && (
         <>
           <div className="fixed inset-0 z-20" onMouseDown={() => setPop(null)} aria-hidden />
-          <div role="dialog" aria-label={popCol.label} style={{ left: pop.x, top: pop.y }} className="fixed z-30 min-w-[240px] max-w-[300px] space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text)] shadow-xl" onKeyDown={(e) => e.key === "Escape" && setPop(null)}>
+          <div role="dialog" aria-modal="true" aria-label={popCol.label} style={{ left: pop.x, top: pop.y }} className="fixed z-30 min-w-[240px] max-w-[300px] space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text)] shadow-xl" onKeyDown={(e) => e.key === "Escape" && setPop(null)}>
             {popBody()}
             <button type="button" className="text-2xs text-[var(--text-faint)] underline" onClick={() => setPop(null)}>
               Đóng

@@ -193,7 +193,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
               }}
               placeholder={`Nhập tên ${role === "host" ? "host" : "trợ live"} để tìm (cả người chưa đăng ký)`}
               aria-label={`Tìm ${role === "host" ? "host" : "trợ live"} theo tên`}
-              className="flex-1 min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
+              className="flex-1 min-w-0 bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 rounded"
             />
             {query && (
               <button type="button" onClick={() => setQuery("")} className="text-[var(--text-muted)] hover:text-[var(--text)]" aria-label="Xoá ô tìm">
