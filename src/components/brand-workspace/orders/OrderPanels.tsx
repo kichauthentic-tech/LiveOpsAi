@@ -290,7 +290,7 @@ export const OrderPanels: React.FC<{
   return (
     <>
       {has("hours") && (
-        <DemoPanel title={t("Giờ khách đặt hàng", "Order times")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ""}`}>
+        <DemoPanel title={t("Giờ khách đặt hàng", "Order times")} sub={`${hoursRead(b)}${noChannel ? ` ${t("Shopee không ghi kênh ở từng đơn.", "Shopee does not record the channel of each order.")}` : ` ${t("Số đơn đếm từ file đơn hàng nên khác Orders của phiên live ở Key Metrics.", "Orders are counted from the order file, so they differ from the live-session Orders in Key Metrics.")}`}`}>
           <Html html={hoursSvg(b)} />
           <DemoLegend><span>{t("Cột đậm: ba giờ liên tiếp có nhiều đơn nhất", "Solid bars: the three busiest hours in a row")}</span></DemoLegend>
         </DemoPanel>
