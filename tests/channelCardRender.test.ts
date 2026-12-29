@@ -61,8 +61,8 @@ describe("Dashboard agency = trang Tất cả account (06/12)", () => {
     })));
     expect(html).toMatch(/Run-rate tới nay/);
     expect(html).toMatch(/Dự báo cuối tháng/);
-    expect(html).toMatch(/Nguyên nhân hụt target/);
-    expect(html).toMatch(/Target so với năng suất/);
+    expect(html).toMatch(/Chịu trách nhiệm: /); // chip nguyên nhân hụt target (bố cục 29/12 không còn tiêu đề cột)
+    expect(html).toMatch(/Target vs năng suất/);
     expect(html).toMatch(/Giờ live (thiếu|thêm)|Target (cao|thấp)|Năng suất|Vượt/);
     expect(html).not.toMatch(/Hành động đề xuất|Nguồn số liệu|NaN|undefined|Infinity/);
   });

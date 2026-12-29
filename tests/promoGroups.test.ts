@@ -89,11 +89,11 @@ describe("promoReach — % đơn shop dùng chương trình (CROCS T11, Shop Ana
 });
 
 describe("Insight Sản phẩm nêu độ phủ của chương trình tốn tiền nhất", () => {
-  it("phủ rộng, giỏ không lớn hơn ⇒ nêu số và đề xuất xem lại ngưỡng", () => {
+  it("phủ rộng, giỏ không lớn hơn ⇒ nêu số và không đề xuất gì về voucher", () => {
     const b = productsBlocks({ topN: 0, risers: [], fallers: [], lead: { name: "A", share: 20 }, promo: { name: "MD", rate: 43, reach: { name: "[Double day 9-12.11] VC 10%", rate: 12, reach: 48, aovVsShop: -8 } } });
     expect(b.impact).toContain("được dùng ở 48% đơn của shop");
     expect(b.impact).toContain("thấp hơn 8% so với");
-    expect(b.advise).toContain("Cân nhắc nâng ngưỡng đơn tối thiểu");
+    expect(b.advise).not.toContain("ngưỡng");
   });
   it("phủ hẹp hoặc giỏ lớn hơn ⇒ không đề xuất ngưỡng", () => {
     const b = productsBlocks({ topN: 0, risers: [], fallers: [], lead: { name: "A", share: 20 }, promo: { name: "MD", rate: 43, reach: { name: "MD price", rate: 43, reach: 19, aovVsShop: -18 } } });
