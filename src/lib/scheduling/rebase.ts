@@ -6,7 +6,7 @@
 // (3) ca OP thêm TÍNH NGAY vào kế hoạch (giờ + Σ target).
 
 import { LiveSession, ShiftSlot } from "../../types";
-import { platformOf, type ReportPlatform } from "../reportPlatform";
+import { platformOf, withoutScheduleOnly, type ReportPlatform } from "../reportPlatform";
 import { PlanDraftSlot, draftKeyOf } from "./monthPlanGrid";
 
 /** active = vào phần chia · cancelled = ca/phiên đã huỷ · nosession = ca kế hoạch ngày đã qua mà lịch không có ca nào (chưa từng live). */
@@ -46,7 +46,10 @@ export interface CollectInput {
 }
 
 export function collectRebase(input: CollectInput): RebaseSet {
-  const { sessions, shiftSlots, brandId, platform, month, today } = input;
+  const { brandId, platform, month, today } = input;
+  // Ca Website (chỉ lịch) không bao giờ vào kế hoạch: `platformOf` coi nó là TikTok, còn RPC `rebase_month_plan` thì từ chối.
+  const sessions = withoutScheduleOnly(input.sessions);
+  const shiftSlots = withoutScheduleOnly(input.shiftSlots);
   const saved = input.planDrafts.filter((d) => d.id);
   const sessionById = new Map(sessions.map((s) => [s.id, s]));
   const shiftById = new Map(shiftSlots.map((s) => [s.id, s]));
