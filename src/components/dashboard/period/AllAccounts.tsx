@@ -163,6 +163,8 @@ export const AllAccounts: React.FC<{
 // Platform Bento Hero Card (zero truncation, strong visual hierarchy)
 // ---------------------------------------------------------------------------
 
+const PLAT_ACCENT: Record<ReportPlatform, string> = { TikTok: "#06b6d4", Shopee: "#f97316" };
+
 const PlatformBento: React.FC<{ platform: ReportPlatform; cards: ChannelCard[]; closed: boolean }> = ({ platform, cards, closed }) => {
   const sp = platformPace(cards);
   const withRr = cards.filter((c) => c.state !== "off" && c.pace?.runRate != null);
@@ -171,7 +173,7 @@ const PlatformBento: React.FC<{ platform: ReportPlatform; cards: ChannelCard[]; 
   const rrColor = TONE_VAR[toneOfPct(rr)];
   const pTarget = sp.target > 0 ? sp.actual / sp.target : null;
   const gap = sp.targetToDate > 0 ? sp.actual - sp.targetToDate : null;
-  const platAccent = platform === "TikTok" ? "#06b6d4" : "#f97316";
+  const platAccent = PLAT_ACCENT[platform];
 
   return (
     <div className="relative rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm overflow-hidden flex flex-col justify-between gap-4">
