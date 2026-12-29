@@ -365,7 +365,7 @@ export function factorCells(r: DayRow, name: string, changes: (number | null | u
 export const peakHeadline = (rows: Parameters<typeof peakNote>[0], metric: string, change: number | null | undefined): string | null => {
   const v = rows.find((r) => r.part === "rest" && r.significant)?.change.gmvPerHour;
   if (v == null || change == null) return null;
-  return t(`${metric} ${fmtP(change, 0)}. Không tính ${PEAK_DAYS} ngày cao nhất mỗi tháng, Daily ${v < 0 ? "giảm" : "tăng"} ${fmtP(Math.abs(v), 0, false)}`, `${metric} ${fmtP(change, 0)}. Without each month's ${PEAK_DAYS} best days, Daily ${v < 0 ? "fell" : "rose"} ${fmtP(Math.abs(v), 0, false)}`);
+  return t(`${metric} cả tháng ${fmtP(change, 0)}. Riêng ngày Daily, không tính ${PEAK_DAYS} ngày cao nhất mỗi tháng, ${v < 0 ? "giảm" : "tăng"} ${fmtP(Math.abs(v), 0, false)}`, `${metric} ${fmtP(change, 0)}. Without each month's ${PEAK_DAYS} best days, Daily ${v < 0 ? "fell" : "rose"} ${fmtP(Math.abs(v), 0, false)}`);
 };
 /** Câu đọc khi Daily dồn vào vài ngày. */
 export function peakNote(rows: (DayRow & { change: { gmvPerHour?: number | null } })[], metric: string): string | null {

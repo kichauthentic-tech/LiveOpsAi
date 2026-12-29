@@ -117,7 +117,7 @@ describe("trang Sản phẩm", () => {
     promo: { name: "MD 3.11", rate: 43, discount: 50, totalDiscount: 100, otherRates: [12, 6] }
   };
   it("có mã phản ví dụ ⇒ nói tỷ lệ không tách được hai nhóm", () => {
-    expect(productsBlocks(base).cause).toContain("không phân biệt được hai nhóm: B tăng hạng");
+    expect(productsBlocks(base).cause).toContain("không giải thích được việc đổi hạng: B tăng hạng");
   });
   it("chương trình GMV cao nhất, giảm sâu nhất và tốn nhiều tiền giảm ⇒ nêu bằng mức giảm, không bằng ROI", () => {
     const b = productsBlocks(base);
@@ -125,7 +125,7 @@ describe("trang Sản phẩm", () => {
     expect(b.impact).toContain("mức giảm 43%");
     expect(b.impact).toContain("mức giảm sâu nhất");
     expect(b.impact).not.toContain("ROI");
-    expect(b.advise).toContain("Xem lại mức giảm của MD 3.11");
+    expect(b.advise).not.toContain("mức giảm"); // khuyến mãi là quyền brand
     expect(b.advise).not.toContain("ROI");
   });
 });

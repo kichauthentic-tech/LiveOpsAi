@@ -55,7 +55,7 @@ describe("ngày cao điểm trong Daily", () => {
     expect(withPeaks(rows, peaks).map((r) => [r.key, (r as { part?: string }).part])).toEqual([["daily", undefined], ["daily", "peak"], ["daily", "rest"], ["dday", undefined]]);
     expect(peakNote(peaks, "GMV/giờ")).toContain("giảm 34%");
     expect(peakNote([], "GMV/giờ")).toBeNull();
-    expect(peakHeadline(peaks, "GMV/giờ", -14)).toContain("Không tính 3 ngày cao nhất mỗi tháng, Daily giảm 34%");
+    expect(peakHeadline(peaks, "GMV/giờ", -14)).toContain("không tính 3 ngày cao nhất mỗi tháng, giảm 34%");
     expect(peakHeadline([], "GMV/giờ", -14)).toBeNull();
   });
 });

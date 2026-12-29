@@ -515,7 +515,7 @@ export function productsBlocks(i: ProductsInsightInput): InsightBlocks {
     ? ""
     : lowUp.ctor > highDown.ctor
       ? t(`Mọi SKU tăng hạng có ${R} cao hơn mọi SKU giảm hạng.`, `Every riser has a higher ${R} than every faller.`)
-      : t(`${R} không phân biệt được hai nhóm: ${lowUp.name} tăng hạng với ${pctTxt(lowUp.ctor, 2)}, không cao hơn ${highDown.name} (${pctTxt(highDown.ctor, 2)}) vốn giảm hạng.`, `${R} does not separate the two groups: ${lowUp.name} moved up at ${pctTxt(lowUp.ctor, 2)}, no higher than ${highDown.name} (${pctTxt(highDown.ctor, 2)}), which moved down.`);
+      : t(`${R} không giải thích được việc đổi hạng: ${lowUp.name} tăng hạng dù ${R} ${pctTxt(lowUp.ctor, 2)}, không cao hơn ${highDown.name} (${pctTxt(highDown.ctor, 2)}) là SKU giảm hạng.`, `${R} does not explain the rank changes: ${lowUp.name} moved up with ${R} ${pctTxt(lowUp.ctor, 2)}, no higher than ${highDown.name} (${pctTxt(highDown.ctor, 2)}), which moved down.`);
   const cause = rAll.length || fAll.length
     ? join(rAll.length ? t(`${R} nhóm tăng hạng: ${rates(rAll)}.`, `${R} of risers: ${rates(rAll)}.`) : "", fAll.length ? t(`${R} nhóm giảm hạng: ${rates(fAll)}.`, `${R} of fallers: ${rates(fAll)}.`) : "", split)
     : t(`Chưa có ${R} theo SKU để giải thích thay đổi hạng.`, `No ${R} by SKU yet to explain rank changes.`);
@@ -542,10 +542,6 @@ export function productsBlocks(i: ProductsInsightInput): InsightBlocks {
         `${rc.name}${rc.rate != null ? ` (discount rate ${pctTxt(rc.rate, 0)})` : ""} was used in ${pctTxt(rc.reach, 0)} of shop orders during its run; these orders' basket was ${Math.abs(rc.aovVsShop) < 3 ? "in line with" : rc.aovVsShop < 0 ? `${pctTxt(-rc.aovVsShop, 0)} below` : `${pctTxt(rc.aovVsShop, 0)} above`} the average order in the same period.`
       )
     : "";
-  // Phủ rộng mà giỏ không lớn hơn ⇒ chủ yếu là giảm cho đơn vốn có (không đo được đơn tăng thêm, nên chỉ đề xuất xem lại ngưỡng).
-  const thresholdAdvice = rc && rc.reach >= 30 && rc.aovVsShop < 3
-    ? t(`Cân nhắc nâng ngưỡng đơn tối thiểu của ${rc.name}: ${pctTxt(rc.reach, 0)} đơn dùng nhưng giỏ hàng không lớn hơn đơn thường.`, `Consider raising the minimum spend of ${rc.name}: ${pctTxt(rc.reach, 0)} of orders used it but their basket was not larger than usual.`)
-    : "";
   const impact = i.promoNote != null ? i.promoNote : p
     ? join(
         groupLine,
@@ -557,12 +553,11 @@ export function productsBlocks(i: ProductsInsightInput): InsightBlocks {
     : t("Chưa có số liệu chương trình khuyến mãi của tháng.", "No promotion data for the month yet.");
   const rise = i.risers.find(bigMove);
   const drops = i.fallers.filter(bigMove).slice(0, 3);
+  // Khuyến mãi là việc của brand: chỉ nêu số ở trên, không đề xuất đổi voucher hay mức giảm.
   const advise = join(
     rise ? t(`Tăng thời lượng giới thiệu ${rise.name} trên live.`, `Give ${rise.name} more airtime on live.`) : "",
     drops.length ? t(`Kiểm tra tồn kho, giá và kịch bản chuyển đổi của ${drops.map((f) => f.name).join(", ")}.`, `Check stock, pricing and the conversion script for ${drops.map((f) => f.name).join(", ")}.`) : "",
-    !rise && !drops.length ? t("Giữ cơ cấu SKU hiện tại; không SKU nào đổi hạng đáng kể.", "Keep the current SKU mix; no SKU changed rank significantly.") : "",
-    i.promoNote == null && deepest && discShare != null && discShare >= 25 ? t(`Xem lại mức giảm của ${p!.name} trước khi lặp lại: giảm sâu nhất và chiếm ${pctTxt(discShare, 0)} tiền giảm giá cả tháng.`, `Review the discount level of ${p!.name} before repeating it: the deepest discount and ${pctTxt(discShare, 0)} of the month's discount spend.`) : "",
-    i.promoNote == null ? thresholdAdvice : ""
+    !rise && !drops.length ? t("Giữ cơ cấu SKU hiện tại; không SKU nào đổi hạng đáng kể.", "Keep the current SKU mix; no SKU changed rank significantly.") : ""
   );
   return { observe, cause, impact, advise };
 }
@@ -706,7 +701,9 @@ export function affiliateBlocks(i: AffiliateInsightInput): InsightBlocks {
     i.pctTarget != null ? t(`(${pctTxt(i.pctTarget)} Target).`, `(${pctTxt(i.pctTarget)} of Target).`) : t("(chưa có Target phiên).", "(no session Target yet)."),
     i.top ? t(`${i.top.creator} chiếm ${pctTxt(i.top.share, 0)} GMV phiên creator.`, `${i.top.creator} accounts for ${pctTxt(i.top.share, 0)} of creator session GMV.`) : ""
   );
-  const cause = i.lowest
+  const cause = i.lowest && i.lowest.pct >= 100
+    ? t(`Mọi phiên có Target đều đạt; thấp nhất là ${i.lowest.creator} ${i.lowest.date}, ${pctTxt(i.lowest.pct)} Target.`, `Every session with a Target reached it; the lowest is ${i.lowest.creator} ${i.lowest.date}, at ${pctTxt(i.lowest.pct)} of Target.`)
+    : i.lowest
     ? t(`Phiên thấp nhất so với Target: ${i.lowest.creator} ${i.lowest.date}, đạt ${pctTxt(i.lowest.pct)} Target.`, `Lowest session vs Target: ${i.lowest.creator} ${i.lowest.date}, at ${pctTxt(i.lowest.pct)} of Target.`)
     : t("Chưa có phiên nào có Target để so sánh.", "No session has a Target to compare against yet.");
   const impact = i.sessions / Math.max(1, i.creators) < 3
@@ -787,8 +784,8 @@ export function nextBlocks(i: NextInsightInput): InsightBlocks {
       cause: t(`Target của các phiên trong Kế Hoạch Tháng đang bằng 0.`, `The sessions in the month plan have a Target of 0.`),
       impact: NONE, // hệ quả hiển nhiên của ô Nguyên nhân
       advise: sched.achieved != null && sched.achieved > 0
-        ? t(`YFB đặt Target Live theo phiên; mốc tham chiếu: GMV/giờ ${curVi} ${money(sched.achieved)} × ${hours} giờ ≈ ${money(sched.achieved * sched.hours)}.`, `YFB will set Live Targets per session; reference point: ${curEn} GMV/hour ${money(sched.achieved)} × ${hours} hours ≈ ${money(sched.achieved * sched.hours)}.`)
-        : t("YFB đặt Target Live theo phiên trong Kế Hoạch Tháng.", "YFB will set Live Targets per session in the month plan.")
+        ? t(`YFB sẽ đặt Target Live theo phiên; mốc tham chiếu: GMV/giờ ${curVi} ${money(sched.achieved)} × ${hours} giờ ≈ ${money(sched.achieved * sched.hours)}.`, `YFB will set Live Targets per session; reference point: ${curEn} GMV/hour ${money(sched.achieved)} × ${hours} hours ≈ ${money(sched.achieved * sched.hours)}.`)
+        : t("YFB sẽ đặt Target Live theo phiên trong Kế Hoạch Tháng.", "YFB will set Live Targets per session in the month plan.")
     };
   }
   const observe = missing.length ? t(`${i.nextLabel} chưa có ${missing.join(and)}.`, `${i.nextLabel} does not have ${missing.join(and)} yet.`) : t(`${i.nextLabel} đã có ${have}.`, `${i.nextLabel} has ${have}.`);
