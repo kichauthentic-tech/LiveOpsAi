@@ -196,7 +196,7 @@ export function estimateSession(r: SessionPnl, a: AccountProfit): { hours: numbe
   const coHost = byStaff ? r.coHostPayout : 0;
   const cost = host + coHost;
   if (a.model === "hourly") return { hours, gmv: 0, revenue: r.grossAgencyRev, cost, host, coHost };
-  const gmv = a.forecastGmvPerHour * (a.saleDayFactor?.[saleDayOf(r.session.date)] ?? 1) * hours;
+  const gmv = a.forecastGmvPerHour * (a.saleDayFactor?.[saleDayOf(r.session.date, platformOf(r.session))] ?? 1) * hours;
   return { hours, gmv, revenue: gmv * a.revPerGmv, cost, host, coHost };
 }
 

@@ -23,8 +23,8 @@ describe("#8 khung camp — một luật cho mọi màn", () => {
     const camp = effectiveCamp({ midmonth: { start: "2026-10-15", end: "2026-10-17" }, payday: { start: "2026-10-24", end: "2026-10-26" } });
     expect(camp.midmonth).toEqual({ start: "2026-10-15", end: "2026-10-17" });
     // Ngày 13 không còn là Mid-Month (khoảng ghi đè THAY THẾ, không cộng thêm).
-    expect(resolveCampBucketType("2026-10-13", camp)).toBe("daily");
-    expect(resolveCampBucketType("2026-10-16", camp)).toBe("midmonth");
+    expect(resolveCampBucketType("2026-10-13", "TikTok", camp)).toBe("daily");
+    expect(resolveCampBucketType("2026-10-16", "TikTok", camp)).toBe("midmonth");
   });
   test("không có kế hoạch, hoặc kế hoạch không đặt khung ⇒ rỗng (lịch cố định)", () => {
     expect(effectiveCamp(undefined)).toEqual({});

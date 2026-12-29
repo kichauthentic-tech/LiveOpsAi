@@ -30,7 +30,7 @@ function ca(date: string, extra: Partial<LiveSession> = {}): LiveSession {
     liveDurationMinutes: 180, ...extra
   } as LiveSession;
 }
-const bucketOf = (d: string) => resolveCampBucketType(d);
+const bucketOf = (d: string) => resolveCampBucketType(d, "TikTok");
 const params = DEFAULT_ENGINE_PARAMS;
 
 /** 3 tháng lịch sử ổn định: mỗi ngày một ca tối (host h1 hoặc h2 xen kẽ) + ngày chẵn thêm một ca sáng (h3). */

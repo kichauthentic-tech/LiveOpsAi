@@ -24,20 +24,20 @@ function world(): LiveSession[] {
   const out: LiveSession[] = [];
   let i = 0;
   for (const d of eachDay("2026-06-01", "2026-11-30")) {
-    const b = resolveCampBucketType(d);
-    const mult = b === "dday" ? [1, 4, 6][ddayPosition(d)] : b === "daily" ? 1 : 1.5;
+    const b = resolveCampBucketType(d, "Shopee");
+    const mult = b === "dday" ? [1, 4, 6][ddayPosition(d, "Shopee")] : b === "daily" ? 1 : 1.5;
     for (const st of ["12:00", "19:00"]) out.push(ca(d, st, 1e6 * mult * (1 + (((i++ * 7919) % 11) - 5) * 0.01)));
   }
   return out;
 }
 
 test("ddayPosition: 0 = D-2, 2 = ngày đôi, kể cả đợt vắt qua năm", () => {
-  expect(ddayPosition("2027-01-31")).toBe(0);
-  expect(ddayPosition("2027-02-01")).toBe(1);
-  expect(ddayPosition("2027-02-02")).toBe(2);
-  expect(ddayPosition("2026-12-30")).toBe(0);
-  expect(ddayPosition("2027-01-01")).toBe(2);
-  expect(ddayPosition("2027-01-15")).toBe(-1);
+  expect(ddayPosition("2027-01-31", "Shopee")).toBe(0);
+  expect(ddayPosition("2027-02-01", "Shopee")).toBe(1);
+  expect(ddayPosition("2027-02-02", "Shopee")).toBe(2);
+  expect(ddayPosition("2026-12-30", "Shopee")).toBe(0);
+  expect(ddayPosition("2027-01-01", "Shopee")).toBe(2);
+  expect(ddayPosition("2027-01-15", "Shopee")).toBe(-1);
 });
 
 const slots = [
@@ -49,7 +49,7 @@ const slots = [
 test("dự báo / chia target: 31/1 (D-2) thấp hơn hẳn 1/1 (ngày đôi), gần ngày thường", () => {
   const hist = world();
   const on = fitAllocationModel(hist, "2027-01", { ...P, allocUseDdayPos: true })!;
-  const [d0, d2, daily] = glmWeights(slots, on, (d) => resolveCampBucketType(d));
+  const [d0, d2, daily] = glmWeights(slots, on, (d) => resolveCampBucketType(d, "Shopee"));
   expect(d0 / daily).toBeGreaterThan(4.5);
   expect(d2 / daily).toBeLessThan(1.6);
   // D-Day trung bình (hiển thị) không đổi ý nghĩa: vẫn ≈ trung bình cả đợt so với ngày thường.
@@ -57,7 +57,7 @@ test("dự báo / chia target: 31/1 (D-2) thấp hơn hẳn 1/1 (ngày đôi), g
   expect(on.bucket.dday).toBeLessThan(4.5);
   // Tắt ⇒ như cũ: cả hai ngày cùng một hệ số.
   const off = fitAllocationModel(hist, "2027-01", { ...P, allocUseDdayPos: false })!;
-  const w = glmWeights(slots, off, (d) => resolveCampBucketType(d));
+  const w = glmWeights(slots, off, (d) => resolveCampBucketType(d, "Shopee"));
   expect(w[0]).toBeCloseTo(w[1], 6);
 });
 

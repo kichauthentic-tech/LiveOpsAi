@@ -1,3 +1,4 @@
+import { channelPlatform, type SchedulePlatform } from "../reportPlatform";
 import { BrandMonthPlanSlot, LiveSession, ShiftSlot } from "../../types";
 import { addDays, eachDay } from "../dateUtils";
 import { CampDayBucket, CampOverrides, CAMP_DAY_BUCKET_ORDER, resolveCampBucketType } from "../campaignDays";
@@ -75,7 +76,7 @@ const hhmm = (t: string) => (t || "").slice(0, 5);
 
 /** Các ca kế hoạch đã huỷ (ca chờ hoặc ca thật bị huỷ) — cùng luật nối ca của planRunRate. */
 export function cancelledPlan(month: string, planSlots: BrandMonthPlanSlot[], shiftSlots: ShiftSlot[], brandSessions: LiveSession[], today: string): { ids: Set<string>; count: number; target: number } {
-  const off = planRunRate(month, planSlots, shiftSlots, brandSessions, today).slots.filter((s) => s.state === "cancelled");
+  const off = planRunRate(month, planSlots, shiftSlots, brandSessions, today, channelPlatform(brandSessions)).slots.filter((s) => s.state === "cancelled");
   return { ids: new Set(off.map((s) => s.planSlot.id)), count: off.length, target: off.reduce((a, s) => a + s.target, 0) };
 }
 
@@ -86,11 +87,12 @@ export function planRunRate(
   /** Mọi ca của ĐÚNG brand (đã bỏ ca `excludedFromReports`) — hàm tự lọc theo tháng. */
   brandSessions: LiveSession[],
   today: string,
+  platform: SchedulePlatform,
   camp?: CampOverrides
 ): PlanRunRate {
   const mStart = `${month}-01`, mEnd = monthEndOf(mStart);
   const days = eachDay(mStart, mEnd);
-  const bucketOf = (d: string) => resolveCampBucketType(d, camp);
+  const bucketOf = (d: string) => resolveCampBucketType(d, platform, camp);
   const inMonth = brandSessions.filter((s) => s.date >= mStart && s.date <= mEnd);
   const through = lastDataDate(inMonth, today);
   const slotById = new Map(shiftSlots.map((sl) => [sl.id, sl]));

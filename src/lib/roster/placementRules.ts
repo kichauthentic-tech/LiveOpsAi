@@ -1,3 +1,4 @@
+import { type SchedulePlatform } from "../reportPlatform";
 import { getCampaignDayInfo } from "../campaignDays";
 
 // Quy luật đặt giờ TỪNG NGƯỜI (chị Trainer, 18/11): ô "MỨC CAST" trong sheet TỶ LỆ LỊCH LÀM có phần trong ngoặc như
@@ -27,9 +28,9 @@ export interface PersonRule {
 }
 
 /** Một ngày thuộc những loại nào. Campaign (D-Day / Mid-Month / Pay Day) và "ngày thường" loại trừ nhau; Thứ 6-7-CN giao với cả hai. */
-export function dayKindsOf(date: string): Set<DayKind> {
+export function dayKindsOf(date: string, platform: SchedulePlatform): Set<DayKind> {
   const out = new Set<DayKind>();
-  if (getCampaignDayInfo(date)) out.add("camp");
+  if (getCampaignDayInfo(date, platform)) out.add("camp");
   else out.add("regular");
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = CN
   if (dow === 5 || dow === 6 || dow === 0) out.add("weekend");
@@ -38,6 +39,7 @@ export function dayKindsOf(date: string): Set<DayKind> {
 
 export interface ShiftFacts {
   date: string;
+  platform: SchedulePlatform;
   brandId: string;
   /** Ca kết thúc muộn (đúng định nghĩa "ca đêm" của luật Điều Phối). */
   night: boolean;
@@ -50,7 +52,7 @@ export function ruleFit(rule: PersonRule | undefined, shift: ShiftFacts): { ok: 
   if (!hasRule(rule)) return { ok: true };
   if (rule.night && !shift.night) return { ok: false, reason: "không phải ca đêm" };
   if (rule.clauses.length === 0) return { ok: true };
-  const kinds = dayKindsOf(shift.date);
+  const kinds = dayKindsOf(shift.date, shift.platform);
   const hit = rule.clauses.some((c) => (!c.brandId || c.brandId === shift.brandId) && (c.days.length === 0 || c.days.some((d) => kinds.has(d))));
   return hit ? { ok: true } : { ok: false, reason: "ngoài loại ngày / brand đã đặt" };
 }

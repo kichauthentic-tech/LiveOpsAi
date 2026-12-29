@@ -45,8 +45,8 @@ function fixture() {
     plan("p1", "2026-11-02", 100e6, "a"), plan("p2", "2026-11-03", 100e6, "w"), plan("p3", "2026-11-04", 100e6, "s"),
     plan("p4", "2026-11-05", 80e6, "n"), plan("p5", "2026-11-06", 70e6, "c"), plan("p6", "2026-11-10", 200e6, "d"), plan("p7", "2026-11-14", 100e6, "")
   ];
-  const rr = planRunRate("2026-11", slots, shifts, sessions, "2026-11-12");
-  const card = { key: "vera|TikTok", brandId: "vera", brandName: "VERA", platform: "TikTok", name: "VERA", month: "2026-11", rr, bucketOf: (d: string) => resolveCampBucketType(d) } as unknown as ChannelCard;
+  const rr = planRunRate("2026-11", slots, shifts, sessions, "2026-11-12", "TikTok");
+  const card = { key: "vera|TikTok", brandId: "vera", brandName: "VERA", platform: "TikTok", name: "VERA", month: "2026-11", rr, bucketOf: (d: string) => resolveCampBucketType(d, "TikTok") } as unknown as ChannelCard;
   return { card, sessions };
 }
 
@@ -138,9 +138,9 @@ describe("buildWeeklyChannel", () => {
     const sessions = [d10, d11];
     const shifts = [shift("d", "2026-11-10", d10.id), shift("e", "2026-11-11", d11.id), shift("f", "2026-11-11", undefined, "open" as ShiftSlot["status"])];
     const slots = [plan("p1", "2026-11-10", 200e6, "d"), plan("p2", "2026-11-11", 100e6, "e"), plan("p3", "2026-11-11", 100e6, "f")];
-    const rr = planRunRate("2026-11", slots, shifts, sessions, "2026-11-12");
+    const rr = planRunRate("2026-11", slots, shifts, sessions, "2026-11-12", "TikTok");
     const report = buildAccountRunRate(rr, rr.through, "2026-11-10");
-    const base = { key: "vera|TikTok", brandId: "vera", brandName: "VERA", platform: "TikTok", name: "VERA", month: "2026-11", rr, bucketOf: (d: string) => resolveCampBucketType(d) };
+    const base = { key: "vera|TikTok", brandId: "vera", brandName: "VERA", platform: "TikTok", name: "VERA", month: "2026-11", rr, bucketOf: (d: string) => resolveCampBucketType(d, "TikTok") };
     const range = { from: "2026-11-01", to: "2026-11-30", today: "2026-11-12" };
     const live = buildWeeklyChannel({ card: { ...base, report } as unknown as ChannelCard, sessions, ...range });
     // 10/11: 200M; 11/11 chỉ ca 14h có số: 100M ⇒ mẫu số 300M (không phải 400M của cả hai ngày)

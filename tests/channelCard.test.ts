@@ -51,7 +51,7 @@ describe("buildChannelCard — một lần tính cho mọi màn", () => {
   test("'tới nay' đúng số của module Run-rate (planRunRate → buildAccountRunRate, tới ca mới nhất)", () => {
     const x = crocs();
     const card = buildChannelCard(input(x));
-    const rr = planRunRate("2026-10", x.slots, x.shifts, x.sessions, "2026-10-12");
+    const rr = planRunRate("2026-10", x.slots, x.shifts, x.sessions, "2026-10-12", "TikTok");
     const cov = dataCoverage(x.sessions, "2026-10-12", "2026-10-01", "2026-10-31");
     const module = buildAccountRunRate(rr, resolveAsOf("2026-10", rr.through, null, rr.through), cov.completeThrough);
     expect(card.pace?.runRate).toBe(module.total.runRate);

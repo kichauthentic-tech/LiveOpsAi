@@ -164,7 +164,7 @@ const DailyChart: React.FC<{ w: WeeklyChannel }> = ({ w }) => {
                 if (!d) return null;
                 return (
                   <div style={tooltipBox}>
-                    <p className="font-bold">{DOW[dowOf(d.date)]} {dm(d.date)}{d.bucket !== "daily" && <span style={{ color: bucketColor(d.bucket) }}> · {bucketShort(d.bucket)}</span>}</p>
+                    <p className="font-bold">{DOW[dowOf(d.date)]} {dm(d.date)}{d.bucket !== "daily" && <span style={{ color: bucketColor(d.bucket) }}> · {bucketShort(d.bucket, d.date, w.platform)}</span>}</p>
                     <p>Target: <b>{fmtVndFull(d.target)}</b></p>
                     <p>Thực đạt: <b>{d.state === "done" ? fmtVndFull(d.actual ?? 0) : d.state === "waiting" ? "chưa có số liệu" : "chưa tới ngày"}</b></p>
                     {d.pct != null && <p>Đạt: <b>{pctStr(d.pct)}</b> · {d.sessions} ca</p>}
@@ -400,7 +400,7 @@ const NextWeekBlock: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatTile frame="box" label="Target tuần sau" value={fmtVndShort(n.target)} hint={`${n.slots} ca · ${fmtFixed(n.hours, 0)}h${n.campDays.length ? ` · có ${n.campDays.map((c) => bucketShort(c.bucket)).join(", ")}` : ""}`} />
+        <StatTile frame="box" label="Target tuần sau" value={fmtVndShort(n.target)} hint={`${n.slots} ca · ${fmtFixed(n.hours, 0)}h${n.campDays.length ? ` · có ${n.campDays.map((c) => bucketShort(c.bucket, n.from, a.platform)).join(", ")}` : ""}`} />
         <StatTile frame="box" label="Dự báo (mức thường)" value={fmtVndShort(n.base)} tone={toneClass(pBase)} hint={pBase != null ? `${pctStr(pBase)} target` : "chưa đủ ca để đo"} />
         <StatTile frame="box" label="Dự báo (hiệu suất kỳ này)" value={fmtVndShort(n.momentum)} tone={toneClass(pMom)} hint={n.momentumRatio != null ? `${pctStr(pMom)} target · năng suất ×${fmtFixed(n.momentumRatio, 2)}` : "—"} />
         <StatTile frame="box" label="Cần đạt / mức thường mỗi giờ" value={<span>{fmtVndShort(n.needPerHour)} <span className="text-[var(--text-faint)] text-sm">/ {fmtVndShort(n.usualPerHour)}</span></span>} tone={n.needPerHour != null && n.usualPerHour != null && n.needPerHour > n.usualPerHour * 1.1 ? "text-[var(--danger)]" : undefined} hint="target ÷ giờ lịch so với mức thường" />
@@ -417,7 +417,7 @@ const NextWeekBlock: React.FC<{ a: WeeklyAnalysis }> = ({ a }) => {
               content={({ active, payload }) => {
                 const d = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
                 if (!d) return null;
-                return <div style={tooltipBox}><p className="font-bold">{d.label}{d.bucket !== "daily" && <span style={{ color: bucketColor(d.bucket) }}> · {bucketShort(d.bucket)}</span>}</p><p>Target: <b>{fmtVndFull(d.target)}</b></p><p>Dự báo mức thường: <b>{d.base == null ? "—" : fmtVndFull(d.base)}</b></p><p>{d.slots} ca{d.noHost ? ` · ${d.noHost} chưa host` : ""}</p></div>;
+                return <div style={tooltipBox}><p className="font-bold">{d.label}{d.bucket !== "daily" && <span style={{ color: bucketColor(d.bucket) }}> · {bucketShort(d.bucket, d.date, a.platform)}</span>}</p><p>Target: <b>{fmtVndFull(d.target)}</b></p><p>Dự báo mức thường: <b>{d.base == null ? "—" : fmtVndFull(d.base)}</b></p><p>{d.slots} ca{d.noHost ? ` · ${d.noHost} chưa host` : ""}</p></div>;
               }}
             />
             <Bar dataKey="target" fill={C.target} fillOpacity={0.35} radius={[3, 3, 0, 0]} maxBarSize={22} isAnimationActive={false} />

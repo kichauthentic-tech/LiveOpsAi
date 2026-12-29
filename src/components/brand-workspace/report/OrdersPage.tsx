@@ -11,7 +11,7 @@ const FILE: Record<"TikTok" | "Shopee", string> = { TikTok: "Đơn hàng (Quản
 
 export const OrdersPage: React.FC<{ no: string; title: string; platform: "TikTok" | "Shopee"; book: OrderBook | null; prev: OrderBook | null; camps: CampOverrides | null; canManage: boolean;
   /** Flow 7 trang rải phần đơn hàng ra nhiều trang: chỉ vẽ các phần này. */ parts?: OrderPart[]; hideItems?: boolean; /** Câu thêm dưới hàng ô số. */ note?: React.ReactNode }> = ({ no, title, platform, book, prev, camps, canManage, parts, hideItems, note }) => {
-  const isCamp = React.useCallback((d: string) => isCampDay(d, camps), [camps]);
+  const isCamp = React.useCallback((d: string) => isCampDay(d, platform, camps), [camps, platform]);
   const pay = parts?.includes("pay");
   if (parts && !pay) return book ? <OrderPanels b={book} prev={prev} isCamp={isCamp} parts={parts} /> : null;
   if (!book) {

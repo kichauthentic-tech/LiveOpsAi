@@ -10,7 +10,7 @@ import { isCountable, sessionHours } from "./hostPerformance";
 import type { ChannelCard } from "./channelCard";
 import { planTargetOf } from "./targetAllocation";
 import { fmtDateVn, fmtVndShort } from "../format";
-import { CAMP_DAY_BUCKET_LABEL } from "../campaignDays";
+import { CAMP_DAY_BUCKET_LABEL, campNames } from "../campaignDays";
 
 // Báo Cáo Tuần (agency) — MỘT hàm trả lời cho từng kênh (brand × sàn) các câu sếp hỏi:
 //   1. Thực đạt trên target tổng của kỳ?        → `range.target / actual / pct` (pct = thực đạt ÷ target TỔNG cả kỳ), `monthTotal.*`
@@ -508,7 +508,7 @@ export function channelHeadline(w: WeeklyChannel): string[] {
   const ev = w.events.filter((e) => e.inRange && e.pct != null && e.status !== "next").sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0));
   if (ev.length > 0) {
     const worst = ev[0], best = ev[ev.length - 1];
-    const label = (e: WeeklyEvent) => `${CAMP_DAY_BUCKET_LABEL[e.bucket].split(" (")[0]} ${spanLabel(e.from, e.to)}`;
+    const label = (e: WeeklyEvent) => `${campNames(CAMP_DAY_BUCKET_LABEL, w.month, w.platform)[e.bucket].split(" (")[0]} ${spanLabel(e.from, e.to)}`;
     if ((worst.pct ?? 1) < WEEKLY_THRESHOLDS.near) out.push(`Đợt thấp nhất: ${label(worst)} chỉ ${pctText(worst.pct ?? 0)} target (${fmtVndShort(worst.actual)} / ${fmtVndShort(worst.target)}).`);
     if (best !== worst && (best.pct ?? 0) >= 1) out.push(`Đợt cao nhất: ${label(best)} đạt ${pctText(best.pct ?? 0)} target.`);
   }

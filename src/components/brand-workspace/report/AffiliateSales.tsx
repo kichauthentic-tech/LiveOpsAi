@@ -44,12 +44,12 @@ function kpis(m: ReportAffMonth, prev: ReportAffMonth | null, platform: Platform
   ];
 }
 
-function daySvg(m: ReportAffMonth, camps: CampOverrides | null): string {
+function daySvg(m: ReportAffMonth, platform: Platform, camps: CampOverrides | null): string {
   const days = affDays(m), W = 980, B = 150, top = 18, w = W / days.length, max = Math.max(...days.map((d) => d.gmv), 1), best = days.reduce((a, d) => (d.gmv > a.gmv ? d : a));
   let out = `<line x1="0" x2="${W}" y1="${B}" y2="${B}" style="stroke:var(--line)"/>`;
   days.forEach((d, i) => {
     const h = d.gmv > 0 ? Math.max((d.gmv / max) * (B - top - 4), 1.5) : 0;
-    out += `<rect x="${i * w + w * 0.14}" y="${B - h}" width="${w * 0.72}" height="${h}" rx="2" style="fill:${isCampDay(d.date, camps) ? "var(--gold)" : "var(--od-afflive)"}"><title>${dm(d.date)}: ${fmtM(d.gmv)}, ${nf(d.orders)} ${t("đơn", "orders")}</title></rect>`;
+    out += `<rect x="${i * w + w * 0.14}" y="${B - h}" width="${w * 0.72}" height="${h}" rx="2" style="fill:${isCampDay(d.date, platform, camps) ? "var(--gold)" : "var(--od-afflive)"}"><title>${dm(d.date)}: ${fmtM(d.gmv)}, ${nf(d.orders)} ${t("đơn", "orders")}</title></rect>`;
     if (d === best && d.gmv > 0) out += TX(Math.min(Math.max(i * w + w / 2, 18), W - 18), B - h - 5, fmtM(d.gmv), { c: "var(--cream)", w: 700 });
     out += TX(i * w + w / 2, B + 15, String(+d.date.slice(8)), { s: 10 });
   });
@@ -93,7 +93,7 @@ export const AffiliateSales: React.FC<{ m: ReportAffMonth; prev: ReportAffMonth 
       <p className="pns">{t(`Số liệu từ ${dm(m.from)} đến ${dm(m.to)}`, `${dm(m.from)} to ${dm(m.to)}`)}{m.cells ? t(", gồm cả đơn sau đó huỷ hoặc trả", ", including orders later cancelled or returned") : ""}{m.trafficTo && m.trafficTo !== m.to ? t(`. Lượt xem, lượt nhấp tính đến ${dm(m.trafficTo)}`, `. Views and clicks up to ${dm(m.trafficTo)}`) : ""}.</p>
       {x.orders > 0 && m.cells && (
         <DemoPanel title={t(`${word} từ ${noun} theo ngày`, `Daily ${word} from ${noun}s`)} sub={t(`${sold}/${days.length} ngày có đơn. Cao nhất ${dm(best.date)}, bằng ${pc(best.gmv, x.gmv)} cả kỳ.`, `Orders on ${sold} of ${days.length} days. Highest on ${dm(best.date)}, ${pc(best.gmv, x.gmv)} of the period.`)}>
-          <div style={{ overflowX: "auto" }}><Html html={daySvg(m, camps)} style={{ minWidth: 640 }} /></div>
+          <div style={{ overflowX: "auto" }}><Html html={daySvg(m, platform, camps)} style={{ minWidth: 640 }} /></div>
           <DemoLegend><span><i style={{ background: "var(--gold)" }} />{t("Ngày campaign", "Campaign day")}</span><span><i style={{ background: "var(--od-afflive)" }} />{t("Ngày Daily", "Daily")}</span></DemoLegend>
         </DemoPanel>
       )}

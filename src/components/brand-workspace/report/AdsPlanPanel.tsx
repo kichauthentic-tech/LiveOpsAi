@@ -5,7 +5,7 @@ import type { CampDayBucket } from "../../../lib/campaignDays";
 import { adsDayPoints, adsPhaseRows, adsRoasRows, adsTypeRows, dayRuns } from "../../../lib/report/adsSlide";
 import { fmtDateVn, fmtFixed, fmtVndShort } from "../../../lib/format";
 import { columns, fmtP, svg, tbl, TX } from "./demoCharts";
-import { DAY_TYPE_SHORT } from "./theme";
+import { useDayNames } from "./theme";
 import { monthLong, t } from "../../../lib/displayLang";
 
 // Trang Quảng cáo theo bản demo Report Tháng (scratchpad/build/template.html, #p7): bảng theo loại chi, bảng theo giai đoạn,
@@ -19,7 +19,7 @@ const roasX = (v: number | null) => (v != null ? `${fmtFixed(v, 1)}x` : "—");
 const Y_STEPS = [5, 10, 20, 25, 50, 100, 200, 500, 1000];
 
 /** Cột chồng chi theo ngày (đơn vị triệu đồng): y tối đa làm tròn lên theo bậc 6 vạch như demo. */
-function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByDate?: Map<string, number>): string {
+function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, DAY: Record<CampDayBucket, string>, gmvByDate?: Map<string, number>): string {
   const n = points.length;
   const Wd = 940, H = 310, m = { l: 46, r: gmvByDate ? 40 : 10, t: 30, b: 34 };
   const pw = Wd - m.l - m.r, ph = H - m.t - m.b, slot = pw / n, bw = slot * 0.62;
@@ -30,7 +30,7 @@ function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByD
   const mil = (v: number | null) => (v ?? 0) / 1e6;
   let o = "", labels = "";
   dayRuns(points, (p) => (p.bucket === "daily" ? null : p.bucket)).forEach((r) => {
-    o += `<rect x="${X(r.from)}" y="${m.t}" width="${slot * (r.to - r.from + 1)}" height="${ph}" style="fill:var(--gold);fill-opacity:.09"/>` + TX(X(r.from) + (slot * (r.to - r.from + 1)) / 2, m.t - 8, DAY_TYPE_SHORT[r.label as CampDayBucket], { s: 11, c: "var(--gold)", w: 700 });
+    o += `<rect x="${X(r.from)}" y="${m.t}" width="${slot * (r.to - r.from + 1)}" height="${ph}" style="fill:var(--gold);fill-opacity:.09"/>` + TX(X(r.from) + (slot * (r.to - r.from + 1)) / 2, m.t - 8, DAY[r.label as CampDayBucket], { s: 11, c: "var(--gold)", w: 700 });
   });
   dayRuns(points, (p) => (p.hasActual ? null : "-")).forEach((r) => {
     o += `<rect x="${X(r.from)}" y="${m.t}" width="${slot * (r.to - r.from + 1)}" height="${ph}" style="fill:#8a8a94;fill-opacity:.12"/>`;
@@ -74,6 +74,7 @@ function dayChart(points: ReturnType<typeof adsDayPoints>, month: string, gmvByD
 }
 
 export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; month: string; bucketOf: (date: string) => CampDayBucket; hasCampaignFile?: boolean; liveGmvByDate?: Map<string, number> }> = ({ rows, s, month, bucketOf, hasCampaignFile = true, liveGmvByDate }) => {
+  const DAY = useDayNames();
   const mm = month.slice(5);
   const span = s.lastActual ? `1–${dm(s.lastActual)}` : t(`tháng ${mm}`, monthLong(month));
   const types = adsTypeRows(rows, month);
@@ -83,7 +84,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
   const phaseLabel = (b: CampDayBucket) => {
     if (b === "daily") return t("Daily (ngoài Campaign)", "Daily (outside Campaign)");
     const runs = dayRuns(points, (p) => (p.bucket === b ? b : null));
-    return `${DAY_TYPE_SHORT[b]}${runs.length ? ` (${runs.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}–${r.to}`)).join(", ")}/${mm})` : ""}`;
+    return `${DAY[b]}${runs.length ? ` (${runs.map((r) => (r.from === r.to ? `${r.from}` : `${r.from}–${r.to}`)).join(", ")}/${mm})` : ""}`;
   };
   const mtd = tbl(
     [t("Loại chi", "Spend type"), t("Target luỹ kế", "Target to date"), t("Thực tế luỹ kế", "Actual to date"), t("Chênh lệch", "Gap"), t("Target cả tháng", "Monthly target"), t("% Target tháng", "% of monthly target")],
@@ -97,7 +98,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
     phases.map((r) => [{ t: `<b>${phaseLabel(r.bucket)}</b>`, c: "" }, String(r.days), M1(r.target), M1(r.actual), dtd(r.delta), { t: r.share == null ? "—" : fmtP(r.share, 1, false), c: "nt" }])
   );
   const roasChart = columns(
-    roas.map((r) => ({ l: DAY_TYPE_SHORT[r.bucket], v: [r.roas ?? 0], colors: s.liveRoas != null && r.roas != null ? [r.roas < s.liveRoas * 0.75 ? "var(--red)" : r.roas >= s.liveRoas * 1.25 ? "var(--green)" : "var(--gold)"] : undefined })),
+    roas.map((r) => ({ l: DAY[r.bucket], v: [r.roas ?? 0], colors: s.liveRoas != null && r.roas != null ? [r.roas < s.liveRoas * 0.75 ? "var(--red)" : r.roas >= s.liveRoas * 1.25 ? "var(--green)" : "var(--gold)"] : undefined })),
     [{ color: "var(--gold)" }],
     { min: 0, max: Math.max(1, Math.ceil(Math.max(...roas.map((r) => r.roas ?? 0), s.liveRoas ?? 0) * 1.2)), h: 250, ref: s.liveRoas ?? undefined, refLabel: s.liveRoas != null ? `${t("Cả kỳ", "Whole period")} ${roasX(s.liveRoas)}` : "", fmt: (v: number) => roasX(v) }
   );
@@ -105,7 +106,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
     [t("Loại ngày", "Day type"), t("Số ngày", "Days"), "Ads Live", "LIVE GMV", "ROAS Live"],
     roas.map((r) => {
       const tone = s.liveRoas != null && r.roas != null ? (r.roas < s.liveRoas * 0.75 ? "dn" : r.roas >= s.liveRoas * 1.25 ? "up" : "") : "";
-      const row = [DAY_TYPE_SHORT[r.bucket], String(r.days), fmtVndShort(r.liveAds), fmtVndShort(r.liveGmv), tone ? { t: roasX(r.roas), c: tone } : roasX(r.roas)];
+      const row = [DAY[r.bucket], String(r.days), fmtVndShort(r.liveAds), fmtVndShort(r.liveGmv), tone ? { t: roasX(r.roas), c: tone } : roasX(r.roas)];
       return tone === "dn" ? { c: row, hl: true } : row;
     })
   );
@@ -116,7 +117,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
       <div className="pn">
         <div className="pnh">{METRIC.adsCost} {t(`theo ngày, tháng ${mm}`, `by day, ${monthLong(month)}`)}</div>
         <div className="pns">{t("Cột chồng = thực tế Live, Product (GMV Max), Creator; vạch ngang = Target ngày (Total); nền vàng = ngày Campaign; nền xám = ngày chưa có số liệu; đường xanh (trục phải) = ROAS Live ngày. Đơn vị cột: triệu đồng.", "Stacked bars = actual Live, Product (GMV Max), Creator; horizontal mark = daily Target (Total); gold background = Campaign days; grey = no data yet; green line (right axis) = daily Live ROAS. Bar unit: millions.")}</div>
-        <div id="c_adsday" role="img" aria-label={t(`Ads cost theo ngày tháng ${mm}: ${points.filter((p) => p.hasActual).length} ngày có số liệu`, `Daily Ads cost, ${monthLong(month)}: ${points.filter((p) => p.hasActual).length} days with data`)} dangerouslySetInnerHTML={{ __html: dayChart(points, month, liveGmvByDate) }} />
+        <div id="c_adsday" role="img" aria-label={t(`Ads cost theo ngày tháng ${mm}: ${points.filter((p) => p.hasActual).length} ngày có số liệu`, `Daily Ads cost, ${monthLong(month)}: ${points.filter((p) => p.hasActual).length} days with data`)} dangerouslySetInnerHTML={{ __html: dayChart(points, month, DAY, liveGmvByDate) }} />
         <div className="legend">
           <span><i style={{ background: "var(--gold)" }} />Live</span>
           <span><i style={{ background: "#7fb0e0" }} />Product (GMV Max)</span>
@@ -135,7 +136,7 @@ export const AdsPlanPanel: React.FC<{ rows: AdsDayRow[]; s: AdsMonthSummary; mon
               `YFB ${METRIC.liveGmv} ÷ same-day Ads Live${s.liveRoas != null ? ` · dashed line = whole-period ROAS Live (${roasX(s.liveRoas)})` : ""}. The shop's Live Ads may also run for sessions outside YFB, so this is an estimate.`
             )}
           </div>
-          <div id="c_roas" role="img" aria-label={`${t("ROAS Live theo loại ngày", "ROAS Live by day type")}: ${roas.map((r) => `${DAY_TYPE_SHORT[r.bucket]} ${roasX(r.roas)}`).join(", ")}`} dangerouslySetInnerHTML={{ __html: roasChart }} />
+          <div id="c_roas" role="img" aria-label={`${t("ROAS Live theo loại ngày", "ROAS Live by day type")}: ${roas.map((r) => `${DAY[r.bucket]} ${roasX(r.roas)}`).join(", ")}`} dangerouslySetInnerHTML={{ __html: roasChart }} />
           {/* Bảng số tính ROAS gập lại: ROAS từng loại ngày đã ghi trên biểu đồ (audit trùng lặp 30/10). */}
           <details>
             <summary>{t("Ads Live và LIVE GMV từng loại ngày", "Ads Live and LIVE GMV by day type")}</summary>

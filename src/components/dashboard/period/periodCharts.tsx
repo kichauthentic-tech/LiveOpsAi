@@ -3,7 +3,7 @@ import type { LiveSession } from "../../../types";
 import type { ChannelCard } from "../../../lib/performance/channelCard";
 import type { ResolvedPeriod } from "../../../lib/performance/periodCompare";
 import { isCountable, sessionHours } from "../../../lib/performance/hostPerformance";
-import { resolveCampBucketType, type CampDayBucket } from "../../../lib/campaignDays";
+import { resolveCampBucketType, type CampDayBucket, campNames } from "../../../lib/campaignDays";
 import { WAVE_NAME } from "../../../lib/performance/channelHealth";
 import { eachDay } from "../../../lib/dateUtils";
 import { monthEndOf } from "../../../lib/performance/ceoBrief";
@@ -101,7 +101,7 @@ export const CampTable: React.FC<{ platform: ReportPlatform; sessions: LiveSessi
     const m = new Map<CampDayBucket, { days: Set<string>; gmv: number; hours: number }>();
     for (const s of sessions) {
       if (s.date < a || s.date > b || !isCountable(s)) continue;
-      const k = resolveCampBucketType(s.date);
+      const k = resolveCampBucketType(s.date, platform);
       const o = m.get(k) ?? { days: new Set<string>(), gmv: 0, hours: 0 };
       o.days.add(s.date); o.gmv += s.actualGmv || 0; o.hours += sessionHours(s);
       m.set(k, o);
@@ -121,7 +121,7 @@ export const CampTable: React.FC<{ platform: ReportPlatform; sessions: LiveSessi
           const gh = x && x.hours ? x.gmv / x.hours : null, ghB = y && y.hours ? y.gmv / y.hours : null;
           return (
             <tr key={k}>
-              <td className={`${TD} font-semibold text-[var(--text)]`}>{k === "daily" ? "Daily" : WAVE_NAME[k]}</td>
+              <td className={`${TD} font-semibold text-[var(--text)]`}>{k === "daily" ? "Daily" : campNames(WAVE_NAME, P.start.slice(0, 7), platform)[k]}</td>
               <td className={`${TD} text-[var(--text-muted)]`}>{x ? dayList(x.days, k) : "—"}</td>
               <td className={`${TD} text-[var(--text-faint)]`}>{y ? dayList(y.days, k) : "—"}</td>
               <td className={TD}>{money(gd)}</td>

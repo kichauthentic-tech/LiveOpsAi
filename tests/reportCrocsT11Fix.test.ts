@@ -16,7 +16,7 @@ describe("Tháng sau: ca đã huỷ không tính vào Giờ live", () => {
   it("giờ và số ca bỏ ca huỷ, target giữ nguyên", () => {
     const off = cancelledPlan("2026-12", plan, shifts, [], "2026-11-27");
     expect(off).toMatchObject({ count: 1, target: 10e6 });
-    const daily = planCampAllocation(plan, undefined, off.ids).find((x) => x.key === "daily")!;
+    const daily = planCampAllocation(plan, "TikTok", undefined, off.ids).find((x) => x.key === "daily")!;
     expect(daily).toMatchObject({ hours: 3, slots: 1, target: 20e6 });
   });
 });

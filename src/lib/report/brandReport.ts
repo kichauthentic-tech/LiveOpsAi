@@ -59,7 +59,7 @@ export function dayTypeFactorRows(rows: CampCompareRow[]): DayTypeFactorRow[] {
 type DailyWindow = { rows: CreatorLivePerfRow[]; start: string; end: string; overrides?: CampOverrides };
 /** Hai dòng con của Daily khi doanh số dồn vào vài ngày; rỗng = không cần tách. */
 export function dailyPeakRows(cur: DailyWindow, prev: DailyWindow): DayTypeFactorRow[] {
-  const daily = (w: DailyWindow) => w.rows.filter((r) => { const d = vnDateOf(r.startTime); return d >= w.start && d <= w.end && resolveCampBucketType(d, w.overrides) === "daily"; });
+  const daily = (w: DailyWindow) => w.rows.filter((r) => { const d = vnDateOf(r.startTime); return d >= w.start && d <= w.end && resolveCampBucketType(d, "TikTok", w.overrides) === "daily"; });
   const c = daily(cur), p = daily(prev), day = (r: CreatorLivePerfRow) => vnDateOf(r.startTime);
   const peaks = dailyPeaks(byDay(c, day, (r) => r.gmv), byDay(p, day, (r) => r.gmv));
   if (!peaks) return [];
@@ -78,7 +78,7 @@ export const KEY_METRICS_TABS: KeyMetricsTab[] = ["all", "daily", "dday", "midmo
 /** Cộng chỉ số live theo loại ngày (khung camp của CHÍNH tháng đó) + cả tháng, trong [start, end]. */
 export function bucketStats(rows: CreatorLivePerfRow[], start: string, end: string, overrides?: CampOverrides): Record<KeyMetricsTab, LiveStats> {
   const split: Record<CampDayBucket, CreatorLivePerfRow[]> = { dday: [], midmonth: [], payday: [], daily: [] };
-  for (const r of rows) split[resolveCampBucketType(vnDateOf(r.startTime), overrides)].push(r);
+  for (const r of rows) split[resolveCampBucketType(vnDateOf(r.startTime), "TikTok", overrides)].push(r);
   return {
     all: liveStatsFromRows(rows, start, end),
     ...(Object.fromEntries(CAMP_DAY_BUCKET_ORDER.map((b) => [b, liveStatsFromRows(split[b], start, end)])) as Record<CampDayBucket, LiveStats>)
@@ -90,7 +90,7 @@ export function campSpanLabels(month: string, overrides?: CampOverrides): Partia
   const [y, m] = month.split("-").map(Number);
   const last = new Date(y, m, 0).getDate();
   const days: Record<CampDayBucket, number[]> = { daily: [], dday: [], midmonth: [], payday: [] };
-  for (let d = 1; d <= last; d++) days[resolveCampBucketType(`${month}-${String(d).padStart(2, "0")}`, overrides)].push(d);
+  for (let d = 1; d <= last; d++) days[resolveCampBucketType(`${month}-${String(d).padStart(2, "0")}`, "TikTok", overrides)].push(d);
   const out: Partial<Record<CampDayBucket, string>> = {};
   for (const b of ["dday", "midmonth", "payday"] as const) {
     const ds = days[b];

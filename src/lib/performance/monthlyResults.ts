@@ -1,3 +1,4 @@
+import { channelPlatform } from "../reportPlatform";
 import type { BrandMonthPlan, BrandMonthPlanSlot, LiveSession, ShiftSlot } from "../../types";
 import { effectiveCamp } from "../campaignDays";
 import { planRunRate } from "./planRunRate";
@@ -39,7 +40,7 @@ export function channelMonthResult(x: {
   const running = month === today.slice(0, 7);
   const locked = x.plan?.status === "locked";
   if (locked && x.planSlots && x.planSlots.length > 0) {
-    const rr = planRunRate(month, x.planSlots, x.shiftSlots, x.sessions, today, effectiveCamp(x.plan?.campRanges));
+    const rr = planRunRate(month, x.planSlots, x.shiftSlots, x.sessions, today, channelPlatform(x.sessions), effectiveCamp(x.plan?.campRanges));
     const target = rr.total.target > 0 ? rr.total.target : null;
     return {
       month,

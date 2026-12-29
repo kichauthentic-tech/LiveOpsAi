@@ -1,3 +1,4 @@
+import { platformOf } from "../reportPlatform";
 import type { LiveSession } from "../../types";
 import { resolveCampBucketType, type CampDayBucket } from "../campaignDays";
 import { addDays } from "../dateUtils";
@@ -53,7 +54,7 @@ export function bridgeBase(sessions: LiveSession[], month: string): BridgeBase {
   for (const s of sessions) {
     if (s.date >= mStart || s.date < cFrom || !isCountable(s)) continue;
     const h = sessionHours(s);
-    if (resolveCampBucketType(s.date) === "daily") {
+    if (resolveCampBucketType(s.date, platformOf(s)) === "daily") {
       if (s.date >= dFrom) { dg += s.actualGmv ?? 0; dh += h; }
     } else { cg += s.actualGmv ?? 0; ch += h; }
   }

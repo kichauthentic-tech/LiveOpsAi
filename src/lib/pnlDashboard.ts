@@ -126,7 +126,7 @@ export function buildPnlData(input: PnlDataInput): PnlData {
   const forecaster = new GmvForecaster(
     input.sessions
       .filter((s) => !isScheduleOnly(s) && !s.excludedFromReports && isPnlSession(s, { includeBackfill: true }))
-      .map((s) => ({ key: accountKeyOf(s), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), gmv: s.actualGmv || 0 }))
+      .map((s) => ({ key: accountKeyOf(s), platform: platformOf(s), date: s.date, hours: sessionDurationHours(s.startTime, s.endTime), gmv: s.actualGmv || 0 }))
   );
 
   for (const month of months) {
@@ -141,7 +141,7 @@ export function buildPnlData(input: PnlDataInput): PnlData {
     const acc = new Map(ops.accounts.map((a) => [a.key, a]));
     for (const a of ops.accounts) accounts.set(a.key, a);
     const plans = input.plans?.get(month);
-    const campOf = (s: LiveSession) => resolveCampBucketType(s.date, effectiveCamp(plans?.get(brandPlatformKey(s.brandId, platformOf(s)))?.campRanges));
+    const campOf = (s: LiveSession) => resolveCampBucketType(s.date, platformOf(s), effectiveCamp(plans?.get(brandPlatformKey(s.brandId, platformOf(s)))?.campRanges));
     const base = (s: LiveSession) => ({ id: s.id, date: s.date, start: s.startTime.slice(0, 5), end: s.endTime.slice(0, 5), key: accountKeyOf(s), camp: campOf(s) });
 
     for (const r of done) {

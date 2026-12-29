@@ -1,7 +1,8 @@
+import { type ReportPlatform } from "../../lib/reportPlatform";
 import { useEffect, useRef, useState } from "react";
 import { Ban, Plus, X } from "lucide-react";
 import type { PlanCampRanges } from "../../types";
-import { CAMPAIGN_DAY_STYLES, resolveCampBucketType } from "../../lib/campaignDays";
+import { CAMPAIGN_DAY_STYLES, resolveCampBucketType, campNames } from "../../lib/campaignDays";
 import { fmtVndShort } from "../../lib/format";
 import type { PlanDraftSlot } from "../../lib/scheduling/monthPlanGrid";
 import { summarizePlanSpan, type SlotOutcome } from "../../lib/scheduling/planWeeks";
@@ -32,6 +33,7 @@ interface Props {
   draftsByDay: Map<string, PlanDraftSlot[]>;
   extrasByDay: Map<string, GridExtra[]>;
   campRanges: PlanCampRanges;
+  platform: ReportPlatform;
   today: string;
   locked: boolean;
   loading: boolean;
@@ -138,7 +140,7 @@ export function PlanMonthGrid(p: Props) {
 function DayCell({ day, p, onEdit, editingKey }: { day: string; p: Props; onEdit: (d: PlanDraftSlot, el: HTMLElement) => void; editingKey?: string }) {
   const list = p.draftsByDay.get(day) ?? [];
   const extras = p.extrasByDay.get(day) ?? [];
-  const bucket = resolveCampBucketType(day, p.campRanges);
+  const bucket = resolveCampBucketType(day, p.platform, p.campRanges);
   const style = bucket !== "daily" ? CAMPAIGN_DAY_STYLES[bucket] : null;
   const past = day < p.today;
   const isBlackout = p.blackoutDates.includes(day);
@@ -149,7 +151,7 @@ function DayCell({ day, p, onEdit, editingKey }: { day: string; p: Props; onEdit
   return (
     <div className={`min-h-[84px] rounded-xl border p-1.5 flex flex-col gap-1 ${isBlackout ? "bg-[var(--surface-base)] border-dashed border-rose-800 opacity-70" : style ? style.cell : "bg-[var(--surface-base)] border-[var(--border)]"}`}>
       <div className="flex items-center justify-between gap-1">
-        <span className={`text-xs font-black ${style ? style.text : "text-[var(--text)]"}`}>{Number(day.slice(-2))}{style ? ` · ${BUCKET_LABEL[bucket]}` : ""}</span>
+        <span className={`text-xs font-black ${style ? style.text : "text-[var(--text)]"}`}>{Number(day.slice(-2))}{style ? ` · ${campNames(BUCKET_LABEL, day.slice(0, 7), p.platform)[bucket]}` : ""}</span>
         <span className="text-2xs text-[var(--text-faint)] flex items-center gap-1 tabular-nums" title={list.length > 0 ? `${list.length} ca · ${fmtH(sum.hours)}h · target ${fmtVndShort(sum.target)}${fc.length > 0 ? ` · dự báo ngày ${fmtVndShort(fcSum)}` : ""}` : undefined}>
           {p.locked && sum.pct !== null ? <b className={pctTone(sum.pct)}>{Math.round(sum.pct * 100)}%</b> : sum.target > 0 ? fmtVndShort(sum.target) : ""}
           {/* -m-1.5 p-1.5: vùng bấm 24×24 (sàn WCAG 2.5.8) mà không đẩy cao dòng ngày — M5. */}

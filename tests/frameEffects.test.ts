@@ -23,7 +23,7 @@ describe("learnFrameEffects", () => {
   test("ngày Campaign khung khuya bán hơn ổn định ⇒ bật, hệ số > 1; ngày thường phẳng ⇒ hệ số ~1", () => {
     const rows: FrameRow[] = [];
     days("2026-07-01", "2026-11-30").forEach((date, i) => {
-      const camp = !!getCampaignDayInfo(date);
+      const camp = !!getCampaignDayInfo(date, "TikTok");
       rows.push({ date, startMin: toMin("11:00"), hours: 3, gmv: 30e6 * noise(i), kind: camp ? "camp" : "daily" });
       rows.push({ date, startMin: toMin("21:00"), hours: 3, gmv: 30e6 * (camp ? 1.5 : 1) * noise(i + 7), kind: camp ? "camp" : "daily" });
     });
@@ -38,7 +38,7 @@ describe("learnFrameEffects", () => {
   test("khung tốt đổi chiều mỗi tháng ⇒ nghe theo hệ số lỗ ⇒ tắt", () => {
     const rows: FrameRow[] = [];
     days("2026-06-01", "2026-11-30").forEach((date, i) => {
-      if (getCampaignDayInfo(date)) return;
+      if (getCampaignDayInfo(date, "TikTok")) return;
       const noonBetter = Number(date.slice(5, 7)) % 2 === 0;
       rows.push({ date, startMin: toMin("10:00"), hours: 3, gmv: 30e6 * (noonBetter ? 1.4 : 0.7) * noise(i), kind: "daily" });
       rows.push({ date, startMin: toMin("20:00"), hours: 3, gmv: 30e6 * noise(i + 3), kind: "daily" });
@@ -52,7 +52,7 @@ describe("learnFrameEffects", () => {
   test("khung ngày thường chưa từng live không mượn chiều tốt của ngày Campaign", () => {
     const rows: FrameRow[] = [];
     days("2026-08-01", "2026-11-30").forEach((date, i) => {
-      const camp = !!getCampaignDayInfo(date);
+      const camp = !!getCampaignDayInfo(date, "TikTok");
       rows.push({ date, startMin: toMin("10:00"), hours: 3, gmv: 30e6 * noise(i), kind: camp ? "camp" : "daily" });
       rows.push({ date, startMin: toMin("20:00"), hours: 3, gmv: 30e6 * noise(i + 1), kind: camp ? "camp" : "daily" });
       if (camp) rows.push({ date, startMin: toMin("15:00"), hours: 3, gmv: 60e6 * noise(i + 2), kind: "camp" });
@@ -91,7 +91,7 @@ const plan = (h: ReturnType<typeof buildHistory>, frameByChannel: boolean) =>
   });
 const dailyStarts = (r: ReturnType<typeof plan>) => {
   const c = new Map<string, number>();
-  for (const s of r.slots) if (!getCampaignDayInfo(s.date)) c.set(s.startTime, (c.get(s.startTime) ?? 0) + 1);
+  for (const s of r.slots) if (!getCampaignDayInfo(s.date, "TikTok")) c.set(s.startTime, (c.get(s.startTime) ?? 0) + 1);
   return c;
 };
 

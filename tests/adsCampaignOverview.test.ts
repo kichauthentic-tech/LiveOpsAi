@@ -61,7 +61,7 @@ describe("parseAdsCampaignOverview", () => {
 describe("adsMonthStats — khớp slide Ads của deck Franklin T9", () => {
   const p = parseAdsCampaignOverview(franklin());
   const days = readAdsDays(p.columns, p.rows);
-  const st = adsMonthStats(days, (d) => resolveCampBucketType(d));
+  const st = adsMonthStats(days, (d) => resolveCampBucketType(d, "TikTok"));
 
   test("tổng chi, đơn, doanh thu, ROI, chi phí/đơn", () => {
     expect(st.cost).toBe(36047613);

@@ -46,6 +46,9 @@ export const inChannelScope = (s: { platform?: string | null }, scope: ChannelSc
 export const platformOf = (x: { platform?: string | null }): ReportPlatform =>
   (REPORT_PLATFORMS as readonly string[]).includes(x.platform ?? "") ? (x.platform as ReportPlatform) : LEGACY_PLATFORM;
 
+/** Sàn của một danh sách dòng CÙNG KÊNH (dòng đầu; rỗng = sàn mặc định). */
+export const channelPlatform = (rows: readonly { platform?: string | null }[]): ReportPlatform => platformOf(rows[0] ?? {});
+
 /** Như `platformOf` nhưng giữ "Website" — dùng ở lịch/lương/khoá Map brand × sàn. Màn số liệu dùng `platformOf` (Website đã bị lọc trước). */
 export const schedulePlatformOf = (x: { platform?: string | null }): SchedulePlatform => (x.platform === WEBSITE_PLATFORM ? WEBSITE_PLATFORM : platformOf(x));
 

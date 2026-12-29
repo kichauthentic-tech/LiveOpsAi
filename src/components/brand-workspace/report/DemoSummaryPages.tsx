@@ -7,7 +7,7 @@ import { keyMetricsTable, type KeyMetricsMonth, type KeyMetricsTab, type ScoreRo
 import type { BridgePoint, PlanHourRow } from "../../../lib/report/reportVisuals";
 import type { CampDayBucket } from "../../../lib/campaignDays";
 import { parseRatePct, type RefundTrackRow } from "../../../lib/report/nextMonthPlan";
-import { DAY_TYPE_SHORT } from "./theme";
+import { useDayNames } from "./theme";
 import { columns, fmtP, hbars, pill, tbl, waterfall, type TableRow } from "./demoCharts";
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, DemoStack, DemoTable, Html, pcTone, type DemoKpi } from "./DemoBlocks";
 import { enCount, monthLong, monthShort, t } from "../../../lib/displayLang";
@@ -123,6 +123,7 @@ const ChannelDonut: React.FC<{ parts: { color: string; v: number }[]; total: num
 };
 
 export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
+  const DAY = useDayNames();
   const METRIC = metricFor(p.platform);
   const mm = p.month.slice(5);
   const gl = p.gmvLabel ?? METRIC.liveGmv;
@@ -195,7 +196,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   // bảng Kết quả so với Target. Chênh lệch theo loại ngày đã ở biểu đồ cầu ngay trên ⇒ cột Chênh lệch chỉ giữ khi không có cầu
   // (riêng dòng KPI Total GMV không nằm trong cầu nên ghi chênh ngay cạnh Target của dòng đó).
   const showGapCol = !(bridgeHtml && base != null);
-  const label = (k: ScoreRow["key"]) => (k === "all" ? `${gl} YFB` : k === "shop" ? `KPI ${METRIC.totalGmv}` : `${DAY_TYPE_SHORT[k as CampDayBucket]}${p.spans[k as CampDayBucket] ? ` · ${p.spans[k as CampDayBucket]}` : ""}`);
+  const label = (k: ScoreRow["key"]) => (k === "all" ? `${gl} YFB` : k === "shop" ? `KPI ${METRIC.totalGmv}` : `${DAY[k as CampDayBucket]}${p.spans[k as CampDayBucket] ? ` · ${p.spans[k as CampDayBucket]}` : ""}`);
   const hasScoreChange = p.score.some((r) => p.scoreChange?.[r.key] != null);
   const scoreRows = p.score.map((r) => {
     const t = r.targetToDate ?? r.target;
@@ -225,7 +226,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
   const tActualHours = ph.reduce((a, r) => a + actHours(r), 0);
   const tActual = ph.reduce((a, r) => a + r.actualGmvPerHour! * actHours(r), 0);
   // Thực tế và % kế hoạch chỉ ở biểu đồ (gồm thanh Cả tháng); bảng bên dưới chỉ còn phần kế hoạch — audit trùng lặp 30/10.
-  const bars = ph.map((r) => ({ name: DAY_TYPE_SHORT[r.key], planH: r.planHours, actH: p.actualHours[r.key], act: r.actualGmvPerHour!, plan: r.planGmvPerHour!, prev: p.prevGph?.[r.key] ?? null }));
+  const bars = ph.map((r) => ({ name: DAY[r.key], planH: r.planHours, actH: p.actualHours[r.key], act: r.actualGmvPerHour!, plan: r.planGmvPerHour!, prev: p.prevGph?.[r.key] ?? null }));
   if (tHours > 0 && ph.length > 1) bars.push({ name: t("Cả tháng", "Whole month"), planH: tHours, actH: tActualHours, act: tActual / tActualHours, plan: tTarget / tHours, prev: p.prevGph?.all ?? null });
   const hbMax = Math.ceil((Math.max(...bars.map((r) => Math.max(r.plan, r.act)), 0) * 1.1) / 1e6) * 1e6;
   const planBars = hbars(
@@ -241,7 +242,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     })),
     hbMax / 1e6
   );
-  const planRows: TableRow[] = ph.map((r) => [DAY_TYPE_SHORT[r.key], fmtP(r.share * 100, 0, false), amt(r.planTarget), String(Math.round(r.planHours)), amt(r.planGmvPerHour!)]);
+  const planRows: TableRow[] = ph.map((r) => [DAY[r.key], fmtP(r.share * 100, 0, false), amt(r.planTarget), String(Math.round(r.planHours)), amt(r.planGmvPerHour!)]);
   if (tHours > 0) planRows.push({ hl: true, c: [t("Cả tháng", "Whole month"), "100%", amt(tTarget), String(Math.round(tHours)), amt(tTarget / tHours)] });
   const end = p.partial ? upTo(p.curEndDay) : monthN;
 
@@ -351,7 +352,7 @@ export const SummaryDemoPage: React.FC<SummaryDemoProps> = (p) => {
     const dayBars = dayRows
       .map((r) => {
         const t = r.targetToDate ?? r.target;
-        return t != null ? { name: DAY_TYPE_SHORT[r.key as CampDayBucket], sub: p.spans[r.key as CampDayBucket] ?? "", value: r.actual / 1e6, mark: t / 1e6, text: `${fmtP((r.actual / t) * 100, 0, false)}<small>${amt(r.actual)} / ${amt(t)}</small>`, cls: r.actual / t < 0.9 ? "red" : "" } : null;
+        return t != null ? { name: DAY[r.key as CampDayBucket], sub: p.spans[r.key as CampDayBucket] ?? "", value: r.actual / 1e6, mark: t / 1e6, text: `${fmtP((r.actual / t) * 100, 0, false)}<small>${amt(r.actual)} / ${amt(t)}</small>`, cls: r.actual / t < 0.9 ? "red" : "" } : null;
       })
       .filter((r): r is NonNullable<typeof r> => r != null);
     const dayMax = Math.ceil((Math.max(...dayBars.map((r) => Math.max(r.value, r.mark)), 0) * 1.1) / 100) * 100;
