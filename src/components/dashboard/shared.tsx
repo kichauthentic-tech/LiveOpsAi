@@ -23,7 +23,7 @@ export function chartColor(name: string): string {
 }
 
 export const Card: React.FC<{ className?: string; style?: React.CSSProperties; children: React.ReactNode }> = ({ className = "", style, children }) => (
-  <div className={`bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 ${className}`} style={style}>{children}</div>
+  <div className={`bg-[var(--surface)] border border-[var(--border)] rounded-3xl p-4 sm:p-5 shadow-sm ${className}`} style={style}>{children}</div>
 );
 
 export const SectionTitle: React.FC<{ title: string; note?: React.ReactNode }> = ({ title, note }) => (

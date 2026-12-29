@@ -32,7 +32,7 @@ export const RunRateGauge: React.FC<{ value: number | null; tone: RunRateTone; s
   const [tx0, ty0] = polar(c, c, r - 9, angleOf(1));
   const [tx1, ty1] = polar(c, c, r + 9, angleOf(1));
   return (
-    <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label={value == null ? "Chưa có run-rate" : `Run-rate ${Math.round(value * 100)}%`} className="shrink-0">
+    <svg viewBox="0 0 140 140" width={size} height={size} role="img" aria-label={value == null ? `Chưa có ${caption}` : `${caption} ${Math.round(value * 100)}%`} className="shrink-0">
       {color ? (
         <path d={arc(c, c, r, angleOf(0), angleOf(GAUGE_MAX))} style={{ stroke: "var(--surface-base)" }} fill="none" strokeWidth={10} />
       ) : (

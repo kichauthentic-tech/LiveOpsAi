@@ -46,18 +46,26 @@ export const TreeSection: React.FC<{ card: ChannelCard; sessions: LiveSession[];
       <p className="text-xs font-bold text-[var(--text-muted)] mb-2">Phân rã {METRIC.gmvPerHour} · ngày Daily so tháng trước</p>
       <TreeCard tree={card.tree} platform={platform} />
       {!prof.hasShopAnalytics ? null : control.length > 0 ? (
-        <ul className="text-xs text-[var(--text-muted)] space-y-1 mt-3">
-          <li className="text-[var(--text-faint)]">Nhóm đối chứng — live = ca agency, phần còn lại của shop = Total GMV trừ Seller LIVE; cùng cách tính với Report Tháng:</li>
-          {control.map((r) => {
-            const v = controlVerdict(r);
-            return (
-              <li key={r.key}>
-                <b className="text-[var(--text)]">{controlLabel(r.key)}</b>: live {r.liveChg == null ? "—" : `${r.liveChg >= 0 ? "+" : "−"}${num(Math.abs(r.liveChg))}%`}, phần còn lại {r.restChg == null ? "—" : `${r.restChg >= 0 ? "+" : "−"}${num(Math.abs(r.restChg))}%`}
-                {v && <> ⇒ <span className={v === "ops" ? "text-rose-300 font-bold" : ""}>{VERDICT_TEXT[v]}</span></>}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-4 space-y-2">
+          <p className="text-xs font-bold text-[var(--text-muted)]">Nhóm đối chứng toàn shop <span className="font-normal text-[var(--text-faint)]">· live agency vs phần còn lại của shop</span></p>
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {control.map((r) => {
+              const v = controlVerdict(r);
+              return (
+                <div key={r.key} className="rounded-2xl border border-[var(--border-muted)] bg-[var(--surface-base)] p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <b className="text-[var(--text)]">{controlLabel(r.key)}</b>
+                    {v && <span className={`px-2 py-0.5 rounded-full text-2xs font-bold ${v === "ops" ? "bg-rose-500/12 text-rose-600 dark:text-rose-400" : "bg-[var(--surface)] text-[var(--text-muted)]"}`}>{VERDICT_TEXT[v]}</span>}
+                  </div>
+                  <div className="flex items-center gap-4 tabular-nums text-[var(--text-muted)]">
+                    <span>Live: <b className="text-[var(--text)]">{r.liveChg == null ? "—" : `${r.liveChg >= 0 ? "+" : "−"}${num(Math.abs(r.liveChg))}%`}</b></span>
+                    <span>Phần còn lại: <b className="text-[var(--text)]">{r.restChg == null ? "—" : `${r.restChg >= 0 ? "+" : "−"}${num(Math.abs(r.restChg))}%`}</b></span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <p className="text-xs text-[var(--text-faint)] mt-3">Chưa có Shop Analytics tháng này và tháng trước ở Dữ Liệu Gốc — chưa so được với phần còn lại của shop.</p>
       )}
@@ -116,8 +124,8 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
         sub="mức tăng là mức tối đa"
         info="Chỉ giữ quy tắc đã được thử lại: lấy các tháng trước để dự báo tháng sau, quy tắc nào dự báo đúng hơn mới được đưa ra. Mức tăng giả định giờ dời sang khung khác vẫn đạt GMV/giờ như trung bình khung đó."
       />
-      <div className="space-y-4 text-xs">
-        <div className={`border-l-2 pl-3 space-y-1.5 ${slotOk ? "border-emerald-500" : "border-[var(--border)] opacity-80"}`}>
+      <div className="space-y-3 text-xs">
+        <div className={`rounded-2xl border p-4 space-y-2 ${slotOk ? "border-emerald-500/35 bg-emerald-500/[0.04]" : "border-[var(--border-muted)] bg-[var(--surface-base)]/60 opacity-85"}`}>
           <p className="font-bold text-[var(--text)] flex items-center gap-2">{pill(slotOk)}Khung giờ ngày Daily</p>
           {SLOT_BLOCKS.some((k) => sIdx[k]) && (
             <div className="overflow-x-auto">
@@ -158,7 +166,7 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
           )}
           <p className="text-[var(--text-faint)]">Thử lại trên tháng cũ: dùng chỉ số khung của các tháng trước {wfSlot.gain == null ? "chưa đủ tháng để thử" : Math.abs(wfSlot.gain) < 0.005 ? "gần như không đổi sai số dự báo" : `${wfSlot.gain > 0 ? "giảm" : "tăng"} sai số dự báo ${pct(Math.abs(wfSlot.gain))}`} ({wfSlot.months} tháng).</p>
         </div>
-        <div className={`border-l-2 pl-3 space-y-1.5 ${campOk ? "border-emerald-500" : "border-[var(--border)] opacity-80"}`}>
+        <div className={`rounded-2xl border p-4 space-y-2 ${campOk ? "border-emerald-500/35 bg-emerald-500/[0.04]" : "border-[var(--border-muted)] bg-[var(--surface-base)]/60 opacity-85"}`}>
           <p className="font-bold text-[var(--text)] flex items-center gap-2">{pill(campOk)}Mid-Month / Pay Day: dồn giờ vào ngày đầu</p>
           {cPos ? (
             <p className="text-[var(--text-muted)]">
@@ -170,12 +178,15 @@ const Suggestions: React.FC<{ sessions: LiveSession[]; bucketOf: (d: string) => 
             <p className="text-[var(--text-faint)]">Chưa đủ 2 đợt Mid-Month / Pay Day có số liệu cả 3 ngày.</p>
           )}
         </div>
-        <div className="border-l-2 border-[var(--border)] pl-3 space-y-1 opacity-80">
-          <p className="font-bold text-[var(--text)] flex items-center gap-2"><span className="px-2 py-0.5 rounded-full text-2xs bg-[var(--surface-elevated)] text-[var(--text-faint)]">Đã thử, bị loại</span> Chọn thứ trong tuần để live · Xếp hạng host theo tháng</p>
-          <p className="text-[var(--text-faint)]">
+        <details className="border-l-2 border-[var(--border)] pl-3 text-[var(--text-faint)]">
+          <summary className="cursor-pointer font-bold text-[var(--text-muted)] hover:text-[var(--text)] flex items-center gap-2 list-none">
+            <span className="px-2 py-0.5 rounded-full text-2xs bg-[var(--surface-elevated)] text-[var(--text-faint)]">Đã thử, bị loại</span>
+            <span>Chọn thứ trong tuần để live · Xếp hạng host theo tháng</span>
+          </summary>
+          <p className="mt-1.5">
             Chỉ số thứ trong tuần của các tháng trước {wfWeekday.gain == null ? "chưa đủ tháng để thử" : wfWeekday.gain > 0 ? `giảm sai số ${pct(wfWeekday.gain)}` : `làm sai số tăng ${pct(-wfWeekday.gain)}`}; host đứng đầu tháng này gần như không đứng đầu tháng sau (đo CROCS 26/09). Màn này không đưa lời khuyên dựa trên hai thứ đó.
           </p>
-        </div>
+        </details>
       </div>
     </Card>
   );

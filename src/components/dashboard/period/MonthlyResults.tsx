@@ -77,9 +77,12 @@ const PlatformTable: React.FC<{
   };
 
   return (
-    <Card className="!p-4 overflow-x-auto">
-      <div className="flex items-center gap-2 mb-3"><PlatformChip platform={platform} /><span className="text-xs text-[var(--text-faint)]">% KPI thực đạt mỗi tháng</span></div>
-      <div className="min-w-[560px] space-y-1.5">
+    <Card className="!p-5 rounded-3xl shadow-sm overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2.5"><PlatformChip platform={platform} /><span className="text-sm font-bold text-[var(--text)]">% KPI thực đạt mỗi tháng</span></div>
+        <span className="text-2xs font-semibold text-[var(--text-faint)] tabular-nums">{rows.length} account · {shownMonths.length} tháng</span>
+      </div>
+      <div className="min-w-[560px] space-y-2">
         <div className="grid gap-3 px-3 text-2xs font-semibold text-[var(--text-faint)]" style={grid}>
           <span>Account</span>
           {shownMonths.map((m) => (
@@ -89,15 +92,15 @@ const PlatformTable: React.FC<{
         {rows.map((r) => {
           const b = brandOf.get(r.brand.id);
           return (
-            <button key={r.brand.id} type="button" onClick={() => onOpen(r.brand.id, r.platform)} className="w-full grid gap-3 items-center px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] hover:border-[var(--accent)] text-left" style={grid}>
-              <span className="flex items-center gap-2 min-w-0">{b ? <BrandLogo brand={b} size="sm" /> : null}<b className="text-sm text-[var(--text)] truncate">{r.brand.name}</b></span>
+            <button key={r.brand.id} type="button" onClick={() => onOpen(r.brand.id, r.platform)} className="w-full grid gap-3 items-center px-3 py-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] hover:shadow-sm transition-all text-left" style={grid}>
+              <span className="flex items-center gap-2.5 min-w-0">{b ? <BrandLogo brand={b} size="sm" /> : null}<b className="text-sm font-bold text-[var(--text)] truncate">{r.brand.name}</b></span>
               {shownMonths.map((m) => <Cell key={m} x={get(r, m)} running={m === cur} />)}
             </button>
           );
         })}
         {rows.length > 1 && (
-          <div className="grid gap-3 items-center px-3 pt-2.5 border-t border-[var(--border)]" style={grid}>
-            <b className="text-xs text-[var(--text-muted)]">Cả sàn {platform}</b>
+          <div className="grid gap-3 items-center px-3 pt-3 mt-1 border-t border-[var(--border)]" style={grid}>
+            <b className="text-xs font-extrabold text-[var(--text-muted)]">Cả sàn {platform}</b>
             {shownMonths.map((m) => { const t = total(m); return <Cell key={m} x={{ month: m, state: t.running ? "running" : "closed", target: t.target, actual: t.actual, pct: t.pct, targetToDate: t.targetToDate, runRate: t.runRate }} running={t.running} total />; })}
           </div>
         )}
@@ -113,13 +116,16 @@ const Cell: React.FC<{ x: MonthResult | undefined; running: boolean; total?: boo
   const tone = toneOfPct(v);
   const color = TONE_VAR[tone];
   return (
-    <span className="block min-w-0" title={running ? `Run-rate tới nay · đạt ${money(x.actual)} / target tới nay ${money(x.targetToDate)} · mới ${pct(x.pct)} target cả tháng ${money(x.target)}` : `Kết quả tháng · đạt ${money(x.actual)} / target ${money(x.target)}`}>
+    <span
+      className="block min-w-0 rounded-xl px-2.5 py-2 border"
+      style={{
+        borderColor: `color-mix(in srgb, ${color} 28%, var(--border))`,
+        background: `color-mix(in srgb, ${color} ${total ? 12 : 8}%, var(--surface-base))`
+      }}
+      title={running ? `Run-rate tới nay · đạt ${money(x.actual)} / target tới nay ${money(x.targetToDate)} · mới ${pct(x.pct)} target cả tháng ${money(x.target)}` : `Kết quả tháng · đạt ${money(x.actual)} / target ${money(x.target)}`}
+    >
       <b className={`block text-center font-black tabular-nums leading-none ${total ? "text-base" : "text-lg"}`} style={{ color }}>{pct(v)}</b>
-      <span className="relative block h-1.5 my-1.5 rounded-full bg-[var(--surface)]">
-        <i className={`absolute inset-y-0 left-0 rounded-full ${running ? "opacity-60" : ""}`} style={{ width: `${v == null ? 0 : Math.min(100, (v / 1.2) * 100)}%`, background: color }} />
-        <b className="absolute -top-0.5 -bottom-0.5 w-px bg-[var(--text-muted)]" style={{ left: `${100 / 1.2}%` }} />
-      </span>
-      <span className="block text-center text-2xs text-[var(--text-faint)] tabular-nums truncate">{money(x.actual)} / {money(running ? x.targetToDate : x.target)}</span>
+      <span className="block text-center text-2xs text-[var(--text-muted)] tabular-nums truncate mt-1">{money(x.actual)} / {money(running ? x.targetToDate : x.target)}</span>
     </span>
   );
 };

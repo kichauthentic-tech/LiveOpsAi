@@ -1673,22 +1673,24 @@ export default function MonthPlan({
                   {retargetPreview.set.skippedSameTime > 0 && <li className="text-amber-300">{retargetPreview.set.skippedSameTime} ca trên lịch trùng đúng giờ với ca khác của kênh — không thêm được vào kế hoạch</li>}
                   {retargetPreview.set.futureNoCalendar > 0 && <li>{retargetPreview.set.futureNoCalendar} ca kế hoạch sắp tới chưa có ca trên lịch (chưa mở ca) — vẫn tính vào phần chia</li>}
                 </ul>
-                <table className="w-full text-2xs">
-                  <thead><tr className="text-[var(--text-faint)] text-left"><th className="py-1">Nhóm ngày</th><th>Ca</th><th className="text-right">Target cũ</th><th className="text-right">Target mới</th><th className="text-right">Đổi</th></tr></thead>
-                  <tbody>
-                    {rowsBefore.map((r, i) => {
-                      const a = rowsAfter[i];
-                      const pct = r.slotTarget > 0 ? (a.slotTarget / r.slotTarget - 1) * 100 : null;
-                      return (
-                        <tr key={r.bucket} className="border-t border-[var(--border)]/50 text-[var(--text)]">
-                          <td className="py-1">{campNames(GROUP_LABEL, month, platform)[r.bucket]}</td><td>{r.slots}</td>
-                          <td className="text-right font-mono">{fmtVndShort(r.slotTarget)}</td><td className="text-right font-mono">{fmtVndShort(a.slotTarget)}</td>
-                          <td className="text-right font-mono">{pct === null ? "—" : `${pct > 0 ? "+" : ""}${fmtFixed(pct, 0)}%`}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-2xs">
+                    <thead><tr className="text-[var(--text-faint)] text-left"><th className="py-1">Nhóm ngày</th><th>Ca</th><th className="text-right">Target cũ</th><th className="text-right">Target mới</th><th className="text-right">Đổi</th></tr></thead>
+                    <tbody>
+                      {rowsBefore.map((r, i) => {
+                        const a = rowsAfter[i];
+                        const pct = r.slotTarget > 0 ? (a.slotTarget / r.slotTarget - 1) * 100 : null;
+                        return (
+                          <tr key={r.bucket} className="border-t border-[var(--border)]/50 text-[var(--text)]">
+                            <td className="py-1">{campNames(GROUP_LABEL, month, platform)[r.bucket]}</td><td>{r.slots}</td>
+                            <td className="text-right font-mono">{fmtVndShort(r.slotTarget)}</td><td className="text-right font-mono">{fmtVndShort(a.slotTarget)}</td>
+                            <td className="text-right font-mono">{pct === null ? "—" : `${pct > 0 ? "+" : ""}${fmtFixed(pct, 0)}%`}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
                 {(added.length > 0 || dropped.length > 0) && (
                   <details className="text-2xs text-[var(--text-muted)]">
                     <summary className="cursor-pointer font-bold">Chi tiết ca thêm vào ({added.length}) và ca bị bỏ ({dropped.length})</summary>

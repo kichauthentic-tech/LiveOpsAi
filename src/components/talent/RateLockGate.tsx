@@ -68,7 +68,7 @@ export const RateLockGate: React.FC<{ name: string; onUnlocked: () => void; onSi
           placeholder="Mật khẩu đăng nhập"
           aria-label="Mật khẩu đăng nhập"
           disabled={wait > 0}
-          className="w-full bg-[var(--bg)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
         {(error || wait > 0) && (
           <p role="alert" className="text-xs text-red-400">
@@ -78,7 +78,7 @@ export const RateLockGate: React.FC<{ name: string; onUnlocked: () => void; onSi
         <button
           type="submit"
           disabled={!password || checking || wait > 0}
-          className="w-full bg-[var(--accent)] text-[var(--on-accent,#fff)] rounded-lg py-2 text-sm font-bold disabled:opacity-40"
+          className="w-full bg-[var(--accent)] text-[var(--accent-contrast)] rounded-lg py-2 text-sm font-bold disabled:opacity-40"
         >
           {checking ? "Đang kiểm tra…" : "Mở khoá"}
         </button>

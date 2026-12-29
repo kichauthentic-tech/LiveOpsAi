@@ -206,7 +206,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
             }}
             placeholder={`Nhập tên ${role === "host" ? "host" : "trợ"} (cả người chưa đăng ký)`}
             aria-label={`Tìm ${roleLabel} theo tên`}
-            className="flex-1 min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none"
+            className="flex-1 min-w-0 bg-transparent text-xs text-[var(--text)] placeholder:text-[var(--text-faint)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 rounded"
           />
         </label>
 
