@@ -141,6 +141,8 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
   const canManage = canEdit && !!onUpdateSession;
   const [openSessionId, setOpenSessionId] = useState<string | null>(null);
   const openSession = openSessionId ? sessions.find((x) => x.id === openSessionId) ?? null : null;
+  // Lọc "Tất cả" thì dải Campaign theo lịch TikTok (sàn chính).
+  const campPlatform = platformScope === "all" ? "TikTok" : platformScope;
   const brandSessions = useMemo(() => sessions.filter((s) => s.brandId === brandId && inCalendarScope(s, platformScope)), [sessions, brandId, platformScope]);
   const brandSchemes = useMemo(() => schemes.filter((s) => s.brandId === brandId), [schemes, brandId]);
   const canManageSchemes = canManage && !!onAddScheme && !!onUpdateScheme && !!onDeleteScheme;
@@ -259,7 +261,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
     minHeight: string
   ) => {
     const daySchemes = schemesForDate(brandSchemes, dateStr);
-    const campaignDay = getCampaignDayInfo(dateStr);
+    const campaignDay = getCampaignDayInfo(dateStr, campPlatform);
     return (
       <PosterDayCell
         day={day}
@@ -591,7 +593,7 @@ export const BrandCalendar: React.FC<BrandCalendarProps> = ({
       {viewMode === "day" && (
         <div className="space-y-4">
           {(() => {
-            const campaignDay = getCampaignDayInfo(selectedDate);
+            const campaignDay = getCampaignDayInfo(selectedDate, campPlatform);
             return campaignDay ? <CampaignDayBanner info={campaignDay} className="w-full !rounded-xl justify-center py-1.5" /> : null;
           })()}
 

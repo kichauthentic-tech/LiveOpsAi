@@ -1,3 +1,4 @@
+import { platformOf } from "../reportPlatform";
 import type { LiveSession } from "../../types";
 import { getCampaignDayInfo } from "../campaignDays";
 import { sessionWindowMs } from "../sessionStatus";
@@ -34,5 +35,5 @@ export function shiftPrep(s: LiveSession, sessions: LiveSession[]): ShiftPrep {
       roomEnd = oEnd;
     }
   }
-  return { campDay: getCampaignDayInfo(s.date)?.shortLabel ?? null, prevSameChannel: prev, roomBefore: room };
+  return { campDay: getCampaignDayInfo(s.date, platformOf(s))?.shortLabel ?? null, prevSameChannel: prev, roomBefore: room };
 }

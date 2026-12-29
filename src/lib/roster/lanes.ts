@@ -1,3 +1,4 @@
+import { schedulePlatformOf, type SchedulePlatform } from "../reportPlatform";
 import type { LiveSession, ShiftSlot, Talent, TalentRateHistoryEntry } from "../../types";
 import { getCampaignDayInfo } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
@@ -15,8 +16,8 @@ export const LANE_LABEL: Record<HostLane, string> = { peak: "Cao điểm", regul
 
 type Params = PlanTuning["params"];
 
-export function bucketOf(shift: Pick<RosterShift, "date" | "startTime" | "channelKey">, tuning: PlanTuning): Bucket {
-  if (getCampaignDayInfo(shift.date)) return "camp";
+export function bucketOf(shift: Pick<RosterShift, "date" | "startTime" | "channelKey" | "platform">, tuning: PlanTuning): Bucket {
+  if (getCampaignDayInfo(shift.date, shift.platform)) return "camp";
   return shiftTier(shift as RosterShift, tuning) === "peak" ? "peak" : "regular";
 }
 
@@ -46,7 +47,7 @@ export function measureMonth(sessions: readonly LiveSession[], month: string, pa
   for (const s of sessions) {
     if (!usable(s, month)) continue;
     const h = sessionDurationHours(s.startTime, s.endTime);
-    const b = bucketOf({ date: s.date, startTime: s.startTime, channelKey: channelKeyOf(s.brandId, s.platform) }, tuning);
+    const b = bucketOf({ date: s.date, startTime: s.startTime, platform: schedulePlatformOf(s), channelKey: channelKeyOf(s.brandId, s.platform) }, tuning);
     total[b] += h;
     if (s.hostId) {
       const m = byHost.get(s.hostId) ?? emptyMix();
@@ -122,7 +123,7 @@ interface PickRow {
   shift: Pick2;
   hostId?: string;
 }
-type Pick2 = { date: string; startTime: string; endTime: string; channelKey: string; platform: string };
+type Pick2 = { date: string; startTime: string; endTime: string; channelKey: string; platform: SchedulePlatform };
 
 function scorePicks(picks: readonly PickRow[], hours: (p: Pick2) => number, ctx: { tuning: PlanTuning; talentById: Map<string, Talent>; history: readonly TalentRateHistoryEntry[]; perf: ReadonlyMap<string, { index: number; n: number }>; params: Params; lanes: Record<string, HostLane>; demandHi: number }): PlanScore {
   let filled = 0;

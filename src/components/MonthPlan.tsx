@@ -15,7 +15,7 @@ import { hasLeft } from "../lib/talentStatus";
 import { buildCalibration, evaluatePlan } from "../lib/scheduling/planEvaluation";
 import { computeCommitmentProgress, monthCommitmentOf, todayVn } from "../lib/performance/brandCommitment";
 import { useDefaultBrand } from "../hooks/useDefaultBrand";
-import { resolveCampBucketType } from "../lib/campaignDays";
+import { resolveCampBucketType, campNames } from "../lib/campaignDays";
 import { allocatorWeights, applyCampFloor, buildAccountAllocator } from "../lib/performance/allocationModel";
 import {
   PlanDraftSlot,
@@ -399,8 +399,8 @@ export default function MonthPlan({
     if (!locked) return null;
     const planSlots = lockedSlots.filter((ps) => ps.date.startsWith(month));
     if (planSlots.length === 0) return null;
-    return planRunRate(month, planSlots, shiftSlots, platformSessions.filter((s) => s.brandId === brandId), today, campRanges);
-  }, [locked, lockedSlots, month, shiftSlots, platformSessions, brandId, today, campRanges]);
+    return planRunRate(month, planSlots, shiftSlots, platformSessions.filter((s) => s.brandId === brandId), today, platform, campRanges);
+  }, [locked, lockedSlots, month, shiftSlots, platformSessions, brandId, today, platform, campRanges]);
   const outcomeById = useMemo(() => {
     const m = new Map<string, SlotOutcome>();
     for (const x of monthRR?.slots ?? []) m.set(x.planSlot.id, { state: x.state, actual: x.actual });
@@ -478,7 +478,7 @@ export default function MonthPlan({
     payday: engineParams.allocFloorPayday
   };
   const allocationWeights = (next: PlanDraftSlot[], forecasts: number[], camp = campRanges) => {
-    const bucketOf = (d: string) => resolveCampBucketType(d, camp);
+    const bucketOf = (d: string) => resolveCampBucketType(d, platform, camp);
     return allocator ? allocatorWeights(allocator, next, bucketOf).blended : applyCampFloor(forecasts, next, bucketOf, campFloors);
   };
   // Dự báo GMV từng ca = engine target v3 (lib/performance/monthForecast.ts, 10/10): cùng mô hình hình dạng với bộ chia target, mức
@@ -489,7 +489,7 @@ export default function MonthPlan({
     [platformSessions, brandId, month, engineParams]
   );
   const forecastsFor = (next: { date: string; startTime: string; endTime: string }[], ctx: typeof estimateCtx = estimateCtx): number[] =>
-    forecaster ? slotForecasts(forecaster, next, (d) => resolveCampBucketType(d, ctx.camp ?? campRanges)) : estimateSlots(engineHistory, next, ctx);
+    forecaster ? slotForecasts(forecaster, next, (d) => resolveCampBucketType(d, platform, ctx.camp ?? campRanges)) : estimateSlots(engineHistory, next, ctx);
   const sumOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   // Ca tăng cường (0165): ca OP mở thêm sau khi chốt tự có dòng ở DB (trigger) nhưng chưa có target — điền target đề xuất = dự báo engine của
   // CHÍNH ca đó. Không cộng vào target tháng / run-rate (bảng riêng plan_boost_slots), các ca kế hoạch khác không đổi. Engine chạy ở client
@@ -526,7 +526,7 @@ export default function MonthPlan({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan?.id, locked, shiftSlots.length, lockedSlotsTick, forecaster, engineHistory]);
   // Target theo nhóm ngày (0161): nhóm nào ops đã nhập thì ca nhóm đó chia đúng số ấy, nhóm trống chia phần còn lại của target tháng.
-  const groupSpec = (targets = settings.groupTargets, camp = campRanges) => ({ bucketOf: (d: string) => resolveCampBucketType(d, camp), targets, floors: campFloors });
+  const groupSpec = (targets = settings.groupTargets, camp = campRanges) => ({ bucketOf: (d: string) => resolveCampBucketType(d, platform, camp), targets, floors: campFloors });
   // Target đi theo lưới (user chốt 2026-09-21): ở giai đoạn NHÁP, mọi thay đổi cấu trúc (thêm/bỏ/dời
   // ca, đổi giờ, cấm ngày, nạp quy tắc) → chia lại target tháng theo dự báo mới của cả lưới, không
   // chờ bấm "Chia target theo dự báo". Sau khi CHỐT, target/ca là số cam kết với brand/host — không
@@ -540,7 +540,7 @@ export default function MonthPlan({
     const flag = (d: PlanDraftSlot) => ({
       ...d,
       highExpectation: d.expectedGmv
-        ? d.targetGmv > d.expectedGmv * (resolveCampBucketType(d.date, camp) === "daily" ? engineParams.highExpectationRatio : engineParams.highExpectationRatioCamp)
+        ? d.targetGmv > d.expectedGmv * (resolveCampBucketType(d.date, platform, camp) === "daily" ? engineParams.highExpectationRatio : engineParams.highExpectationRatioCamp)
         : d.highExpectation
     });
     const total = Math.max(target, sumGroupTargets(groupTargets));
@@ -741,8 +741,8 @@ export default function MonthPlan({
   // Nhận target, cảnh báo thiếu target) đi qua con số này. 15/11: bỏ Kịch bản brand (hệ số % CEO nhập tay) — target thật từ brand
   // thay chỗ dự báo, nên dự báo chỉ còn một nguồn là engine v3.
   const gridOutlook = useMemo(
-    () => (forecaster && liveDrafts.length > 0 ? planOutlook(forecaster, liveDrafts, (d) => resolveCampBucketType(d, campRanges), targetTotal) : null),
-    [forecaster, liveDrafts, campRanges, targetTotal]
+    () => (forecaster && liveDrafts.length > 0 ? planOutlook(forecaster, liveDrafts, (d) => resolveCampBucketType(d, platform, campRanges), targetTotal) : null),
+    [forecaster, liveDrafts, campRanges, targetTotal, platform]
   );
   // Lưu ý chỉ nói về CÁCH TÍNH dự báo (không phải việc phải làm) — nằm trong ngăn "Dự báo của lịch" (15/11).
   const forecastNotes: React.ReactNode[] = [];
@@ -865,7 +865,7 @@ export default function MonthPlan({
     const total = Math.max(Number(retargetTotal) || 0, sumGroupTargets(retargetGroups));
     const act = activeDrafts(rebaseSet);
     if (total <= 0 || act.length === 0) return null;
-    const bucket = (d: string) => resolveCampBucketType(d, campRanges);
+    const bucket = (d: string) => resolveCampBucketType(d, platform, campRanges);
     const outlook = forecaster ? planOutlook(forecaster, act, bucket, total) : null;
     const forecast = outlook ? outlook.p50 : sumOf(estimateSlots(engineHistory, act, estimateCtx));
     const hours = act.reduce((a, d) => a + slotHours(d), 0);
@@ -1178,7 +1178,7 @@ export default function MonthPlan({
   const hoursDelta = planHours > 0 ? totals.hours - planHours : null;
   const targetDelta = targetTotal > 0 ? totals.target - targetTotal : null;
 
-  const groupRows = groupBreakdown(drafts, (d) => resolveCampBucketType(d, campRanges), settings.groupTargets);
+  const groupRows = groupBreakdown(drafts, (d) => resolveCampBucketType(d, platform, campRanges), settings.groupTargets);
   // Nhập đủ 4 nhóm thì target tháng = tổng 4 nhóm (ô Target tháng khoá); nhập một phần mà tổng vượt target tháng thì nâng target tháng lên
   // bằng tổng, để phần còn lại không âm.
   const allGroupsSet = GROUP_BUCKETS.every((b) => (settings.groupTargets[b] ?? 0) > 0);
@@ -1225,9 +1225,10 @@ export default function MonthPlan({
   const pastErrorsText = forecaster && forecaster.pastErrors.length > 0
     ? ` Dự báo lúc lập các tháng trước lệch: ${forecaster.pastErrors.map((e) => `T${Number(e.month.slice(5))} ${e.error > 0 ? "+" : ""}${Math.round(e.error * 100)}%`).join(" · ")}${forecaster.biasFactor !== 1 ? ` — đã tự hiệu chỉnh ×${fmtFixed(forecaster.biasFactor, 2)}` : ""}.`
     : "";
+  const campRangeName = campNames(CAMP_RANGE_LABEL, month, platform);
   const campSummary = (Object.keys(CAMP_RANGE_LABEL) as (keyof PlanCampRanges)[])
     .filter((k) => campRanges[k])
-    .map((k) => `${CAMP_RANGE_LABEL[k]} ${Number(campRanges[k]!.start.slice(8))}–${Number(campRanges[k]!.end.slice(8))}/${Number(campRanges[k]!.end.slice(5, 7))}`)
+    .map((k) => `${campRangeName[k]} ${Number(campRanges[k]!.start.slice(8))}–${Number(campRanges[k]!.end.slice(8))}/${Number(campRanges[k]!.end.slice(5, 7))}`)
     .join(" · ");
   const togglePanel = (p: "settings" | "groups" | "suggestion") => {
     setRetargetKey(null);
@@ -1517,7 +1518,7 @@ export default function MonthPlan({
               <div className="hidden xl:flex items-center gap-2.5 pl-2 ml-1 border-l border-[var(--border)] text-2xs tabular-nums" data-testid="bucket-strip">
                 {monthRR.buckets.filter((b) => b.status !== "none").map((b) => (
                   <span key={b.bucket} className="text-[var(--text-muted)]">
-                    {BUCKET_LABEL[b.bucket]}{" "}
+                    {campNames(BUCKET_LABEL, month, platform)[b.bucket]}{" "}
                     {b.runRate !== null ? <b className={b.runRate >= 1 ? "text-emerald-500" : b.runRate >= 0.85 ? "text-amber-500" : "text-rose-500"}>{Math.round(b.runRate * 100)}%</b> : <span className="text-[var(--text-faint)]">—</span>}
                   </span>
                 ))}
@@ -1630,10 +1631,10 @@ export default function MonthPlan({
                   };
                   return (
                     <div key={k} className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                      <span className="w-full sm:w-20 text-[var(--text)] font-medium">{CAMP_RANGE_LABEL[k]}</span>
-                      <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} từ`} disabled={!editable} value={r?.start ?? ""} onChange={(e) => setRange(e.target.value, r?.end ?? e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
+                      <span className="w-full sm:w-20 text-[var(--text)] font-medium">{campRangeName[k]}</span>
+                      <input type="date" aria-label={`${campRangeName[k]} từ`} disabled={!editable} value={r?.start ?? ""} onChange={(e) => setRange(e.target.value, r?.end ?? e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
                       <span className="text-[var(--text-faint)]">→</span>
-                      <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} đến`} disabled={!editable} value={r?.end ?? ""} onChange={(e) => setRange(r?.start ?? e.target.value, e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
+                      <input type="date" aria-label={`${campRangeName[k]} đến`} disabled={!editable} value={r?.end ?? ""} onChange={(e) => setRange(r?.start ?? e.target.value, e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
                       {r && editable && <button type="button" onClick={() => setRange("", "")} className="-m-1.5 p-1.5 text-[var(--text-faint)] hover:text-rose-400" title="Bỏ"><X className="w-3 h-3" /></button>}
                     </div>
                   );
@@ -1670,11 +1671,11 @@ export default function MonthPlan({
         {inlinePanel === "groups" && (
           <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)] space-y-3 text-xs">
             <div className="flex items-center justify-between">
-              <b className="text-[var(--text)]">Target theo nhóm ngày (D-Day · Mid-Month · Pay Day · Daily)</b>
+              <b className="text-[var(--text)]">Target theo nhóm ngày (D-Day · {campNames(BUCKET_LABEL, month, platform).midmonth} · Pay Day · Daily)</b>
               <button type="button" onClick={() => setInlinePanel(null)} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
             </div>
             <div className="max-w-xl">
-              <PlanGroupTargetsBlock rows={groupRows} targets={settings.groupTargets} targetTotal={targetTotal} historyRate={allocator?.old?.bucketRate ?? null} editable={editable} locked={locked} onChange={setGroupTargets} />
+              <PlanGroupTargetsBlock month={month} platform={platform} rows={groupRows} targets={settings.groupTargets} targetTotal={targetTotal} historyRate={allocator?.old?.bucketRate ?? null} editable={editable} locked={locked} onChange={setGroupTargets} />
             </div>
           </div>
         )}
@@ -1684,7 +1685,7 @@ export default function MonthPlan({
             <div className="flex items-center justify-end">
               <button type="button" onClick={() => setInlinePanel(null)} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
             </div>
-            <SuggestionPanel
+            <SuggestionPanel month={month}
               platform={platform}
               history={suggestion.history}
               result={suggestion.result}
@@ -1718,7 +1719,7 @@ export default function MonthPlan({
                   <input type="text" value={retargetNote} onChange={(e) => setRetargetNote(e.target.value)} placeholder="vd: chốt lại với brand" className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg p-2 text-[var(--text)]" />
                 </label>
               </div>
-              <PlanGroupTargetsBlock rows={groupBreakdown(rebaseSet ? activeDrafts(rebaseSet) : drafts, (d) => resolveCampBucketType(d, campRanges), retargetGroups)} targets={retargetGroups} targetTotal={Number(retargetTotal) || 0} historyRate={allocator?.old?.bucketRate ?? null} editable locked={false} onChange={(g) => { setRetargetGroups(g); setRetargetPreview(null); }} />
+              <PlanGroupTargetsBlock month={month} platform={platform} rows={groupBreakdown(rebaseSet ? activeDrafts(rebaseSet) : drafts, (d) => resolveCampBucketType(d, platform, campRanges), retargetGroups)} targets={retargetGroups} targetTotal={Number(retargetTotal) || 0} historyRate={allocator?.old?.bucketRate ?? null} editable locked={false} onChange={(g) => { setRetargetGroups(g); setRetargetPreview(null); }} />
             </div>
 
             {intake && (() => {
@@ -1789,7 +1790,7 @@ export default function MonthPlan({
 
             {retargetPreview && (() => {
               const pv = retargetPreview.plan;
-              const bk = (d: string) => resolveCampBucketType(d, campRanges);
+              const bk = (d: string) => resolveCampBucketType(d, platform, campRanges);
               const rowsBefore = groupBreakdown(retargetPreview.set.rows.map((r) => r.draft), bk, {});
               const rowsAfter = groupBreakdown(retargetPreview.after, bk, {});
               return (
@@ -1804,7 +1805,7 @@ export default function MonthPlan({
                           const pct = r.slotTarget > 0 ? (a.slotTarget / r.slotTarget - 1) * 100 : null;
                           return (
                             <tr key={r.bucket} className="border-t border-[var(--border)]/50 text-[var(--text)]">
-                              <td className="py-1">{GROUP_LABEL[r.bucket]}</td><td>{r.slots}</td>
+                              <td className="py-1">{campNames(GROUP_LABEL, month, platform)[r.bucket]}</td><td>{r.slots}</td>
                               <td className="text-right font-mono">{fmtVndShort(r.slotTarget)}</td><td className="text-right font-mono">{fmtVndShort(a.slotTarget)}</td>
                               <td className="text-right font-mono">{pct === null ? "—" : `${pct > 0 ? "+" : ""}${fmtFixed(pct, 0)}%`}</td>
                             </tr>
@@ -1891,6 +1892,7 @@ export default function MonthPlan({
         draftsByDay={draftsByDay}
         extrasByDay={extrasByDay}
         campRanges={campRanges}
+        platform={platform}
         today={today}
         locked={locked}
         loading={loading}
@@ -1944,7 +1946,7 @@ const BUCKET_LABEL: Record<string, string> = { daily: "Daily", dday: "D-Day", mi
 const CONF_LABEL: Record<SuggestResult["confidence"], string> = { none: "không có lịch sử", low: "thấp", medium: "vừa", high: "cao" };
 
 // Lớp 4 — giải thích gợi ý: lịch sử dùng, hệ số học được, ô giờ mạnh/yếu, đường cong biên, khả thi target.
-function SuggestionPanel({ platform, history: h, result: r, committedHours, targetTotal, compare, current, onPick }: { platform: ReportPlatform; history: HistorySummary; result: SuggestResult; committedHours: number; targetTotal: number; compare: Record<SuggestStrategy, SuggestResult> | null; current: SuggestStrategy; onPick: (k: SuggestStrategy) => void }) {
+function SuggestionPanel({ month, platform, history: h, result: r, committedHours, targetTotal, compare, current, onPick }: { month: string; platform: ReportPlatform; history: HistorySummary; result: SuggestResult; committedHours: number; targetTotal: number; compare: Record<SuggestStrategy, SuggestResult> | null; current: SuggestStrategy; onPick: (k: SuggestStrategy) => void }) {
   // Ô engine chấm điểm thật: khung 2 giờ gộp mọi thứ (06/11 — không xếp theo thứ trong tuần).
   const dailyCells = (h.dailyBlockCells ?? []).length > 0 ? h.dailyBlockCells : (h.blockCells ?? []);
   // Khung ít ca (< RELIABLE_BLOCK_MIN_CA) để riêng "chưa đủ tin cậy" — không xếp hạng chung với khung đã live nhiều (06/11, user).
@@ -2010,7 +2012,7 @@ function SuggestionPanel({ platform, history: h, result: r, committedHours, targ
         <div>
           <p className="font-bold text-[var(--text-muted)] mb-1">Hệ số học từ lịch sử</p>
           {(["dday", "midmonth", "payday"] as const).map((b) => (
-            <div key={b} className="flex justify-between gap-2"><span className="text-[var(--text)]">{BUCKET_LABEL[b]}</span><b className="text-[var(--text)]">×{fmtFixed(h.campMultipliers[b], 2)} <span className="text-2xs font-normal text-[var(--text-faint)]">{h.campLearned[b] ? "học được" : "mặc định"}</span></b></div>
+            <div key={b} className="flex justify-between gap-2"><span className="text-[var(--text)]">{campNames(BUCKET_LABEL, month, platform)[b]}</span><b className="text-[var(--text)]">×{fmtFixed(h.campMultipliers[b], 2)} <span className="text-2xs font-normal text-[var(--text-faint)]">{h.campLearned[b] ? "học được" : "mặc định"}</span></b></div>
           ))}
           <div className="flex justify-between gap-2 mt-1"><span className="text-[var(--text)]">Giờ/ngày lịch sử</span><b className="text-[var(--text)]">{(["daily", "dday", "midmonth", "payday"] as const).map((b) => h.campHoursLearned[b] ? `${b === "daily" ? "thường" : BUCKET_LABEL[b]} ${fmtFixed(h.campHoursPerDay[b], 1)}h` : "").filter(Boolean).join(" · ") || "chưa học được"}</b></div>
           <div className="flex justify-between gap-2 mt-1"><span className="text-[var(--text)]">Ca thứ 2/3 trong ngày</span><b className="text-[var(--text)]">×{fmtFixed(h.diminishing[1], 2)} / ×{fmtFixed(h.diminishing[2], 2)}</b></div>

@@ -150,7 +150,7 @@ describe("target theo nhóm ngày trên ca đã qua", () => {
       shiftSlots: [shift("sa", "2026-10-08", "11:00", "14:00", "finalized", "sa1"), shift("sb", "2026-10-09", "19:00", "22:00", "finalized", "sb1"), shift("sc", "2026-10-20", "19:00", "22:00", "open")]
     });
     const act = activeDrafts(set);
-    const after = mergeAllocated(set, allocateDraftTargets(act, 1000, [1, 1, 1], [1, 1, 1], { bucketOf: (d) => resolveCampBucketType(d), targets: { dday: 700 } }));
+    const after = mergeAllocated(set, allocateDraftTargets(act, 1000, [1, 1, 1], [1, 1, 1], { bucketOf: (d) => resolveCampBucketType(d, "TikTok"), targets: { dday: 700 } }));
     const rb = buildRebase(set, after, TODAY);
     expect(rb.items.filter((i) => i.id !== "c").reduce((x, i) => x + i.target, 0)).toBe(700);
     expect(rb.newTotal).toBe(1000);

@@ -16,7 +16,7 @@ import { resolveCampBucketType } from "../src/lib/campaignDays";
 import { eachDay } from "../src/lib/dateUtils";
 import { LiveSession } from "../src/types";
 
-const bucketOf = (d: string) => resolveCampBucketType(d);
+const bucketOf = (d: string) => resolveCampBucketType(d, "TikTok");
 let seq = 0;
 function ca(date: string, startTime: string, hours: number, gmvPerHour: number): LiveSession {
   seq++;
@@ -106,7 +106,7 @@ describe("chia target ca theo chỉ số khung", () => {
   });
   test("khung camp nhập tay của tháng lập KHÔNG xoá D-Day khỏi lịch sử: ca D-Day vẫn nặng hơn ca thường", () => {
     const overrides = { dday: { start: "2026-10-08", end: "2026-10-11" } };
-    const withOverride = (d: string) => resolveCampBucketType(d, overrides);
+    const withOverride = (d: string) => resolveCampBucketType(d, "TikTok", overrides);
     // Cách cũ (mô hình dựng bằng khung tháng sau): lịch sử D-Day bị coi là ngày thường ⇒ D-Day = ngày thường.
     const broken = targetWeightModel(history(), "2026-10", withOverride)!;
     expect(broken.bucketRate.dday).toBe(broken.bucketRate.daily);

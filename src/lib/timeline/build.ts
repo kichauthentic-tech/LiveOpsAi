@@ -1,5 +1,6 @@
+import { type SchedulePlatform } from "../reportPlatform";
 import { addDays } from "../dateUtils";
-import { getCampaignDayInfo, resolveCampBucketType, type CampOverrides } from "../campaignDays";
+import { getCampaignDayInfo, resolveCampBucketType, type CampOverrides, campNames } from "../campaignDays";
 import { daysBetween, dm, mil, span, vn } from "./dates";
 import type { NumLane, TimelineSpec, Words } from "./spec";
 import type { ChangePoint, Finding, GiftSales, SegKey, Stage, TimelineBar, TimelineDay } from "./types";
@@ -33,15 +34,15 @@ export type CampOf = (date: string) => CampOverrides | undefined;
 const CAMP_NAME = { midmonth: "Giữa tháng", payday: "Payday" } as const;
 
 /** Khung campaign của kỳ (theo Kế Hoạch Tháng, thiếu thì lịch cố định) thành thanh. */
-export function campBars(start: string, end: string, campOf: CampOf): TimelineBar[] {
+export function campBars(start: string, end: string, platform: SchedulePlatform, campOf: CampOf): TimelineBar[] {
   const out: TimelineBar[] = [];
   for (const d of daysBetween(start, end)) {
-    const type = resolveCampBucketType(d, campOf(d));
+    const type = resolveCampBucketType(d, platform, campOf(d));
     if (type === "daily") continue;
-    const info = getCampaignDayInfo(d);
+    const info = getCampaignDayInfo(d, platform);
     // Đợt ngày đôi mang tên ngày đôi; 30–31/12 và 31/1 thuộc đợt của tháng sau.
     const dd = info?.type === "dday" ? info.label.replace(/^D-Day /, "").replace("/", ".") : `${+d.slice(5, 7)}.${+d.slice(5, 7)}`;
-    const name = type === "dday" ? dd : CAMP_NAME[type];
+    const name = campNames({ ...CAMP_NAME, dday: dd }, d.slice(0, 7), platform)[type];
     const last = out[out.length - 1];
     if (last && last.name === name && addDays(last.end, 1) === d) last.end = d;
     else out.push({ id: `c${d}`, lane: "camp", name, start: d, end: d, orders: null, gmv: null });

@@ -19,7 +19,7 @@ export interface ChannelStanding extends HostReliability {
   role: "host" | "assistant";
 }
 
-const bucketOf = (date: string) => resolveCampBucketType(date);
+const bucketOf = (platform: ReportPlatform) => (date: string) => resolveCampBucketType(date, platform);
 
 export function myChannelStanding(sessions: LiveSession[], talentId: string | undefined, today: string): ChannelStanding[] {
   if (!talentId) return [];
@@ -37,7 +37,7 @@ export function myChannelStanding(sessions: LiveSession[], talentId: string | un
   for (const c of channels.values()) {
     if (!c.xs.some((s) => s.hostId === talentId || s.coHostId === talentId)) continue;
     for (const role of ["host", "assistant"] as const) {
-      const mine = hostReliability(c.xs, bucketOf, role).find((r) => r.key === talentId);
+      const mine = hostReliability(c.xs, bucketOf(c.platform), role).find((r) => r.key === talentId);
       if (mine) out.push({ ...mine, brandId: c.brandId, brandName: c.brandName, platform: c.platform, role });
     }
   }

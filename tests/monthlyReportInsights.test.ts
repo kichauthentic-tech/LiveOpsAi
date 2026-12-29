@@ -178,7 +178,7 @@ test("phân bổ Kế Hoạch Tháng theo camp: target, giờ (ca qua đêm), % 
   const a = planCampAllocation([
     { date: "2026-10-10", startTime: "19:00", endTime: "00:00", targetGmv: 200 }, // D-Day, 5h qua nửa đêm
     { date: "2026-10-05", startTime: "10:00", endTime: "14:00", targetGmv: 600 } // ngày thường, 4h
-  ]);
+  ], "TikTok");
   const by = Object.fromEntries(a.map((x) => [x.key, x]));
   expect(by.dday).toMatchObject({ target: 200, hours: 5, slots: 1, share: 25, requiredGmvPerHour: 40 });
   expect(by.daily).toMatchObject({ target: 600, hours: 4, share: 75, requiredGmvPerHour: 150 });

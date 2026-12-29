@@ -258,7 +258,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     () => cancelledPlan(nextMonth, nextPlan?.slots ?? [], shiftSlots, liveSessions.filter((x) => x.brandId === brandId && platformOf(x) === SHOPEE), todayVn()),
     [nextPlan, nextMonth, shiftSlots, liveSessions, brandId]
   );
-  const nextAlloc = useMemo(() => (nextPlan && nextPlan.slots.length > 0 ? planCampAllocation(nextPlan.slots, effectiveCamp(nextPlan.plan.campRanges), nextCancelled.ids) : null), [nextPlan, nextCancelled]);
+  const nextAlloc = useMemo(() => (nextPlan && nextPlan.slots.length > 0 ? planCampAllocation(nextPlan.slots, "Shopee", effectiveCamp(nextPlan.plan.campRanges), nextCancelled.ids) : null), [nextPlan, nextCancelled]);
 
   // Hàng của bảng Kế hoạch Target Live — khối Insight trang Tháng sau đọc đúng các hàng này.
   const nextRows = useMemo(() => SHOPEE_BUCKETS.map((key) => {
@@ -273,7 +273,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     const byMonth = new Map(months.map((m) => [m.month, m]));
     return (d: string): CampDayBucket => {
       const m = byMonth.get(d.slice(0, 7));
-      return m ? bucketOfDate(m, d) : resolveCampBucketType(d);
+      return m ? bucketOfDate(m, d) : resolveCampBucketType(d, "Shopee");
     };
   }, [months]);
   const shopeeSessions = useMemo(

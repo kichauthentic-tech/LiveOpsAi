@@ -1,3 +1,4 @@
+import { channelPlatform, platformOf } from "../reportPlatform";
 import { LiveSession, ShiftSlot } from "../../types";
 import { addDays, eachDay } from "../dateUtils";
 import { sessionDurationHours } from "../pnl";
@@ -186,8 +187,8 @@ export function projectionRates(brandSessions: LiveSession[], through: string | 
   };
   const all = rate(hist);
   if (all <= 0) return null;
-  const camp = rate(hist.filter((s) => resolveCampBucketType(s.date) !== "daily"));
-  const daily = rate(hist.filter((s) => resolveCampBucketType(s.date) === "daily"));
+  const camp = rate(hist.filter((s) => resolveCampBucketType(s.date, platformOf(s)) !== "daily"));
+  const daily = rate(hist.filter((s) => resolveCampBucketType(s.date, platformOf(s)) === "daily"));
   return { camp: camp || all, daily: daily || all };
 }
 
@@ -206,7 +207,8 @@ export function monthOutlook(
 ): MonthOutlook {
   const mStart = `${month}-01`, mEnd = monthEndOf(mStart);
   const days = eachDay(mStart, mEnd);
-  const bucketOf = (d: string) => resolveCampBucketType(d, camp);
+  const platform = channelPlatform(brandSessions.length ? brandSessions : openSlots);
+  const bucketOf = (d: string) => resolveCampBucketType(d, platform, camp);
   const inMonth = brandSessions.filter((s) => s.date >= mStart && s.date <= mEnd && s.status !== "Cancelled");
   const done = inMonth.filter((s) => isCountable(s) && s.date <= today);
   const through = lastDataDate(done, today);
@@ -271,8 +273,8 @@ export function monthOutlook(
     const passed = bd.filter((d) => through && d <= through).length;
     const status: BucketOutlook["status"] = bd.length === 0 ? "none" : bd[bd.length - 1] < today ? "done" : bd[0] > today ? "next" : "live";
     const actualT = totalsOf(bDone);
-    const prevBucketDays = prevDays.filter((d) => resolveCampBucketType(d) === b).length;
-    const prevGmv = prevSessions.filter((s) => resolveCampBucketType(s.date) === b).reduce((a, s) => a + (s.actualGmv ?? 0), 0);
+    const prevBucketDays = prevDays.filter((d) => resolveCampBucketType(d, platform) === b).length;
+    const prevGmv = prevSessions.filter((s) => resolveCampBucketType(s.date, platform) === b).reduce((a, s) => a + (s.actualGmv ?? 0), 0);
     const bPending = pending.filter((p) => p.bucket === b);
     const tgt = target ? bd.reduce((a, d) => a + (target.byDate.get(d) ?? 0), 0) : null;
     const tgtToDate = target && through ? bd.filter((d) => d <= through).reduce((a, d) => a + (target.byDate.get(d) ?? 0), 0) : null;

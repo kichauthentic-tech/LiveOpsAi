@@ -144,7 +144,7 @@ export function campaignTargetBoard(sessions: readonly LiveSession[], account: A
   for (const s of sessions) {
     if (!s.date.startsWith(month) || accountKey(s) !== account.key) continue;
     if (s.status === "Cancelled") continue;
-    const bucket = resolveCampBucketType(s.date, camp);
+    const bucket = resolveCampBucketType(s.date, platformOf(s), camp);
     if (bucket === "daily") continue;
     const ev: CampaignEvent = events.get(bucket) ?? { type: bucket, from: s.date, to: s.date, shifts: [], withTarget: 0, hit: 0, tier2: 0, noTarget: 0, upcoming: 0, ratio: null, actual: 0, targetDone: 0, final: false, tier: null };
     if (s.date < ev.from) ev.from = s.date;
@@ -248,7 +248,7 @@ export function shiftRatios(sessions: readonly LiveSession[], account: Pick<Awar
     if (!s.date.startsWith(month) || accountKey(s) !== account.key || s.status !== "Completed") continue;
     const hours = sessionMinutes(s) / 60;
     if (!(hours > 0) || !((s.actualGmv || 0) > 0)) continue;
-    raw.push({ s, rate: s.actualGmv / hours, band: timeBand(s.startTime), hours, campaign: resolveCampBucketType(s.date, camp) !== "daily" });
+    raw.push({ s, rate: s.actualGmv / hours, band: timeBand(s.startTime), hours, campaign: resolveCampBucketType(s.date, platformOf(s), camp) !== "daily" });
   }
   const campRates = raw.filter((r) => r.campaign).map((r) => r.rate);
   const dailyRates = raw.filter((r) => !r.campaign).map((r) => r.rate);

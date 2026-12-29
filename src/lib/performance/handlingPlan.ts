@@ -1,3 +1,4 @@
+import { channelPlatform, platformOf } from "../reportPlatform";
 import type { LiveSession, ReserveSlot } from "../../types";
 import { reserveHours, suggestReservePool } from "../scheduling/reservePlan";
 import { addDays } from "../dateUtils";
@@ -35,7 +36,7 @@ export function dayElasticity(sessions: LiveSession[], through: string | null, c
   const from = addDays(through, -(ELASTICITY_LOOKBACK_DAYS - 1));
   const byDay = new Map<string, { g: number; h: number }>();
   for (const s of sessions) {
-    if (!isCountable(s) || s.date < from || s.date > through || resolveCampBucketType(s.date, camp) !== "daily") continue;
+    if (!isCountable(s) || s.date < from || s.date > through || resolveCampBucketType(s.date, platformOf(s), camp) !== "daily") continue;
     const e = byDay.get(s.date) ?? { g: 0, h: 0 };
     e.g += s.actualGmv ?? 0;
     e.h += sessionDurationHours(s.startTime, s.endTime);
@@ -111,7 +112,7 @@ export function handlingPlan(x: PlanInput): HandlingPlan {
   const o = x.outlook;
   const landing = landingOf(o);
   const slotHours = x.slotHours && x.slotHours > 0 ? x.slotHours : 3;
-  const bucketOf = (d: string) => resolveCampBucketType(d, x.camp);
+  const bucketOf = (d: string) => resolveCampBucketType(d, channelPlatform(x.sessions), x.camp);
   const future = o.pending.filter((p) => p.date >= x.today);
   const remainingHours = future.reduce((a, p) => a + p.hours, 0);
   const futureForecast = future.reduce((a, p) => a + p.forecast, 0);

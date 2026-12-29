@@ -76,6 +76,8 @@ interface LiveCalendarProps {
 // Lịch Ngày (trục phòng): tối thiểu 64px mỗi giờ, mỗi làn cao LANE_H — đủ cho thẻ "gọn" 3 dòng (Host + Trợ live
 // xuống dòng thì vẫn vừa); ca chồng giờ cùng phòng xếp làn riêng. Mọi thẻ cao ĐÚNG LANE_H (prop `fill`) — chỉ
 // chiều rộng đổi theo thời lượng, nên ca cùng giờ luôn cùng hình dạng.
+// Lịch chung mọi brand × sàn: dải Campaign theo lịch TikTok (sàn chính). Shopee chỉ khác ở Q1/2027.
+const CALENDAR_PLATFORM = "TikTok" as const;
 const HOUR_PX = 64;
 const LANE_H = 124;
 const LANE_GAP = 6;
@@ -658,7 +660,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
     return () => { cancelled = true; clearTimeout(slow); };
   }, [onNeedPast, selectedBrandFilter, shownMonths, pastRetry]);
   // Bấm một ngày trong khung hẹp: chỉ đánh dấu ngày, khung đứng yên (không nhảy theo ngày vừa bấm).
-  const weekHasCamp = weekShownDates.some((d) => !!getCampaignDayInfo(d.dateStr));
+  const weekHasCamp = weekShownDates.some((d) => !!getCampaignDayInfo(d.dateStr, CALENDAR_PLATFORM));
   const pickWeekDay = (d: string) => {
     if (weekCols < 7 && !weekWinStart) setWeekWinStart(weekShownDates[0]?.dateStr ?? d);
     setSelectedDate(d);
@@ -1063,7 +1065,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               const monthCellKey = `month_${cell.dateStr}`;
               const isMonthHovered = dragOverCellKey === monthCellKey;
               const daySchemes = schemesForDate(schemes, cell.dateStr);
-              const campaignDay = getCampaignDayInfo(cell.dateStr);
+              const campaignDay = getCampaignDayInfo(cell.dateStr, CALENDAR_PLATFORM);
 
               return (
                 <div
@@ -1286,7 +1288,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               const weekCellKey = `week_${wDay.dateStr}`;
               const isWeekHovered = dragOverCellKey === weekCellKey;
               const daySchemes = schemesForDate(schemes, wDay.dateStr);
-              const campaignDay = getCampaignDayInfo(wDay.dateStr);
+              const campaignDay = getCampaignDayInfo(wDay.dateStr, CALENDAR_PLATFORM);
 
               return (
                 <div
@@ -1524,7 +1526,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
         const noRoomSlots = daySlots.filter((sl) => !studios.some((st) => st.id === sl.studioId));
         const noRoomLayout = layoutLanes(noRoomSlots, noRoomSessions);
         const totalHours = daySessions.reduce((a, s) => a + (endMin(s.startTime, s.endTime) - toMin(s.startTime)) / 60, 0);
-        const campaignDay = getCampaignDayInfo(selectedDate);
+        const campaignDay = getCampaignDayInfo(selectedDate, CALENDAR_PLATFORM);
         return (
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
           {campaignDay && <CampaignDayBanner info={campaignDay} className="w-full !rounded-xl justify-center py-1.5" />}

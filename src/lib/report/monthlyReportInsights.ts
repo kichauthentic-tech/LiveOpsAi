@@ -1,3 +1,4 @@
+import { type SchedulePlatform } from "../reportPlatform";
 import { METRIC } from "../metricGlossary";
 import type { BrandMonthPlanSlot } from "../../types";
 import { CAMP_DAY_BUCKET_ORDER, resolveCampBucketType, type CampDayBucket, type CampOverrides } from "../campaignDays";
@@ -161,7 +162,7 @@ export function campCompare(
 ): CampCompareRow[] {
   const split = (rows: CreatorLivePerfRow[], overrides?: CampOverrides) => {
     const out: Record<CampDayBucket, CreatorLivePerfRow[]> = { dday: [], midmonth: [], payday: [], daily: [] };
-    for (const r of rows) out[resolveCampBucketType(vnDateOf(r.startTime), overrides)].push(r);
+    for (const r of rows) out[resolveCampBucketType(vnDateOf(r.startTime), "TikTok", overrides)].push(r);
     return out;
   };
   const c = split(curRows, cur.overrides);
@@ -195,7 +196,7 @@ export const planSlotTargetSum = (slots: Pick<BrandMonthPlanSlot, "targetGmv">[]
 /** Cộng target + giờ của ca Kế Hoạch Tháng theo khung camp (khoảng camp của chính kế hoạch đó).
  *  Ca đã huỷ (`cancelledIds`, xem cancelledPlanSlotIds) không tính vào giờ và số ca vì sẽ không live;
  *  target vẫn cộng đủ như target tháng của report. */
-export function planCampAllocation(slots: (Pick<BrandMonthPlanSlot, "date" | "startTime" | "endTime" | "targetGmv"> & { id?: string })[], overrides?: CampOverrides, cancelledIds?: ReadonlySet<string>): PlanCampAllocation[] {
+export function planCampAllocation(slots: (Pick<BrandMonthPlanSlot, "date" | "startTime" | "endTime" | "targetGmv"> & { id?: string })[], platform: SchedulePlatform, overrides?: CampOverrides, cancelledIds?: ReadonlySet<string>): PlanCampAllocation[] {
   const acc: Record<CampDayBucket, { target: number; hours: number; slots: number }> = {
     dday: { target: 0, hours: 0, slots: 0 },
     midmonth: { target: 0, hours: 0, slots: 0 },
@@ -203,7 +204,7 @@ export function planCampAllocation(slots: (Pick<BrandMonthPlanSlot, "date" | "st
     daily: { target: 0, hours: 0, slots: 0 }
   };
   for (const s of slots) {
-    const a = acc[resolveCampBucketType(s.date, overrides)];
+    const a = acc[resolveCampBucketType(s.date, platform, overrides)];
     a.target += s.targetGmv || 0;
     if (s.id && cancelledIds?.has(s.id)) continue;
     a.hours += slotHours(s.startTime, s.endTime);

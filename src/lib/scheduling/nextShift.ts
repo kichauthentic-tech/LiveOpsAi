@@ -54,6 +54,6 @@ export function suggestNextShift(
   if (!pick) return null;
   // Số hiện cho người dùng theo engine v3 (cùng con số với Kế Hoạch Tháng — quy ước "một con số" 06/11); bộ xếp ca chỉ chọn giờ.
   const f = buildMonthForecaster(mine, month, params);
-  const v3 = f ? slotForecasts(f, [pick], (d) => resolveCampBucketType(d))[0] : undefined;
+  const v3 = f ? slotForecasts(f, [pick], (d) => resolveCampBucketType(d, platform))[0] : undefined;
   return v3 && v3 > 0 ? { ...pick, expectedGmv: v3 } : pick;
 }

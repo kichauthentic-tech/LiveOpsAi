@@ -75,7 +75,7 @@ export const BrandTab: React.FC<{
   const files = useBrandFiles(brand.id, platform, P.end.slice(0, 7));
   const weeks = useMemo(() => (r ? weekRows(r) : null), [r]);
   const waves = useMemo(() => (r ? waveRows(r) : null), [r]);
-  const bucketOf = useMemo(() => card?.bucketOf ?? ((d: string) => resolveCampBucketType(d)), [card]);
+  const bucketOf = useMemo(() => card?.bucketOf ?? ((d: string) => resolveCampBucketType(d, platform)), [card, platform]);
 
   // Phạm vi Key Metrics / đội live / khung giờ.
   const ran = useMemo(() => sessions.filter((s) => s.status === "Completed"), [sessions]);

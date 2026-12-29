@@ -19,7 +19,7 @@ const ca = (date: string, start: string, gmv: number, platform: "TikTok" | "Shop
 const world = (platform: "TikTok" | "Shopee"): LiveSession[] =>
   ["2026-06", "2026-07", "2026-08", "2026-09"].flatMap((m, mi) =>
     eachDay(`${m}-01`, `${m}-28`).flatMap((d, di) =>
-      (["11:00", "20:00"] as const).map((s, si) => ca(d, s, (s === "11:00" ? 40e6 : 70e6) * (resolveCampBucketType(d) === "dday" ? 1.3 : 1) * (1 + (((di + si + mi) * 7) % 9 - 4) * 0.02), platform))
+      (["11:00", "20:00"] as const).map((s, si) => ca(d, s, (s === "11:00" ? 40e6 : 70e6) * (resolveCampBucketType(d, "TikTok") === "dday" ? 1.3 : 1) * (1 + (((di + si + mi) * 7) % 9 - 4) * 0.02), platform))
     )
   );
 

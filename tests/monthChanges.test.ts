@@ -27,14 +27,14 @@ describe("phép so", () => {
 
 describe("chương trình", () => {
   test("so ngày thường trước và trong lúc chạy", () => {
-    const r = programImpact(prog({ start: D(17), end: D(30), orders: 50 }), flat((n) => (n < 17 ? 20 : 8)), null);
+    const r = programImpact(prog({ start: D(17), end: D(30), orders: 50 }), flat((n) => (n < 17 ? 20 : 8)), "TikTok", null);
     expect(r.before!.perDay).toBe(20); expect(r.during!.perDay).toBe(8); expect(r.on).toBe("down"); expect(r.after).toBeNull();
   });
   test("tắt sớm không rõ ngày: không so, không ghi % đơn", () => {
-    const r = programImpact(prog({ endEstimated: true }), flat(() => 20), null);
+    const r = programImpact(prog({ endEstimated: true }), flat(() => 20), "TikTok", null);
     expect([r.during, r.after, r.on, r.off, r.share]).toEqual([null, null, null, null, null]);
   });
-  test("đơn cộng dồn từ tháng trước không chia ra % đơn", () => { expect(programImpact(prog({ lifetime: true }), flat(() => 20), null).share).toBeNull(); });
+  test("đơn cộng dồn từ tháng trước không chia ra % đơn", () => { expect(programImpact(prog({ lifetime: true }), flat(() => 20), "TikTok", null).share).toBeNull(); });
   test("tách chương trình 0 đơn, bỏ chương trình ngoài kỳ", () => {
     const c = base(flat(() => 5), { programs: [prog({ name: "a" }), prog({ name: "b", orders: 0 }), prog({ name: "c", start: "2026-07-05", end: "2026-07-09" })] });
     const r = programImpacts(c); expect(r.rows.map((x) => x.name)).toEqual(["a"]); expect(r.zero.map((x) => x.name)).toEqual(["b"]);

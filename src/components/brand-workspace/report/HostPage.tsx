@@ -5,7 +5,7 @@ import { HOST_DAY_TYPE_ORDER, DAY_TYPE_DIFF_THRESHOLD, dayTypeMetrics, sumDayTyp
 import { reliabilityText, type HostReliability } from "../../../lib/report/deepAnalysis";
 import type { CampDayBucket } from "../../../lib/campaignDays";
 import type { SessionSpread } from "../../../lib/report/rhythm";
-import { DAY_TYPE_SHORT } from "./theme";
+import { useDayNames } from "./theme";
 import { fmtHours, fmtInt, fmtPct, fmtSessionStart } from "./format";
 import { ch, columns, scatter, tbl, type Cell } from "./demoCharts";
 import type { PageMetric } from "./ui";
@@ -295,6 +295,7 @@ export const SlotPanel: React.FC<{ data: HostPageData }> = ({ data: d }) => {
 };
 
 export const HostPageBody: React.FC<{ data: HostPageData; children?: React.ReactNode }> = ({ data: d, children }) => {
+  const DAY = useDayNames();
   const METRIC = metricOf(d);
   const { lean } = useFlow();
   const [pair, setPair] = useState<PairKey>("a");
@@ -342,7 +343,7 @@ export const HostPageBody: React.FC<{ data: HostPageData; children?: React.React
           <div className="pnh">Host PFM · {tr("theo loại ngày", "by day type")}</div>
           <div className="tabs">
             {dayTabs.map((b) => (
-              <button key={b} type="button" className={b === activeDay ? "seg-on" : ""} onClick={() => setDayTab(b)}>{`${DAY_TYPE_SHORT[b]} · ${d.team[b].sessions} ${tr("phiên", "sessions")}`}</button>
+              <button key={b} type="button" className={b === activeDay ? "seg-on" : ""} onClick={() => setDayTab(b)}>{`${DAY[b]} · ${d.team[b].sessions} ${tr("phiên", "sessions")}`}</button>
             ))}
           </div>
           <div className="tw"><table dangerouslySetInnerHTML={{ __html: hostDayTableHtml(d, activeDay) }} /></div>

@@ -7,7 +7,7 @@ import { dayTypeMetrics, dayTypeDriverLines, sumDayTypeParts, vsTeam, HOST_DAY_T
 import { CampDayBucket } from "../../../lib/campaignDays";
 
 import { fmtFixed } from "../../../lib/format";
-import { DAY_TYPE_SHORT, PAL, alpha } from "./theme";
+import { PAL, alpha, useDayNames } from "./theme";
 import { fmtHours } from "./format";
 import { MethodNote, Panel, ReportTable } from "./ui";
 
@@ -31,6 +31,7 @@ export const HostPerformancePanel: React.FC<{
   relMonths: number;
   children?: React.ReactNode; // cảnh báo dữ liệu (đối soát, ca chưa gán host, bản chụp cũ)
 }> = ({ rows, team, campDaysLabel, vsPeer, reliability, relMonths, children }) => {
+  const DAY = useDayNames();
   const [tab, setTab] = useState<HostTab>("all");
   const partOf = (byBucket: Record<CampDayBucket, DayTypePart>, t: HostTab) => (t === "all" ? sumDayTypeParts(byBucket) : byBucket[t]);
   const active: HostTab = tab === "all" || team[tab].sessions > 0 ? tab : "all";
@@ -95,7 +96,7 @@ export const HostPerformancePanel: React.FC<{
   const shownRows = metricRows.filter((r) => (isAll || !r.onlyAll) && (r.label !== "Giờ trợ live" || anyHostAssist));
   const tabs: { key: HostTab; label: string; sessions: number }[] = [
     { key: "all", label: "Cả tháng", sessions: HOST_DAY_TYPE_ORDER.reduce((a, b) => a + team[b].sessions, 0) },
-    ...HOST_DAY_TYPE_ORDER.map((b) => ({ key: b as HostTab, label: campDaysLabel[b] ? `${DAY_TYPE_SHORT[b]} · ${campDaysLabel[b]}` : DAY_TYPE_SHORT[b], sessions: team[b].sessions }))
+    ...HOST_DAY_TYPE_ORDER.map((b) => ({ key: b as HostTab, label: campDaysLabel[b] ? `${DAY[b]} · ${campDaysLabel[b]}` : DAY[b], sessions: team[b].sessions }))
   ];
 
   return (

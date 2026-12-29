@@ -64,7 +64,7 @@ export default function OpsSupport({ win, expected, sessions, promoSchemes, engi
   const hours = sessionDurationHours(win.startTime, win.endTime);
   const target = win.targetGmv ?? 0;
   // Ngày Campaign có sàn target nên ngưỡng cờ riêng (15/11) — dùng chung ngưỡng ngày thường thì ca camp nào cũng bị cờ.
-  const highRatio = resolveCampBucketType(win.date, camp) === "daily" ? engineParams.highExpectationRatio : engineParams.highExpectationRatioCamp;
+  const highRatio = resolveCampBucketType(win.date, win.platform, camp) === "daily" ? engineParams.highExpectationRatio : engineParams.highExpectationRatioCamp;
   const high = target > 0 && expected != null && target > expected * highRatio;
   const cell = (label: string, value: string, tone = "") => (
     <div className="min-w-0">

@@ -8,7 +8,7 @@ import type { KeyMetricsMonth, KeyMetricsTab } from "../../../lib/report/brandRe
 import { dayTypeMetrics, sumDayTypeParts, MIN_SESSIONS_TO_COMPARE, type HostDayTypeRow } from "../../../lib/performance/hostPerformance";
 import { DAY_ABS_COLOR, dayAbsRows, heatColor, median, rankBadge, type BridgePoint, type PlanHourRow, type ScatterPoint } from "../../../lib/report/reportVisuals";
 import type { CampDayBucket } from "../../../lib/campaignDays";
-import { chartTooltipStyle, DAY_TYPE_SHORT, PAL, alpha, usePal } from "./theme";
+import { chartTooltipStyle, PAL, alpha, usePal, useDayNames } from "./theme";
 import { chartNum } from "./format";
 import { MethodNote, Panel, ReportTable } from "./ui";
 import { numLocale } from "../../../lib/displayLang";
@@ -57,6 +57,7 @@ export const BridgePanel: React.FC<{ title: string; sub: string; points: BridgeP
 // ---------- GMV/giờ kế hoạch so với thực tế ----------
 
 export const PlanHoursPanel: React.FC<{ rows: PlanHourRow[]; title: string }> = ({ rows, title }) => {
+  const DAY = useDayNames();
   const shown = rows.filter((r) => r.planGmvPerHour != null && r.actualGmvPerHour != null);
   if (!shown.length) return null;
   const tHours = shown.reduce((a, r) => a + r.planHours, 0);
@@ -80,7 +81,7 @@ export const PlanHoursPanel: React.FC<{ rows: PlanHourRow[]; title: string }> = 
   return (
     <Panel title={title} icon={<Scale className="w-4 h-4" />}>
       <ReportTable head={["Loại ngày", "Phân bổ", "Target GMV", "Giờ kế hoạch", `${METRIC.gmvPerHour} kế hoạch`, "Thực tế", "% kế hoạch"]}>
-        {shown.map((r) => line(r.key, DAY_TYPE_SHORT[r.key], r.share, r.planTarget, r.planHours, r.planGmvPerHour!, r.actualGmvPerHour!))}
+        {shown.map((r) => line(r.key, DAY[r.key], r.share, r.planTarget, r.planHours, r.planGmvPerHour!, r.actualGmvPerHour!))}
         {tHours > 0 && line("all", "Cả tháng", 1, tTarget, tHours, tTarget / tHours, tActual / tHours, true)}
       </ReportTable>
     </Panel>
@@ -92,6 +93,7 @@ export const PlanHoursPanel: React.FC<{ rows: PlanHourRow[]; title: string }> = 
 const DAY_TABS: KeyMetricsTab[] = ["daily", "dday", "midmonth", "payday"];
 
 export const DayAbsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: (m: string) => string }> = ({ months, monthLabel }) => {
+  const DAY = useDayNames();
   const tabs = DAY_TABS.filter((t) => months.some((m) => m.stats[t].sessions > 0));
   if (months.length < 2 || !tabs.length) return null;
   const rows = dayAbsRows(months, tabs);
@@ -105,7 +107,7 @@ export const DayAbsPanel: React.FC<{ months: KeyMetricsMonth[]; monthLabel: (m: 
               <th rowSpan={2} className="text-left px-2 py-1.5 font-semibold sticky left-0 z-[1]" style={{ color: PAL.muted, background: PAL.panel }}>Chỉ số</th>
               {tabs.map((t) => (
                 <th key={t} colSpan={months.length} className="px-2 py-1.5 text-center font-black" style={{ color: DAY_ABS_COLOR[t], borderTop: `3px solid ${DAY_ABS_COLOR[t]}`, background: `${DAY_ABS_COLOR[t]}1a`, borderLeft: `2px solid ${DAY_ABS_COLOR[t]}99` }}>
-                  {DAY_TYPE_SHORT[t as CampDayBucket]}
+                  {DAY[t as CampDayBucket]}
                 </th>
               ))}
             </tr>

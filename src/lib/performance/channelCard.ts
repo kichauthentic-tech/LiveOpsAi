@@ -176,7 +176,7 @@ export function planMonthOutlook(x: {
 }) {
   const brandSlots = x.shiftSlots.filter((sl) => sl.brandId === x.brandId);
   const openSlots = brandSlots.filter((sl) => platformOf(sl) === x.platform && sl.status === "open" && !sl.sessionId);
-  const rr = x.locked && x.planSlots && x.planSlots.length > 0 ? planRunRate(x.month, x.planSlots, brandSlots, x.sessions, x.today, x.camp) : null;
+  const rr = x.locked && x.planSlots && x.planSlots.length > 0 ? planRunRate(x.month, x.planSlots, brandSlots, x.sessions, x.today, x.platform, x.camp) : null;
   const target = rr ? { total: rr.total.target, byDate: rr.targetByDate } : null;
   const outlook = monthOutlook(x.month, x.today, x.sessions, openSlots, target, x.camp, x.engineParams);
   return { rr, target, outlook };
@@ -226,7 +226,7 @@ export function buildChannelCard(x: ChannelCardInput): ChannelCard {
   const mStart = `${month}-01`, mEnd = monthEndOf(mStart);
   const locked = x.plan?.status === "locked";
   const camp: CampOverrides | undefined = effectiveCamp(x.plan?.campRanges);
-  const bucketOf = (d: string) => resolveCampBucketType(d, camp);
+  const bucketOf = (d: string) => resolveCampBucketType(d, platform, camp);
 
   const coverage = dataCoverage(x.sessions, today, mStart, mEnd);
   const shownThrough = shownThroughOf(coverage, x.sessions.filter((s) => s.date >= mStart && s.date <= mEnd));

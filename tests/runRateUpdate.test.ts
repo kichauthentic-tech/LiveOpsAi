@@ -31,7 +31,7 @@ function example() {
 }
 const rrOf = (today = "2026-10-07") => {
   const { sessions, shifts, plan } = example();
-  return planRunRate("2026-10", plan, shifts, sessions, today);
+  return planRunRate("2026-10", plan, shifts, sessions, today, "TikTok");
 };
 
 describe("buildAccountRunRate — cắt ở ngày số tới", () => {
@@ -119,7 +119,7 @@ describe("buildAccountRunRate — cắt ở ngày số tới", () => {
 
   test("tháng chưa có số: asOf null, run-rate null, không ném lỗi", () => {
     const { shifts, plan } = example();
-    const r = buildAccountRunRate(planRunRate("2026-10", plan, shifts, [], "2026-10-07"), null);
+    const r = buildAccountRunRate(planRunRate("2026-10", plan, shifts, [], "2026-10-07", "TikTok"), null);
     expect(r.asOf).toBeNull();
     expect(r.total.runRate).toBeNull();
     expect(r.total.keepPace).toBeNull();

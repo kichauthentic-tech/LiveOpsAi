@@ -155,6 +155,9 @@ export const CHANNELS: { key: "liveLinked" | "affiliate" | "video" | "card"; lab
 
 // Nhãn ngắn loại ngày cho tiêu đề cột bảng host (bỏ phần "(13-15)" — khoảng camp có thể bị ghi đè).
 export const DAY_TYPE_SHORT: Record<CampDayBucket, string> = { daily: "Daily", dday: "D-Day", midmonth: "Mid-Month", payday: "Pay Day" };
+/** Tên loại ngày của report đang mở: tháng có đợt đặt tên riêng (TikTok "Sắm Tết") thì report đổi tên theo. */
+export const DayNamesContext = createContext(DAY_TYPE_SHORT);
+export const useDayNames = () => useContext(DayNamesContext);
 
 // Nhãn trục ngắn — 2 biểu đồ đứng cạnh nhau, nhãn đầy đủ (DRIVER_LABEL) dính vào nhau. Nhãn đầy đủ vẫn ở
 // các ô chú thích bên dưới biểu đồ.

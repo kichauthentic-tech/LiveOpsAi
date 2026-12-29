@@ -1,3 +1,4 @@
+import { schedulePlatformOf } from "../reportPlatform";
 import { DAY_KINDS, dayKindsOf, type DayKind } from "./placementRules";
 
 // LUẬT ĐẶT GIỜ THEO THÁNG × NGƯỜI × VAI (migration 0229, lưới "Luật đặt giờ từng người"). Hàm thuần, không đụng DB.
@@ -94,7 +95,7 @@ export function softFit(rule: MonthRule | undefined, s: RuleShift): { ok: boolea
   if (night === "only" && !s.night) return { ok: false, reason: "chỉ nhận ca đêm" };
   if (night === "no" && s.night) return { ok: false, reason: "không nhận ca đêm" };
   if (days.length > 0) {
-    const kinds = dayKindsOf(s.date);
+    const kinds = dayKindsOf(s.date, schedulePlatformOf(s));
     if (!days.some((d) => kinds.has(d))) return { ok: false, reason: "ngoài loại ngày đã đặt" };
   }
   return { ok: true };

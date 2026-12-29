@@ -1,3 +1,4 @@
+import { channelPlatform, type SchedulePlatform } from "../reportPlatform";
 import { LiveSession } from "../../types";
 import { CampDayBucket, getCampaignDayInfo } from "../campaignDays";
 import { sessionDurationHours } from "../pnl";
@@ -30,7 +31,7 @@ export type ForecastParams = Pick<
 type BucketOf = (date: string) => CampDayBucket;
 
 const BUCKETS: CampDayBucket[] = ["daily", "dday", "midmonth", "payday"];
-const fixedBucket: BucketOf = (d) => getCampaignDayInfo(d)?.type ?? "daily";
+const fixedBucketOf = (platform: SchedulePlatform): BucketOf => (d) => getCampaignDayInfo(d, platform)?.type ?? "daily";
 /** Tháng có ít ca hơn thế không dùng làm mức (tháng mới mở, ngày camp lẻ). */
 const MIN_LEVEL_SESSIONS = 8;
 /** Kênh "đủ lịch sử" để dùng dải hẹp: ≥ 3 tháng, mỗi tháng ≥ 40 ca. */
@@ -108,6 +109,7 @@ export interface MonthForecaster {
 /** Mức + mô hình, KHÔNG có hiệu chỉnh lệch (dùng nội bộ để đo lệch của chính các tháng trước). */
 function coreFit(history: LiveSession[], month: string, params: ForecastParams) {
   const hist = history.filter((s) => s.date < `${month}-01` && validHistory(s));
+  const fixedBucket = fixedBucketOf(channelPlatform(history));
   const model = fitAllocationModel(hist, month, { allocEnsembleShare: 1, allocRidge: params.allocRidge, allocMinMonths: 1, allocUseBand: params.allocUseBand, allocUseCampPos: params.allocUseCampPos, allocUseDdayPos: params.allocUseDdayPos, allocUseWeekend: params.allocUseWeekend, allocWeekendRidge: params.allocWeekendRidge });
   if (!model) return null;
   const W = (xs: LiveSession[]) => glmWeights(xs, model, fixedBucket).reduce((a, v) => a + v, 0);
@@ -194,6 +196,7 @@ export function buildMonthForecaster(history: LiveSession[], month: string, para
     const prior = coreFit(history.filter((s) => s.date < cut), p.month, params);
     if (!prior) continue;
     const xs = core.hist.filter((s) => s.date.startsWith(p.month));
+    const fixedBucket = fixedBucketOf(channelPlatform(history));
     const w = glmWeights(xs, prior.model, fixedBucket);
     const f = outOfRangeFactors(xs, fixedBucket, prior.dayHoursP90, params.fcOutOfRangeFactor).perSlot;
     const pred = prior.level * w.reduce((a, v, i) => a + v * f[i], 0);
@@ -472,6 +475,7 @@ export interface ForecastBacktest {
 export function backtestMonthForecast(channel: LiveSession[], params: ForecastParams, today: string): ForecastBacktest {
   assertOnePlatform(channel, "backtestMonthForecast");
   const valid = channel.filter(validHistory);
+  const fixedBucket = fixedBucketOf(channelPlatform(channel));
   const months = [...new Set(valid.map((s) => s.date.slice(0, 7)))].sort().filter((m) => m < today.slice(0, 7));
   const folds: ForecastFold[] = [];
   for (const m of months) {

@@ -49,29 +49,29 @@ describe("parseRuleText — các kiểu ghi trong sheet TỶ LỆ LỊCH", () =>
 describe("ruleFit", () => {
   // 2026-11-13 = thứ 6 + Mid-Month (Campaign); 2026-11-03 = thứ 3 thường; 2026-11-21 = thứ 7 thường
   it("loại ngày", () => {
-    expect([...dayKindsOf("2026-11-13")].sort()).toEqual(["camp", "weekend"]);
-    expect([...dayKindsOf("2026-11-03")]).toEqual(["regular"]);
-    expect([...dayKindsOf("2026-11-21")].sort()).toEqual(["regular", "weekend"]);
+    expect([...dayKindsOf("2026-11-13", "TikTok")].sort()).toEqual(["camp", "weekend"]);
+    expect([...dayKindsOf("2026-11-03", "TikTok")]).toEqual(["regular"]);
+    expect([...dayKindsOf("2026-11-21", "TikTok")].sort()).toEqual(["regular", "weekend"]);
   });
   const weekendCamp: PersonRule = { talentId: "t", clauses: [{ days: ["weekend", "camp"] }], night: false };
   it("6-7-CN + camp: nhận thứ 7 và ngày camp, không nhận thứ 3 thường", () => {
-    expect(ruleFit(weekendCamp, { date: "2026-11-21", brandId: "v", night: false }).ok).toBe(true);
-    expect(ruleFit(weekendCamp, { date: "2026-11-13", brandId: "v", night: false }).ok).toBe(true);
-    expect(ruleFit(weekendCamp, { date: "2026-11-03", brandId: "v", night: false }).ok).toBe(false);
+    expect(ruleFit(weekendCamp, { date: "2026-11-21", platform: "TikTok", brandId: "v", night: false }).ok).toBe(true);
+    expect(ruleFit(weekendCamp, { date: "2026-11-13", platform: "TikTok", brandId: "v", night: false }).ok).toBe(true);
+    expect(ruleFit(weekendCamp, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: false }).ok).toBe(false);
   });
   it("theo brand: JK camp, daily crocs", () => {
     const r: PersonRule = { talentId: "t", clauses: [{ brandId: "j", days: ["camp"] }, { brandId: "c", days: ["regular"] }], night: false };
-    expect(ruleFit(r, { date: "2026-11-13", brandId: "j", night: false }).ok).toBe(true);
-    expect(ruleFit(r, { date: "2026-11-03", brandId: "j", night: false }).ok).toBe(false);
-    expect(ruleFit(r, { date: "2026-11-03", brandId: "c", night: false }).ok).toBe(true);
-    expect(ruleFit(r, { date: "2026-11-03", brandId: "v", night: false }).ok).toBe(false);
+    expect(ruleFit(r, { date: "2026-11-13", platform: "TikTok", brandId: "j", night: false }).ok).toBe(true);
+    expect(ruleFit(r, { date: "2026-11-03", platform: "TikTok", brandId: "j", night: false }).ok).toBe(false);
+    expect(ruleFit(r, { date: "2026-11-03", platform: "TikTok", brandId: "c", night: false }).ok).toBe(true);
+    expect(ruleFit(r, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: false }).ok).toBe(false);
   });
   it("ca đêm + không luật", () => {
     const r: PersonRule = { talentId: "t", clauses: [], night: true };
-    expect(ruleFit(r, { date: "2026-11-03", brandId: "v", night: false }).ok).toBe(false);
-    expect(ruleFit(r, { date: "2026-11-03", brandId: "v", night: true }).ok).toBe(true);
-    expect(ruleFit(undefined, { date: "2026-11-03", brandId: "v", night: false }).ok).toBe(true);
-    expect(ruleFit({ talentId: "t", clauses: [], night: false }, { date: "2026-11-03", brandId: "v", night: false }).ok).toBe(true);
+    expect(ruleFit(r, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: false }).ok).toBe(false);
+    expect(ruleFit(r, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: true }).ok).toBe(true);
+    expect(ruleFit(undefined, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: false }).ok).toBe(true);
+    expect(ruleFit({ talentId: "t", clauses: [], night: false }, { date: "2026-11-03", platform: "TikTok", brandId: "v", night: false }).ok).toBe(true);
   });
   it("describeRule đọc được", () => {
     const r: PersonRule = { talentId: "t", clauses: [{ days: ["weekend", "camp"] }, { brandId: "j", days: ["regular"] }], night: true };

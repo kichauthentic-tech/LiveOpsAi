@@ -28,14 +28,14 @@ import { BookingPlanPanel, LIVE_TARGET_MANUAL_KEY, NextLivePlanPanel, decodeLive
 import { REFUND_FINAL_KEY, applyFinalRate, bookingTotals, decodeRefundFinal, encodeRefundFinal, planGaps, planSums, refundTrackRows } from "../../lib/report/nextMonthPlan";
 import { BLOCK_KEYS, BLOCK_LABEL, decodeEdits, shownBlocks, type InsightBlocks, adsBlocks, affiliateBlocks, keyMetricsBlocks, nextBlocks, nmvBlocks, pageNoteKey, peopleBlocks, type PeopleInsightInput, productsBlocks, shopBlocks, summaryBlocks, whyBlocks, whyMainMetric, type InsightPage, type WhyInsightInput } from "../../lib/report/pageInsights";
 import { contextInsight, HostInsightRow, hostVsPeer, InsightSection, peopleInsight, peopleOpsNote, productsInsight, sectionNextSteps, SectionInsight, shopInsight, shortSku, distinctSkuLabels, whyInsight } from "../../lib/report/sectionInsights";
-import { CAMP_DAY_BUCKET_LABEL, CAMP_DAY_BUCKET_ORDER, effectiveCamp, resolveCampBucketType, type CampDayBucket, type CampOverrides } from "../../lib/campaignDays";
+import { CAMP_DAY_BUCKET_ORDER, effectiveCamp, resolveCampBucketType, type CampDayBucket, type CampOverrides, campNames, campBucketLabel } from "../../lib/campaignDays";
 import { liveFunnel, sessionSpread } from "../../lib/report/rhythm";
 import { adsMonthStats, adsPrevSameCut } from "../../lib/dataraw/adsCampaignOverview";
 import { fmtKeyMetric, KEY_METRICS, keyMetricSheetColumns, keyMetricSheetLabel, keyMetricSheetValue, keyMetricValue, type KeyMetrics } from "../../lib/report/keyMetrics";
 import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, sumDayTypeParts, HOST_DAY_TYPE_ORDER, dataQuality, filterSessions, hostKey, splitUnassignedHost, DataQuality } from "../../lib/performance/hostPerformance";
 
 import { fmtDateVn, fmtFixed, fmtVndFull, fmtVndShort } from "../../lib/format";
-import { CHANNELS, DAY_TYPE_SHORT, PAL, alpha, SECTIONS, chartTooltipStyle, usePal, type ReportSectionId } from "./report/theme";
+import { CHANNELS, DAY_TYPE_SHORT, PAL, alpha, SECTIONS, chartTooltipStyle, usePal, type ReportSectionId, DayNamesContext } from "./report/theme";
 import { chartNum, fmtHours, fmtInt, fmtPct, fmtSessionStart, monthRangeLocal, nextMonthStrLocal, prevMonthStrLocal, promoStatusLabel } from "./report/format";
 import { ChartLegend, PageInsight, KpiTile, Panel, ReportTable, toWaterfall, PageHead, PagePager, PageRail, type PageMetric } from "./report/ui";
 import { dropHeadline, keyMetricsHeadline, observeHeadline, summaryHeadline } from "../../lib/report/pageHeadlines";
@@ -193,7 +193,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const camp = effectiveCamp(p.plan.campRanges);
     // Mốc chốt số: "hôm nay" của report là ngày sau mốc (ca kế hoạch sau mốc chưa tính là đã tới).
     const today = cutoffToday(snapshot.cutoff, todayVn());
-    const rr = planRunRate(month, p.slots, shiftSlots, bs, today, camp);
+    const rr = planRunRate(month, p.slots, shiftSlots, bs, today, REPORT_PLATFORM, camp);
     // "Tới nay" theo ngày đủ số như Dashboard (runRateLive): ngày cuối mới nhập dở chỉ tính target/giờ của ca đã có số.
     const complete = dataCoverage(bs, today, `${month}-01`, rr.through ?? undefined).completeThrough;
     return { rr, bs, camp, toDate: planToDateLive(rr, complete) };
@@ -265,8 +265,10 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // Tháng trước phân loại theo khoảng camp của CHÍNH tháng trước — đem khoảng của tháng này áp vào thì ngày camp
   // tháng trước (vd D-Day 8/8) bị tính thành ngày thường vì khung đó đã bị ghi đè.
   const prevCampOverrides: CampOverrides = useMemo(() => effectiveCamp(plans[prevMonth]?.plan.campRanges), [plans, prevMonth]);
-  const bucketCur = useMemo(() => (d: string) => resolveCampBucketType(d, campOverrides), [campOverrides]);
-  const bucketPrev = useMemo(() => (d: string) => resolveCampBucketType(d, prevCampOverrides), [prevCampOverrides]);
+  // Tên loại ngày theo tháng của report (TikTok 1/2027: "Sắm Tết" thay Mid-Month).
+  const dayNames = useMemo(() => campNames(DAY_TYPE_SHORT, month, REPORT_PLATFORM), [month]);
+  const bucketCur = useMemo(() => (d: string) => resolveCampBucketType(d, REPORT_PLATFORM, campOverrides), [campOverrides]);
+  const bucketPrev = useMemo(() => (d: string) => resolveCampBucketType(d, REPORT_PLATFORM, prevCampOverrides), [prevCampOverrides]);
   // Ads toàn cửa hàng (file TikTok Ads, migration 0137) — tháng report + tháng trước cắt cùng số ngày, chia theo cùng
   // khung camp hiệu lực như mọi bảng khác của report. null = tháng không có file (hoặc bản chụp trước 05/10).
   const adsCurSlice = view.ads[month] ?? null;
@@ -278,7 +280,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   );
   // Tháng cũ hơn chưa đọc Kế Hoạch Tháng ⇒ lịch camp mặc định.
   const bucketAny = useMemo(
-    () => (d: string) => (d.startsWith(month) ? bucketCur(d) : d.startsWith(prevMonth) ? bucketPrev(d) : resolveCampBucketType(d)),
+    () => (d: string) => (d.startsWith(month) ? bucketCur(d) : d.startsWith(prevMonth) ? bucketPrev(d) : resolveCampBucketType(d, REPORT_PLATFORM)),
     [month, prevMonth, bucketCur, bucketPrev]
   );
 
@@ -292,9 +294,9 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         .slice(0, 10)
         .map((r) => {
           const host = String((r.sourceRow as Record<string, unknown> | undefined)?.hostName ?? "").trim();
-          return { ...r, host: host || undefined, dayType: DAY_TYPE_SHORT[bucketCur(vnDateOf(r.startTime))] };
+          return { ...r, host: host || undefined, dayType: dayNames[bucketCur(vnDateOf(r.startTime))] };
         }),
-    [liveCurrent, bucketCur]
+    [liveCurrent, bucketCur, dayNames]
   );
 
   const completedInPeriod = useMemo(
@@ -380,20 +382,20 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   // theo khung); không có kế hoạch chốt ⇒ không có target (không còn ô nhập tay ở Nhập Ads — gộp cấu hình 06/10).
   const planCampTargets = useMemo(() => {
     if (!planCur || planCur.plan.status !== "locked" || planCur.slots.length === 0) return null;
-    return Object.fromEntries(planCampAllocation(planCur.slots, campOverrides).map((a) => [a.key, a.target > 0 ? a.target : null])) as Record<CampDayBucket, number | null>;
+    return Object.fromEntries(planCampAllocation(planCur.slots, REPORT_PLATFORM, campOverrides).map((a) => [a.key, a.target > 0 ? a.target : null])) as Record<CampDayBucket, number | null>;
   }, [planCur, campOverrides]);
   const campDetailRows = useMemo(() => {
     const targets: Record<CampDayBucket, number | null> = planCampTargets ?? { dday: null, midmonth: null, payday: null, daily: null };
     return campCompare(liveCurrent?.rows ?? [], { start: cmp.curStart, end: cmp.curEnd, overrides: campOverrides }, livePrev?.rows ?? [], { start: cmp.prevStart, end: cmp.prevEnd, overrides: prevCampOverrides }, targets).map((r) => ({
       ...r,
-      label: CAMP_DAY_BUCKET_LABEL[r.key],
+      label: campBucketLabel(r.key, month, REPORT_PLATFORM),
       actual: r.cur.gmv,
       hours: r.cur.hours,
       gmvPerHour: r.cur.gmvPerHour,
       ctr: r.cur.ctr,
       ctor: r.cur.ctor
     }));
-  }, [liveCurrent, livePrev, cmp, campOverrides, prevCampOverrides, planCampTargets]);
+  }, [liveCurrent, livePrev, cmp, campOverrides, prevCampOverrides, planCampTargets, month]);
 
   // ============================ Số của 7 phần ============================
   // Phép tính nằm ở lib/report/monthlyReportInsights.ts + deepAnalysis.ts (thuần, có test). Ở đây chỉ nối dây.
@@ -633,7 +635,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   );
   const nextPlan = nextPlanFull ? { targetGmv: planSlotTargetSum(nextPlanFull.slots), status: nextPlanFull.plan.status, slotCount: nextPlanFull.slots.length - nextCancelled.count } : null;
   const nextAllocation = useMemo(
-    () => (nextPlanFull && nextPlanFull.slots.length > 0 ? planCampAllocation(nextPlanFull.slots, nextPlanFull.plan.campRanges, nextCancelled.ids) : null),
+    () => (nextPlanFull && nextPlanFull.slots.length > 0 ? planCampAllocation(nextPlanFull.slots, REPORT_PLATFORM, nextPlanFull.plan.campRanges, nextCancelled.ids) : null),
     [nextPlanFull, nextCancelled]
   );
 
@@ -663,7 +665,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const nextRows = (["daily", "dday", "midmonth", "payday"] as const).map((key) => {
     const a = nextAllocation?.find((x) => x.key === key);
     const camp = campDetailRows.find((r) => r.key === key);
-    return { key, name: DAY_TYPE_SHORT[key], achieved: camp?.cur.gmvPerHour ?? null, sessionsCur: camp?.cur.sessions ?? 0, plan: a ? { hours: a.hours, target: a.target, slots: a.slots } : undefined };
+    return { key, name: campNames(DAY_TYPE_SHORT, nextMonth, REPORT_PLATFORM)[key], achieved: camp?.cur.gmvPerHour ?? null, sessionsCur: camp?.cur.sessions ?? 0, plan: a ? { hours: a.hours, target: a.target, slots: a.slots } : undefined };
   });
   const nextTotal = { key: "all", name: t("Cả tháng", "Whole month"), achieved: liveCurStats.gmvPerHour, sessionsCur: liveCurStats.sessions };
   const dayTypeRows = useMemo(() => dayTypeFactorRows(campDetailRows), [campDetailRows]);
@@ -685,7 +687,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       const p = plans[m];
       let targets: Record<KeyMetricsTab, number | null> | null = null;
       if (!cmp.partial && p?.plan.status === "locked" && p.slots.length > 0) {
-        const alloc = planCampAllocation(p.slots, overrides);
+        const alloc = planCampAllocation(p.slots, REPORT_PLATFORM, overrides);
         const t = Object.fromEntries(alloc.map((a) => [a.key, a.target > 0 ? a.target : null])) as Record<CampDayBucket, number | null>;
         const all = alloc.reduce((s, a) => s + a.target, 0);
         targets = { all: all > 0 ? all : null, ...t };
@@ -735,9 +737,9 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
 
   // GĐ2 — số cho biểu đồ mới (lib/report/reportVisuals.ts).
   const bridgeTarget = useMemo(() => {
-    const b = targetBridge(scoreboard, (k) => DAY_TYPE_SHORT[k]);
+    const b = targetBridge(scoreboard, (k) => dayNames[k]);
     return b ? bridgePoints(cmp.partial ? t("Target tới nay", "Target to date") : t("Target tháng", "Monthly target"), b.start, b.steps, `${METRIC.liveGmv} ${t("thực tế", "actual")}`, b.end) : null;
-  }, [scoreboard, cmp.partial]);
+  }, [scoreboard, cmp.partial, dayNames]);
   const planHours = useMemo(
     () => (planRR ? planHourRows(planRR.rr.slots, planRR.rr.through, Object.fromEntries(campDetailRows.map((r) => [r.key, r.gmvPerHour != null && r.gmvPerHour > 0 ? r.gmvPerHour : null]))) : []),
     [planRR, campDetailRows]
@@ -756,7 +758,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const tiktok = filterSessions(completedInPeriod.filter((s) => platformOf(s) === REPORT_PLATFORM), {});
     const rows = new Map<string, HostInsightRow>();
     for (const b of CAMP_DAY_BUCKET_ORDER) {
-      const part = tiktok.filter((s) => resolveCampBucketType(s.date, campOverrides) === b);
+      const part = tiktok.filter((s) => resolveCampBucketType(s.date, REPORT_PLATFORM, campOverrides) === b);
       for (const r of splitUnassignedHost(byHost(part)).ranked) {
         const cur = rows.get(r.key) ?? { name: r.label, gmv: 0, hours: 0, byBucket: {} };
         cur.gmv += r.gmv;
@@ -784,7 +786,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const [hostDayType, hostDayTypeTeam] = useMemo(() => {
     const counted = {
       sessions: filterSessions(completedInPeriod.filter((s) => platformOf(s) === REPORT_PLATFORM), {}),
-      bucketOf: (date: string) => resolveCampBucketType(date, campOverrides)
+      bucketOf: (date: string) => resolveCampBucketType(date, REPORT_PLATFORM, campOverrides)
     };
     const rows = byHostDayType(counted.sessions, counted.bucketOf);
     return [rows, dayTypeTeamTotals(rows, counted)] as const;
@@ -797,7 +799,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
       {}
     );
     if (prevSessions.length === 0) return undefined;
-    const bucketOf = (date: string) => resolveCampBucketType(date, prevCampOverrides);
+    const bucketOf = (date: string) => resolveCampBucketType(date, REPORT_PLATFORM, prevCampOverrides);
     const rows = byHostDayType(prevSessions, bucketOf);
     return {
       // Host dưới 5 phiên tháng trước: số tháng trước quá nhiễu để so (audit 29/11: Thiện +121% từ vài phiên T10) ⇒ không so.
@@ -850,7 +852,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     const days: Record<CampDayBucket, number[]> = { daily: [], dday: [], midmonth: [], payday: [] };
     for (let d = Number(start.slice(-2)); d <= Number(end.slice(-2)); d++) {
       const date = `${month}-${String(d).padStart(2, "0")}`;
-      days[resolveCampBucketType(date, campOverrides)].push(d);
+      days[resolveCampBucketType(date, REPORT_PLATFORM, campOverrides)].push(d);
     }
     const mm = Number(month.slice(5));
     const out: Partial<Record<CampDayBucket, string>> = {};
@@ -890,7 +892,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const pageAuto = (() => {
     const lastKey = keyMonths.length - 1;
     const keyTable = keyMetricsTable(keyMonths, "all");
-    const dayLabel = (k: CampDayBucket) => DAY_TYPE_SHORT[k];
+    const dayLabel = (k: CampDayBucket) => dayNames[k];
     const scoreAll = scoreboard.find((r) => r.key === "all");
     const sigDays = dayTypeRows.filter((r) => r.significant && (r.change.gmvPerHour ?? 0) !== 0);
     const worstSig = [...sigDays].filter((r) => (r.change.gmvPerHour ?? 0) < 0).sort((a, b) => a.change.gmvPerHour! - b.change.gmvPerHour!)[0];
@@ -980,7 +982,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         weakDays: dayTypeRows
           .filter((r) => r.significant && (r.change.gmvPerHour ?? 0) < 0)
           .sort((a, b) => a.change.gmvPerHour! - b.change.gmvPerHour!)
-          .map((r) => ({ label: DAY_TYPE_SHORT[r.key], gphChange: r.change.gmvPerHour!, hoursChange: r.change.hours }))
+          .map((r) => ({ label: dayNames[r.key], gphChange: r.change.gmvPerHour!, hoursChange: r.change.hours }))
       }),
       why: whyBlocks(whyInput),
       products: productsBlocks({
@@ -1022,7 +1024,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         buckets: adsPlan
           ? CAMP_DAY_BUCKET_ORDER.flatMap((b) => {
               const x = adsPlan.buckets[b];
-              return x ? [{ label: DAY_TYPE_SHORT[b], cost: x.actual, target: x.target, roas: x.liveAds > 0 ? x.liveGmv / x.liveAds : null }] : [];
+              return x ? [{ label: dayNames[b], cost: x.actual, target: x.target, roas: x.liveAds > 0 ? x.liveGmv / x.liveAds : null }] : [];
             })
           : [],
         zeroOrderDays: adsCur?.zeroOrderDays.length ?? 0
@@ -1190,7 +1192,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         ? summaryHeadline({
             liveActual: liveCurStats.gmv,
             liveTarget: liveTargetNow,
-            days: scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => ({ label: DAY_TYPE_SHORT[r.key as CampDayBucket], target: r.targetToDate ?? r.target, actual: r.actual }))
+            days: scoreboard.filter((r) => r.key !== "all" && r.key !== "shop").map((r) => ({ label: dayNames[r.key as CampDayBucket], target: r.targetToDate ?? r.target, actual: r.actual }))
           })
         : id === "keymetrics"
           ? keyMetricsHeadline({
@@ -1495,7 +1497,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             [...hostDayType.filter((h) => h.byBucket[b].sessions > 0).map((h) => ({ name: h.name, part: h.byBucket[b] })), ...(hostDayTypeTeam[b].sessions > 0 ? [{ name: "Toàn team", part: hostDayTypeTeam[b] }] : [])].map(({ name, part }) => {
               const m = dayTypeMetrics(part);
               return {
-                "Loại ngày": campDaysLabel[b] ? `${DAY_TYPE_SHORT[b]} ${campDaysLabel[b]}` : DAY_TYPE_SHORT[b],
+                "Loại ngày": campDaysLabel[b] ? `${dayNames[b]} ${campDaysLabel[b]}` : dayNames[b],
                 "Host": name,
                 [METRIC.sessions]: m.sessions,
                 ...keyMetricSheetColumns(m)
@@ -1523,7 +1525,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                 name: "6 Ads theo ngay",
                 rows: adsCur.days.map((d) => ({
                   "Ngày": fmtDateVn(d.date),
-                  "Loại ngày": CAMP_DAY_BUCKET_LABEL[bucketCur(d.date)],
+                  "Loại ngày": campBucketLabel(bucketCur(d.date), month, REPORT_PLATFORM),
                   "Chi phí": d.cost,
                   "Đơn SKU": d.orders,
                   "Doanh thu gộp": d.revenue,
@@ -1535,7 +1537,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                 rows: [
                   ...CAMP_DAY_BUCKET_ORDER.filter((b) => (adsCur.byBucket?.[b].days ?? 0) > 0).map((b) => {
                     const r = adsCur.byBucket![b];
-                    return { "Loại ngày": CAMP_DAY_BUCKET_LABEL[b], "Số ngày": r.days, "Chi phí": r.cost, "Doanh thu gộp": r.revenue, "ROI": n(r.roi), "ROI tháng trước (cùng số ngày)": n(adsPrev?.byBucket?.[b].roi), "Đơn SKU": r.orders };
+                    return { "Loại ngày": campBucketLabel(b, month, REPORT_PLATFORM), "Số ngày": r.days, "Chi phí": r.cost, "Doanh thu gộp": r.revenue, "ROI": n(r.roi), "ROI tháng trước (cùng số ngày)": n(adsPrev?.byBucket?.[b].roi), "Đơn SKU": r.orders };
                   }),
                   { "Loại ngày": "Cả tháng", "Số ngày": adsCur.days.length, "Chi phí": adsCur.cost, "Doanh thu gộp": adsCur.revenue, "ROI": n(adsCur.roi), "ROI tháng trước (cùng số ngày)": n(adsPrev?.roi), "Đơn SKU": adsCur.orders }
                 ]
@@ -1722,7 +1724,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
               if (classic && ranked.length >= 2) {
                 const hi = ranked[0];
                 const lo = ranked[ranked.length - 1];
-                notes.push(t(`ROI cao nhất ở ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), thấp nhất ở ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`, `Highest ROI on ${DAY_TYPE_SHORT[hi]} (${roiX(adsCur.byBucket![hi].roi)}), lowest on ${DAY_TYPE_SHORT[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`));
+                notes.push(t(`ROI cao nhất ở ${dayNames[hi]} (${roiX(adsCur.byBucket![hi].roi)}), thấp nhất ở ${dayNames[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`, `Highest ROI on ${dayNames[hi]} (${roiX(adsCur.byBucket![hi].roi)}), lowest on ${dayNames[lo]} (${roiX(adsCur.byBucket![lo].roi)}).`));
               }
               if (adsCur.zeroOrderDays.length) {
                 notes.push(`${t(`${adsCur.zeroOrderDays.length} ngày có chi phí Ads nhưng không phát sinh đơn`, `${enCount(adsCur.zeroOrderDays.length, "day")} with Ads spend but no orders`)} (${adsCur.zeroOrderDays.map((d) => fmtDateVn(d.date, false)).join(", ")}) — ${fmtVndFull(adsCur.zeroOrderDays.reduce((a, d) => a + d.cost, 0))}.`);
@@ -1750,7 +1752,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
                       const p = adsPrev?.byBucket?.[b];
                       return (
                         <tr key={b} style={rowStyle(idx)}>
-                          <td className="py-2 px-3 font-semibold" style={{ color: PAL.gold }}>{DAY_TYPE_SHORT[b]}</td>
+                          <td className="py-2 px-3 font-semibold" style={{ color: PAL.gold }}>{dayNames[b]}</td>
                           <td className="py-2 px-3 text-right font-mono" style={{ color: PAL.muted }}>{r.days}</td>
                           <td className="py-2 px-3 text-right font-mono" style={{ color: PAL.cream }}>{fmtVndShort(r.cost)}</td>
                           <td className="py-2 px-3 text-right font-mono" style={{ color: PAL.muted }}>{fmtVndShort(r.revenue)}</td>
@@ -1942,12 +1944,13 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   };
 
 
+  // KHÔNG overflow-hidden ở khung ngoài: nó biến khung thành vùng cuộn riêng nên mục lục `sticky` trôi mất theo trang
+  // (đo 2026-09-29: cuộn 4.000px thì mục lục ở y=−3.691). Bo góc trên giao cho chính mục lục. `-top-3 sm:-top-6` = trừ
+  // đúng padding của <main> (p-3 sm:p-6) để mục lục dính sát mép, không chừa khe cho nội dung lọt qua phía trên.
+  // Không viền khung ngoài (18/10 đợt 2): nền đen của report đã là "trang giấy"; viền thêm làm mọi Panel/ô bên trong thành
+  // hộp lồng hộp (đo trước: 44/47 hộp nằm trong hộp, sâu 4 tầng).
   return (
-    // KHÔNG overflow-hidden ở khung ngoài: nó biến khung thành vùng cuộn riêng nên mục lục `sticky` trôi mất theo trang
-    // (đo 2026-09-29: cuộn 4.000px thì mục lục ở y=−3.691). Bo góc trên giao cho chính mục lục. `-top-3 sm:-top-6` = trừ
-    // đúng padding của <main> (p-3 sm:p-6) để mục lục dính sát mép, không chừa khe cho nội dung lọt qua phía trên.
-    // Không viền khung ngoài (18/10 đợt 2): nền đen của report đã là "trang giấy"; viền thêm làm mọi Panel/ô bên trong thành
-    // hộp lồng hộp (đo trước: 44/47 hộp nằm trong hộp, sâu 4 tầng).
+    <DayNamesContext.Provider value={dayNames}>
     <div className="rt rounded-2xl" style={{ background: PAL.bg }} ref={reportTopRef}>
       <div>
         <PageRail ref={railRef} items={railItems} current={curPage} onSelect={goPage} onExcel={handleExportAll} />
@@ -1984,5 +1987,6 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
         </div>
       </div>
     </div>
+    </DayNamesContext.Provider>
   );
 };

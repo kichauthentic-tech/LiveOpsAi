@@ -28,7 +28,7 @@ const shift = (id: string, date: string, sessionId?: string): ShiftSlot =>
   ({ id, date, startTime: "20:00", endTime: "23:00", brandId: "crocs", brandName: "CROCS", platform: "TikTok", studioName: "", notes: "", status: "finalized", sessionId }) as ShiftSlot;
 
 const DAILY_BASE = ["2026-10-20", "2026-10-21", "2026-10-22", "2026-10-27", "2026-10-28", "2026-10-29"];
-const DDAY_OCT = eachDay("2026-09-28", "2026-10-31").filter((d) => resolveCampBucketType(d) === "dday");
+const DDAY_OCT = eachDay("2026-09-28", "2026-10-31").filter((d) => resolveCampBucketType(d, "TikTok") === "dday");
 
 function setup(week: LiveSession[], extraPlan: { date: string; target: number }[] = [], today = "2026-11-09") {
   const base = [
@@ -39,10 +39,10 @@ function setup(week: LiveSession[], extraPlan: { date: string; target: number }[
   const shifts = week.map((s, i) => shift(`w${i}`, s.date, s.id));
   const slots = [...week.map((s, i) => plan(`p${i}`, s.date, 30e6, `w${i}`)), ...extraPlan.map((x, i) => plan(`x${i}`, x.date, x.target, ""))];
   const sessions = [...base, ...week];
-  const rr = planRunRate("2026-11", slots, shifts, sessions, today);
+  const rr = planRunRate("2026-11", slots, shifts, sessions, today, "TikTok");
   const card = {
     key: "crocs|TikTok", brandId: "crocs", brandName: "CROCS", platform: "TikTok", name: "CROCS", month: "2026-11", rr, report: null,
-    forecast: null, landing: null, need: null, pace: null, target: rr.total.target, bucketOf: (d: string) => resolveCampBucketType(d)
+    forecast: null, landing: null, need: null, pace: null, target: rr.total.target, bucketOf: (d: string) => resolveCampBucketType(d, "TikTok")
   } as unknown as ChannelCard;
   return { card, sessions };
 }
@@ -110,7 +110,7 @@ describe("analyzeWeek", () => {
 
   test("so CÙNG LOẠI NGÀY: ca D-Day gấp đôi Daily nhưng bằng D-Day tháng trước ⇒ bình thường, không phải phát huy", () => {
     const dd = ca("2026-11-10", { actualGmv: 60e6, totalOrders: 60, totalViews: 12_000, productClicks: 6_000, impressions: 240_000 });
-    expect(resolveCampBucketType("2026-11-10")).toBe("dday");
+    expect(resolveCampBucketType("2026-11-10", "TikTok")).toBe("dday");
     const { card, sessions } = setup([dd], [], "2026-11-12");
     const w = buildWeeklyChannel({ card, sessions, from: "2026-11-09", to: "2026-11-15", today: "2026-11-12" });
     const a = analyzeWeek({ w, card, sessions, next: { from: "2026-11-16", to: "2026-11-22" } });

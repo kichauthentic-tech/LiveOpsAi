@@ -39,8 +39,8 @@ export const TreeSection: React.FC<{ card: ChannelCard; sessions: LiveSession[];
   const control = useMemo(() => {
     if (!prof.hasShopAnalytics || !shopCur || !shopPrev) return [];
     const rows = liveGmvByDate(sessions.filter(hasLiveNumbers).map(sessionToLivePerfRow));
-    return controlGroup(shopPrev.days, shopCur.days, win, (d) => resolveCampBucketType(d), bucketOf, { prev: rows, cur: rows });
-  }, [prof, shopCur, shopPrev, sessions, win, bucketOf]);
+    return controlGroup(shopPrev.days, shopCur.days, win, (d) => resolveCampBucketType(d, platform), bucketOf, { prev: rows, cur: rows });
+  }, [prof, shopCur, shopPrev, sessions, win, bucketOf, platform]);
   return (
     <div>
       <p className="text-xs font-bold text-[var(--text-muted)] mb-2">Phân rã {METRIC.gmvPerHour} · ngày Daily so tháng trước</p>
