@@ -17,10 +17,14 @@ export const Chg: React.FC<{ cur: number | null | undefined; prev: number | null
   if (x == null) return <span className="text-[var(--text-faint)]">{none}</span>;
   const good = inv ? x < 0 : x > 0;
   const flat = weak || Math.abs(x) < (points ? 0.0005 : 0.005);
-  const cls = flat ? "text-[var(--text-faint)]" : good ? "text-emerald-400" : "text-rose-400";
+  const cls = flat
+    ? "text-[var(--text-faint)] bg-[var(--surface-base)]"
+    : good
+      ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/12"
+      : "text-rose-600 dark:text-rose-400 bg-rose-500/12";
   const txt = points ? `${(Math.abs(x) * 100).toLocaleString("vi-VN", { maximumFractionDigits: digits })} điểm` : `${fmtPct(x)}%`;
   return (
-    <span className={`font-bold whitespace-nowrap ${cls}`} title={weak ? "Không tô màu: ít ca (dưới 5 ca một bên) hoặc là số giờ — tăng giảm không phải tốt xấu" : undefined}>
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold whitespace-nowrap tabular-nums ${cls}`} title={weak ? "Không tô màu: ít ca (dưới 5 ca một bên) hoặc là số giờ — tăng giảm không phải tốt xấu" : undefined}>
       {x >= 0 ? "▲ +" : "▼ −"}{txt}
     </span>
   );
@@ -41,17 +45,17 @@ export const IdxCell: React.FC<{ index: number; weak?: boolean }> = ({ index, we
   );
 };
 
-export const TH = "px-3 py-2 text-2xs font-semibold text-[var(--text-faint)] whitespace-nowrap text-right first:text-left";
-export const TD = "px-3 py-2 text-right tabular-nums whitespace-nowrap first:text-left";
+export const TH = "px-4 py-2.5 text-2xs font-bold text-[var(--text-faint)] whitespace-nowrap text-right first:text-left bg-[var(--surface-base)]/60";
+export const TD = "px-4 py-2.5 text-right tabular-nums whitespace-nowrap first:text-left";
 
 /** Bảng gọn trong khung (cuộn ngang trong khung khi chật, không đẩy trang tràn). */
 export const Table: React.FC<{ head: React.ReactNode[]; children: React.ReactNode; empty?: string }> = ({ head, children, empty }) => (
-  <div className="overflow-x-auto -mx-4 sm:-mx-5">
+  <div className="overflow-x-auto rounded-2xl border border-[var(--border-muted)]">
     <table className="w-full text-sm">
       <thead><tr className="border-b border-[var(--border-muted)]">{head.map((h, i) => <th key={i} className={TH}>{h}</th>)}</tr></thead>
       <tbody className="divide-y divide-[var(--border-muted)]">{children}</tbody>
     </table>
-    {empty && <p className="px-4 sm:px-5 py-3 text-sm text-[var(--text-faint)]">{empty}</p>}
+    {empty && <p className="px-4 py-4 text-sm text-[var(--text-faint)] text-center">{empty}</p>}
   </div>
 );
 
@@ -69,9 +73,9 @@ export const Table: React.FC<{ head: React.ReactNode[]; children: React.ReactNod
 const infoLabel = (title: React.ReactNode) => (typeof title === "string" ? `${title} — khối này là gì` : undefined);
 
 export const BlockHead: React.FC<{ title: React.ReactNode; sub?: React.ReactNode; info?: React.ReactNode; right?: React.ReactNode; nav?: string }> = ({ title, sub, info, right, nav }) => (
-  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 mb-3" data-section={nav}>
+  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 mb-4" data-section={nav}>
     <div className="min-w-0">
-      <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-1.5">
+      <h3 className="text-base font-black text-[var(--text)] flex items-center gap-1.5">
         {title}
         {info && <InfoDot label={infoLabel(title)}>{info}</InfoDot>}
       </h3>

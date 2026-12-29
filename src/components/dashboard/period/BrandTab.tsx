@@ -1,6 +1,6 @@
 import { platformText } from "../../../lib/metricGlossary";
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, BarChart3, CalendarDays, Clapperboard, Megaphone } from "lucide-react";
+import { AlertTriangle, BarChart3, CalendarDays, Clapperboard, Megaphone, RotateCcw, Send } from "lucide-react";
 import type { Brand, LiveSession } from "../../../types";
 import type { CampDayBucket } from "../../../lib/campaignDays";
 import { resolveCampBucketType } from "../../../lib/campaignDays";
@@ -64,7 +64,14 @@ export const BrandTab: React.FC<{
   const isCur = card ? card.month === today.slice(0, 7) : P.isCurrentMonth;
   const [showFc, setShowFc] = useState(false);
   const [pick, setPick] = useState<LensPick>({ lens: "month", week: null, wave: "dday", day: null, shiftId: null });
+  const [analysisTab, setAnalysisTab] = useState<"metrics" | "tree" | "slots">("metrics");
   const lens: Lens = live ? pick.lens : "month";
+  const hasTree = live && lens === "month" && !!card;
+  const hasSlots = lens === "month" || lens === "wave";
+  const activeAnalysisTab: "metrics" | "tree" | "slots" =
+    analysisTab === "tree" && !hasTree ? "metrics" : analysisTab === "slots" && !hasSlots ? "metrics" : analysisTab;
+  const isFilteredScope = live && (lens !== "month" || pick.week != null);
+  const resetScope = () => setPick({ lens: "month", week: null, wave: "dday", day: null, shiftId: null });
   const files = useBrandFiles(brand.id, platform, P.end.slice(0, 7));
   const weeks = useMemo(() => (r ? weekRows(r) : null), [r]);
   const waves = useMemo(() => (r ? waveRows(r) : null), [r]);
@@ -94,10 +101,8 @@ export const BrandTab: React.FC<{
 
       {r || isCur ? (
         <>
-          {r ? <RunRateHead vm={vm!} onNavigate={onNavigate} /> : <NoPlan vm={vm} brand={brand} platform={platform} onOpenMonthPlan={onOpenMonthPlan} />}
-          <InsightNote noteKey={`${nk}:head`} label="run-rate & dự báo" />
-          {/* Bản tin cho brand (cổng brand 0179) — một hàng gọn, không còn là khối lớn (user 22/10). */}
-          {isCur && card && card.state !== "off" && <BulletinComposer card={card} />}
+          {r ? <RunRateHead vm={vm!} isCur={isCur} onNavigate={onNavigate} /> : <NoPlan vm={vm} brand={brand} platform={platform} onOpenMonthPlan={onOpenMonthPlan} />}
+          <InsightNote noteKey={`${nk}:head`} label="tiến độ & dự báo" />
         </>
       ) : (
         <>
@@ -152,100 +157,245 @@ export const BrandTab: React.FC<{
         </>
       )}
 
-      <KeyMetrics platform={platform} scope={scope}>
-        <ScopeFunnel platform={platform} scope={scope} sessions={sessions} />
-        {live && lens === "month" && card && <TreeSection card={card} sessions={sessions} platform={platform} files={files} />}
-      </KeyMetrics>
-      <InsightNote noteKey={`${nk}:metrics`} label="Key Metrics" />
-
-      {(lens === "month" || lens === "wave") && (
-        <>
-          <SlotTable s={slotScope} within={lens === "wave" ? "đợt" : "kỳ"} />
-          {lens === "month" && card && <SlotSuggestions card={card} sessions={sessions} />}
-          <InsightNote noteKey={`${nk}:slots`} label="khung giờ" />
-        </>
+      {isFilteredScope && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3.5 py-2 text-xs">
+          <span className="text-[var(--text)]">
+            Đang lọc phân tích theo <b className="text-[var(--accent-text)]">{scope.by.toLowerCase().includes(scope.label.toLowerCase()) ? scope.by : `${scope.by} · ${scope.label}`}</b>
+            <span className="text-[var(--text-muted)]"> (so với {scope.baseLabel})</span>
+          </span>
+          <button
+            type="button"
+            onClick={resetScope}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold text-xs text-[var(--accent-text)] hover:bg-[var(--accent)]/15 min-h-[26px]"
+          >
+            <RotateCcw className="w-3 h-3" />Xem lại cả tháng
+          </button>
+        </div>
       )}
+
+      <KeyMetrics platform={platform} scope={scope}
+        tabs={
+          (hasTree || hasSlots) ? (
+            <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1" role="tablist" aria-label="Phân tích chuyên sâu">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeAnalysisTab === "metrics"}
+                onClick={() => setAnalysisTab("metrics")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold min-h-[30px] transition-colors ${activeAnalysisTab === "metrics" ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+              >
+                Chỉ số &amp; Phễu
+              </button>
+              {hasTree && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeAnalysisTab === "tree"}
+                  onClick={() => setAnalysisTab("tree")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold min-h-[30px] transition-colors ${activeAnalysisTab === "tree" ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+                >
+                  Phân rã GMV/giờ
+                </button>
+              )}
+              {hasSlots && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeAnalysisTab === "slots"}
+                  onClick={() => setAnalysisTab("slots")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold min-h-[30px] transition-colors ${activeAnalysisTab === "slots" ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+                >
+                  Khung giờ &amp; Đề xuất
+                </button>
+              )}
+            </div>
+          ) : undefined
+        }
+        showDetailGroups={activeAnalysisTab === "metrics"}
+      >
+        {activeAnalysisTab === "metrics" && <ScopeFunnel platform={platform} scope={scope} sessions={sessions} />}
+        {activeAnalysisTab === "tree" && hasTree && card && <TreeSection card={card} sessions={sessions} platform={platform} files={files} />}
+        {activeAnalysisTab === "slots" && hasSlots && (
+          <div className="space-y-4">
+            <SlotTable s={slotScope} within={lens === "wave" ? "đợt" : "kỳ"} />
+            {lens === "month" && card && <SlotSuggestions card={card} sessions={sessions} />}
+          </div>
+        )}
+      </KeyMetrics>
+      <InsightNote noteKey={`${nk}:${activeAnalysisTab === "slots" ? "slots" : "metrics"}`} label={activeAnalysisTab === "slots" ? "khung giờ" : "Năng suất"} />
     </div>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Đầu tab: đồng hồ RUN-RATE + 2 ô nhỏ bên dưới; bên phải tên, 2 câu, 4 ô (bố cục cũ của app, user chốt 22/10)
+// Đầu tab: Hero gọn 2 cột — trái: đồng hồ % TARGET + trạng thái + tốc độ cần; phải: 4 ô KPI 2×2
 // ---------------------------------------------------------------------------
 
-const RunRateHead: React.FC<{ vm: AccountVM; onNavigate: (tab: string) => void }> = ({ vm, onNavigate }) => {
+const RunRateHead: React.FC<{ vm: AccountVM; isCur: boolean; onNavigate: (tab: string) => void }> = ({ vm, isCur, onNavigate }) => {
+  const [showBulletin, setShowBulletin] = useState(false);
   const r = vm.report!, t = r.total, card = vm.card;
   const ahead = (t.gap ?? 0) >= 0, gap = Math.abs(t.gap ?? 0);
   const fill = card?.landing ? TONE_FILL[card.landing.key] : "var(--text-faint)";
   const rrColor = TONE_VAR[toneOfPct(t.runRate)];
   const fc = card?.forecast ?? null;
   const pM = t.target ? t.actual / t.target : null, pF = fc && t.target ? fc.p50 / t.target : null;
-  const lead = fc && (t.runRate ?? 0) >= 0.95 && card?.landing && (card.landing.key === "unlikely" || card.landing.key === "short") ? `Run-rate ${pct(t.runRate)} nhưng vẫn "${LANDING_LABEL[card.landing.key]}": dự báo` : "Dự báo";
   const tentative = r.tail.shifts > 0;
-  const small = "rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 grid grid-rows-[auto_auto_auto_auto] text-center justify-items-center min-w-0";
+  const canBulletin = isCur && !!card && card.state !== "off";
+  const cmt = card?.commitment ?? null;
+  const needOk = card?.need && card.need.blended != null ? card.need.blended >= card.need.perHour : null;
+
   return (
-    <div className="relative rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6 overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.14]" style={{ background: `radial-gradient(900px 260px at 0% 0%, ${chartColor(vm.brand.name)}, transparent 70%)` }} />
-      <div className="relative grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
-        <div className="flex flex-col items-center gap-2">
-          <RunRateGauge value={pM} tone={toneOfPct(pM)} color={fill} />
-          {card && <CardPill card={card} />}
-          <div className="grid grid-cols-1 gap-2 w-full mt-1">
-            <div className={small}>
-              <span className="text-2xs text-[var(--text-faint)] truncate">Dự báo cuối tháng</span>
-              <b className="text-lg font-black tabular-nums leading-tight" style={{ color: fc ? fill : "var(--text-faint)" }}>{fc ? pct(pF) : "—"}</b>
-              <span className="text-2xs text-[var(--text-faint)] truncate tabular-nums">{fc ? `~${money(fc.p50)}` : "kênh mới"}</span>
-              <span className="text-2xs text-[var(--text-faint)] truncate">{fc && card?.landing ? `xác suất đạt ${card.landing.pHit < 0.01 ? "≈ 0%" : pct(card.landing.pHit)}` : "chưa có dự báo"}</span>
-            </div>
-          </div>
+    <div className="relative rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6 shadow-sm overflow-hidden space-y-4">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.10]" style={{ background: `radial-gradient(800px 240px at 0% 0%, ${chartColor(vm.brand.name)}, transparent 70%)` }} />
+
+      {/* Header row */}
+      <div className="relative flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-muted)]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+          <BrandLogo brand={vm.brand} size="sm" />
+          <h3 className="text-base sm:text-lg font-black text-[var(--text)] truncate">{vm.brand.name}</h3>
+          <PlatformChip platform={vm.platform} />
+          <span className="text-xs text-[var(--text-faint)]">Tháng {Number(r.month.slice(5))}/{r.month.slice(0, 4)}{r.asOf ? ` · dữ liệu đến ${ddmm(r.asOf)}` : ""}</span>
         </div>
-        <div className="space-y-3.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <BrandLogo brand={vm.brand} size="md" />
-            <h3 className="text-xl font-black text-[var(--text)]">{vm.brand.name}</h3>
-            <PlatformChip platform={vm.platform} />
-            <span className="text-xs text-[var(--text-faint)]">Tháng {Number(r.month.slice(5))}/{r.month.slice(0, 4)}{r.asOf ? ` · dữ liệu đến ${ddmm(r.asOf)}` : ""}</span>
-          </div>
-          {t.runRate == null ? (
-            <p className="text-sm text-[var(--text-muted)]">Chưa có ca nào đã live và có số liệu trong tháng, nên chưa tính được Run-rate.</p>
-          ) : (
-            <div className="text-sm sm:text-[15px] leading-relaxed text-[var(--text-muted)] space-y-1">
-              <p>Run-rate theo kế hoạch: các ca đã live đạt <b className="text-[var(--text)]">{money(t.actual)}</b> trên target của chính các ca đó <b className="text-[var(--text)]">{money(t.targetToDate)}</b>, {ahead ? "vượt" : "thiếu"} <b style={{ color: ahead ? "var(--success)" : rrColor }}>{money(gap)}</b> so với tiến độ.</p>
-              {card && (
-                <p>
-                  {fc ? <>{lead} cuối tháng <b className="text-[var(--text)]">~{money(fc.p50)}</b> (khoảng {money(Math.max(0, fc.lo))}–{money(fc.hi)}){pF != null && <>, <b className="text-[var(--text)]">{pct(pF)}</b> target</>}.</> : card.newChannel ? "Kênh mới (dưới 15 ca lịch sử): chưa dự báo cuối tháng." : "Chưa đủ số + lịch để dự báo cuối tháng."}
-                  {card.need && <> Để đạt target cần <b className="text-[var(--text)]">{money(card.need.perHour)}/giờ</b> cho {Math.round(card.need.hours)} giờ live còn trong lịch{card.need.blended != null && <> (hiện đạt {money(card.need.blended)}/giờ)</>}.</>}
-                </p>
+        {canBulletin && (
+          <button
+            type="button"
+            onClick={() => setShowBulletin((v) => !v)}
+            aria-expanded={showBulletin}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border min-h-[30px] transition-colors ${showBulletin ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)]"}`}
+          >
+            <Send className="w-3.5 h-3.5" />{showBulletin ? "Ẩn bản tin" : "Gửi bản tin"}
+          </button>
+        )}
+      </div>
+
+      {/* Main 2-column grid */}
+      <div className="relative grid gap-5 md:grid-cols-[220px_minmax(0,1fr)] items-center">
+        {/* Left: % Target gauge + landing badge + required pace */}
+        <div className="flex flex-col items-center gap-2 text-center">
+          <RunRateGauge value={pM} tone={toneOfPct(pM)} size={152} caption="% target" color={fill} />
+          {card && <CardPill card={card} />}
+          {card?.need && (
+            <div className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 text-2xs space-y-0.5 tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-faint)]">Cần ({Math.round(card.need.hours)}h còn)</span>
+                <b className="text-[var(--text)]">{money(card.need.perHour)}/h</b>
+              </div>
+              {card.need.blended != null && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-faint)]">Hiện đạt</span>
+                  <b style={{ color: needOk ? "var(--success)" : "var(--danger)" }}>{money(card.need.blended)}/h</b>
+                </div>
               )}
             </div>
           )}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            {[
-              ["Target tháng", money(t.target), `% Target ${pct(pM)}`],
-              ["Đã đạt", money(t.actual), `${t.elapsedDays} ngày đã tính`],
-              ["Target luỹ kế", money(t.targetToDate), "target các ca đến ngày có dữ liệu"],
-              [ahead ? "Vượt target luỹ kế" : "Chênh so target luỹ kế", <span key="g" style={{ color: ahead ? "var(--success)" : rrColor }}>{`${ahead ? "+" : "−"}${money(gap)}`}</span>, r.offPlan.length > 0 ? `${r.offPlan.length} ca ngoài kế hoạch: ${money(r.offPlanActual)}` : ""]
-            ].map(([l, v, h], i) => (
-              <div key={i} className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3 min-w-0">
-                <p className="text-xs text-[var(--text-muted)]">{l}</p>
-                <p className="text-lg font-black tabular-nums text-[var(--text)] leading-tight mt-0.5">{v}</p>
-                <p className="text-2xs text-[var(--text-faint)] mt-0.5 truncate">{h || " "}</p>
-              </div>
-            ))}
-          </div>
-          {card?.commitment && <p className="text-xs text-[var(--text-muted)]">Giờ cam kết: đã live <b className="text-[var(--text)]">{Math.round(card.commitment.deliveredHours)}/{Math.round(card.commitment.committedHours)} giờ</b> · còn {Math.round(card.commitment.scheduledHours)} giờ trong lịch{card.commitment.gapHours > 0.5 ? <b className="text-amber-300"> · thiếu {Math.round(card.commitment.gapHours)} giờ chưa xếp</b> : ""}</p>}
-          {(tentative || vm.missingSessions > 0) && (
-            <div className="flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 leading-snug">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-px text-amber-300" />
-              <div className="flex-1 min-w-0 space-y-0.5">
-                {tentative && <p>Run-rate gồm {r.tail.shifts} ca sau ngày đủ số{vm.completeThrough ? ` (${ddmm(vm.completeThrough)})` : ""}{r.tail.lastShift ? `, tới ca ${r.tail.lastShift.startTime}–${r.tail.lastShift.endTime} ${ddmm(r.tail.lastShift.date)}` : ""}, mỗi ca so với target đúng ca đó{r.tail.unreconciled > 0 ? `; ${r.tail.unreconciled} ca chưa đối soát nên còn đổi` : ""}.</p>}
-                {vm.missingSessions > 0 && <p>{vm.missingSessions} ca đã live chưa có số liệu{vm.oldestMissing ? `, cũ nhất ${ddmm(vm.oldestMissing)}` : ""}{r.noDataCount - r.noDataWaiting > 0 ? ": run-rate có thể thấp hơn thực tế." : ": chưa vào run-rate, có số liệu là tự cập nhật."}</p>}
-              </div>
-              {vm.missingSessions > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="font-bold underline underline-offset-2 hover:text-amber-100 min-h-[24px]">Mở Sổ Ca</button>}
+        </div>
+
+        {/* Right: 2x2 balanced KPI tiles */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+          {/* 1. Đã đạt / Target tháng */}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3.5 space-y-1.5 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Đã đạt / Target tháng</span>
+              <span className="text-2xs text-[var(--text-faint)] tabular-nums">{t.elapsedDays} ngày đã tính</span>
             </div>
-          )}
+            <div className="flex items-baseline gap-1.5 tabular-nums">
+              <b className="text-xl font-black text-[var(--text)] leading-none">{money(t.actual)}</b>
+              <span className="text-xs text-[var(--text-faint)]">/ {money(t.target)}</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-[var(--surface)] overflow-hidden">
+              <div className="h-full rounded-full transition-all" style={{ width: `${pM == null ? 0 : Math.min(100, pM * 100)}%`, background: fill }} />
+            </div>
+          </div>
+
+          {/* 2. Run-rate tới nay */}
+          <div
+            className="rounded-2xl border p-4 space-y-1.5 min-w-0"
+            style={{
+              borderColor: t.runRate != null ? `color-mix(in srgb, ${rrColor} 30%, var(--border))` : "var(--border)",
+              background: t.runRate != null ? `color-mix(in srgb, ${rrColor} 7%, var(--surface-base))` : "var(--surface-base)"
+            }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Run-rate tới nay</span>
+              {t.runRate != null && (
+                <b className="text-xs tabular-nums" style={{ color: ahead ? "var(--success)" : rrColor }}>{ahead ? "+" : "−"}{money(gap)}</b>
+              )}
+            </div>
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <b className="text-xl font-black leading-none" style={{ color: t.runRate != null ? rrColor : "var(--text-faint)" }}>{t.runRate != null ? pct(t.runRate) : "—"}</b>
+              <span className="text-2xs text-[var(--text-faint)] truncate">target luỹ kế {money(t.targetToDate)}</span>
+            </div>
+            <p className="text-2xs text-[var(--text-faint)] truncate">
+              {t.runRate == null ? "Chưa có ca có số liệu" : r.offPlan.length > 0 ? `${r.offPlan.length} ca ngoài kế hoạch: ${money(r.offPlanActual)}` : ahead ? "Đang vượt tiến độ kế hoạch" : "Đang chậm hơn tiến độ kế hoạch"}
+            </p>
+          </div>
+
+          {/* 3. Dự báo cuối tháng */}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3.5 space-y-1.5 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Dự báo cuối tháng</span>
+              {pF != null && <b className="text-xs tabular-nums" style={{ color: fill }}>{pct(pF)} target</b>}
+            </div>
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <b className="text-xl font-black leading-none" style={{ color: fc ? "var(--text)" : "var(--text-faint)" }}>{fc ? `~${money(fc.p50)}` : "—"}</b>
+              {fc && card?.landing && (
+                <span className="text-2xs text-[var(--text-faint)] truncate">{LANDING_LABEL[card.landing.key]}</span>
+              )}
+            </div>
+            <p className="text-2xs text-[var(--text-faint)] truncate tabular-nums">
+              {fc ? `Khoảng ${money(Math.max(0, fc.lo))} – ${money(fc.hi)}` : card?.newChannel ? "Kênh mới (< 15 ca lịch sử)" : "Chưa đủ số để dự báo"}
+            </p>
+          </div>
+
+          {/* 4. Giờ live cam kết */}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3.5 space-y-1.5 min-w-0">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--text-muted)]">Giờ live cam kết</span>
+              {cmt && cmt.committedHours > 0 && (
+                <span className="text-2xs text-[var(--text-faint)] tabular-nums">{Math.round((cmt.deliveredHours / cmt.committedHours) * 100)}%</span>
+              )}
+            </div>
+            {cmt ? (
+              <>
+                <div className="flex items-baseline gap-1.5 tabular-nums">
+                  <b className="text-xl font-black text-[var(--text)] leading-none">{Math.round(cmt.deliveredHours)}h</b>
+                  <span className="text-xs text-[var(--text-faint)]">/ {Math.round(cmt.committedHours)}h</span>
+                  <span className="text-2xs text-[var(--text-faint)] ml-auto truncate">+{Math.round(cmt.scheduledHours)}h đã xếp</span>
+                </div>
+                <div className="relative h-1.5 rounded-full bg-[var(--surface)] overflow-hidden">
+                  <div className="absolute inset-y-0 left-0 bg-[var(--accent)]" style={{ width: `${Math.min(100, (cmt.deliveredHours / Math.max(1, cmt.committedHours)) * 100)}%` }} />
+                  <div className="absolute inset-y-0 bg-[var(--accent)] opacity-30" style={{ left: `${Math.min(100, (cmt.deliveredHours / Math.max(1, cmt.committedHours)) * 100)}%`, width: `${Math.max(0, Math.min(100 - (cmt.deliveredHours / Math.max(1, cmt.committedHours)) * 100, (cmt.scheduledHours / Math.max(1, cmt.committedHours)) * 100))}%` }} />
+                </div>
+                {cmt.gapHours > 0.5 && <p className="text-2xs font-bold text-amber-300">Thiếu {Math.round(cmt.gapHours)} giờ chưa xếp lịch</p>}
+              </>
+            ) : (
+              <>
+                <b className="block text-xl font-black text-[var(--text-faint)] leading-none">—</b>
+                <p className="text-2xs text-[var(--text-faint)]">Chưa đặt cam kết giờ tháng này</p>
+              </>
+            )}
+          </div>
         </div>
       </div>
+
+      {/* Collapsible BulletinComposer */}
+      {showBulletin && canBulletin && card && (
+        <div className="relative pt-1">
+          <BulletinComposer card={card} />
+        </div>
+      )}
+
+      {/* Warning banner */}
+      {(tentative || vm.missingSessions > 0) && (
+        <div className="relative flex flex-wrap items-start gap-x-3 gap-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200 leading-snug">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-px text-amber-300" />
+          <div className="flex-1 min-w-0 space-y-0.5">
+            {tentative && <p>Run-rate gồm {r.tail.shifts} ca sau ngày đủ số{vm.completeThrough ? ` (${ddmm(vm.completeThrough)})` : ""}{r.tail.lastShift ? `, tới ca ${r.tail.lastShift.startTime}–${r.tail.lastShift.endTime} ${ddmm(r.tail.lastShift.date)}` : ""}{r.tail.unreconciled > 0 ? `; ${r.tail.unreconciled} ca chưa đối soát` : ""}.</p>}
+            {vm.missingSessions > 0 && <p>{vm.missingSessions} ca đã live chưa có số liệu{vm.oldestMissing ? `, cũ nhất ${ddmm(vm.oldestMissing)}` : ""}.</p>}
+          </div>
+          {vm.missingSessions > 0 && <button type="button" onClick={() => onNavigate("sessions")} className="font-bold underline underline-offset-2 hover:text-amber-100 min-h-[24px]">Mở Sổ Ca</button>}
+        </div>
+      )}
     </div>
   );
 };
@@ -312,36 +462,47 @@ const ShiftPicker: React.FC<{ r: NonNullable<AccountVM["report"]>; day: string; 
   return (
     <Card>
       <BlockHead title="Từng ca" sub="chọn ngày rồi bấm một ca" info="Key Metrics bên dưới đổi theo ca đang chọn." />
-      <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
-        {days.map((x) => (
-          <button key={x.date} type="button" aria-pressed={x.date === d?.date} onClick={() => onDay(x.date)}
-            className={`shrink-0 min-w-[52px] rounded-xl border px-2 py-1.5 text-center min-h-[48px] ${x.date === d?.date ? "border-[var(--accent)] bg-[var(--accent)]/10" : x.withData < x.shifts && x.state !== "future" ? "border-amber-500/40" : "border-[var(--border)]"}`}>
-            <span className="block text-2xs text-[var(--text-faint)]">{WEEKDAY[weekdayIdx(x.date)]}</span>
-            <b className="block text-sm text-[var(--text)] tabular-nums">{x.date.slice(8, 10)}</b>
-          </button>
-        ))}
+      <div className="flex gap-1.5 overflow-x-auto pb-1.5 -mx-1 px-1">
+        {days.map((x) => {
+          const active = x.date === d?.date;
+          const pctDay = x.withData && x.target > 0 ? x.actual / x.target : null;
+          const dotColor = x.withData < x.shifts && x.state !== "future" ? "var(--warning)" : pctDay != null ? TONE_VAR[toneOfPct(pctDay)] : "transparent";
+          return (
+            <button key={x.date} type="button" aria-pressed={active} onClick={() => onDay(x.date)}
+              className={`shrink-0 min-w-[54px] rounded-2xl border px-2 py-2 text-center min-h-[54px] transition-all flex flex-col items-center justify-center gap-0.5 ${active ? "border-[var(--accent)] bg-[var(--accent)]/12 shadow-sm" : x.withData < x.shifts && x.state !== "future" ? "border-amber-500/40 bg-[var(--surface-base)]" : "border-[var(--border-muted)] bg-[var(--surface-base)]/60 hover:border-[var(--border)]"}`}>
+              <span className="block text-2xs text-[var(--text-faint)] leading-none">{WEEKDAY[weekdayIdx(x.date)]}</span>
+              <b className="block text-sm font-black text-[var(--text)] tabular-nums leading-tight">{x.date.slice(8, 10)}</b>
+              <i className="w-1.5 h-1.5 rounded-full" style={{ background: dotColor }} aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
       {d && (
         <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 rounded-2xl border border-[var(--border-muted)] bg-[var(--surface-base)] px-3.5 py-2.5 text-sm">
             <b className="text-[var(--text)]">Ngày {ddmm(d.date)} · {WEEKDAY[weekdayIdx(d.date)]}</b>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)]">{d.bucket === "daily" ? "Daily" : WAVE_NAME[d.bucket]}</span>
-            <span className="text-xs text-[var(--text-faint)]">{d.withData}/{d.shifts} ca có số liệu</span>
-            <span className="sm:ml-auto text-[var(--text-muted)]">Đạt <b className="text-[var(--text)] tabular-nums">{d.withData ? money(d.actual) : "—"}</b> / target <b className="text-[var(--text)] tabular-nums">{money(d.target)}</b>{d.withData && d.target ? <> · <b className="tabular-nums">{pct(d.actual / d.target)}</b></> : null}</span>
+            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-muted)] text-[var(--text-muted)]">{d.bucket === "daily" ? "Daily" : WAVE_NAME[d.bucket]}</span>
+            <span className="text-xs text-[var(--text-faint)] tabular-nums">{d.withData}/{d.shifts} ca có số</span>
+            <span className="sm:ml-auto text-xs sm:text-sm text-[var(--text-muted)] tabular-nums">Đạt <b className="text-[var(--text)]">{d.withData ? money(d.actual) : "—"}</b> / target <b className="text-[var(--text)]">{money(d.target)}</b>{d.withData && d.target ? <> · <b style={{ color: TONE_VAR[toneOfPct(d.actual / d.target)] }}>{pct(d.actual / d.target)}</b></> : null}</span>
           </div>
-          <div className="mt-2 divide-y divide-[var(--border-muted)]">
+          <div className="mt-2.5 space-y-1.5">
             {shifts.map((s) => {
               const ses = ranToday.find((x) => x.startTime.slice(0, 5) === s.startTime.slice(0, 5));
               const on = !!ses && ses.id === selId;
               const tone = toneOfPct(s.pctTarget);
+              const tColor = TONE_VAR[tone];
               return (
                 <button key={s.id} type="button" disabled={!ses} onClick={() => ses && onShift(ses.id)} aria-pressed={on}
-                  className={`w-full grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[96px_minmax(0,1fr)_110px_minmax(0,200px)_52px] gap-x-3 gap-y-0.5 items-center py-2 px-2 text-left text-sm rounded-lg ${on ? "bg-[var(--accent)]/10" : ses ? "hover:bg-[var(--surface-hover)]/40" : ""}`}>
+                  className={`w-full grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[104px_minmax(0,1fr)_110px_minmax(0,200px)_64px] gap-x-3 gap-y-0.5 items-center py-2.5 px-3 text-left text-sm rounded-2xl border transition-all ${on ? "border-[var(--accent)] bg-[var(--accent)]/10 shadow-sm" : ses ? "border-[var(--border-muted)] bg-[var(--surface-base)]/50 hover:border-[var(--border)] hover:bg-[var(--surface-hover)]/40" : "border-transparent opacity-60"}`}>
                   <span className="tabular-nums font-bold text-[var(--text)]">{on ? "▸ " : ""}{s.startTime}–{s.endTime}</span>
                   <span className="truncate text-[var(--text-muted)]">{[s.hostName, s.assistantName].filter(Boolean).join(" + ") || "Chưa có người"}</span>
                   <span className="text-2xs text-[var(--text-faint)] hidden sm:block">{SHIFT_STATE_LABEL[s.state]}</span>
-                  <span className="tabular-nums text-[var(--text)] col-span-2 sm:col-span-1">{s.state === "done" ? money(s.actual) : s.state === "no_data" ? "Ca đã live, chưa có số liệu" : "Chưa tới giờ"}<span className="text-[var(--text-faint)]"> / target {money(s.target)}</span></span>
-                  <b className="tabular-nums text-right" style={{ color: TONE_VAR[tone] }}>{s.pctTarget == null ? "" : pct(s.pctTarget)}</b>
+                  <span className="tabular-nums text-[var(--text)] col-span-2 sm:col-span-1 font-semibold">{s.state === "done" ? money(s.actual) : s.state === "no_data" ? "Chưa có số liệu" : "Chưa tới giờ"}<span className="font-normal text-[var(--text-faint)]"> / {money(s.target)}</span></span>
+                  <span className="text-right">
+                    {s.pctTarget != null && (
+                      <b className="inline-block px-2 py-0.5 rounded-full text-xs tabular-nums" style={{ color: tColor, background: `color-mix(in srgb, ${tColor} 12%, transparent)` }}>{pct(s.pctTarget)}</b>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -374,8 +535,8 @@ const ScopeFunnel: React.FC<{ platform: ReportPlatform; scope: LensScope; sessio
   );
 };
 
-/** Khối "Năng suất" (06/12: gộp Key Metrics + Phễu LIVE + Phân rã GMV/giờ) — `children` là phễu và phân rã, đứng dưới các chỉ số. */
-const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope; children?: React.ReactNode }> = ({ platform, scope, children }) => {
+/** Khối "Năng suất" (gộp 5 KPI kết quả chính luôn hiện + 3 sub-tab: Chỉ số & Phễu · Phân rã GMV/giờ · Khung giờ & Đề xuất). */
+const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope; tabs?: React.ReactNode; showDetailGroups?: boolean; children?: React.ReactNode }> = ({ platform, scope, tabs, showDetailGroups = true, children }) => {
   const prof = profileOf(platform);
   const curGot = scope.cur.filter(isCountable), baseGot = scope.base.filter(isCountable);
   const c = prof.metrics.ofSessions(curGot, sessionHours), b = prof.metrics.ofSessions(baseGot, sessionHours);
@@ -388,31 +549,48 @@ const KeyMetrics: React.FC<{ platform: ReportPlatform; scope: LensScope; childre
     const vol = VOLUME.has(d.key);
     const cn = vol && cv != null ? cv / kc : cv, bn = vol && bv != null ? bv / kb : bv;
     const ch = bn && cn != null ? cn / bn - 1 : null;
-    const cls = ch == null || d.goodWhenUp == null || Math.abs(ch) < 0.02 || weak ? "text-[var(--text-faint)]" : ch > 0 === d.goodWhenUp ? "text-emerald-400" : "text-rose-400";
+    const cls = ch == null || d.goodWhenUp == null || Math.abs(ch) < 0.02 || weak
+      ? "text-[var(--text-faint)] bg-[var(--surface)]"
+      : ch > 0 === d.goodWhenUp
+        ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/12"
+        : "text-rose-600 dark:text-rose-400 bg-rose-500/12";
     return (
-      <div key={d.key} className={`min-w-0 ${big ? "h-full rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3" : "py-1.5"}`}>
-        <p className="text-xs text-[var(--text-muted)] truncate">{d.label}</p>
-        <p className={`${big ? "text-lg" : "text-sm"} font-black tabular-nums text-[var(--text)] leading-tight`}>{prof.metrics.fmt(d, cv)}</p>
-        <p className="text-2xs truncate">{ch == null ? <span className="text-[var(--text-faint)]">{baseGot.length ? "—" : "kỳ so sánh chưa có số liệu"}</span> : <><span className={`font-bold ${cls}`}>{ch >= 0 ? "+" : "−"}{(Math.abs(ch) * 100).toLocaleString("vi-VN", { maximumFractionDigits: Math.abs(ch) < 0.1 ? 1 : 0 })}%</span> <span className="text-[var(--text-faint)]">({prof.metrics.fmt(d, bn)}{vol && norm ? `/${scope.unit}` : ""})</span></>}</p>
+      <div key={d.key} className={`min-w-0 ${big ? "h-full rounded-2xl border border-[var(--border)] bg-[var(--surface-base)] p-3.5 space-y-1" : "py-1.5"}`}>
+        <p className="text-xs font-medium text-[var(--text-muted)] truncate">{d.label}</p>
+        <p className={`${big ? "text-xl" : "text-sm"} font-black tracking-tight tabular-nums text-[var(--text)] leading-tight`}>{prof.metrics.fmt(d, cv)}</p>
+        <p className="text-2xs truncate flex items-center gap-1.5 flex-wrap">
+          {ch == null ? (
+            <span className="text-[var(--text-faint)]">{baseGot.length ? "—" : "chưa có kỳ so"}</span>
+          ) : (
+            <>
+              <span className={`inline-flex px-1.5 py-px rounded-md font-bold tabular-nums ${cls}`}>{ch >= 0 ? "+" : "−"}{(Math.abs(ch) * 100).toLocaleString("vi-VN", { maximumFractionDigits: Math.abs(ch) < 0.1 ? 1 : 0 })}%</span>
+              <span className="text-[var(--text-faint)] tabular-nums">({prof.metrics.fmt(d, bn)}{vol && norm ? `/${scope.unit}` : ""})</span>
+            </>
+          )}
+        </p>
       </div>
     );
   };
   return (
     <Card>
-      <BlockHead nav="Năng suất" title={`Năng suất · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về bình quân mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} />
+      <BlockHead nav="Năng suất" title={`Năng suất · ${scope.label}`} sub={<><span className="inline-block px-2 py-0.5 rounded-full bg-[var(--surface-base)] text-[var(--text-muted)] mr-1.5">theo: {scope.by}</span>% thay đổi so với {scope.baseLabel}, số trong ngoặc là giá trị kỳ so sánh{norm ? ` (chỉ số tổng quy về bình quân mỗi ${scope.unit})` : ""} · {curGot.length} ca có số liệu</>} right={tabs} />
       {curGot.length === 0 ? (
         <p className="text-sm text-[var(--text-muted)]">Không có ca có số liệu trong {scope.label}. Chọn ngày, đợt hoặc ca khác.</p>
       ) : (
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2">{prof.metrics.defs.filter((d) => d.group === "result").map((d) => cell(d, true))}</div>
-          {prof.metrics.groups.filter((g) => g.group !== "result").map((g) => (
-            <div key={g.group}>
-              <p className="text-xs font-bold text-[var(--text-muted)]" title={g.hint}>{g.label}</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-x-4">{prof.metrics.defs.filter((d) => d.group === g.group).map((d) => cell(d, false))}</div>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5">{prof.metrics.defs.filter((d) => d.group === "result").map((d) => cell(d, true))}</div>
+          {showDetailGroups && (
+            <div className="grid gap-3 md:grid-cols-2">
+              {prof.metrics.groups.filter((g) => g.group !== "result").map((g) => (
+                <div key={g.group} className="rounded-2xl border border-[var(--border-muted)] bg-[var(--surface-base)]/60 p-3.5 space-y-2">
+                  <p className="text-xs font-extrabold text-[var(--text)]" title={g.hint}>{g.label}</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">{prof.metrics.defs.filter((d) => d.group === g.group).map((d) => cell(d, false))}</div>
+                </div>
+              ))}
             </div>
-          ))}
-          {weak && baseGot.length > 0 && <p className="text-xs text-[var(--text-faint)]">Dưới 5 ca ở một bên: % thay đổi hiển thị mờ, chưa kết luận.</p>}
-          {prof.metrics.coverageNotes(c).map((n) => <p key={n.text} className={`text-xs ${n.tone === "warn" ? "text-amber-300" : "text-[var(--text-faint)]"}`}>{n.text}</p>)}
+          )}
+          {showDetailGroups && weak && baseGot.length > 0 && <p className="text-xs text-[var(--text-faint)]">Dưới 5 ca ở một bên: % thay đổi hiển thị mờ, chưa kết luận.</p>}
+          {showDetailGroups && prof.metrics.coverageNotes(c).map((n) => <p key={n.text} className={`text-xs ${n.tone === "warn" ? "text-amber-300" : "text-[var(--text-faint)]"}`}>{n.text}</p>)}
         </div>
       )}
       {children && <div className="mt-4 pt-4 border-t border-[var(--border-muted)] space-y-5">{children}</div>}

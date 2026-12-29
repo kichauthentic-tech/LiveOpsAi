@@ -22,7 +22,7 @@ import { ddmm, useTooltip } from "./dashboard/shared";
 import { AllAccounts } from "./dashboard/period/AllAccounts";
 import { BrandTab } from "./dashboard/period/BrandTab";
 import { MonthlyResults } from "./dashboard/period/MonthlyResults";
-import { DashboardNotesProvider, NoteWeekBar } from "./dashboard/DashboardNotes";
+import { DashboardNotesProvider, NoteWeekButton } from "./dashboard/DashboardNotes";
 import { isoWeekStart } from "../lib/dateUtils";
 import type { AccountVM } from "./runrate/types";
 
@@ -161,6 +161,7 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
           {view !== "history" && <div className="flex gap-1 rounded-xl border border-[var(--border)] p-1 overflow-x-auto" role="group" aria-label="Tháng">
             {months.map((m) => <button key={m} type="button" aria-pressed={month === m} onClick={() => setMonth(m)} className={seg(month === m)}>{m === curMonth ? "Tháng này" : `T${Number(m.slice(5))}`}</button>)}
           </div>}
+          <NoteWeekButton week={noteWeek} onChange={setNoteWeek} today={today} />
           {view !== "history" && <button type="button" onClick={exportXlsx} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[32px]">
             <Download className="w-3.5 h-3.5" />Tải Excel
           </button>}
@@ -172,7 +173,6 @@ export const AgencyDashboard: React.FC<AgencyDashboardProps> = (props) => {
         </p>}
       </PageHeader>
       <SectionNav />
-      <NoteWeekBar week={noteWeek} onChange={setNoteWeek} today={today} />
 
       {view === "history" ? (
         <MonthlyResults platforms={allPlatforms} brands={allBrands} brandChannels={brandChannels} sessions={sessions} shiftSlots={shiftSlots} today={today} onOpen={openAccount} />

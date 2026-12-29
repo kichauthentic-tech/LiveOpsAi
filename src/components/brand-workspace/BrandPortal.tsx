@@ -76,8 +76,9 @@ export const BrandPortal: React.FC<{
               <StatTile frame="card" size="lg" label="Dự báo cuối tháng" value={p.forecast != null ? `~${fmtVndShort(p.forecast)}` : "—"} hint={p.forecast != null ? "theo lịch live còn lại và GMV/giờ gần đây" : "kênh mới, chưa đủ lịch sử để ước tính"} />
               <StatTile frame="card" size="lg" label="Giờ live đã thực hiện" value={p.hours ? `${hrs(p.hours.delivered)} / ${hrs(p.hours.committed)}` : "—"} hint={p.hours ? `cam kết hợp đồng · còn ${hrs(p.hours.scheduled)} trong lịch` : "chưa có cam kết giờ cho tháng này"}>
                 {p.hours && p.hours.committed > 0 && (
-                  <div className="relative h-2 mt-1.5 rounded bg-[var(--surface-base)]" role="img" aria-label={`Đã live ${hrs(p.hours.delivered)} trên ${hrs(p.hours.committed)} cam kết`}>
-                    <div className="absolute inset-y-0 left-0 rounded bg-[var(--success)]" style={{ width: `${Math.min(100, (p.hours.delivered / p.hours.committed) * 100)}%` }} />
+                  <div className="relative h-2 mt-1.5 rounded-full bg-[var(--surface-base)] overflow-hidden" role="img" aria-label={`Đã live ${hrs(p.hours.delivered)} trên ${hrs(p.hours.committed)} cam kết`}>
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-[var(--success)]" style={{ width: `${Math.min(100, (p.hours.delivered / p.hours.committed) * 100)}%` }} />
+                    <div className="absolute inset-y-0 bg-[var(--success)] opacity-30" style={{ left: `${Math.min(100, (p.hours.delivered / p.hours.committed) * 100)}%`, width: `${Math.max(0, Math.min(100 - (p.hours.delivered / p.hours.committed) * 100, (p.hours.scheduled / p.hours.committed) * 100))}%` }} />
                   </div>
                 )}
               </StatTile>
@@ -88,22 +89,22 @@ export const BrandPortal: React.FC<{
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2 items-start">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2" aria-label="Lịch 7 ngày tới">
-          <h3 className="font-bold text-[var(--text)] flex items-center gap-2"><CalendarDays className="w-4 h-4 text-[var(--accent-text)]" /> Lịch 7 ngày tới · {week.length} ca</h3>
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-2.5" aria-label="Lịch 7 ngày tới">
+          <h3 className="font-black text-[var(--text)] flex items-center gap-2"><CalendarDays className="w-4 h-4 text-[var(--accent-text)]" /> Lịch 7 ngày tới · {week.length} ca</h3>
           {week.length === 0 ? <p className="text-sm text-[var(--text-faint)]">Chưa có ca nào trong 7 ngày tới.</p> : (
-            <ul className="divide-y divide-[var(--border)]">
+            <ul className="divide-y divide-[var(--border-muted)]">
               {week.map((s) => (
-                <li key={s.id} className="grid grid-cols-[84px_100px_minmax(0,1fr)] gap-2 py-2 text-sm">
+                <li key={s.id} className="grid grid-cols-[84px_100px_minmax(0,1fr)] gap-2 py-2.5 text-sm">
                   <span className="tabular-nums text-[var(--text-muted)]">{dmw(s.date)}</span>
-                  <span className="tabular-nums text-[var(--text)]">{s.startTime.slice(0, 5)}–{s.endTime.slice(0, 5)}</span>
+                  <span className="tabular-nums font-semibold text-[var(--text)]">{s.startTime.slice(0, 5)}–{s.endTime.slice(0, 5)}</span>
                   <span className="truncate text-[var(--text)]">{s.hostName || "chưa xếp host"}</span>
                 </li>
               ))}
             </ul>
           )}
         </section>
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2" aria-label="Báo cáo tháng">
-          <h3 className="font-bold text-[var(--text)] flex items-center gap-2"><FileText className="w-4 h-4 text-[var(--accent-text)]" /> Báo cáo tháng</h3>
+        <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm space-y-2.5" aria-label="Báo cáo tháng">
+          <h3 className="font-black text-[var(--text)] flex items-center gap-2"><FileText className="w-4 h-4 text-[var(--accent-text)]" /> Báo cáo tháng</h3>
           {published.length === 0 ? <p className="text-sm text-[var(--text-faint)]">Chưa có báo cáo tháng nào được phát hành.</p> : (
             <ul className="divide-y divide-[var(--border)]">
               {published.map((m) => (

@@ -1,8 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Copy, NotebookPen, Pencil, Plus, Trash2, X } from "lucide-react";
 import { addDays, isoWeekNumber, isoWeekStart } from "../../lib/dateUtils";
 import { fetchDashboardNotes, saveDashboardNote, type DashboardNotes } from "../../lib/db/dashboardNotes";
 import { useToast } from "../../hooks/useToast";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
 
 // Ghi chú insight dưới từng phần của Dashboard (20/12/2026, user: "dưới mỗi phần có một phần note phân tích insight có thể chỉnh sửa
 // để làm report tuần", rồi "giữ theo tuần"). Một ghi chú = (tuần đang chọn thứ Hai→Chủ nhật, khoá phần); tuần sau không đè tuần trước.
@@ -60,6 +61,51 @@ export const DashboardNotesProvider: React.FC<{ week: string; enabled: boolean; 
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 /** "Tuần 51 · 14/12–20/12" */
 export const weekLabel = (week: string) => `Tuần ${isoWeekNumber(week).week} · ${dm(week)}–${dm(addDays(week, 6))}`;
+
+/** Nút chọn tuần ghi chú insight dạng popover gọn (đặt ngay trên hàng công cụ PageHeader). */
+export const NoteWeekButton: React.FC<{ week: string; onChange: (w: string) => void; today: string }> = ({ week, onChange, today }) => {
+  const ctx = useContext(NotesCtx);
+  const [open, setOpen] = useState(false);
+  useEscapeKey(open, () => setOpen(false));
+  if (!ctx) return null;
+  const thisWeek = isoWeekStart(today);
+  const wNum = isoWeekNumber(week).week;
+  const count = Object.keys(ctx.notes).length;
+  const btn = "inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-30 disabled:hover:border-[var(--border)]";
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border min-h-[32px] transition-colors ${open || week !== thisWeek ? "border-[var(--accent)] text-[var(--text)] bg-[var(--accent)]/10" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)]"}`}
+        title={`Ghi chú insight · ${weekLabel(week)}`}
+      >
+        <NotebookPen className="w-3.5 h-3.5" />
+        <span>Ghi chú T{wNum}</span>
+        {count > 0 && <span className="px-1.5 py-px rounded-full text-2xs bg-[var(--accent)]/20 text-[var(--accent-text)] tabular-nums">{count}</span>}
+        <ChevronDown className="w-3 h-3 opacity-70" />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div role="dialog" aria-label="Chọn tuần ghi chú insight" className="absolute right-0 top-full mt-2 z-40 w-72 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xl space-y-2.5">
+            <p className="text-2xs font-semibold text-[var(--text-faint)]">Tuần ghi chú insight (lưu riêng từng tuần)</p>
+            <div className="flex items-center justify-between gap-1.5">
+              <button type="button" className={btn} aria-label="Tuần trước" onClick={() => onChange(addDays(week, -7))}><ChevronLeft className="w-4 h-4" /></button>
+              <b className="text-xs text-[var(--text)] tabular-nums text-center flex-1">{weekLabel(week)}{week === thisWeek ? " (tuần này)" : ""}</b>
+              <button type="button" className={btn} aria-label="Tuần sau" disabled={week >= thisWeek} onClick={() => onChange(addDays(week, 7))}><ChevronRight className="w-4 h-4" /></button>
+            </div>
+            {week !== thisWeek && (
+              <button type="button" onClick={() => onChange(thisWeek)} className="w-full text-center text-xs font-bold text-[var(--accent-text)] hover:underline py-1">Về tuần này</button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
 
 /** Thanh chọn tuần cho ghi chú; chỉ hiện khi có Provider (vai được ghi chú). Không cho chọn tuần tương lai. */
 export const NoteWeekBar: React.FC<{ week: string; onChange: (w: string) => void; today: string }> = ({ week, onChange, today }) => {
@@ -123,10 +169,10 @@ export const InsightNote: React.FC<{ noteKey: string; label?: string; className?
 
   if (!note) {
     return (
-      <div className={className}>
+      <div className={`flex justify-end ${className}`}>
         <button type="button" onClick={open} disabled={!ctx.ready} data-insight-note={noteKey}
-          className="w-full inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[var(--border)] px-3.5 py-2 text-xs font-semibold text-[var(--text-faint)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[34px] disabled:opacity-50">
-          <Plus className="w-3.5 h-3.5" />Thêm insight{label ? ` · ${label}` : ""}
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-2xs font-semibold text-[var(--text-faint)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)] transition-colors min-h-[28px] disabled:opacity-50">
+          <Plus className="w-3 h-3" />Insight{label ? ` · ${label}` : ""}
         </button>
       </div>
     );
