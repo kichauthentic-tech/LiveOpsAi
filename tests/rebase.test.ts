@@ -43,6 +43,17 @@ const base = () => ({
 });
 
 describe("collectRebase", () => {
+  test("ca Website (chỉ lịch) không lọt vào phần chia của TikTok", () => {
+    const set = collectRebase({
+      ...base(),
+      platform: "TikTok",
+      planDrafts: [],
+      sessions: [ses("w", "2026-10-24", "12:00", "14:00", "Upcoming", "Website")],
+      shiftSlots: [shift("wo", "2026-10-15", "19:00", "22:00", "open", undefined, "Website"), shift("tt", "2026-10-16", "19:00", "22:00", "open", undefined, "TikTok")]
+    });
+    expect(set.rows.map((r) => r.key)).toEqual(["add:tt"]);
+  });
+
   const set = collectRebase(base());
   const by = (key: string) => set.rows.find((r) => r.key === key)!;
 
