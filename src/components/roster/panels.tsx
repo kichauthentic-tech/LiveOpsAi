@@ -24,9 +24,10 @@ export interface ChannelRow {
 }
 
 const fmtH = (h: number) => (Math.round(h * 10) / 10).toString().replace(".", ",");
-// Nền chỉ tô khi có vấn đề (ca ổn để trống cho đỡ rối); chấm nhỏ cạnh giờ nói mức độ.
-const CARD_WASH: Record<string, string> = { block: "bg-red-500/10", hole: "bg-red-500/10", warn: "bg-amber-500/10", ok: "bg-[var(--surface-base)]" };
-const SEV_DOT: Record<string, string> = { block: "bg-red-500", hole: "bg-red-500", warn: "bg-amber-400", ok: "" };
+// Nền + vạch trái tô khi có vấn đề (ca ổn để trống cho đỡ rối); chấm nhỏ cạnh giờ nói mức độ.
+const CARD_WASH: Record<string, string> = { block: "bg-[var(--danger)]/10", hole: "bg-[var(--danger)]/10", warn: "bg-[var(--warning)]/10", ok: "bg-[var(--surface-base)]" };
+const CARD_STRIPE: Record<string, string> = { block: "border-l-[3px] border-l-[var(--danger)]", hole: "border-l-[3px] border-l-[var(--danger)]", warn: "border-l-[3px] border-l-[var(--warning)]", ok: "" };
+const SEV_DOT: Record<string, string> = { block: "bg-[var(--danger)]", hole: "bg-[var(--danger)]", warn: "bg-[var(--warning)]", ok: "" };
 
 // ---------------- Lưới tuần ----------------
 export const WeekGrid: React.FC<{
@@ -91,11 +92,15 @@ export const WeekGrid: React.FC<{
         <div ref={headRef} data-week-head className="sticky -top-3 sm:-top-6 z-20 overflow-hidden rounded-t-[11px] bg-[var(--surface-elevated)]">
           <div className="grid" style={gridStyle}>
             <div className="sticky left-0 z-10 bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold text-[var(--text-muted)] border-b border-r border-[var(--border)]">Kênh</div>
-            {days.map((d) => (
-              <div key={d} className={`bg-[var(--surface-elevated)] px-2 py-2 text-xs font-bold border-b border-r border-[var(--border)] ${outside(d) ? "text-[var(--text-faint)] opacity-50" : "text-[var(--text)]"}`}>
-                {dayLabel(d)}
-              </div>
-            ))}
+            {days.map((d) => {
+              const isToday = d === today;
+              return (
+                <div key={d} className={`px-2 py-2 text-xs font-bold border-b border-r border-[var(--border)] flex items-center justify-between gap-1 ${outside(d) ? "bg-[var(--surface-elevated)] text-[var(--text-faint)] opacity-50" : isToday ? "bg-[var(--accent)]/15 text-[var(--accent-text)]" : "bg-[var(--surface-elevated)] text-[var(--text)]"}`}>
+                  <span>{dayLabel(d)}</span>
+                  {isToday && <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-2xs font-black leading-none text-[var(--accent-contrast)]">Hôm nay</span>}
+                </div>
+              );
+            })}
           </div>
         </div>
         {/* Đủ rộng thì bỏ khung cuộn để tên kênh cũng dính được theo trang. */}
@@ -113,8 +118,9 @@ export const WeekGrid: React.FC<{
               {days.map((d) => {
                 if (outside(d)) return <div key={d} aria-hidden className="border-b border-r border-[var(--border)] bg-[var(--surface-elevated)]/40" />;
                 const list = shifts.filter((s) => s.channelKey === ch.key && s.date === d);
+                const isToday = d === today;
                 return (
-                  <div key={d} className="p-1.5 border-b border-r border-[var(--border)] space-y-2 min-w-0">
+                  <div key={d} className={`group/cell p-1.5 border-b border-r border-[var(--border)] space-y-2 min-w-0 ${isToday ? "bg-[var(--accent)]/[0.04]" : ""}`}>
                     {list.map((s) => {
                       const sev = worstSeverity(analysis.byShift.get(s.key)) ?? "ok";
                       const mine = !!focus && (s.hostId === focus.talentId || s.coHostId === focus.talentId);
@@ -125,7 +131,7 @@ export const WeekGrid: React.FC<{
                       const showReg = s.kind === "open" || vacant;
                       // Xếp theo người (Đợt 2) đã ẩn ca không liên quan ⇒ ca còn lại là đang giữ hoặc đã đăng ký (kể cả ca đã giao người khác).
                       const asked = !!focus && !mine && s.registrants.includes(focus.talentId);
-                      const focusCls = !focus ? "" : mine ? "ring-2 ring-emerald-400" : asked ? "ring-2 ring-sky-400" : "opacity-40";
+                      const focusCls = !focus ? "" : mine ? "ring-2 ring-[var(--success)]" : asked ? "ring-2 ring-sky-500" : "opacity-40";
                       const past = pastOf?.(s);
                       return (
                         <div
@@ -140,9 +146,7 @@ export const WeekGrid: React.FC<{
                               onSelect(s.key);
                             }
                           }}
-                          // Bố cục 19/10: thẻ ca chỉ còn vạch màu bên trái (đỏ/vàng/xanh) + nền nhạt — trước mỗi thẻ thêm viền đủ 4 cạnh
-                          // trong ô lưới cũng có viền (~90 hộp lồng một tuần). Ca mở vẫn viền đứt để khác ca đã có người.
-                          className={`relative block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
+                          className={`relative block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${CARD_STRIPE[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
                         >
                           {/* Huy hiệu ở góc, không chen vào dòng giờ: thẻ hẹp nhất (150px) đã vừa khít giờ + chấm + "ĐK". */}
                           {!!past?.count && (
@@ -153,14 +157,19 @@ export const WeekGrid: React.FC<{
                           <span className="mb-1 flex items-center gap-1 whitespace-nowrap border-b border-[var(--border)] px-0.5 pb-1 font-mono text-xs font-bold text-[var(--text)]">
                             {s.startTime}–{s.endTime}
                             {SEV_DOT[sev] && <i className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[sev]}`} aria-label="có cảnh báo" />}
+                            {s.kind === "open" && s.drafted && (
+                              <span title="Ca nháp — chưa công bố, talent chưa thấy" className="rounded bg-[var(--accent)]/15 px-1 font-sans text-2xs font-bold text-[var(--accent-text)]">
+                                nháp
+                              </span>
+                            )}
                             {showReg && (() => {
                               const nCo = s.registrants.filter((id) => roleOf?.(id) === "Assistant").length;
                               const nHost = s.registrants.length - nCo;
-                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} aria-label={`Đăng ký: ${nHost} host, ${nCo} trợ`} className={`ml-auto inline-flex items-center gap-0.5 font-sans ${s.registrants.length > 0 ? "text-emerald-300" : "text-[var(--text-faint)]"}`}><Users className="h-3 w-3" aria-hidden="true" />{nHost}·{nCo}</span>;
+                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} aria-label={`Đăng ký: ${nHost} host, ${nCo} trợ`} className={`ml-auto inline-flex items-center gap-0.5 font-sans ${s.registrants.length > 0 ? "text-[var(--success)]" : "text-[var(--text-faint)]"}`}><Users className="h-3 w-3" aria-hidden="true" />{nHost}·{nCo}</span>;
                             })()}
                           </span>
                           <span className="grid grid-cols-2 items-center gap-1">
-                            {pickable(s, "host", s.hostId ? <PersonPill name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-red-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-red-300">THIẾU HOST</span>)}
+                            {pickable(s, "host", s.hostId ? <PersonPill name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-[var(--danger)]/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--danger)]">THIẾU HOST</span>)}
                             {pickable(
                               s,
                               "co_host",
@@ -171,7 +180,7 @@ export const WeekGrid: React.FC<{
                               ) : unplanned ? (
                                 <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span>
                               ) : (
-                                <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-amber-400/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-amber-300">{s.kind === "open" && s.hostId ? "CẦN TRỢ" : "THIẾU TRỢ"}</span>
+                                <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--warning)]/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--warning)]">{s.kind === "open" && s.hostId ? "CẦN TRỢ" : "THIẾU TRỢ"}</span>
                               )
                             )}
                           </span>
@@ -185,9 +194,9 @@ export const WeekGrid: React.FC<{
                           <span className="block text-2xs font-bold">Đã huỷ{s.cancelReason ? ` · ${s.cancelReason}` : ""}</span>
                         </>
                       );
-                      const cls = `block w-full text-left rounded-lg border border-dashed border-red-400/50 px-1.5 py-1.5 text-red-300/80 ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""}`;
+                      const cls = `block w-full text-left rounded-lg border border-dashed border-[var(--danger)]/50 px-1.5 py-1.5 text-[var(--danger)]/85 ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""}`;
                       return onSelectCancelled && s.date >= today ? (
-                        <button key={s.key} type="button" data-shift-key={s.key} onClick={() => onSelectCancelled(s.key)} title="Ca đã huỷ — bấm để mở lại" className={`${cls} hover:bg-red-500/10`}>
+                        <button key={s.key} type="button" data-shift-key={s.key} onClick={() => onSelectCancelled(s.key)} title="Ca đã huỷ — bấm để mở lại" className={`${cls} hover:bg-[var(--danger)]/10`}>
                           {body}
                         </button>
                       ) : (
@@ -197,7 +206,7 @@ export const WeekGrid: React.FC<{
                       );
                     })}
                     {canAdd && (
-                      <button type="button" onClick={() => onAdd(ch, d)} className="w-full min-h-6 flex items-center justify-center gap-1 rounded-md py-1 text-2xs text-[var(--text-faint)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/60" aria-label={`Thêm ca ${ch.brandName} ${dayLabel(d)}`}>
+                      <button type="button" onClick={() => onAdd(ch, d)} className="w-full min-h-6 flex items-center justify-center gap-1 rounded-md py-1 text-2xs text-[var(--text-faint)] opacity-50 sm:opacity-0 sm:group-hover/cell:opacity-100 focus-visible:opacity-100 transition-opacity hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]/60" aria-label={`Thêm ca ${ch.brandName} ${dayLabel(d)}`}>
                         <Plus className="w-3 h-3" /> ca
                       </button>
                     )}
@@ -211,18 +220,17 @@ export const WeekGrid: React.FC<{
       </div>
       {focus && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs font-bold text-[var(--text)]">
-          <span className="rounded-md ring-2 ring-emerald-400 px-1.5">đã xếp {focus.name} (bấm để bỏ)</span>
-          <span className="rounded-md ring-2 ring-sky-400 px-1.5">{focus.name} đã đăng ký (bấm để xếp / thay)</span>
+          <span className="rounded-md ring-2 ring-[var(--success)] px-1.5">đã xếp {focus.name} (bấm để bỏ)</span>
+          <span className="rounded-md ring-2 ring-sky-500 px-1.5">{focus.name} đã đăng ký (bấm để xếp / thay)</span>
         </p>
       )}
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-[var(--text-muted)]">
-        <span>Viền đỏ = trùng người / thiếu host</span>
+        <span>Vạch đỏ = trùng người / thiếu host</span>
         <span>vàng = cảnh báo</span>
-        <span>đứt = ca mở</span>
-        <span className="line-through text-red-300/80">gạch = ca huỷ (vẫn gửi brand{onSelectCancelled ? ", bấm để mở lại" : ""})</span>
+        <span>đứt = ca mở / nháp</span>
+        <span className="line-through text-[var(--danger)]/85">gạch = ca huỷ (vẫn gửi brand{onSelectCancelled ? ", bấm để mở lại" : ""})</span>
         <InfoDot label="Chú giải viền ca">
-          Viền đỏ: trùng người hoặc ca thiếu host. Nhãn &quot;cần trợ&quot;: chưa công bố tới khi có trợ live hoặc gắn No Asst.
-          Viền đứt: ca mở (nháp / chưa xếp), talent chưa thấy tên người.
+          Vạch trái đỏ: trùng người hoặc ca thiếu host. Vạch trái vàng: cảnh báo. Nhãn &quot;nháp&quot; / viền đứt: ca mở chưa công bố, talent chưa thấy tên người.
         </InfoDot>
       </p>
     </div>
@@ -265,7 +273,7 @@ export const ChecksPanel: React.FC<{ analysis: RosterAnalysis; shifts: RosterShi
           <details key={code} open={items.length > 0 && sev === "block"} className="rounded-xl border border-[var(--border)]">
             <summary className="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer text-sm">
               <span className="text-[var(--text)] font-bold">{label}</span>
-              <span className={`font-mono font-black ${items.length === 0 ? "text-emerald-400" : sev === "warn" ? "text-amber-400" : "text-red-400"}`}>{items.length}</span>
+              <span className={`font-mono font-black ${items.length === 0 ? "text-[var(--success)]" : sev === "warn" ? "text-[var(--warning)]" : "text-[var(--danger)]"}`}>{items.length}</span>
             </summary>
             {items.length > 0 && (
               <ul className="px-3 pb-3 space-y-1 text-xs">
@@ -357,7 +365,7 @@ export const AbsencePanel: React.FC<{
           <div key={s.key} className="rounded-xl border border-[var(--border)] p-3 space-y-2">
             <p className="text-sm font-bold text-[var(--text)]">
               {s.brandName} <PlatformChip platform={s.platform} /> <span className="font-mono">{s.startTime}–{s.endTime}</span> · thiếu {role === "host" ? "host" : "trợ live"}
-              {s.kind === "open" && <span className="text-xs text-sky-300"> (nháp)</span>}
+              {s.kind === "open" && <span className="text-xs text-[var(--accent-text)]"> (nháp)</span>}
             </p>
             {s.segmented && <p className="text-xs text-[var(--text-muted)]">Ca đã chia đoạn người — đổi ở Cửa sổ Ca Live.</p>}
             {!locked &&
@@ -366,14 +374,14 @@ export const AbsencePanel: React.FC<{
                   <span className="text-[var(--text)]">
                     <b>{nm(c.talentId)}</b> · {c.famHost} ca host / {c.famCo} ca trợ ở kênh · {fmtH(c.weekHours)}h tuần
                     {showCost && !c.cost.missing && ` · ca ${fmtVndShort(c.cost.amount)}`}
-                    {c.issues.length > 0 && <span className="text-amber-300"> · {c.issues.join(", ")}</span>}
+                    {c.issues.length > 0 && <span className="text-[var(--warning)]"> · {c.issues.join(", ")}</span>}
                   </span>
                   <button type="button" disabled={busy} onClick={() => onAssign(s, role, c.talentId, `Báo nghỉ: ${nm(person)}`)} className="shrink-0 px-3 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40">
                     Xếp
                   </button>
                 </div>
               ))}
-            {!locked && list.length === 0 && <p className="text-xs text-red-300">Không còn ai rảnh và đủ điều kiện.</p>}
+            {!locked && list.length === 0 && <p className="text-xs text-[var(--danger)]">Không còn ai rảnh và đủ điều kiện.</p>}
           </div>
         );
       })}
@@ -436,7 +444,7 @@ export const MatrixPanel: React.FC<{ channels: ChannelRow[]; fam: FamiliarityMap
             <tr className="border-t border-[var(--border)] bg-[var(--surface-elevated)] font-bold">
               <td className="px-2 py-2 sticky left-0 bg-[var(--surface-elevated)] text-[var(--text)]">Host ≥ 3 ca</td>
               {bench.map((n, i) => (
-                <td key={channels[i].key} className={`px-2 py-2 text-center ${n < 3 ? "text-red-400" : "text-emerald-400"}`}>
+                <td key={channels[i].key} className={`px-2 py-2 text-center ${n < 3 ? "text-[var(--danger)]" : "text-[var(--success)]"}`}>
                   {n}
                 </td>
               ))}
@@ -527,7 +535,7 @@ export const HoursCostPanel: React.FC<{
                 ))}
               </select>
             </label>
-            <button type="button" disabled={readOnly || busy || openDrafts === 0} onClick={onFindCost} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white font-bold disabled:opacity-40">
+            <button type="button" disabled={readOnly || busy || openDrafts === 0} onClick={onFindCost} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-bold disabled:opacity-40">
               Tìm cách giảm chi phí
             </button>
             {costPlan && (
@@ -545,7 +553,7 @@ export const HoursCostPanel: React.FC<{
           {costPlan && costPlan.moves.length > 0 && (
             <div className="space-y-1">
               <p className="text-sm text-[var(--text)]">
-                Tiết kiệm <b className="text-emerald-400">{fmtVndShort(costPlan.save)}</b> tuần này ({totalCost > 0 ? `${fmtFixed((costPlan.save / totalCost) * 100, 1)}%` : "—"} chi phí người theo lịch).
+                Tiết kiệm <b className="text-[var(--success)]">{fmtVndShort(costPlan.save)}</b> tuần này ({totalCost > 0 ? `${fmtFixed((costPlan.save / totalCost) * 100, 1)}%` : "—"} chi phí người theo lịch).
               </p>
               <ul className="text-xs space-y-0.5">
                 {costPlan.moves.map((m) => {
@@ -553,7 +561,7 @@ export const HoursCostPanel: React.FC<{
                   return (
                     <li key={`${m.shiftKey}|${m.role}`} className="text-[var(--text-muted)]">
                       {s ? `${s.brandName} ${dayLabel(s.date)} ${s.startTime}–${s.endTime}` : "ca"} · {m.role === "host" ? "Host" : "Trợ"}: {nameOf(m.from)} → <b className="text-[var(--text)]">{nameOf(m.to)}</b> · −{fmtVndShort(m.save)}
-                      {m.fixes && <span className="text-emerald-300"> · gỡ cả cảnh báo</span>}
+                      {m.fixes && <span className="text-[var(--success)]"> · gỡ cả cảnh báo</span>}
                     </li>
                   );
                 })}
@@ -675,7 +683,7 @@ export const RulesPanel: React.FC<{ rules: RosterRules; readOnly: boolean; busy:
         {num("maxStreakDays", "Số ngày làm liên tiếp tối đa", "Ngày thứ (ngưỡng + 1) liền thì cảnh báo.")}
         {num("minRoomChangeMinutes", "Phút tối thiểu khi đổi phòng", "Hai ca nối khác phòng mà nghỉ ít hơn thì cảnh báo.")}
       </div>
-      <button type="button" disabled={readOnly || busy || JSON.stringify(draft) === JSON.stringify(rules)} onClick={() => onSave(draft)} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-40">
+      <button type="button" disabled={readOnly || busy || JSON.stringify(draft) === JSON.stringify(rules)} onClick={() => onSave(draft)} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-bold disabled:opacity-40">
         Lưu ngưỡng
       </button>
     </div>

@@ -7,9 +7,9 @@ import type { PersonLoad } from "../../lib/roster/monthPlanner";
 const fmtH = (h: number) => (Math.round(h * 10) / 10).toString().replace(".", ",");
 const STATUS_TEXT: Record<PersonLoad["status"], string> = { below: "Dưới tối thiểu", ok: "Trong khoảng", over: "Vượt tối đa", idle: "Chưa có ca" };
 const STATUS_CLASS: Record<PersonLoad["status"], string> = {
-  below: "text-amber-300 border-amber-500/30 bg-amber-500/10",
-  ok: "text-emerald-300 border-emerald-500/30 bg-emerald-500/10",
-  over: "text-red-300 border-red-500/30 bg-red-500/10",
+  below: "text-[var(--warning)] border-[var(--warning)]/35 bg-[var(--warning)]/10",
+  ok: "text-[var(--success)] border-[var(--success)]/35 bg-[var(--success)]/10",
+  over: "text-[var(--danger)] border-[var(--danger)]/35 bg-[var(--danger)]/10",
   idle: "text-[var(--text-faint)] border-[var(--border)]"
 };
 
