@@ -50,8 +50,13 @@ export interface ApplyResult {
   rejected: string[];
 }
 
-export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult>; onApplyRules?: (rows: RuleProposalRow[]) => Promise<ApplyResult> }> = ({ getData, onOpenShift, onApply, onApplyRules }) => {
-  const [open, setOpen] = useState(false);
+export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult>; onApplyRules?: (rows: RuleProposalRow[]) => Promise<ApplyResult>; hideFab?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }> = ({ getData, onOpenShift, onApply, onApplyRules, hideFab, open: controlledOpen, onOpenChange }) => {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : innerOpen;
+  const setOpen = (v: boolean) => {
+    setInnerOpen(v);
+    onOpenChange?.(v);
+  };
   const [stored] = useState(readModel);
   const [model, setModel] = useState<RosterChatModel>(stored ?? "sonnet");
   // Chưa chọn lần nào: server có khoá Claude thì Sonnet, chỉ có Gemini thì Flash-Lite.
@@ -164,7 +169,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
 
   return (
     <>
-      {!open && (
+      {!open && !hideFab && (
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -217,7 +222,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
             )}
             {msgs.map((m, i) => (
               <div key={i} className={m.role === "user" ? "ml-8 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--text)] whitespace-pre-wrap" : "text-sm leading-relaxed"}>
-                <div className={m.error ? "text-rose-400" : "text-[var(--text)]"}>{m.role === "assistant" && !m.error ? <Answer text={m.text} /> : m.text}</div>
+                <div className={m.error ? "text-[var(--danger)]" : "text-[var(--text)]"}>{m.role === "assistant" && !m.error ? <Answer text={m.text} /> : m.text}</div>
                 {m.shown && m.shown.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {m.shown.map((s) => (
@@ -234,7 +239,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
                           <b>{r.label}</b> · {r.role === "host" ? "host" : "trợ"} <b>{r.talentName}</b>
                           {r.replaces ? ` (thay ${r.replaces})` : ""} · tuần {r.weekHoursAfter}h
                           {r.reason && <span className="block text-[var(--text-muted)]">{r.reason}</span>}
-                          {r.warnings.length > 0 && <span className="block text-amber-300">{r.warnings.join("; ")}</span>}
+                          {r.warnings.length > 0 && <span className="block text-[var(--warning)]">{r.warnings.join("; ")}</span>}
                         </span>
                       </label>
                     ))}
@@ -254,7 +259,7 @@ export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: 
                           <b>{r.talentName}</b> · {r.role === "host" ? "host" : "trợ"}
                           <span className="block text-[var(--text-muted)]">{r.before} → <b className="text-[var(--text)]">{r.after}</b></span>
                           {r.reason && <span className="block text-[var(--text-muted)]">{r.reason}</span>}
-                          {r.warnings.length > 0 && <span className="block text-amber-300">{r.warnings.join("; ")}</span>}
+                          {r.warnings.length > 0 && <span className="block text-[var(--warning)]">{r.warnings.join("; ")}</span>}
                         </span>
                       </label>
                     ))}

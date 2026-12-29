@@ -18,9 +18,9 @@ export interface MonthCard {
 }
 
 const PILL: Record<"bad" | "warn" | "good" | "off", string> = {
-  bad: "bg-rose-500/15 text-rose-400 border-rose-500/30",
-  warn: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  good: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+  bad: "bg-[var(--danger)]/15 text-[var(--danger)] border-[var(--danger)]/35",
+  warn: "bg-[var(--warning)]/15 text-[var(--warning)] border-[var(--warning)]/35",
+  good: "bg-[var(--success)]/15 text-[var(--success)] border-[var(--success)]/35",
   off: "bg-[var(--surface-elevated)] text-[var(--text-faint)] border-[var(--border)]"
 };
 
@@ -83,7 +83,7 @@ const HalfLine: React.FC<{ month: string; h: HalfStatus; today: string }> = ({ m
       <span className="text-[var(--text-faint)]">ca {halfRange(month, h.half)}:</span>
       <span>hạn đăng ký {h.deadline ? fmtWhen(h.deadline) : "chưa đặt"}</span>
       <span>· chốt {h.publishBy ? ddmm(h.publishBy) : "chưa đặt"}</span>
-      <span className={late ? "text-rose-400 font-bold" : left === "xong" ? "text-emerald-400" : "text-amber-300"}>· {late ? `quá hạn chốt — ${left}` : left}</span>
+      <span className={late ? "text-[var(--danger)] font-bold" : left === "xong" ? "text-[var(--success)]" : "text-[var(--warning)]"}>· {late ? `quá hạn chốt — ${left}` : left}</span>
     </li>
   );
 };

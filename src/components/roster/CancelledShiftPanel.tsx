@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import type { Talent } from "../../types";
 import { PlatformChip } from "../common/PlatformChip";
@@ -28,6 +28,13 @@ interface Props {
 
 export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, readOnly, busy, onClose, onRestore, onReopenOpen }) => {
   const nm = (id: string | undefined) => (id ? talentShortName(talents.find((t) => t.id === id)) || "?" : "");
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   // Người cũ còn rảnh không: cùng luật chặn của bộ gợi ý người (trùng ca, "x" ở luật tháng, brand không nhận).
   const hostBlock = useMemo(() => (shift.hostId ? checkPlacement(shift, shift.hostId, "host", ctx, analysis.entries).blocked : undefined), [shift, ctx, analysis]);
   const coBlock = useMemo(() => (shift.coHostId ? checkPlacement(shift, shift.coHostId, "co_host", ctx, analysis.entries).blocked : undefined), [shift, ctx, analysis]);
@@ -41,7 +48,7 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
       {id ? (
         <span className="text-right">
           <b className="text-[var(--text)]">{nm(id)}</b>
-          <span className={`block text-2xs ${block ? "text-red-300" : "text-emerald-300"}`}>{block ? block : "còn rảnh khung này"}</span>
+          <span className={`block text-2xs ${block ? "text-[var(--danger)]" : "text-[var(--success)]"}`}>{block ? block : "còn rảnh khung này"}</span>
         </span>
       ) : (
         <span className="text-[var(--text-faint)]">chưa có</span>
@@ -50,10 +57,12 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
   );
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-full sm:w-[480px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label="Ca đã huỷ">
+    <>
+    <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
+    <aside className="fixed inset-y-0 right-0 z-50 w-full sm:w-[480px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label="Ca đã huỷ">
       <div className="p-4 border-b border-[var(--border)] flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="text-2xs font-semibold text-red-300">{dayLabel(shift.date)} · Ca đã huỷ</p>
+          <p className="text-2xs font-semibold text-[var(--danger)]">{dayLabel(shift.date)} · Ca đã huỷ</p>
           <h3 className="text-lg font-black text-[var(--text)] flex flex-wrap items-center gap-2">
             {shift.brandName} <PlatformChip platform={shift.platform} />
             <span className="font-mono">{shift.startTime}–{shift.endTime}</span>
@@ -61,7 +70,7 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
           <p className="text-xs text-[var(--text-muted)]">
             Phòng {shift.studioName || "chưa đặt"} · {fmtH(shiftHours(shift))} giờ
           </p>
-          {shift.cancelReason && <p className="text-xs text-red-300/90">Lý do huỷ: {shift.cancelReason}</p>}
+          {shift.cancelReason && <p className="text-xs text-[var(--danger)]/90">Lý do huỷ: {shift.cancelReason}</p>}
         </div>
         <button type="button" onClick={onClose} className="p-1.5 rounded-lg border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]" aria-label="Đóng">
           <X className="w-4 h-4" />
@@ -83,7 +92,7 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
                 type="button"
                 disabled={busy || !canKeep}
                 onClick={() => canKeep && onRestore(shift, shift.hostId!, keepCo)}
-                className="w-full text-left px-3 py-2 rounded-xl bg-[var(--accent)] text-white font-bold disabled:opacity-40"
+                className="w-full text-left px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] font-bold disabled:opacity-40"
               >
                 Mở lại ca, giữ host {nm(shift.hostId)}
                 {keepCo ? ` + trợ ${nm(keepCo)}` : shift.coHostId ? " (trợ cũ bận — chưa có trợ)" : ""}
@@ -105,5 +114,6 @@ export const CancelledShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, tal
         <p className="text-2xs text-[var(--text-faint)]">{openOnly ? "Mở lại xong, gạch ngang của ca này không còn trên lịch gửi brand." : "Mở lại xong, gạch ngang của ca này không còn trên lịch gửi brand. Lý do mở lại ghi vào nhật ký đổi lịch."}</p>
       </div>
     </aside>
+    </>
   );
 };
