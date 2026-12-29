@@ -44,7 +44,8 @@ const SHOPEE = PLATFORM_PROFILES.Shopee.id;
 // Bản 10 (27/12): phần cả shop tự trừ hàng quà tặng bị Shopee ghi giá (withoutGiftSales).
 // Bản 11 (27/12): doanh số và ROAS Ads cũng trừ quà tặng (withoutGiftAds).
 // Bản 12 (27/12): tháng có quà tặng hiện lại bảng khoảng giá khi file Thành phần doanh số đã loại quà.
-export const SHOPEE_SNAPSHOT_VERSION = 12;
+// Bản 13 (29/12): "phiên" = ca YFB — một phiên Live List nối dài qua 5 ca đếm là 5 (shiftCounts).
+export const SHOPEE_SNAPSHOT_VERSION = 13;
 
 export interface ShopeeHeadline {
   gmv: number; // doanh số đặt
@@ -177,6 +178,45 @@ export interface ShopeeStreamRow {
   engaged?: number;
   comments?: number;
   avgViewSec?: number;
+  /** Số phiên (ca) dòng này được đếm: nối dài qua 5 ca = 5; phiên ngoài ca YFB = 1; bật lại trong ca đã đếm = 0. Thiếu = 1. */
+  ca?: number;
+}
+
+/** Số phiên của một nhóm dòng Live List — đếm theo ca, không theo số dòng. */
+export const phienCount = (rows: readonly { ca?: number }[]): number => rows.reduce((n, r) => n + (r.ca ?? 1), 0);
+
+const streamId = (s: Pick<ShopeeStream, "date" | "time">) => `SHP-${s.date}-${s.time.replace(":", "")}`;
+const MIN_OVERLAP_MS = 30 * 60_000;
+
+/**
+ * Mỗi ca tính đúng một phiên, gắn vào dòng Live List sớm nhất của ca (mã `live_room_ids` sau đối soát).
+ * Ca xong chưa có mã thì gắn theo giờ: dòng chồng giờ nhiều nhất, tối thiểu 30 phút.
+ */
+export function shiftCounts(streams: ShopeeStream[], sessions: LiveSession[]): number[] {
+  const at = (date: string, hm: string) => new Date(`${date}T${hm.slice(0, 5)}:00+07:00`).getTime();
+  const byId = new Map(streams.map((s, i) => [streamId(s), i]));
+  const spans = streams.map((s) => [at(s.date, s.time), at(s.date, s.time) + s.durationSec * 1000]);
+  const count = streams.map(() => 0);
+  const covered = new Set<number>();
+  for (const x of sessions) {
+    if (x.status === "Cancelled") continue;
+    let mine = (x.liveRoomIds ?? []).flatMap((id) => byId.get(id) ?? []).sort((a, b) => spans[a][0] - spans[b][0]);
+    if (!mine.length && !x.liveRoomIds?.length && x.status === "Completed") {
+      const from = at(x.date, x.startTime);
+      let to = at(x.date, x.endTime);
+      if (to <= from) to += 86_400_000; // ca qua nửa đêm
+      let best = -1, most = 0;
+      spans.forEach(([a, b], i) => {
+        const overlap = Math.min(b, to) - Math.max(a, from);
+        if (overlap >= MIN_OVERLAP_MS && overlap > most) { best = i; most = overlap; }
+      });
+      mine = best >= 0 ? [best] : [];
+    }
+    if (!mine.length) continue;
+    count[mine[0]] += 1;
+    mine.forEach((i) => covered.add(i));
+  }
+  return count.map((n, i) => (covered.has(i) ? n : 1));
 }
 
 export interface ShopeeHistoryMonth {
@@ -320,8 +360,17 @@ const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSnapshot {
   const { brandId, month, streams, days, products, overview } = input;
-  const headline = shopeeHeadline(streams, days, overview);
   const prev = input.prev;
+  const mineShopee = input.sessions.filter((s) => s.brandId === brandId && platformOf(s) === SHOPEE);
+  const rowsOf = (list: ShopeeStream[]): ShopeeStreamRow[] => {
+    const n = shiftCounts(list, mineShopee);
+    return list.map((s, i) => ({ ...streamRow(s), ca: n[i] }));
+  };
+  const streamRows = rowsOf(streams);
+  const caOf = new Map(streams.map((s, i) => [s, streamRows[i].ca!]));
+  const countOf = (list: ShopeeStream[]) => list.reduce((n, s) => n + caOf.get(s)!, 0);
+  const base = shopeeHeadline(streams, days, overview);
+  const headline = streams.length > 0 ? { ...base, liveSessions: phienCount(streamRows) } : base;
 
   // ---- ca trong app
   const appSessions = input.sessions.filter((s) => s.brandId === brandId && platformOf(s) === SHOPEE && s.date.startsWith(month) && s.status !== "Cancelled");
@@ -353,7 +402,7 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
     });
     const hours = sum(rows, hoursOf);
     const gmv = sum(rows, (s) => s.salesPlaced);
-    return { key: sl.key, label: sl.label, sessions: rows.length, hours, gmv, gmvPerHour: ratio(gmv, hours), avgViewers: rows.length ? sum(rows, (s) => s.viewers) / rows.length : null };
+    return { key: sl.key, label: sl.label, sessions: countOf(rows), hours, gmv, gmvPerHour: ratio(gmv, hours), avgViewers: rows.length ? sum(rows, (s) => s.viewers) / rows.length : null };
   }).filter((r) => r.sessions > 0);
 
   // ---- loại ngày camp: khung của Kế Hoạch Tháng Shopee, không có thì lịch cố định (cùng hàm với report TikTok)
@@ -372,7 +421,7 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
         key: k,
         label: CAMP_LABEL[k],
         days: new Set(rows.map((s) => s.date)).size,
-        sessions: rows.length,
+        sessions: countOf(rows),
         hours,
         gmv,
         share: ratio(gmv, totalGmvForShare),
@@ -410,8 +459,8 @@ export function buildShopeeSnapshot(input: ShopeeSnapshotInput): ShopeeReportSna
     prev,
     days,
     noLiveDays,
-    streams: streams.map(streamRow),
-    history: (input.history ?? []).map((h) => ({ month: h.month, campDays: campDaysOf(h.month, h.campOverrides), streams: h.streams.map(streamRow) })),
+    streams: streamRows,
+    history: (input.history ?? []).map((h) => ({ month: h.month, campDays: campDaysOf(h.month, h.campOverrides), streams: rowsOf(h.streams) })),
     planSlots: input.plan ? input.plan.slots.map((x) => ({ date: x.date, hours: slotHoursOf(x.startTime, x.endTime), target: x.targetGmv || 0 })) : null,
     planTarget: input.plan ? { total: input.plan.targetGmv, locked: input.plan.locked } : null,
     overview,
@@ -586,13 +635,12 @@ export function shopeeSnapshotFreshness(snapshot: ShopeeReportSnapshot, live: { 
         ? !same(snapshot.historyStamps, live.historyStamps)
         : live.historyStamps.some((x) => x.slice(x.indexOf("@") + 1) > snapshot.computedAt);
   const filesChanged = !same(snapshot.stamps, live.stamps) || historyChanged;
-  // Bản 12 chỉ khác bản 11 ở tháng có quà tặng ⇒ tháng khác không phải cập nhật lại.
   const aff = snapshot.affiliate?.cur;
   // Bản chụp trước 27/12 (tối) để trang Affiliate chạy quá mốc chốt ⇒ phải cập nhật lại.
   const affOverCut = !!cut && !!aff?.cells && aff.to > cut;
   // Trang Diễn biến thêm đơn từng ngày theo loại khuyến mãi (28/12).
   const noDays = !!snapshot.changes?.hasPromo && !snapshot.changes.promoDays;
-  const formulaChanged = affOverCut || noDays || (snapshot.version !== SHOPEE_SNAPSHOT_VERSION && !(snapshot.version === 11 && !snapshot.shop?.gift));
+  const formulaChanged = affOverCut || noDays || snapshot.version !== SHOPEE_SNAPSHOT_VERSION;
   return { upToDate: !sessionsChanged && !filesChanged && !formulaChanged, sessionsChanged, filesChanged, formulaChanged };
 }
 
