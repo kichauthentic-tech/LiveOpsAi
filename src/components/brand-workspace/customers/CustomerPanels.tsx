@@ -1,32 +1,33 @@
 import React from "react";
+import { t } from "../../../lib/displayLang";
 import { dm, vn } from "../../../lib/timeline/dates";
 import { campFresh, followerShare, freshShare, peakDay, shortProducts, spendEach, type CustomerBook, type Pull, type Side } from "../../../lib/customers/customerBook";
 import { DemoLegend, DemoPanel, DemoTable, Html, type DemoKpi } from "../report/DemoBlocks";
 import { bandLabel, columns, esc, fmtM, fmtP, hbars, svg, tbl, TX } from "../report/demoCharts";
 
 // Tab Khách hàng của Analytics (27/12/2026): khách mới và khách quen, ai chi nhiều hơn, cái gì kéo họ vào.
-// Số tính ở lib/customers/customerBook.ts, ở đây chỉ vẽ. Màn nội bộ, không có bản tiếng Anh. `word`: "GMV" hoặc "Doanh số" theo sàn.
+// Số tính ở lib/customers/customerBook.ts, ở đây chỉ vẽ. Report Tháng TikTok cũng dùng (29/12) nên chữ viết t(vi, en). `word`: "GMV" hoặc "Doanh số" theo sàn.
 
 const FRESH = "var(--gold)", BACK = "var(--blue)";
 const pct = (v: number) => fmtP(v, 0, false);
 const money = (v: number | null) => (v == null ? "—" : fmtM(v));
 
-export const customerHeadline = (b: CustomerBook): string => { const s = freshShare(b); return s == null ? "Chưa có người mua" : `${pct(s)} người mua là khách mới`; };
-export const customerSpan = (b: CustomerBook): string => `Số liệu từ ${dm(b.from)} đến ${dm(b.to)}`;
+export const customerHeadline = (b: CustomerBook): string => { const s = freshShare(b); return s == null ? t("Chưa có người mua", "No buyers yet") : t(`${pct(s)} người mua là khách mới`, `${pct(s)} of buyers are new`); };
+export const customerSpan = (b: CustomerBook): string => t(`Số liệu từ ${dm(b.from)} đến ${dm(b.to)}`, `Data from ${dm(b.from)} to ${dm(b.to)} (day/month)`);
 
 export function customerKpis(b: CustomerBook, prev: CustomerBook | null): DemoKpi[] {
   // Người mua là số không trùng trong kỳ, không chia đều theo ngày được ⇒ nêu số tháng trước kèm số ngày của nó.
-  const was = (n: (p: CustomerBook) => string) => (prev ? `Tháng trước ${n(prev)}${prev.days !== b.days ? `, đủ ${prev.days} ngày` : ""}` : "");
-  const spend = (side: Side) => { const v = spendEach(b, side); return { val: money(v), note: v != null ? (prev && spendEach(prev, side) != null ? `Tháng trước ${money(spendEach(prev, side))}` : "") : b[side].gmv == null ? "Chưa có Sales Composition" : "Có quà tặng bị ghi giá, chưa tính được" }; };
+  const was = (n: (p: CustomerBook) => string) => (prev ? t(`Tháng trước ${n(prev)}${prev.days !== b.days ? `, đủ ${prev.days} ngày` : ""}`, `Last month ${n(prev)}${prev.days !== b.days ? `, over ${prev.days} days` : ""}`) : "");
+  const spend = (side: Side) => { const v = spendEach(b, side); return { val: money(v), note: v != null ? (prev && spendEach(prev, side) != null ? t(`Tháng trước ${money(spendEach(prev, side))}`, `Last month ${money(spendEach(prev, side))}`) : "") : b[side].gmv == null ? t("Chưa có Sales Composition", "No Sales Composition file") : t("Có quà tặng bị ghi giá, chưa tính được", "Free gifts carry a price, cannot be calculated") }; };
   return [
-    { lab: "Khách mới", val: vn(b.fresh.n), note: was((p) => vn(p.fresh.n)) },
-    { lab: "Khách quen quay lại", val: vn(b.back.n), note: was((p) => vn(p.back.n)) },
-    { lab: "Chi tiêu mỗi khách mới", ...spend("fresh") },
-    { lab: "Chi tiêu mỗi khách quen", ...spend("back") }
+    { lab: t("Khách mới", "New buyers"), val: vn(b.fresh.n), note: was((p) => vn(p.fresh.n)) },
+    { lab: t("Khách quen quay lại", "Returning buyers"), val: vn(b.back.n), note: was((p) => vn(p.back.n)) },
+    { lab: t("Chi tiêu mỗi khách mới", "Spend per new buyer"), ...spend("fresh") },
+    { lab: t("Chi tiêu mỗi khách quen", "Spend per returning buyer"), ...spend("back") }
   ];
 }
 
-const Legend: React.FC<{ camp?: boolean }> = ({ camp }) => <DemoLegend><span><i style={{ background: FRESH }} />Khách mới</span><span><i style={{ background: BACK }} />Khách quen</span>{camp && <span>Ngày in đậm: campaign</span>}</DemoLegend>;
+const Legend: React.FC<{ camp?: boolean }> = ({ camp }) => <DemoLegend><span><i style={{ background: FRESH }} />{t("Khách mới", "New buyers")}</span><span><i style={{ background: BACK }} />{t("Khách quen", "Returning buyers")}</span>{camp && <span>{t("Ngày in đậm: campaign", "Bold dates: campaign")}</span>}</DemoLegend>;
 
 const DayPanel: React.FC<{ b: CustomerBook; isCamp: (date: string) => boolean }> = ({ b, isCamp }) => {
   const W = 1240, H = 220, top = 24, bot = H - 26, gw = W / b.daily.length, bw = Math.min(26, gw * 0.7);
@@ -37,7 +38,7 @@ const DayPanel: React.FC<{ b: CustomerBook; isCamp: (date: string) => boolean }>
       + (d.fresh + d.back ? TX(cx, bot - f - k - 6, vn(d.fresh + d.back), { c: "var(--cream)", w: 700, s: 12 }) : "") + TX(cx, H - 8, dm(d.date), camp ? { c: "var(--cream)", w: 700, s: 12 } : { s: 12 });
   }).join("");
   return (
-    <DemoPanel title="Người mua mỗi ngày" sub={peak ? `Riêng ${dm(peak.date)} có ${vn(peak.n)} khách mới, ${pct(peak.share)} cả kỳ.` : c ? `Ngày campaign ${vn(c.camp, 1)} khách mới, ngày Daily ${vn(c.normal, 1)}.` : undefined}>
+    <DemoPanel title={t("Người mua mỗi ngày", "Buyers per day")} sub={peak ? t(`Riêng ${dm(peak.date)} có ${vn(peak.n)} khách mới, ${pct(peak.share)} cả kỳ.`, `${dm(peak.date)} alone had ${vn(peak.n)} new buyers, ${pct(peak.share)} of the period.`) : c ? t(`Ngày campaign ${vn(c.camp, 1)} khách mới, ngày Daily ${vn(c.normal, 1)}.`, `${vn(c.camp, 1)} new buyers per campaign day, ${vn(c.normal, 1)} per regular day.`) : undefined}>
       <Legend camp={!!c} />
       <Html html={svg(W, H, `<line x1="0" x2="${W}" y1="${bot}" y2="${bot}" style="stroke:var(--muted)"/>${bars}`)} />
     </DemoPanel>
@@ -53,8 +54,8 @@ const PullPanel: React.FC<{ title: string; b: CustomerBook; kind: Pull["kind"]; 
   if (!list.length) return null;
   const label = (p: Pull) => (kind === "live" ? { name: liveName(p), sub: cut(p.name) } : { name: cut(names?.get(p.name) ?? p.name) });
   return (
-    <DemoPanel title={title} sub={all > 0 ? `Đứng đầu: ${label(list[0]).name}, ${pct((list[0].n / all) * 100)} số khách.` : undefined}>
-      <div className="hb"><Html style={{ display: "contents" }} html={hbars(list.map((p) => ({ ...label(p), value: p.n, text: `${vn(p.n)} khách`, cls: side === "back" ? "blue" : undefined })))} /></div>
+    <DemoPanel title={title} sub={all > 0 ? t(`Đứng đầu: ${label(list[0]).name}, ${pct((list[0].n / all) * 100)} số khách.`, `Top: ${label(list[0]).name}, ${pct((list[0].n / all) * 100)} of these buyers.`) : undefined}>
+      <div className="hb"><Html style={{ display: "contents" }} html={hbars(list.map((p) => ({ ...label(p), value: p.n, text: t(`${vn(p.n)} khách`, `${vn(p.n)} buyers`), cls: side === "back" ? "blue" : undefined })))} /></div>
     </DemoPanel>
   );
 };
@@ -65,8 +66,8 @@ const FollowPanel: React.FC<{ b: CustomerBook; word: string }> = ({ b, word }) =
   const all = (b.fresh.gmv ?? 0) + (b.back.gmv ?? 0), rest = Math.max(0, all - (f.fresh.gmv ?? 0) - (f.old.gmv ?? 0));
   const row = (name: string, n: number | null, gmv: number) => [name, n == null ? "—" : vn(n), fmtM(gmv), pct((gmv / all) * 100)];
   return (
-    <DemoPanel title="Mức mua của người theo dõi shop" sub={`Người theo dõi mang về ${pct(share)} ${word}.`}>
-      <DemoTable html={tbl(["Nhóm", "Số người", word, "Tỷ trọng"], [row("Theo dõi từ trước", f.old.n, f.old.gmv ?? 0), row("Mới theo dõi trong kỳ", f.fresh.n, f.fresh.gmv ?? 0), row("Còn lại", null, rest)])} />
+    <DemoPanel title={t("Mức mua của người theo dõi shop", "What shop followers buy")} sub={t(`Người theo dõi mang về ${pct(share)} ${word}.`, `Followers bring ${pct(share)} of ${word}.`)}>
+      <DemoTable html={tbl([t("Nhóm", "Group"), t("Số người", "People"), word, t("Tỷ trọng", "Share")], [row(t("Theo dõi từ trước", "Followed before"), f.old.n, f.old.gmv ?? 0), row(t("Mới theo dõi trong kỳ", "New followers in the period"), f.fresh.n, f.fresh.gmv ?? 0), row(t("Còn lại", "Everyone else"), null, rest)])} />
     </DemoPanel>
   );
 };
@@ -75,8 +76,8 @@ const PricePanel: React.FC<{ b: CustomerBook }> = ({ b }) => {
   if (!b.prices.length) return null;
   const top = [...b.prices].sort((x, y) => y.buyers - x.buyers)[0];
   return (
-    <DemoPanel title="Khoảng giá khách mua" sub={`Nhiều nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`}>
-      <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: bandLabel(p.band), value: p.buyers, text: `${vn(p.buyers)} khách` })))} /></div>
+    <DemoPanel title={t("Khoảng giá khách mua", "Price range buyers choose")} sub={t(`Nhiều nhất: ${bandLabel(top.band)}, ${pct(top.share)} người mua.`, `Most common: ${bandLabel(top.band)}, ${pct(top.share)} of buyers.`)}>
+      <div className="hb"><Html style={{ display: "contents" }} html={hbars(b.prices.map((p) => ({ name: bandLabel(p.band), value: p.buyers, text: t(`${vn(p.buyers)} khách`, `${vn(p.buyers)} buyers`) })))} /></div>
     </DemoPanel>
   );
 };
@@ -89,17 +90,17 @@ export const CustomerPanels: React.FC<{ b: CustomerBook; brand: string; word: st
       {b.pulls.length > 0 && (
         <>
           <div className="g2">
-            <PullPanel title="Sản phẩm khách mới mua" b={b} kind="product" side="fresh" names={names} />
-            <PullPanel title="Sản phẩm khách quen mua" b={b} kind="product" side="back" names={names} />
+            <PullPanel title={t("Sản phẩm khách mới mua", "Products new buyers bought")} b={b} kind="product" side="fresh" names={names} />
+            <PullPanel title={t("Sản phẩm khách quen mua", "Products returning buyers bought")} b={b} kind="product" side="back" names={names} />
           </div>
           <div className="g2">
-            <PullPanel title="Phiên live có nhiều khách mới" b={b} kind="live" side="fresh" />
-            <PullPanel title="Phiên live có nhiều khách quen" b={b} kind="live" side="back" />
+            <PullPanel title={t("Phiên live có nhiều khách mới", "Live sessions with most new buyers")} b={b} kind="live" side="fresh" />
+            <PullPanel title={t("Phiên live có nhiều khách quen", "Live sessions with most returning buyers")} b={b} kind="live" side="back" />
           </div>
         </>
       )}
       <div className="g2">
-        <PullPanel title="Video có nhiều khách mới" b={b} kind="video" side="fresh" />
+        <PullPanel title={t("Video có nhiều khách mới", "Videos with most new buyers")} b={b} kind="video" side="fresh" />
         <FollowPanel b={b} word={word} />
         <PricePanel b={b} />
       </div>

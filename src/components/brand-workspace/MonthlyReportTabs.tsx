@@ -42,6 +42,7 @@ import { dropHeadline, keyMetricsHeadline, observeHeadline, summaryHeadline } fr
 import { bridgePoints, cancelledPlanTarget, planHourRows, targetBridge, type ScatterPoint } from "../../lib/report/reportVisuals";
 import { OrdersPage } from "./report/OrdersPage";
 import { TrafficPage } from "./report/TrafficPage";
+import { CustomersPage } from "./report/CustomersPage";
 import { trafficSheets } from "./traffic/TrafficPanels";
 import { affHeadline, AffiliateSales, affSalesSheets, MissingAffFile } from "./report/AffiliateSales";
 import { orderSheets } from "./orders/OrderPanels";
@@ -1275,7 +1276,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const visibleSections = SECTIONS.filter((s) => sectionShown[s.id]);
   const nav = flowNav({
     summary: true, changes: sectionShown.changes, why: true, people: true, slots: canManage || hostData.slots.some((x) => x.cur != null) || !!view.orders.cur, products: sectionShown.products,
-    customers: sectionShown.orders || sectionShown.traffic, ads: sectionShown.ads, affiliate: sectionShown.affiliate, next: true, keymetrics: true
+    customers: sectionShown.orders || sectionShown.traffic || !!view.customers.cur, ads: sectionShown.ads, affiliate: sectionShown.affiliate, next: true, keymetrics: true
   });
   const secNo = (id: ReportSectionId) => (classic ? String(visibleSections.findIndex((s) => s.id === id) + 1) : nav.no(id));
   const secTitle = (id: ReportSectionId) => (classic ? SECTIONS.find((s) => s.id === id)!.title : nav.title(id));
@@ -1934,9 +1935,19 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     slots: () => <SlotsPage no={nav.no("slots")} title={nav.title("slots")} platform="TikTok" data={hostData} book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} insight={demoInsight("slots")} />,
     products: () => <>{lead("products")}{pageInsight("products")}</>,
     // Phần có số đứng đầu trang; phần kia theo sau với tiêu đề riêng.
-    customers: () => (view.traffic.cur || !view.orders.cur
-      ? <>{lead("traffic")}{part("orders", t("AOV và đơn huỷ", "AOV and cancellations"), { kpis: true })}</>
-      : <>{lead("orders")}{part("traffic", t("Nguồn khách", "Traffic sources"))}</>),
+    // Trang Khách hàng mở bằng khách mới, khách quen (29/12). Chưa có file thì phần có số đứng đầu như trước, chỉ OPS thấy dòng báo thiếu.
+    customers: () => view.customers.cur
+      ? <>
+          <CustomersPage no={nav.no("customers")} title={nav.title("customers")} book={view.customers.cur} prev={shownPrev(view.customers.prev)} brand={brandName} camps={view.changes?.camps ?? null} />
+          {part("traffic", t("Nguồn khách", "Traffic sources"), { kpis: true })}
+          {part("orders", t("AOV và đơn huỷ", "AOV and cancellations"), { kpis: true })}
+        </>
+      : <>
+          {view.traffic.cur || !view.orders.cur
+            ? <>{lead("traffic")}{part("orders", t("AOV và đơn huỷ", "AOV and cancellations"), { kpis: true })}</>
+            : <>{lead("orders")}{part("traffic", t("Nguồn khách", "Traffic sources"))}</>}
+          {canManage && warnBox(<>Chỉ OPS thấy · Chưa có số khách mới, khách quen của tháng. Đã có file Khách hàng ở Dữ Liệu Gốc thì bấm "Cập nhật số liệu" ở trên.</>)}
+        </>,
     ads: () => lead("ads"),
     affiliate: () => lead("affiliate"),
     next: () => lead("next"),
