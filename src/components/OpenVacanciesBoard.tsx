@@ -27,7 +27,7 @@ const PARTS: DayPart[] = ["morning", "afternoon", "evening"];
 const HORIZON_DAYS = 120;
 const pill = (on: boolean) =>
   `shrink-0 min-h-9 px-3 rounded-full text-sm font-bold border transition-colors ${
-    on ? "bg-[var(--accent)] border-[var(--accent)] text-white" : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
+    on ? "bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-contrast)]" : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
   }`;
 const NEED_LABEL = { all: "Cả hai", host: "Cần host", co_host: "Cần trợ live" } as const;
 

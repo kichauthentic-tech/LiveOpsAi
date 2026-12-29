@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Send, X } from "lucide-react";
+import { BarChart3, Bot, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Copy, Send, Sparkles, X } from "lucide-react";
+import { getBrandTheme } from "../lib/brandTheme";
 import type { Brand, BrandChannel, BrandPlatformRate, BrandStudio, LiveSession, ShiftRegistration, ShiftSlot, Studio, Talent, TalentRateHistoryEntry, UserRole } from "../types";
 import { PageHeader } from "./common/PageHeader";
 import { RosterChat } from "./roster/RosterChat";
@@ -54,6 +55,8 @@ import { fetchEditorNames } from "../lib/db/rosterHistory";
 import { buildHistoryIndex, pastSummary } from "../lib/roster/history";
 import { ChangeLogPanel } from "./roster/ChangeLogPanel";
 import { AbsencePanel, ChecksPanel, HoursCostPanel, MatrixPanel, RulesPanel, WeekGrid, type ChannelRow } from "./roster/panels";
+import { PersonWeekGrid } from "./roster/PersonWeekGrid";
+import { TriageQueue } from "./roster/TriageQueue";
 import { NextDesk, nextMonthOf, useRosterDesk } from "./roster/MonthDesk";
 import { MonthBadge, MonthStrip, fmtWhen, type MonthAction, type MonthCard } from "./roster/MonthStrip";
 import { monthStatus } from "../lib/roster/monthStatus";
@@ -66,7 +69,6 @@ import { PersonRulesGrid } from "./roster/PersonRulesGrid";
 import { hasContent, plannerInputsFromRules } from "../lib/roster/monthRules";
 import { schedulePlatformsOfBrand } from "../lib/channels";
 import { inferAutoCaps } from "../lib/roster/autoCaps";
-import SearchSelect from "./ui/SearchSelect";
 import { PersonBar } from "./roster/PersonBar";
 import { buildPersonRows, defaultRole, personLoad, personShiftMatch, planPersonBulk, registrationCounts, type BulkPlan } from "../lib/roster/byPerson";
 import { buildPersonColors } from "../lib/roster/personColor";
@@ -134,28 +136,36 @@ interface Props {
 // + lưới tuần có giờ tháng cạnh mỗi kênh. Các màn phụ (Kiểm lịch, Báo nghỉ theo người, Ma trận kênh, Giờ & chi phí, Luật & nhật
 // ký, giờ từng kênh tháng này, mở lịch tháng sau) mở dưới lưới từ menu "Thêm" hoặc từ nút của thẻ tháng.
 // Đợt 3 (07/12): màn phụ mở thành NGĂN BÊN PHẢI (không rơi xuống đáy trang); "Tổng kết tháng theo người" vào đây thay vì luôn mở dưới lưới.
-type Section = "plan" | "people" | "next" | "checks" | "absence" | "matrix" | "hours" | "rules" | "review";
-const MORE: { id: Section; label: string }[] = [
-  { id: "plan", label: "Xếp cả tháng theo mục tiêu" },
-  { id: "people", label: "Luật đặt giờ từng người" },
-  { id: "checks", label: "Kiểm tra lịch (mọi lỗi + cảnh báo)" },
-  { id: "absence", label: "Báo nghỉ theo người" },
-  { id: "matrix", label: "Ma trận kênh" },
-  { id: "hours", label: "Giờ & chi phí" },
-  { id: "rules", label: "Luật & nhật ký" },
-  { id: "review", label: "Tổng kết tháng theo người" },
-  { id: "next", label: "Mở lịch tháng sau (từng kênh)" }
+type Section = "plan" | "people" | "next" | "checks" | "absence" | "matrix" | "hours" | "rules";
+const MORE_GROUPS: { title: string; items: { id: Section; label: string }[] }[] = [
+  {
+    title: "Lập lịch & Luật",
+    items: [
+      { id: "next", label: "Mở lịch tháng sau (từng kênh)" },
+      { id: "people", label: "Luật đặt giờ từng người" },
+      { id: "absence", label: "Báo nghỉ theo người" },
+      { id: "rules", label: "Luật & nhật ký" }
+    ]
+  },
+  {
+    title: "Phân tích & Kiểm tra",
+    items: [
+      { id: "hours", label: "Tải & Chi phí nhân sự" },
+      { id: "checks", label: "Kiểm tra lịch (mọi lỗi + cảnh báo)" },
+      { id: "matrix", label: "Ma trận kênh" },
+      { id: "plan", label: "So sánh 3 mục tiêu xếp tháng" }
+    ]
+  }
 ];
 const SECTION_TITLE: Record<Section, string> = {
-  plan: "Xếp cả tháng theo mục tiêu",
+  plan: "So sánh 3 mục tiêu xếp tháng",
   people: "Luật đặt giờ từng người",
   next: "Mở lịch tháng sau",
   checks: "Kiểm tra lịch",
   absence: "Báo nghỉ theo người",
   matrix: "Ma trận kênh",
-  hours: "Giờ & chi phí",
-  rules: "Luật & nhật ký",
-  review: "Tổng kết tháng theo người"
+  hours: "Tải & Chi phí nhân sự",
+  rules: "Luật & nhật ký"
 };
 
 const STAFF: UserRole[] = ["ceo", "admin", "operations", "trainer"];
@@ -189,7 +199,9 @@ export const RosterBoard: React.FC<Props> = (p) => {
   };
   useEffect(() => {
     if (!section) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector('[aria-label="Chi tiết ca"]') && setSectionState(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[aria-label="Chi tiết ca"]')) setSectionState(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [section]);
@@ -240,10 +252,19 @@ export const RosterBoard: React.FC<Props> = (p) => {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   // "Xếp theo người" (17/11): làm ngay trên lưới tuần — chọn người + vai ⇒ lưới tô sáng, bấm ô để xếp / bỏ. Không có danh sách ca riêng.
   const [moreStats, setMoreStats] = useState(false);
-  const [personOn, setPersonOn] = useState(false);
+  const [autoFillOpen, setAutoFillOpen] = useState(false);
+  const [workloadRole, setWorkloadRole] = useState<"host" | "assistant">("host");
+  const [hoursTab, setHoursTab] = useState<"month" | "week" | "review">("month");
+  const [statusFilter, setStatusFilter] = useState<"all" | "short" | "issues" | "draft">("all");
+  const [viewMode, setViewMode] = useState<"channel" | "person">("channel");
+  const [showEmptyChannels, setShowEmptyChannels] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  // Tách riêng phạm vi Công bố khỏi `scope` của Tự xếp / Khối lượng; mặc định thông minh theo tháng đang xem.
+  const [publishScope, setPublishScope] = useState<"week" | "half" | "half2" | "full">(() =>
+    addDays(isoWeekStart(addDays(getTodayDate(), 7)), 3).slice(0, 7) > getTodayDate().slice(0, 7) ? "half" : "week"
+  );
   const [personId, setPersonId] = useState("");
-  // "Tìm ca của…" (Đợt 2, 07/12): lọc riêng, chỉ ca người đó ĐANG giữ (host/trợ, kể cả nháp). Không dùng chung với Xếp theo người.
-  const [findId, setFindId] = useState("");
+  const [personMode, setPersonMode] = useState<"find" | "xep">("find");
   const [personRole, setPersonRole] = useState<RosterRole | null>(null);
   // Lọc lưới theo brand (mặc định Tất cả). Chỉ ảnh hưởng cách hiển thị lưới, giờ/luật vẫn tính mọi brand.
   const [brandView, setBrandView] = useState<string>("all");
@@ -323,6 +344,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
     const now = getTodayDate();
     setViewMonth(next);
     setWeekStart(isoWeekStart(now.slice(0, 7) === next ? now : `${next}-01`));
+    setPublishScope(next > now.slice(0, 7) ? "half" : "week");
     setSelectedKey(null);
     setCostPlan(null);
   };
@@ -377,10 +399,10 @@ export const RosterBoard: React.FC<Props> = (p) => {
     [shifts, rules, weekStart, fam, p.talents, p.talentRateHistory, mode, nameOf, brandRules, hostPerf, hostChGmv, tuning.monthRules]
   );
   const wk = useMemo(() => shifts.filter((s) => s.date >= weekStart && s.date <= weekEnd), [shifts, weekStart, weekEnd]);
-  // "Theo người": cả tháng đang xem (+ 7 ngày trước để bắt khoảng nghỉ / chuỗi ngày, + 1 ngày sau cho ca qua đêm).
+  // Cả tháng đang xem để đếm số ca đã đăng ký của từng người trong nút "Xếp theo người" + đếm số ca theo tuần.
   const monthShifts = useMemo(
-    () => (personOn || findId ? buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, addDays(`${viewMonth}-01`, -7), addDays(`${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`, 1)) : []),
-    [personOn, findId, p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth]
+    () => buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, addDays(`${viewMonth}-01`, -7), addDays(`${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`, 1)),
+    [p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth]
   );
 
   const brandNameById = useMemo(() => new Map(p.brands.map((b) => [b.id, b.name])), [p.brands]);
@@ -395,14 +417,29 @@ export const RosterBoard: React.FC<Props> = (p) => {
     return [...rows.values()].sort((a, b) => a.brandName.localeCompare(b.brandName) || (a.platform === b.platform ? 0 : a.platform.toLowerCase() === "tiktok" ? -1 : b.platform.toLowerCase() === "tiktok" ? 1 : a.platform.localeCompare(b.platform)));
   }, [p.brandChannels, brandNameById, wk, cancelledWk]);
 
-  // Hai bộ lọc theo người (Đợt 2, 07/12 — user: "ẩn luôn các ca không phải của người đó"), cả hai ẨN mọi ca khác + dòng kênh trống:
-  //  · Xếp theo người: ca người đó ĐÃ ĐĂNG KÝ (kể cả ca đã giao người khác) + ca họ đang giữ.
-  //  · Tìm ca của…: chỉ ca người đó đang giữ (host / trợ).
-  // AND với lọc brand. Hai lọc loại trừ nhau (bật cái này thì tắt cái kia).
-  const xepPid = personOn ? personId : "";
-  const filterPid = xepPid || findId;
-  const mineOf = useCallback((s: RosterShift) => personShiftMatch(s, filterPid, xepPid ? "xep" : "find"), [filterPid, xepPid]);
-  const wkGrid = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
+  // Lọc theo người: "find" = chỉ ca đang giữ (host/trợ); "xep" = cả ca đã đăng ký để bấm xếp/bỏ trên lưới.
+  const filterPid = personId;
+  const mineOf = useCallback((s: RosterShift) => personShiftMatch(s, filterPid, personMode), [filterPid, personMode]);
+  // Bộ lọc nhanh theo trạng thái ca ngay trên lưới (Tất cả / Thiếu người / Có lỗi / Nháp).
+  const isShortShift = useCallback((s: RosterShift) => !s.hostId || (!s.coHostId && !s.noAssistant), []);
+  const hasIssueShift = useCallback((s: RosterShift) => (analysis.byShift.get(s.key)?.length ?? 0) > 0, [analysis]);
+  const isDraftShift = useCallback((s: RosterShift) => s.kind === "open" && s.drafted, []);
+  const wkBase = useMemo(() => (filterPid ? wk.filter(mineOf) : wk), [wk, filterPid, mineOf]);
+  const statusCounts = useMemo(() => {
+    let short = 0, issues = 0, draft = 0;
+    for (const s of wkBase) {
+      if (isShortShift(s)) short++;
+      if (hasIssueShift(s)) issues++;
+      if (isDraftShift(s)) draft++;
+    }
+    return { all: wkBase.length, short, issues, draft };
+  }, [wkBase, isShortShift, hasIssueShift, isDraftShift]);
+  const wkGrid = useMemo(() => {
+    if (statusFilter === "short") return wkBase.filter(isShortShift);
+    if (statusFilter === "issues") return wkBase.filter(hasIssueShift);
+    if (statusFilter === "draft") return wkBase.filter(isDraftShift);
+    return wkBase;
+  }, [wkBase, statusFilter, isShortShift, hasIssueShift, isDraftShift]);
   // Số ca của người đang lọc theo từng tuần (nhãn tab tuần) — trong tháng đang xem, bỏ ca huỷ.
   const weekCounts = useMemo(() => {
     if (!filterPid) return null;
@@ -422,8 +459,16 @@ export const RosterBoard: React.FC<Props> = (p) => {
     const all = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, t, monthEnd);
     return buildVacancies(all, { today: t, from: `${viewMonth}-01`, to: monthEnd, includeUnplanned: true }).length;
   }, [p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, viewMonth]);
-  const cancelledGrid = useMemo(() => (filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf]);
-  const gridChannels = useMemo(() => ((brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)).filter((c) => !filterPid || wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key))), [channels, brandView, filterPid, wkGrid, cancelledGrid]);
+  const cancelledGrid = useMemo(() => (statusFilter !== "all" ? [] : filterPid ? cancelledWk.filter(mineOf) : cancelledWk), [cancelledWk, filterPid, mineOf, statusFilter]);
+  const channelsByBrand = useMemo(() => (brandView === "all" || !channels.some((c) => c.brandId === brandView) ? channels : channels.filter((c) => c.brandId === brandView)), [channels, brandView]);
+  const emptyChannelCount = useMemo(
+    () => channelsByBrand.filter((c) => !wkGrid.some((s) => s.channelKey === c.key) && !cancelledGrid.some((s) => s.channelKey === c.key)).length,
+    [channelsByBrand, wkGrid, cancelledGrid]
+  );
+  const gridChannels = useMemo(() => {
+    const hideEmpty = !showEmptyChannels || !!filterPid || statusFilter !== "all";
+    return hideEmpty ? channelsByBrand.filter((c) => wkGrid.some((s) => s.channelKey === c.key) || cancelledGrid.some((s) => s.channelKey === c.key)) : channelsByBrand;
+  }, [channelsByBrand, showEmptyChannels, filterPid, statusFilter, wkGrid, cancelledGrid]);
   const gridBrands = useMemo(() => {
     const seen = new Map<string, string>();
     for (const c of channels) if (c.brandName) seen.set(c.brandId, c.brandName);
@@ -556,26 +601,26 @@ export const RosterBoard: React.FC<Props> = (p) => {
   // Đợt 3 (07/12): màn tự đổi theo trạng thái tháng đang xem — tháng đang nhận đăng ký / xếp người / chờ công bố mới hiện hàng
   // Tự fill + nút Công bố theo phạm vi; tháng đã chốt (đang live, xong, đã qua, chưa mở ca) chỉ còn lưới để sửa lịch.
   const viewCard: MonthCard = monthCards.find((c) => c.status.month === viewMonth) ?? { status: statusOf(viewMonth) };
-  const scheduling = viewCard.status.phase === "no_deadline" || viewCard.status.phase === "signup" || viewCard.status.phase === "staff" || viewCard.status.phase === "publish";
   const sameCh = (ch: ChannelRow) => (r: { brandId: string; platform: string }) => r.brandId === ch.brandId && r.platform === ch.platform;
   const channelMeta = (ch: ChannelRow): React.ReactNode => {
     if (viewMonth === m0) {
       const r = desk.nowRows.find(sameCh(ch));
       if (!r) return null;
       const h = r.h;
+      const sum = Math.round(h.delivered + h.scheduled + h.open);
       const total = Math.max(r.committed, h.delivered + h.scheduled + h.open, 1);
       const w = (v: number) => `${Math.min(100, (v / total) * 100)}%`;
+      const tip = `Đã live ${Math.round(h.delivered)}h + còn lịch ${Math.round(h.scheduled + h.open)}h${r.committed > 0 ? ` / cam kết ${Math.round(r.committed)}h` : ""}${r.verdict ? ` · ${r.verdict.text}` : ""}`;
       return (
-        <span className="mt-1.5 block space-y-1" title="Giờ cả tháng: xanh đậm = đã live thật, xanh nhạt = còn trong lịch">
-          <span className="flex h-1.5 rounded-full bg-[var(--surface-base)] overflow-hidden">
+        <span className="mt-1 block space-y-0.5" title={tip}>
+          <span className="flex h-1 rounded-full bg-[var(--surface-base)] overflow-hidden">
             <i className="block bg-[var(--success)]" style={{ width: w(h.delivered) }} />
             <i className="block bg-[var(--success)] opacity-40" style={{ width: w(h.scheduled + h.open) }} />
           </span>
-          <span className="block text-2xs tabular-nums text-[var(--text-muted)]">
-            {Math.round(h.delivered)} + {Math.round(h.scheduled + h.open)}
-            {r.committed > 0 ? ` / ${Math.round(r.committed)} giờ` : " giờ"}
+          <span className="flex items-center justify-between gap-1 text-2xs tabular-nums text-[var(--text-muted)]">
+            <span>{sum}{r.committed > 0 ? `/${Math.round(r.committed)}h` : "h"}</span>
+            {r.verdict && <span className={`font-bold ${r.verdict.tone === "bad" ? "text-[var(--danger)]" : r.verdict.tone === "good" ? "text-[var(--success)]" : "text-[var(--text-faint)]"}`}>{r.verdict.tone === "good" ? "✓" : r.verdict.tone === "bad" ? "!" : ""}</span>}
           </span>
-          {r.verdict && <span className={`block text-2xs font-bold ${r.verdict.tone === "bad" ? "text-rose-400" : r.verdict.tone === "good" ? "text-emerald-400" : "text-[var(--text-faint)]"}`}>{r.verdict.text}</span>}
         </span>
       );
     }
@@ -583,18 +628,20 @@ export const RosterBoard: React.FC<Props> = (p) => {
       const r = desk.nextRows.find(sameCh(ch));
       if (!r) return null;
       const need = r.r.toOpen;
+      const tip = `${Math.round(r.r.opened)}${need ? ` / ${Math.ceil(need)} giờ cần mở` : " giờ đã mở"} · ${r.r.next}`;
       return (
-        <span className="mt-1.5 block space-y-1">
+        <span className="mt-1 block space-y-0.5" title={tip}>
           {need ? (
-            <span className="flex h-1.5 rounded-full bg-[var(--surface-base)] overflow-hidden">
+            <span className="flex h-1 rounded-full bg-[var(--surface-base)] overflow-hidden">
               <i className="block bg-[var(--success)] opacity-60" style={{ width: `${Math.min(100, (r.r.opened / need) * 100)}%` }} />
             </span>
           ) : null}
-          <span className="block text-2xs tabular-nums text-[var(--text-muted)]">
-            {Math.round(r.r.opened)}
-            {need ? ` / ${Math.ceil(need)} giờ cần mở` : " giờ đã mở"}
+          <span className="flex items-center justify-between gap-1 text-2xs tabular-nums text-[var(--text-muted)]">
+            <span>{Math.round(r.r.opened)}{need ? `/${Math.ceil(need)}h` : "h"}</span>
+            <span className={`font-bold ${r.r.step === "done" ? "text-[var(--success)]" : r.r.step === "commit" || r.r.step === "plan" ? "text-[var(--danger)]" : "text-[var(--warning)]"}`}>
+              {r.r.step === "done" ? "✓" : need && r.r.opened < need ? `-${Math.ceil(need - r.r.opened)}h` : "!"}
+            </span>
           </span>
-          <span className={`block text-2xs font-bold ${r.r.step === "done" ? "text-emerald-400" : r.r.step === "commit" || r.r.step === "plan" ? "text-rose-400" : "text-amber-300"}`}>{r.r.next}</span>
         </span>
       );
     }
@@ -833,9 +880,9 @@ export const RosterBoard: React.FC<Props> = (p) => {
       showToast(`Đã xếp ${name} vào ${plan.placed.length} ca (nháp)${plan.skipped ? `, bỏ qua ${plan.skipped} ca` : ""}`);
     });
 
-  const personTalent = personOn && personId ? talentById.get(personId) : undefined;
+  const personTalent = personMode === "xep" && personId ? talentById.get(personId) : undefined;
   const monthCtx = useMemo(() => ({ ...ctx, shifts: monthShifts }), [ctx, monthShifts]);
-  const personCounts = useMemo(() => (personOn ? registrationCounts(monthShifts, viewMonth) : new Map<string, { registered: number; placed: number }>()), [personOn, monthShifts, viewMonth]);
+  const personCounts = useMemo(() => registrationCounts(monthShifts, viewMonth), [monthShifts, viewMonth]);
   // Người đã nghỉ (0263) không hiện ở danh sách chọn người của tháng: tháng đang chạy xét theo hôm nay, tháng khác theo ngày 1.
   const monthPeople = useMemo(() => pickableTalents(p.talents, today.startsWith(viewMonth) ? today : `${viewMonth}-01`), [p.talents, today, viewMonth]);
   const personPeople = useMemo(
@@ -955,42 +1002,45 @@ export const RosterBoard: React.FC<Props> = (p) => {
       const empty = plan.unfilled.filter((u) => u.reason === "no_registrant").length;
       setPlanNote(`${GOAL_LABEL[g]} · ${planScopeLabel}: xếp ${plan.totals.plannedCount} chỗ vào nháp, còn ${plan.unfilled.length} chỗ trống${empty ? ` (${empty} chỗ chưa ai đăng ký)` : ""}.${wrongRole.length ? ` Đã gỡ ${wrongRole.length} ô đang sai vai (${[...new Set(wrongRole.map((w) => nameOf(w.talentId)))].slice(0, 4).join(", ")}${new Set(wrongRole.map((w) => w.talentId)).size > 4 ? "…" : ""}) để xếp lại.` : ""} Nháp, talent chưa thấy.`);
     });
-  // Tuần (Thứ 2) có nháp trong phạm vi đang chọn. Từ 0227 chỉ công bố đúng khoảng ngày (không kéo cả tuần vắt biên).
+  // Phạm vi Công bố tách riêng (không dùng chung với `scope` của Tự xếp / Khối lượng).
+  const pubRange = useMemo(() => {
+    const last = `${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`;
+    return publishScope === "half" ? { from: `${viewMonth}-01`, to: `${viewMonth}-15` } : publishScope === "half2" ? { from: `${viewMonth}-16`, to: last } : { from: `${viewMonth}-01`, to: last };
+  }, [viewMonth, publishScope]);
   const rangeWeeks = useMemo(() => {
     const byWeek = new Map<string, number>();
     for (const sl of p.shiftSlots) {
-      if (sl.status !== "open" || sl.sessionId || sl.date < planRange.from || sl.date > planRange.to) continue;
+      if (sl.status !== "open" || sl.sessionId || sl.date < pubRange.from || sl.date > pubRange.to) continue;
       if (!drafts.some((d) => d.slotId === sl.id && d.hostId)) continue;
       const w = isoWeekStart(sl.date);
       byWeek.set(w, (byWeek.get(w) ?? 0) + 1);
     }
     return [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [p.shiftSlots, drafts, planRange]);
+  }, [p.shiftSlots, drafts, pubRange]);
   const rangeTotal = rangeWeeks.reduce((n, [, c]) => n + c, 0);
-  const scopeShort = scope === "full" ? "cả tháng" : scope === "half" ? "ngày 1–15" : "ngày 16–cuối";
-  /** Công bố lần lượt mọi tuần có nháp trong phạm vi: MỘT hộp xác nhận, mỗi tuần là một giao dịch riêng (tuần lỗi dừng lại, tuần đã xong giữ nguyên). */
+  const pubScopeLabel = publishScope === "week" ? "tuần này" : publishScope === "half" ? "Đợt 1 (1–15)" : publishScope === "half2" ? "Đợt 2 (16–cuối)" : "cả tháng";
+  /** Công bố lần lượt mọi tuần có nháp trong phạm vi đang chọn ở nút Công bố. */
   const publishRange = () =>
     run(async () => {
       const weekEndOf = (w: string) => addDays(w, 6);
       const total = rangeWeeks.reduce((n, [, c]) => n + c, 0);
       const people = new Set<string>();
       for (const d of drafts) if (p.shiftSlots.some((sl) => sl.id === d.slotId && rangeWeeks.some(([w]) => sl.date >= w && sl.date <= weekEndOf(w)))) [d.hostId, d.coHostId].forEach((x) => x && people.add(x));
-      // 0206: quá giờ tuần chỉ cảnh báo — liệt kê từng tuần/người trước khi công bố.
       const rangeIssues = rangeWeeks.flatMap(([w]) =>
         analyzeRoster(buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, addDays(w, -7), addDays(w, 7)), rules, w, nameOf, undefined, brandRules)
           .issues.map((i) => ({ ...i, week: w }))
       );
       const overLines = rangeIssues.filter((i) => i.code === "week_over").map((i) => `tuần ${dayLabel(i.week)}: ${i.text.replace(/ có (.+) trong tuần.*/, " $1")}`);
-      const inRange = p.shiftSlots.filter((sl) => sl.status === "open" && !sl.sessionId && sl.date >= planRange.from && sl.date <= planRange.to);
+      const inRange = p.shiftSlots.filter((sl) => sl.status === "open" && !sl.sessionId && sl.date >= pubRange.from && sl.date <= pubRange.to);
       const hostOf = (id: string) => drafts.find((d) => d.slotId === id)?.hostId;
       const noHostN = inRange.filter((sl) => !hostOf(sl.id)).length;
       const noCoN = inRange.filter((sl) => { const d = drafts.find((x) => x.slotId === sl.id); return !!d?.hostId && !d.coHostId && !d.noAssistant; }).length;
       const msg = [
-        `Công bố lịch ${dayLabel(planRange.from)} – ${dayLabel(planRange.to)} một lần?`,
+        `Công bố lịch ${dayLabel(pubRange.from)} – ${dayLabel(pubRange.to)} một lần?`,
         `${total} ca có host thành ca thật; khoảng ${people.size} host/trợ nhận tin (mỗi người một tin cho mỗi tuần).`,
         noCoN > 0 ? `${noCoN} ca chưa có trợ vẫn được chốt — thêm trợ (hoặc No Asst) sau.` : "",
         noHostN > 0 ? `${noHostN} ca chưa có host giữ là ca mở, talent thấy "Cần host" và đăng ký thêm.` : "",
-        `Chỉ công bố ca trong ${dayLabel(planRange.from)} – ${dayLabel(planRange.to)}, ca ngoài khoảng này giữ nguyên nháp.`,
+        `Chỉ công bố ca trong ${dayLabel(pubRange.from)} – ${dayLabel(pubRange.to)}, ca ngoài khoảng này giữ nguyên nháp.`,
         clashNotice(rangeIssues.filter((i) => i.severity === "block")),
         overLines.length > 0 ? `⚠ Quá ${rules.maxWeekHours} giờ/tuần (không chặn): ${overLines.join("; ")}.` : ""
       ]
@@ -999,7 +1049,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
       if (!(await confirm(msg, { confirmLabel: `Công bố ${total} ca` }))) return;
       let result: Awaited<ReturnType<typeof publishRosterRange>>;
       try {
-        result = await publishRosterRange(planRange.from, planRange.to, rangeWeeks.map(([w]) => w));
+        result = await publishRosterRange(pubRange.from, pubRange.to, rangeWeeks.map(([w]) => w));
       } catch (e) {
         await Promise.all([p.onScheduleChanged(), reloadRoster()]);
         showToast(`Chưa công bố được: ${errorMessage(e)}`);
@@ -1016,7 +1066,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
         )
       );
       setPlanNote(null);
-      showToast(`Đã công bố ${published} ca (${dayLabel(planRange.from)}–${dayLabel(planRange.to)}), gửi ${notified} tin cho host/trợ${noCoN > 0 ? ` · ${noCoN} ca chờ chốt trợ` : ""}${noHostN > 0 ? ` · ${noHostN} ca chờ host` : ""}`);
+      showToast(`Đã công bố ${published} ca (${dayLabel(pubRange.from)}–${dayLabel(pubRange.to)}), gửi ${notified} tin cho host/trợ${noCoN > 0 ? ` · ${noCoN} ca chờ chốt trợ` : ""}${noHostN > 0 ? ` · ${noHostN} ca chờ host` : ""}`);
     });
   // Khối lượng từng người theo lịch + nháp HIỆN CÓ (không xếp thêm), tính tới hết phạm vi đang chọn (1–15 hoặc cả tháng).
   const workload = useMemo(() => {
@@ -1171,8 +1221,6 @@ export const RosterBoard: React.FC<Props> = (p) => {
     }
   };
 
-  const publishLabel = draftedCount > 0 ? `Công bố tuần này · ${draftedCount} ca${blocks.length > 0 ? ` · ${blocks.length} trùng` : ""}` : "Tuần này không có nháp";
-
   // Trợ lý lịch (Đợt 1, 02/12/2026): dữ liệu dựng LƯỜI đúng lúc bấm gửi (không tốn gì khi chưa ai hỏi); chỉ đọc.
   const chatData = (): RosterChatData => {
     const chatShifts = buildRosterShifts(p.sessions, p.shiftSlots, drafts, p.shiftRegistrations, addDays(`${viewMonth}-01`, -7), addDays(`${viewMonth}-${String(daysInMonth(viewMonth)).padStart(2, "0")}`, 1));
@@ -1232,19 +1280,29 @@ export const RosterBoard: React.FC<Props> = (p) => {
     setSelectedKey(key);
   };
 
+  const hasOpenSlotsInMonth = useMemo(() => p.shiftSlots.some((sl) => sl.status === "open" && !sl.sessionId && sl.date.startsWith(viewMonth)), [p.shiftSlots, viewMonth]);
+  const isSignupPhase = viewCard.status.phase === "no_deadline" || viewCard.status.phase === "signup";
+  const showMonthBanner =
+    viewCard.status.phase === "none" ||
+    viewCard.status.halves.some((h) => !!h.publishBy && h.publishBy < today && (h.noHost > 0 || h.toPublish > 0));
+  const pubCount = publishScope === "week" ? draftedCount : rangeTotal;
+  const runPublish = () => (publishScope === "week" ? void publish() : void publishRange());
+  const isCurrentWeek = weekStart === isoWeekStart(today) && viewMonth === today.slice(0, 7);
+  const issueCount = blocks.length + warns.length;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       <PageHeader
         icon={ClipboardList}
         title="Điều Phối Lịch Live"
-        description="Một màn cho lịch live mọi brand: trạng thái từng tháng và lịch tuần với giờ tháng cạnh mỗi kênh."
+        description="Xếp người, soát lỗi và công bố lịch live mọi brand trên cùng một lưới tuần."
         actions={
           <>
             <div className="flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1">
               <button type="button" onClick={() => goMonth(-1)} className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]" aria-label="Tháng trước">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2 text-xs font-bold text-[var(--text)] whitespace-nowrap">
+              <span className="px-1.5 text-xs font-bold text-[var(--text)] whitespace-nowrap">
                 Tháng {Number(viewMonth.slice(5))}/{viewMonth.slice(0, 4)}
               </span>
               <MonthBadge card={viewCard} />
@@ -1252,73 +1310,134 @@ export const RosterBoard: React.FC<Props> = (p) => {
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-            {/* Đợt 3: MỘT nút Công bố. Tháng đang xếp ⇒ công bố theo phạm vi ở hàng Tự xếp; tháng đã chốt ⇒ công bố tuần đang xem (ca nháp lẻ). */}
-            {scheduling ? (
-              <button type="button" disabled={readOnly || busy || rangeWeeks.length === 0} onClick={() => void publishRange()} title="Công bố một lần mọi ca có host trong phạm vi đang chọn ở hàng Tự xếp; ca thiếu trợ vẫn chốt, ca thiếu host giữ mở" className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
-                <Send className="w-4 h-4" /> {rangeTotal > 0 ? `Công bố ${scopeShort} · ${rangeTotal} ca` : `Chưa có nháp ${scopeShort}`}
-              </button>
-            ) : (
-              <button type="button" disabled={readOnly || busy || draftedCount === 0} onClick={publish} title={draftedCount === 0 ? "Chỉ ca nháp mới cần công bố" : blocks.length > 0 ? "Có ca trùng giờ người — vẫn công bố được, sửa sau" : undefined} className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40">
-                <Send className="w-4 h-4" /> {publishLabel}
+            {!isCurrentWeek && (
+              <button type="button" onClick={() => goWeekOf(today)} className="px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">
+                Hôm nay
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => openSection("hours")}
+              title="Mở ngăn Tải & Chi phí nhân sự (Khối lượng tháng, Giờ tuần, Tổng kết tháng)"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)] tabular-nums"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              Tải &amp; Chi phí
+              {workload.totals.over > 0 && <span className="rounded-full bg-[var(--danger)]/15 px-1.5 text-2xs text-[var(--danger)]">{workload.totals.over} vượt</span>}
+            </button>
+            <button
+              type="button"
+              aria-pressed={chatOpen}
+              onClick={() => setChatOpen((v) => !v)}
+              title="Mở Trợ lý lịch (chỉ đọc và đề xuất)"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border text-xs font-bold ${chatOpen ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+            >
+              <Bot className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+              Trợ lý
+            </button>
+            {/* Nút Công bố có bộ chọn phạm vi riêng ngay cạnh (tách khỏi Tự xếp & Khối lượng). */}
+            <div className="inline-flex items-stretch rounded-xl border border-[var(--accent)]/60 overflow-hidden">
+              <select
+                aria-label="Phạm vi công bố"
+                value={publishScope}
+                onChange={(e) => setPublishScope(e.target.value as "week" | "half" | "half2" | "full")}
+                className="bg-[var(--surface-base)] px-2 py-2 text-xs font-bold text-[var(--text)] outline-none border-r border-[var(--border)]"
+              >
+                <option value="week">Tuần này</option>
+                <option value="half">Đợt 1 (1–15)</option>
+                <option value="half2">Đợt 2 (16–cuối)</option>
+                <option value="full">Cả tháng</option>
+              </select>
+              <button
+                type="button"
+                disabled={readOnly || busy || pubCount === 0}
+                onClick={runPublish}
+                title={pubCount === 0 ? `Chưa có ca nháp có host trong ${pubScopeLabel}` : `Công bố ${pubCount} ca nháp (${pubScopeLabel})`}
+                className="flex items-center gap-1.5 px-3 py-2 bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black disabled:opacity-40 whitespace-nowrap"
+              >
+                <Send className="w-3.5 h-3.5" /> {pubCount > 0 ? `Công bố · ${pubCount} ca` : "Chưa có nháp"}
+              </button>
+            </div>
             <details ref={moreRef} className="relative">
               <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--border)] text-xs font-bold text-[var(--text)]">
                 Thêm <ChevronDown className="w-3.5 h-3.5" />
               </summary>
-              <div className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-2xl">
-                {MORE.map((m) => (
-                  <button key={m.id} type="button" onClick={() => openSection(m.id)} className={`block w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-[var(--surface-hover)] ${section === m.id ? "font-bold text-[var(--text)]" : "text-[var(--text-muted)]"}`}>
-                    {m.label}
-                    {m.id === "checks" && blocks.length + warns.length > 0 && <span className="ml-1.5 text-2xs tabular-nums text-[var(--text-faint)]">{blocks.length} lỗi · {warns.length} cảnh báo</span>}
-                  </button>
+              <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-2xl space-y-1">
+                {MORE_GROUPS.map((g, gi) => (
+                  <div key={g.title} className={gi > 0 ? "border-t border-[var(--border)] pt-1" : ""}>
+                    <p className="px-2.5 py-1 text-2xs font-bold text-[var(--text-faint)]">{g.title}</p>
+                    {g.items.map((m) => (
+                      <button key={m.id} type="button" onClick={() => openSection(m.id)} className={`flex w-full items-center justify-between gap-2 text-left px-2.5 py-1.5 rounded-lg text-xs hover:bg-[var(--surface-hover)] ${section === m.id ? "font-bold text-[var(--text)] bg-[var(--surface-elevated)]" : "text-[var(--text-muted)]"}`}>
+                        <span>{m.label}</span>
+                        {m.id === "checks" && issueCount > 0 && <span className={`text-2xs font-bold tabular-nums ${blocks.length > 0 ? "text-[var(--danger)]" : "text-[var(--warning)]"}`}>{blocks.length}·{warns.length}</span>}
+                      </button>
+                    ))}
+                  </div>
                 ))}
-                <button type="button" onClick={() => { if (moreRef.current) moreRef.current.open = false; setExportOpen(true); }} title="Tải lịch cả tháng ra Excel để gửi brand xác nhận" className="block w-full text-left px-3 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
-                  Xuất lịch gửi brand (Excel)
-                </button>
+                <div className="border-t border-[var(--border)] pt-1 space-y-0.5">
+                  <button type="button" onClick={() => { if (moreRef.current) moreRef.current.open = false; setExportOpen(true); }} title="Tải lịch cả tháng ra Excel để gửi brand xác nhận" className="block w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                    Xuất lịch gửi brand (Excel)
+                  </button>
+                  {p.onOpenVacancies && (
+                    <button type="button" onClick={() => { if (moreRef.current) moreRef.current.open = false; p.onOpenVacancies?.(viewMonth); }} className="flex w-full items-center justify-between px-2.5 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                      <span>Ca thiếu người (gửi Zalo) ↗</span>
+                      {shortCount > 0 && <span className="font-bold text-[var(--warning)] tabular-nums">{shortCount}</span>}
+                    </button>
+                  )}
+                </div>
               </div>
             </details>
           </>
         }
       >
         {backendMissing && <FeatureOffNote tone="band" what="đặt hạn, xếp nháp và công bố lịch (chỉ xem được lịch đã có)" />}
-        {loadError && <p className="text-xs rounded-lg border border-red-500/30 bg-red-500/10 text-red-300 px-3 py-2">Không tải được dữ liệu Điều Phối Lịch Live: {loadError}</p>}
-        {desk.commitError && <p className="text-xs text-amber-300">Không đọc được cam kết hợp đồng — giờ cam kết để trống.</p>}
+        {loadError && <p className="text-xs rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/10 text-[var(--danger)] px-3 py-2">Không tải được dữ liệu Điều Phối Lịch Live: {loadError}</p>}
+        {desk.commitError && <p className="text-xs text-[var(--warning)]">Không đọc được cam kết hợp đồng — giờ cam kết để trống.</p>}
       </PageHeader>
 
-      <MonthStrip
-        hideCards
-        current={viewCard}
-        cards={monthCards}
-        viewMonth={viewMonth}
-        today={today}
-        onAction={onMonthAction}
-        onPick={(m) => {
-          const [y1, m1] = viewMonth.split("-").map(Number);
-          const [y2, m2] = m.split("-").map(Number);
-          if (m !== viewMonth) goMonth((y2 - y1) * 12 + (m2 - m1));
-        }}
-      />
+      {isSignupPhase && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-[var(--text-muted)] tabular-nums">
+            <b className="text-[var(--text)]">{viewCard.status.signedPeople}</b> người đã đăng ký ·{" "}
+            <b className={viewCard.status.noHost > 0 ? "text-[var(--warning)]" : "text-[var(--success)]"}>{viewCard.status.noHost} ca chưa có host</b>
+            {viewCard.status.deadline ? ` · hạn ${fmtWhen(viewCard.status.deadline)}` : ""}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={() => nudge(viewMonth)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text)] hover:border-[var(--accent)]">
+              <Copy className="w-3 h-3" /> Copy tin nhắc
+            </button>
+            <button type="button" onClick={() => onMonthAction("next", viewMonth)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">
+              <CalendarClock className="w-3 h-3" /> {viewCard.status.deadline ? "Sửa hạn" : "Đặt hạn"}
+            </button>
+          </div>
+        </div>
+      )}
 
-      <div className="space-y-3">
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2 sm:p-3 min-w-0">
-          {/* Gọn 17/11: "chọn xem gì" (tuần + brand) MỘT hàng, đặt trước "xếp gì" (Tự fill / Xếp theo người). */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Chọn tuần và brand">
-            {p.onOpenVacancies && (
-              <button
-                type="button"
-                onClick={() => p.onOpenVacancies?.(viewMonth)}
-                title="Mở màn Ca thiếu người (menu trái): mọi ca còn thiếu host / trợ, copy ảnh / chữ gửi nhóm Zalo"
-                className={`px-2.5 py-1.5 rounded-lg border font-bold tabular-nums ${shortCount > 0 ? "border-amber-400/60 text-amber-300 hover:text-amber-200" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
-              >
-                Ca thiếu người · {shortCount} ↗
-              </button>
-            )}
-            <div className="flex flex-wrap items-center gap-2" aria-label="Tuần trong tháng">
+      {showMonthBanner && (
+        <MonthStrip
+          hideCards
+          current={viewCard}
+          cards={monthCards}
+          viewMonth={viewMonth}
+          today={today}
+          onAction={onMonthAction}
+          onPick={(m) => {
+            const [y1, m1] = viewMonth.split("-").map(Number);
+            const [y2, m2] = m.split("-").map(Number);
+            if (m !== viewMonth) goMonth((y2 - y1) * 12 + (m2 - m1));
+          }}
+        />
+      )}
+
+      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2 sm:p-3 min-w-0">
+        {/* Thanh điều khiển hợp nhất ngay trên lưới: Hàng 1 = Tuần + Brand + Tóm tắt tuần; Hàng 2 = Lọc trạng thái + Lọc người + Tự xếp + Mật độ lưới. */}
+        <div className="mb-2.5 space-y-2 text-xs" aria-label="Bộ lọc và công cụ lịch tuần">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex flex-wrap items-center gap-1.5" aria-label="Tuần trong tháng">
               <span className="font-black text-[var(--text)]">Tuần</span>
-              <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group">
+              <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group">
                 {monthWeeks.map((w) => (
-                  <button key={w.start} type="button" aria-pressed={weekStart === w.start} onClick={() => goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start)} className={`px-2.5 py-1 rounded-lg tabular-nums ${weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                  <button key={w.start} type="button" aria-pressed={weekStart === w.start} onClick={() => goWeekOf(w.start < `${viewMonth}-01` ? `${viewMonth}-01` : w.start)} className={`px-2 py-1 rounded-lg tabular-nums ${weekStart === w.start ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                     {w.label}
                     {weekCounts && <span className={weekStart === w.start ? "" : (weekCounts.get(w.start) ?? 0) > 0 ? "text-[var(--accent-text)]" : "text-[var(--text-faint)]"}> · {weekCounts.get(w.start) ?? 0}</span>}
                   </button>
@@ -1326,45 +1445,131 @@ export const RosterBoard: React.FC<Props> = (p) => {
               </div>
             </div>
             {gridBrands.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2" aria-label="Brand">
-                <span className="font-black text-[var(--text)]">Brand</span>
-                <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group">
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Brand">
+                <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group">
                   {[{ id: "all", name: "Tất cả" }, ...gridBrands].map((b) => (
-                    <button key={b.id} type="button" aria-pressed={brandView === b.id} onClick={() => setBrandView(b.id)} className={`px-2.5 py-1 rounded-lg ${brandView === b.id ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                    <button key={b.id} type="button" aria-pressed={brandView === b.id} onClick={() => setBrandView(b.id)} className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg ${brandView === b.id ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                      {b.id !== "all" && <i className="inline-block h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: getBrandTheme(b.name).accent }} aria-hidden="true" />}
                       {b.name}
                     </button>
                   ))}
                 </div>
               </div>
             )}
-            <div className="flex items-center gap-2" aria-label="Tìm ca của một người">
-              <span className="font-black text-[var(--text)]" title="Chỉ hiện ca người này đang giữ (host / trợ), ẩn mọi ca khác">Tìm ca của</span>
-              <div className="w-44">
-              <SearchSelect
-                ariaLabel="Tìm ca của"
-                value={findId}
-                onChange={(id) => { setFindId(id); if (id) setPersonOn(false); setSelectedKey(null); setQuick(null); }}
-                emptyLabel="Mọi người"
-                searchPlaceholder="Nhập tên talent…"
-                options={pickableTalents(p.talents, today, monthShifts.flatMap((s) => [s.hostId, s.coHostId])).filter((t) => t.role === "Host" || t.role === "Assistant").map((t) => ({ value: t.id, label: talentShortName(t) })).sort((a, b) => a.label.localeCompare(b.label, "vi"))}
-                className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-bold"
-              />
+            <button
+              type="button"
+              aria-expanded={moreStats}
+              onClick={() => setMoreStats((v) => !v)}
+              title="Bấm để xem thêm giờ tháng, GMV ước tính và tập trung giờ"
+              className="ml-auto inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 py-1.5 font-bold text-[var(--text)] hover:border-[var(--accent)] tabular-nums"
+            >
+              <span>{brandStats.filled}/{brandStats.shifts} ca đủ</span>
+              {showCost && (
+                <span className="text-[var(--text-muted)]">
+                  · <b className="text-[var(--text)]">{fmtVndShort(brandStats.cost)}</b>
+                  {brandStats.missing > 0 && <span className="text-[var(--warning)]"> ({brandStats.missing} thiếu giá)</span>}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${moreStats ? "rotate-180" : ""}`} />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(statusCounts.short > 0 || statusCounts.issues > 0 || statusCounts.draft > 0 || statusFilter !== "all") && (
+              <div className="flex flex-wrap items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold tabular-nums" role="group" aria-label="Lọc theo trạng thái ca tuần này">
+                {(
+                  [
+                    ["all", "Tất cả", statusCounts.all, ""],
+                    ...(statusCounts.short > 0 || statusFilter === "short" ? ([["short", "Thiếu người", statusCounts.short, "text-[var(--warning)]"]] as const) : []),
+                    ...(statusCounts.issues > 0 || statusFilter === "issues" ? ([["issues", "Có lỗi", statusCounts.issues, blocks.length > 0 ? "text-[var(--danger)]" : "text-[var(--warning)]"]] as const) : []),
+                    ...(statusCounts.draft > 0 || statusFilter === "draft" ? ([["draft", "Nháp", statusCounts.draft, "text-[var(--accent-text)]"]] as const) : [])
+                  ] as const
+                ).map(([k, l, n, tone]) => (
+                  <button key={k} type="button" aria-pressed={statusFilter === k} onClick={() => setStatusFilter(k)} className={`px-2 py-1 rounded-lg ${statusFilter === k ? "seg-on" : `${tone || "text-[var(--text-muted)]"} hover:text-[var(--text)]`}`}>
+                    {l} · {n}
+                  </button>
+                ))}
+              </div>
+            )}
+            <PersonBar
+              people={personPeople}
+              personId={personId}
+              mode={personMode}
+              onMode={(m) => { setPersonMode(m); setSelectedKey(null); setQuick(null); }}
+              role={roleNow}
+              onPerson={(id) => {
+                setPersonId(id);
+                setViewMode("channel");
+                setSelectedKey(null);
+                setQuick(null);
+              }}
+              onRole={setPersonRole}
+              hours={personHours}
+              bulkCount={personBulk?.placed.length ?? 0}
+              readOnly={readOnly}
+              busy={busy}
+              onBulk={() => void bulkPerson()}
+              onClose={() => { setPersonId(""); setSelectedKey(null); }}
+            />
+            {viewMode === "channel" && emptyChannelCount > 0 && !filterPid && statusFilter === "all" && (
+              <button type="button" aria-pressed={showEmptyChannels} onClick={() => setShowEmptyChannels((v) => !v)} className="px-2 py-1.5 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">
+                {showEmptyChannels ? "Ẩn kênh trống" : `+${emptyChannelCount} kênh trống`}
+              </button>
+            )}
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              {hasOpenSlotsInMonth && (
+                <button
+                  type="button"
+                  aria-expanded={autoFillOpen}
+                  onClick={() => setAutoFillOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border font-bold ${autoFillOpen ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Tự xếp
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${autoFillOpen ? "rotate-180" : ""}`} />
+                </button>
+              )}
+              <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group" aria-label="Cách xem lưới">
+                <button type="button" aria-pressed={viewMode === "channel"} onClick={() => setViewMode("channel")} className={`px-2 py-1 rounded-lg ${viewMode === "channel" ? "seg-on" : "text-[var(--text-muted)]"}`}>
+                  Lưới kênh
+                </button>
+                <button type="button" aria-pressed={viewMode === "person"} onClick={() => { setViewMode("person"); setPersonId(""); }} className={`px-2 py-1 rounded-lg ${viewMode === "person" ? "seg-on" : "text-[var(--text-muted)]"}`}>
+                  Lưới nhân sự
+                </button>
               </div>
             </div>
-            <button type="button" aria-pressed={personOn} onClick={() => { setPersonOn((v) => !v); setFindId(""); setSelectedKey(null); setQuick(null); }} title="Chọn một talent: lưới chỉ còn ca họ đã đăng ký hoặc đang giữ, bấm ô để xếp / bỏ" className={`px-2.5 py-1.5 rounded-lg border font-bold ${personOn ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
-                Xếp theo người
-              </button>
-            {!monthWeeks.some((w) => w.start === weekStart) && <span className="text-amber-300">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
+            {!monthWeeks.some((w) => w.start === weekStart) && <span className="text-[var(--warning)]">Tuần {dayLabel(weekStart)} – {dayLabel(weekEnd)} không thuộc tháng này — chọn một tuần.</span>}
           </div>
-          {/* Gọn 17/11 ("rút gọn chỗ này"): MỘT hàng — phạm vi, 3 mục tiêu, Xếp theo người, ⋯ (gỡ tự fill, so sánh), Công bố. Câu hướng dẫn vào ⓘ. */}
-          {scheduling && (
-          <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2" aria-label="Tự xếp nháp theo mục tiêu">
+        </div>
+
+        {moreStats && (
+          <div className="mb-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs tabular-nums" aria-label="Chi tiết chỉ số tuần">
+            {brandStats.hasMonth && (
+              <span title="Giờ cả tháng: đã live + còn trong lịch / giờ cam kết">
+                Giờ tháng <b className="text-[var(--text)]">{Math.round(brandStats.done)} + {Math.round(brandStats.planned)}{brandStats.committed > 0 ? ` / ${Math.round(brandStats.committed)}` : ""}</b>
+              </span>
+            )}
+            {(["TikTok", "Shopee"] as const).filter((pl) => brandStats.gmv[pl] > 0).map((pl) => (
+              <span key={pl} title="Ước tính theo GMV/giờ của kênh 28 ngày gần nhất × giờ đã xếp, sai số ~20%.">
+                GMV ước tính {pl} <b className="text-[var(--text)]">{fmtVndShort(brandStats.gmv[pl] * 0.8)}–{fmtVndShort(brandStats.gmv[pl] * 1.2)}</b>
+              </span>
+            ))}
+            {brandStats.noRate > 0 && <span className="text-[var(--warning)]">{brandStats.noRate} ca chưa có lịch sử để ước tính</span>}
+            <span title="Tỷ lệ giờ tuần dồn vào 1 / 3 người nhiều giờ nhất">
+              Tập trung giờ: top 1 <b className="text-[var(--text)]">{brandStats.top1}%</b> · top 3 <b className="text-[var(--text)]">{brandStats.top3}%</b> ({brandStats.people} người)
+            </span>
+          </div>
+        )}
+
+        {/* Tự xếp nháp mở tại chỗ bất cứ khi nào tháng còn ca mở (kể cả tháng đang live còn ca Đợt 2). */}
+        {hasOpenSlotsInMonth && autoFillOpen && (
+          <div className="mb-2.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--surface-base)] px-3 py-2" aria-label="Tự xếp nháp theo mục tiêu">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
               <span className="font-black text-[var(--text)]">
                 Tự xếp nháp
-                <InfoDot label="Tự xếp nháp">Bấm một mục tiêu là ghi NHÁP ngay, talent chưa thấy. Chỉ lấy người đã đăng ký đúng ca, giữ giờ tối thiểu/tối đa và luật lịch. Ô bạn tự xếp không bị ghi đè.</InfoDot>
+                <InfoDot label="Tự xếp nháp">Chọn phạm vi và mục tiêu rồi bấm Chạy tự xếp để ghi NHÁP (talent chưa thấy). Chỉ lấy người đã đăng ký đúng ca, giữ giờ tối thiểu/tối đa và luật lịch. Ô bạn tự xếp không bị ghi đè.</InfoDot>
               </span>
-              <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 font-bold" role="group" aria-label="Phạm vi theo mốc chốt">
+              <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 font-bold" role="group" aria-label="Phạm vi tự xếp">
                 {(
                   [
                     ["half", "Ngày 1–15"],
@@ -1377,125 +1582,124 @@ export const RosterBoard: React.FC<Props> = (p) => {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-1" role="group" aria-label="Mục tiêu">
+              <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-0.5 font-bold" role="group" aria-label="Mục tiêu">
                 {GOALS.map((g) => (
                   <button
                     key={g}
                     type="button"
-                    disabled={readOnly || busy}
-                    aria-pressed={goal === g && planNote !== null}
+                    aria-pressed={goal === g}
                     title={GOAL_HINT[g]}
-                    onClick={() => void pickGoal(g)}
-                    className={`px-3 py-1.5 rounded-lg border font-bold disabled:opacity-40 ${goal === g && planNote !== null ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+                    onClick={() => {
+                      setGoal(g);
+                      try { localStorage.setItem("roster.goal", g); } catch { /* bỏ qua */ }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg ${goal === g ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
                   >
                     {GOAL_LABEL[g]}
                   </button>
                 ))}
               </div>
-              {/* Đợt 3: "Luật đặt giờ từng người" / "So sánh 3 mục tiêu" chỉ còn ở menu Thêm (một việc một cửa). */}
-              <button type="button" disabled={readOnly || busy || Object.keys(auto).length === 0} onClick={() => void clearAuto()} title="Gỡ các ô tự xếp đã ghi trong phạm vi này; ô bạn tự xếp được giữ" className="ml-auto px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40">
+              <button
+                type="button"
+                disabled={readOnly || busy}
+                onClick={() => void pickGoal(goal)}
+                className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-black disabled:opacity-40"
+              >
+                Chạy tự xếp ({GOAL_LABEL[goal]})
+              </button>
+              <button type="button" onClick={() => openSection("plan")} className="text-[var(--accent-text)] font-bold hover:underline">
+                So sánh 3 mục tiêu →
+              </button>
+              <button type="button" disabled={readOnly || busy || Object.keys(auto).length === 0} onClick={() => void clearAuto()} title="Gỡ các ô tự xếp đã ghi trong phạm vi này; ô bạn tự xếp được giữ" className="ml-auto px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40">
                 Gỡ tự xếp
               </button>
             </div>
             {planNote && <p className="mt-1.5 text-2xs text-[var(--text-muted)]">{planNote}</p>}
           </div>
-          )}
-          {personOn && (
-            <PersonBar
-              people={personPeople}
-              personId={personId}
-              role={roleNow}
-              onPerson={(id) => { setPersonId(id); setSelectedKey(null); }}
-              onRole={setPersonRole}
-              hours={personHours}
-              bulkCount={personBulk?.placed.length ?? 0}
-              readOnly={readOnly}
-              busy={busy}
-              onBulk={() => void bulkPerson()}
-              onClose={() => setPersonOn(false)}
-            />
-          )}
-          <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-2 text-xs tabular-nums" aria-label="Chỉ số tuần">
-            <span className="font-black text-[var(--text)]">{brandView === "all" ? "Tất cả brand" : gridBrands.find((b) => b.id === brandView)?.name ?? "Tất cả brand"}</span>
-            {brandStats.hasMonth && (
-              <span title="Giờ cả tháng: đã live + còn trong lịch / giờ cam kết">
-                Giờ tháng <b className="text-[var(--text)]">{Math.round(brandStats.done)} + {Math.round(brandStats.planned)}{brandStats.committed > 0 ? ` / ${Math.round(brandStats.committed)}` : ""}</b>
-              </span>
+        )}
+
+        {viewMode === "person" ? (
+          <PersonWeekGrid
+            weekStart={weekStart}
+            month={viewMonth}
+            shifts={wkGrid}
+            talents={monthPeople}
+            analysis={analysis}
+            rules={rules}
+            selectedKey={selectedKey}
+            compact
+            onSelect={(k) => { setQuick(null); setSelectedKey(k); }}
+          />
+        ) : (
+          <div className={(statusFilter === "short" || statusFilter === "issues") && gridChannels.length > 0 ? "flex flex-col lg:flex-row gap-3 items-start" : ""}>
+            {(statusFilter === "short" || statusFilter === "issues") && gridChannels.length > 0 && (
+              <TriageQueue
+                mode={statusFilter}
+                shifts={wkGrid}
+                analysis={analysis}
+                selectedKey={selectedKey}
+                readOnly={readOnly}
+                onSelect={(k) => { setQuick(null); setSelectedKey(k); }}
+                onQuickPick={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }}
+              />
             )}
-            <span>Tuần: <b className="text-[var(--text)]">{brandStats.filled}/{brandStats.shifts}</b> ca đủ người</span>
-            {showCost && (
-              <span title={brandStats.missing > 0 ? `${brandStats.missing} ca chưa có đơn giá nên chưa tính` : undefined}>
-                Chi phí tuần <b className="text-[var(--text)]">{fmtVndShort(brandStats.cost)}</b>
-                {brandStats.missing > 0 && <span className="text-amber-300"> (thiếu giá {brandStats.missing} ca)</span>}
-              </span>
-            )}
-            <button type="button" aria-expanded={moreStats} onClick={() => setMoreStats((v) => !v)} className="text-2xs font-bold text-[var(--accent-text)] hover:underline">
-              {moreStats ? "Ẩn số liệu khác" : "Số liệu khác"}
-            </button>
-            {moreStats && (
-              <>
-            {(["TikTok", "Shopee"] as const).filter((pl) => brandStats.gmv[pl] > 0).map((pl) => (
-                <span key={pl} title="Ước tính theo GMV/giờ của kênh 28 ngày gần nhất × giờ đã xếp, sai số ~20%. Không tính theo người; không cộng hai sàn.">
-                  GMV ước tính {pl} <b className="text-[var(--text)]">{fmtVndShort(brandStats.gmv[pl] * 0.8)}–{fmtVndShort(brandStats.gmv[pl] * 1.2)}</b>
-                </span>
-              ))}
-              {brandStats.noRate > 0 && <span className="text-amber-300">{brandStats.noRate} ca chưa có lịch sử để ước tính</span>}
-              <span title="Tỷ lệ giờ tuần dồn vào 1 / 3 người nhiều giờ nhất">
-                Tập trung giờ: top 1 <b className="text-[var(--text)]">{brandStats.top1}%</b> · top 3 <b className="text-[var(--text)]">{brandStats.top3}%</b> ({brandStats.people} người)
-              </span>
-              </>
-            )}
-          </div>
-          {filterPid && gridChannels.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-[var(--border)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-              {nameOf(filterPid)} {xepPid ? "không đăng ký hay giữ ca nào" : "không giữ ca nào"}{(weekCounts?.size ?? 0) > 0 ? " tuần này — chọn tuần có số liệu ở hàng Tuần." : " trong tháng này."}
-            </p>
-          ) : (
-          <WeekGrid pastOf={pastOf} weekStart={weekStart} month={viewMonth} channels={gridChannels} shifts={wkGrid} cancelled={cancelledGrid} onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)} analysis={analysis} nameOf={nameOf} roleOf={(id) => talentById.get(id)?.role} colorOf={(id) => personColors.get(id)} selectedKey={selectedKey} canAdd={!readOnly} onSelect={(k) => { setQuick(null); void onGridSelect(k); }} onAdd={addShift} channelMeta={channelMeta} focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null} onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }} />
-          )}
-        </div>
-        <details className="group bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2" aria-label="Khối lượng nhân sự">
-          {/* Gập mặc định (trainer: Điều Phối rối mắt) — chỉ mở khi cần cân giờ. */}
-          <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-black text-[var(--text)]">Khối lượng nhân sự · {planScopeLabel}</h2>
-            <span className="text-2xs text-[var(--text-muted)]">
-              {workload.totals.below} dưới tối thiểu · {workload.totals.over} vượt tối đa · bấm để xem
-            </span>
-          </summary>
-          <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Phạm vi khối lượng">
-            <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold">
-              {([["half", "Ngày 1–15"], ["half2", "Ngày 16–cuối"], ["full", "Cả tháng"]] as const).map(([k, l]) => (
-                <button key={k} type="button" aria-pressed={scope === k} onClick={() => setScope(k)} className={`px-2.5 py-1 rounded-lg ${scope === k ? "seg-on" : "text-[var(--text-muted)]"}`}>
-                  {l}
-                </button>
-              ))}
-            </div>
-            <span className="text-2xs text-[var(--text-muted)]">Tổng giờ và Giờ đăng ký đều tính riêng trong phạm vi này</span>
-          </div>
-          <p className="text-2xs text-[var(--text-muted)]">
-            Đậm nhất = đã live · đậm vừa = sắp tới · nhạt = nháp · vạch đứng = giờ tối thiểu
-            <InfoDot label="Chú giải thanh giờ">Nháp là ca chưa công bố. Vạch đứng là giờ tối thiểu (đảm bảo thu nhập), cuối thanh là giờ tối đa. Giờ tối đa lấy theo từng người ở Luật giờ (tối đa tháng, mức riêng của vai); ai chưa đặt thì dùng mức chung.</InfoDot>
-          </p>
-          <div className="grid gap-3 xl:grid-cols-2">
-            {(["host", "assistant"] as const).map((role) => {
-              const rows = workload.load
-                .filter((l) => (role === "host" ? l.role === "host" : l.role !== "host"))
-                .map((l) => ({ ...l, registered: regLoad.get(l.talentId)?.shifts ?? 0, registeredHours: regLoad.get(l.talentId)?.hours ?? 0 }));
-              return (
-                <div key={role} className="space-y-1.5 min-w-0">
-                  <h3 className="text-xs font-black text-[var(--text)]">
-                    {role === "host" ? "Host" : "Trợ"} <span className="font-medium text-[var(--text-muted)]">· {rows.length} người</span>
-                  </h3>
-                  <WorkloadTable load={rows} nameOf={nameOf} showCost={showCost} hideRole emptyText={`Chưa có ca hay đăng ký ${role === "host" ? "host" : "trợ"} trong tháng này.`} />
+            <div className="min-w-0 flex-1 w-full">
+              {(filterPid || statusFilter !== "all") && gridChannels.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[var(--border)] px-4 py-8 text-center text-xs text-[var(--text-muted)] space-y-2">
+                  <p>
+                    {filterPid
+                      ? `${nameOf(filterPid)} ${personMode === "xep" ? "không đăng ký hay giữ ca nào" : "không giữ ca nào"}${(weekCounts?.size ?? 0) > 0 ? " tuần này — chọn tuần có số liệu ở hàng Tuần." : " trong tháng này."}`
+                      : statusFilter === "short"
+                        ? "Tuần này mọi ca đều đã đủ host và trợ."
+                        : statusFilter === "issues"
+                          ? "Tuần này không có ca nào phạm luật hay cảnh báo."
+                          : "Tuần này không có ca nháp nào chờ công bố."}
+                  </p>
+                  {statusFilter !== "all" && (
+                    <button type="button" onClick={() => setStatusFilter("all")} className="px-3 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text)] hover:border-[var(--accent)]">
+                      Xem lại tất cả ca
+                    </button>
+                  )}
                 </div>
-              );
-            })}
+              ) : (
+                <WeekGrid
+                  compact
+                  pastOf={pastOf}
+                  weekStart={weekStart}
+                  month={viewMonth}
+                  channels={gridChannels}
+                  shifts={wkGrid}
+                  cancelled={cancelledGrid}
+                  onSelectCancelled={readOnly ? undefined : (k) => setSelectedKey(k)}
+                  analysis={analysis}
+                  nameOf={nameOf}
+                  roleOf={(id) => talentById.get(id)?.role}
+                  colorOf={(id) => personColors.get(id)}
+                  selectedKey={selectedKey}
+                  canAdd={!readOnly}
+                  onSelect={(k) => { setQuick(null); void onGridSelect(k); }}
+                  onAdd={addShift}
+                  channelMeta={channelMeta}
+                  focus={personTalent ? { talentId: personTalent.id, name: nameOf(personTalent.id) } : null}
+                  onPickRole={readOnly ? undefined : (k, role, el) => { setSelectedKey(null); setQuick({ key: k, role, rect: el.getBoundingClientRect() }); }}
+                />
+              )}
+            </div>
           </div>
-        </details>
+        )}
       </div>
 
       {section && (
-        <aside ref={sectionRef} className="fixed inset-y-0 right-0 z-40 w-full sm:w-[min(880px,94vw)] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label={SECTION_TITLE[section]}>
+        <>
+        <div
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px]"
+          onClick={() => {
+            if (section === "next") setMonthsNonce((n) => n + 1);
+            openSection(null);
+          }}
+          aria-hidden="true"
+        />
+        <aside ref={sectionRef} className={`fixed inset-y-0 right-0 z-40 w-full ${section === "people" ? "sm:w-[min(1380px,96vw)]" : "sm:w-[min(880px,94vw)]"} bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col`} aria-label={SECTION_TITLE[section]}>
           <div className="shrink-0 flex items-center justify-between gap-3 px-3 sm:px-4 py-2.5 border-b border-[var(--border)]">
             <h2 className="text-sm font-black text-[var(--text)]">{SECTION_TITLE[section]}</h2>
             <button
@@ -1511,7 +1715,6 @@ export const RosterBoard: React.FC<Props> = (p) => {
             </button>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4">
-            {section === "review" && <MonthReviewPanel month={viewMonth} sessions={p.sessions} talents={p.talents} history={p.talentRateHistory} nameOf={nameOf} showCost={showCost} />}
             {section === "plan" && (
               <MonthPlanPanel
                 month={viewMonth}
@@ -1547,50 +1750,103 @@ export const RosterBoard: React.FC<Props> = (p) => {
             {section === "absence" && <AbsencePanel key={weekStart} weekStart={weekStart} shifts={shifts} analysis={analysis} ctx={ctx} talents={p.talents} showCost={showCost} readOnly={readOnly} busy={busy} onAssign={assign} />}
             {section === "matrix" && <MatrixPanel channels={channels} fam={fam} talents={monthPeople} />}
             {section === "hours" && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="text-[var(--text-muted)]">Khi gợi ý người:</span>
-                  <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group" aria-label="Ưu tiên khi gợi ý người">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group" aria-label="Chế độ xem Tải và Chi phí">
                     {(
                       [
-                        ["balance", "Cân bằng"],
-                        ["cost", "Tiết kiệm chi phí"],
-                        ["gmv", "Tối ưu GMV"]
+                        ["month", "Khối lượng tháng"],
+                        ["week", "Giờ & chi phí tuần"],
+                        ["review", "Tổng kết tháng"]
                       ] as const
                     ).map(([k, l]) => (
-                      <button key={k} type="button" aria-pressed={mode === k} onClick={() => changeMode(k)} className={`px-3 py-1.5 rounded-lg ${mode === k ? "seg-on" : "text-[var(--text-muted)]"}`}>
+                      <button key={k} type="button" aria-pressed={hoursTab === k} onClick={() => setHoursTab(k)} className={`px-3 py-1.5 rounded-lg ${hoursTab === k ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
                         {l}
                       </button>
                     ))}
                   </div>
-                  <span className="text-[var(--text-muted)] tabular-nums">
-                    Chi phí người tuần này: {showCost && weekCost > 0 ? fmtVndShort(weekCost) : "chưa tính được"}
-                    {showCost && costMissing > 0 ? ` (${costMissing} ca thiếu rate)` : ""}
-                    {!showCost && " — nhập rate ở Talent Pool"}
-                  </span>
                 </div>
-                <HoursCostPanel
-                  weekStart={weekStart}
-                  channels={channels}
-                  shifts={shifts}
-                  analysis={analysis}
-                  rules={rules}
-                  talents={p.talents}
-                  history={p.talentRateHistory}
-                  showCost={showCost}
-                  readOnly={readOnly}
-                  busy={busy}
-                  costLimit={costLimit}
-                  onCostLimit={(n) => {
-                    setCostLimit(n);
-                    setCostPlan(null);
-                  }}
-                  costPlan={costPlan}
-                  onFindCost={() => setCostPlan(planCostCut(ctx, costLimit))}
-                  onApplyCost={applyCost}
-                  onDropCost={() => setCostPlan(null)}
-                  nameOf={nameOf}
-                />
+                {hoursTab === "month" && (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group" aria-label="Vai khối lượng">
+                        {(["host", "assistant"] as const).map((r) => {
+                          const count = workload.load.filter((l) => (r === "host" ? l.role === "host" : l.role !== "host")).length;
+                          return (
+                            <button key={r} type="button" aria-pressed={workloadRole === r} onClick={() => setWorkloadRole(r)} className={`px-3 py-1 rounded-lg ${workloadRole === r ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
+                              {r === "host" ? "Host" : "Trợ"} · {count}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-0.5 font-bold" role="group" aria-label="Phạm vi khối lượng">
+                        {([["half", "Ngày 1–15"], ["half2", "Ngày 16–cuối"], ["full", "Cả tháng"]] as const).map(([k, l]) => (
+                          <button key={k} type="button" aria-pressed={scope === k} onClick={() => setScope(k)} className={`px-2.5 py-1 rounded-lg ${scope === k ? "seg-on" : "text-[var(--text-muted)]"}`}>
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-2xs text-[var(--text-muted)]">
+                      {workload.totals.below} dưới tối thiểu · {workload.totals.over} vượt tối đa · Đậm nhất = đã live · vừa = sắp tới · nhạt = nháp
+                      <InfoDot label="Chú giải thanh giờ">Vạch đứng là giờ tối thiểu (đảm bảo thu nhập), cuối thanh là giờ tối đa theo Luật giờ từng người.</InfoDot>
+                    </p>
+                    {(() => {
+                      const rows = workload.load
+                        .filter((l) => (workloadRole === "host" ? l.role === "host" : l.role !== "host"))
+                        .map((l) => ({ ...l, registered: regLoad.get(l.talentId)?.shifts ?? 0, registeredHours: regLoad.get(l.talentId)?.hours ?? 0 }));
+                      return <WorkloadTable load={rows} nameOf={nameOf} showCost={showCost} hideRole maxHeightClass="max-h-[65vh]" emptyText={`Chưa có ca hay đăng ký ${workloadRole === "host" ? "host" : "trợ"} trong tháng này.`} />;
+                    })()}
+                  </div>
+                )}
+                {hoursTab === "week" && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="text-[var(--text-muted)]">Khi gợi ý người:</span>
+                      <div className="flex items-center rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-1 font-bold" role="group" aria-label="Ưu tiên khi gợi ý người">
+                        {(
+                          [
+                            ["balance", "Cân bằng"],
+                            ["cost", "Tiết kiệm chi phí"],
+                            ["gmv", "Tối ưu GMV"]
+                          ] as const
+                        ).map(([k, l]) => (
+                          <button key={k} type="button" aria-pressed={mode === k} onClick={() => changeMode(k)} className={`px-3 py-1.5 rounded-lg ${mode === k ? "seg-on" : "text-[var(--text-muted)]"}`}>
+                            {l}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[var(--text-muted)] tabular-nums">
+                        Chi phí người tuần này: {showCost && weekCost > 0 ? fmtVndShort(weekCost) : "chưa tính được"}
+                        {showCost && costMissing > 0 ? ` (${costMissing} ca thiếu rate)` : ""}
+                        {!showCost && " — nhập rate ở Talent Pool"}
+                      </span>
+                    </div>
+                    <HoursCostPanel
+                      weekStart={weekStart}
+                      channels={channels}
+                      shifts={shifts}
+                      analysis={analysis}
+                      rules={rules}
+                      talents={p.talents}
+                      history={p.talentRateHistory}
+                      showCost={showCost}
+                      readOnly={readOnly}
+                      busy={busy}
+                      costLimit={costLimit}
+                      onCostLimit={(n) => {
+                        setCostLimit(n);
+                        setCostPlan(null);
+                      }}
+                      costPlan={costPlan}
+                      onFindCost={() => setCostPlan(planCostCut(ctx, costLimit))}
+                      onApplyCost={applyCost}
+                      onDropCost={() => setCostPlan(null)}
+                      nameOf={nameOf}
+                    />
+                  </div>
+                )}
+                {hoursTab === "review" && <MonthReviewPanel month={viewMonth} sessions={p.sessions} talents={p.talents} history={p.talentRateHistory} nameOf={nameOf} showCost={showCost} />}
               </div>
             )}
             {section === "rules" && (
@@ -1611,6 +1867,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
             )}
           </div>
         </aside>
+        </>
       )}
 
       {exportOpen && <BrandScheduleExportDialog month={viewMonth} sessions={p.sessions} shiftSlots={p.shiftSlots} planSlotIds={p.planSlotIds} onClose={() => setExportOpen(false)} />}
@@ -1730,7 +1987,7 @@ export const RosterBoard: React.FC<Props> = (p) => {
           onReopenOpen={(s) => void reopenCancelled(s)}
         />
       )}
-      <RosterChat getData={chatData} onOpenShift={openChatShift} onApply={readOnly ? undefined : applyChatProposal} onApplyRules={readOnly ? undefined : applyChatRules} />
+      <RosterChat hideFab open={chatOpen} onOpenChange={setChatOpen} getData={chatData} onOpenShift={openChatShift} onApply={readOnly ? undefined : applyChatProposal} onApplyRules={readOnly ? undefined : applyChatRules} />
     </div>
   );
 };

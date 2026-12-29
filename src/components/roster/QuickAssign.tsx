@@ -70,14 +70,21 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
     setPos({ left, top });
   }, [anchor, role, showAll, query, past.length]);
 
-  // Đóng khi bấm ra ngoài, Esc, hoặc cuộn trang (ô neo theo vị trí thẻ lúc bấm).
+  // Đóng khi bấm ra ngoài, Esc, hoặc cuộn trang đáng kể (tránh đóng khi lỡ chạm nhẹ trackpad lúc đang gõ tên).
   useEffect(() => {
+    const startY = window.scrollY;
     const down = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
     const scroll = (e: Event) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      if (ref.current && ref.current.contains(e.target as Node)) return;
+      if (Math.abs(window.scrollY - startY) > 24) onClose();
     };
     document.addEventListener("mousedown", down);
     document.addEventListener("keydown", key);
@@ -123,10 +130,10 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
           </p>
           <p className="text-2xs text-[var(--text-muted)] tabular-nums">
             {dayLabel(shift.date)} · {shift.startTime}–{shift.endTime} · {isSession ? "đã công bố" : shift.drafted ? "nháp" : "ca mở"}
-            {shift.date < getTodayDate() && <span className="text-amber-300"> · đã qua</span>}
+            {shift.date < getTodayDate() && <span className="text-[var(--warning)]"> · đã qua</span>}
           </p>
         </div>
-        <button type="button" onClick={onClose} aria-label="Đóng" className="p-1 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]">
+        <button type="button" onClick={onClose} aria-label="Đóng" className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)]">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -148,7 +155,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
             ) : role === "co_host" && shift.noAssistant ? (
               "Đang: No Asst"
             ) : (
-              <span className="text-amber-300 font-bold">Đang trống</span>
+              <span className="text-[var(--warning)] font-bold">Đang trống</span>
             )}
           </span>
           {canClear && (
@@ -171,7 +178,7 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
                 type="button"
                 aria-pressed={reason === r}
                 onClick={() => setReason(r)}
-                className={`px-2 py-0.5 rounded-full border text-2xs font-bold ${reason === r ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+                className={`px-2 py-1 rounded-full border text-2xs font-bold ${reason === r ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]" : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"}`}
               >
                 {r}
               </button>
@@ -225,14 +232,14 @@ export const QuickAssign: React.FC<Props> = ({ shift, role, anchor, ctx, analysi
                 >
                   <span className="min-w-0 flex-1 truncate font-bold text-[var(--text)]">{nm(c.talentId)}</span>
                   {pastIds.has(c.talentId) && <span className="shrink-0 rounded-full bg-[var(--accent)]/15 px-1.5 text-2xs font-bold text-[var(--accent-text)]">từng xếp</span>}
-                  {c.registered && <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 text-2xs font-bold text-emerald-300">đã đăng ký</span>}
+                  {c.registered && <span className="shrink-0 rounded-full bg-[var(--success)]/15 px-1.5 text-2xs font-bold text-[var(--success)]">đã đăng ký</span>}
                   <span className="shrink-0 text-2xs tabular-nums text-[var(--text-muted)]" title="Số ca đã làm đúng vai này ở kênh này (90 ngày)">
                     {fam} ca kênh
                   </span>
-                  <span className={`shrink-0 w-16 whitespace-nowrap text-right text-2xs tabular-nums ${after > ctx.rules.warnWeekHours ? "text-amber-300 font-bold" : "text-[var(--text-muted)]"}`} title="Giờ tuần sau khi xếp ca này">
+                  <span className={`shrink-0 w-16 whitespace-nowrap text-right text-2xs tabular-nums ${after > ctx.rules.warnWeekHours ? "text-[var(--warning)] font-bold" : "text-[var(--text-muted)]"}`} title="Giờ tuần sau khi xếp ca này">
                     {fmtH(after)}h tuần
                   </span>
-                  {c.issues.length > 0 && <span className="shrink-0 text-2xs font-bold text-amber-300">⚠</span>}
+                  {c.issues.length > 0 && <span className="shrink-0 text-2xs font-bold text-[var(--warning)]">⚠</span>}
                 </button>
               </li>
             );

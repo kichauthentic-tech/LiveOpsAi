@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { X, CalendarClock, Info, Users, Search, UserX } from "lucide-react";
 import { foldVi } from "../ui/SearchSelect";
 import { MoreMenu } from "../ui/MoreMenu";
@@ -22,9 +22,9 @@ export const dayLabel = (d: string) => `${DOW[new Date(`${d}T00:00:00`).getDay()
 const fmtH = (h: number) => (Math.round(h * 10) / 10).toString().replace(".", ",");
 
 const SEV_CLASS: Record<string, string> = {
-  block: "bg-red-500/10 text-red-300 border-red-500/30",
-  hole: "bg-red-500/10 text-red-300 border-red-500/30",
-  warn: "bg-amber-500/10 text-amber-300 border-amber-500/30"
+  block: "bg-[var(--danger)]/10 text-[var(--danger)] border-[var(--danger)]/30",
+  hole: "bg-[var(--danger)]/10 text-[var(--danger)] border-[var(--danger)]/30",
+  warn: "bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/30"
 };
 
 interface Props {
@@ -78,6 +78,13 @@ export const keyActionCls = (on = false) =>
 
 export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, history, showCost, revPerGmv = 0, companyPerHour = 0, readOnly, busy, onClose, onAssign, onNoAssistant, onRelease, onMove, onRemove, onFinalizeNow, onMode, sessions, onSaveSegments, openSegments, log }) => {
   const talentById = useMemo(() => new Map(talents.map((t) => [t.id, t])), [talents]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const nm = (id: string | undefined) => (id ? talentShortName(talentById.get(id)) || "?" : "");
   const issues = analysis.byShift.get(shift.key) ?? [];
   // Ô dời giờ khởi tạo từ ca đang mở; RosterBoard gắn `key` theo ca + giờ nên đổi ca / dời xong là ô tự về giá trị mới.
@@ -269,7 +276,9 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
   };
 
   return (
-    <aside className="fixed inset-y-0 right-0 z-40 w-full sm:w-[540px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label="Chi tiết ca">
+    <>
+    <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[1px]" onClick={onClose} aria-hidden="true" />
+    <aside className="fixed inset-y-0 right-0 z-50 w-full sm:w-[540px] bg-[var(--surface)] border-l border-[var(--border)] shadow-2xl flex flex-col" aria-label="Chi tiết ca">
       <div className="p-4 border-b border-[var(--border)] flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <p className="text-2xs font-semibold text-[var(--accent-text)]">
@@ -294,7 +303,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             )}
           </p>
           {shift.kind === "open" && shift.registrants.length > 0 && (
-            <p className="text-xs text-emerald-300">Đã đăng ký: {shift.registrants.map(nm).join(", ")}</p>
+            <p className="text-xs text-[var(--success)]">Đã đăng ký: {shift.registrants.map(nm).join(", ")}</p>
           )}
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -324,7 +333,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             ))}
           </ul>
         ) : (
-          <p className="text-xs px-2.5 py-1.5 rounded-lg border bg-emerald-500/10 text-emerald-300 border-emerald-500/30">Ca này không phạm luật nào.</p>
+          <p className="text-xs px-2.5 py-1.5 rounded-lg border bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/30">Ca này không phạm luật nào.</p>
         )}
         {shift.segmented && segSummary.length > 0 && (
           <p className="text-xs text-[var(--text)]">
@@ -333,7 +342,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
           </p>
         )}
         {past && !readOnly && (
-          <p className="text-xs text-amber-300">
+          <p className="text-xs text-[var(--warning)]">
             {shift.kind === "open" ? "Ca đã qua: chọn người xong bấm Chốt ngay thì mới tính công." : "Ca đã qua: đổi người là đổi công của ca, không gửi tin."}
           </p>
         )}
@@ -342,7 +351,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
             const id = r === "host" ? shift.hostId : shift.coHostId;
             return (
               <button key={r} type="button" aria-pressed={roleTab === r} onClick={() => setRoleTab(r)} className={`min-h-9 px-3 rounded-xl border text-xs font-bold ${roleTab === r ? "seg-on" : "border-[var(--border)] text-[var(--text)]"}`}>
-                {r === "host" ? "Host" : "Trợ"} · {id ? nm(id) : r === "co_host" && shift.noAssistant ? <span className="text-amber-300">No Asst</span> : <span className="text-red-300">chưa có</span>}
+                {r === "host" ? "Host" : "Trợ"} · {id ? nm(id) : r === "co_host" && shift.noAssistant ? <span className="text-[var(--warning)]">No Asst</span> : <span className="text-[var(--danger)]">chưa có</span>}
               </button>
             );
           })}
@@ -417,7 +426,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
                 type="button"
                 disabled={busy || (moveDate === shift.date && moveStart === shift.startTime && moveEnd === shift.endTime) || !moveStart || !moveEnd || moveStart === moveEnd}
                 onClick={() => onMove(shift, { date: moveDate, startTime: moveStart, endTime: moveEnd })}
-                className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-white font-bold disabled:opacity-40"
+                className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-bold disabled:opacity-40"
               >
                 Dời
               </button>
@@ -429,6 +438,7 @@ export const ShiftPanel: React.FC<Props> = ({ shift, analysis, ctx, talents, his
         )}
       </div>
     </aside>
+    </>
   );
 };
 
@@ -449,13 +459,13 @@ const CandidateRow: React.FC<{ c: Candidate; role: RosterRole; name: string; sho
     <tr className="border-b border-[var(--border-muted)] align-middle">
       <td className="py-1.5 pr-2">
         <span className="font-bold text-[var(--text)]">{name}</span>
-        {c.registered && <span className="ml-1.5 text-2xs font-bold text-emerald-300">đã đăng ký</span>}
+        {c.registered && <span className="ml-1.5 text-2xs font-bold text-[var(--success)]">đã đăng ký</span>}
         <span className="block text-2xs text-[var(--text-faint)] whitespace-nowrap" title="Số ca đã làm ở kênh này trong 90 ngày · giờ đã xếp trong tuần (sau ca này: giờ / mức tối đa)">
-          <span className={c.famHost + c.famCo > 0 ? "" : "text-red-300"}>{role === "host" ? c.famHost : c.famCo} ca ở kênh</span>
+          <span className={c.famHost + c.famCo > 0 ? "" : "text-[var(--danger)]"}>{role === "host" ? c.famHost : c.famCo} ca ở kênh</span>
           {(role === "host" ? c.famCo : c.famHost) > 0 && ` (+${role === "host" ? c.famCo : c.famHost} ${role === "host" ? "trợ" : "host"})`} · tuần{" "}
-          <span className={after > warnWeek ? "text-amber-300 font-bold" : ""} title={`Sau ca này: ${fmtH(after)}h / ${maxWeek}h`}>{fmtH(c.weekHours)}h</span>
+          <span className={after > warnWeek ? "text-[var(--warning)] font-bold" : ""} title={`Sau ca này: ${fmtH(after)}h / ${maxWeek}h`}>{fmtH(c.weekHours)}h</span>
         </span>
-        {c.issues.length > 0 && <span className="block text-2xs text-amber-300">{c.issues.join(" · ")}</span>}
+        {c.issues.length > 0 && <span className="block text-2xs text-[var(--warning)]">{c.issues.join(" · ")}</span>}
       </td>
       {showCost && (
         <td className="py-1.5 px-1 text-right tabular-nums whitespace-nowrap" title={(c.cost.missing ? "Chưa có rate" : c.cost.hourly && hours > 0 ? `${fmtVndShort(c.cost.amount / hours)}/giờ × ${fmtH(hours)} giờ` : "Rate theo phiên") + (beIf ? ` · Hoà vốn nếu xếp ${name}: ${fmtVndShort(beIf)}/giờ` : "")}>

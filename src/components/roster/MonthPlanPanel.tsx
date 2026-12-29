@@ -31,7 +31,7 @@ const num = (v: string, fallback: number) => (v.trim() === "" || Number.isNaN(Nu
 const Metric: React.FC<{ label: string; value: string; sub?: string; tone?: "bad" | "warn" | "good" }> = ({ label, value, sub, tone }) => (
   <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2">
     <div className="text-2xs text-[var(--text-muted)]">{label}</div>
-    <div className={`text-lg font-black tabular-nums ${tone === "bad" ? "text-rose-400" : tone === "warn" ? "text-amber-300" : tone === "good" ? "text-emerald-400" : "text-[var(--text)]"}`}>{value}</div>
+    <div className={`text-lg font-black tabular-nums ${tone === "bad" ? "text-[var(--danger)]" : tone === "warn" ? "text-[var(--warning)]" : tone === "good" ? "text-[var(--success)]" : "text-[var(--text)]"}`}>{value}</div>
     {sub && <div className="text-2xs text-[var(--text-muted)]">{sub}</div>}
   </div>
 );
@@ -72,11 +72,12 @@ interface Props {
 
 
 export const MonthPlanPanel: React.FC<Props> = (p) => {
-  const { goal, bounds } = p;
+  const { bounds } = p;
+  const [previewGoal, setPreviewGoal] = useState<PlanGoal>(p.goal);
   const [guaranteeMin, setGuaranteeMin] = useState(true);
   const [brandFilter, setBrandFilter] = useState("");
 
-  const pickGoal = p.onGoal;
+  const goal = previewGoal;
   const setBound = (role: keyof MonthBounds, k: "min" | "max", v: string) => p.onBounds({ ...bounds, [role]: { ...bounds[role], [k]: num(v, bounds[role][k]) } });
 
   const monthStart = `${p.month}-01`;
@@ -132,9 +133,20 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-[var(--text-muted)]">
-        Đang xem <b className="text-[var(--text)]">{p.scopeLabel}</b>, mục tiêu <b className="text-[var(--text)]">{GOAL_LABEL[goal]}</b>. Đổi mục tiêu bằng 3 nút trên calendar; số dưới đây là kết quả nếu xếp lại theo từng mục tiêu.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--text-muted)]">
+          Đang xem trước <b className="text-[var(--text)]">{p.scopeLabel}</b> · mục tiêu <b className="text-[var(--text)]">{GOAL_LABEL[goal]}</b>. Bấm chọn một dòng để xem trước lịch, rồi bấm Áp dụng để ghi vào nháp.
+        </p>
+        {!noOpen && (
+          <button
+            type="button"
+            onClick={() => p.onGoal(goal)}
+            className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] text-xs font-black"
+          >
+            Áp dụng {GOAL_LABEL[goal]} vào nháp
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-wrap items-end gap-x-5 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-base)] px-3 py-2 text-xs">
         {(
@@ -190,11 +202,12 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
                 {GOALS.map((g) => {
                   const t = plans[g].totals;
                   return (
-                    <tr key={g} className={`border-t border-[var(--border)] ${g === goal ? "bg-[var(--accent)]/10" : ""}`}>
+                    <tr key={g} onClick={() => setPreviewGoal(g)} className={`border-t border-[var(--border)] cursor-pointer hover:bg-[var(--surface-hover)] ${g === goal ? "bg-[var(--accent)]/12" : ""}`}>
                       <td className="px-3 py-2">
-                        <button type="button" onClick={() => pickGoal(g)} className="font-bold text-[var(--text)] hover:underline">
+                        <button type="button" onClick={() => setPreviewGoal(g)} className="font-bold text-[var(--text)] hover:underline">
                           {GOAL_LABEL[g]}
                         </button>
+                        {g === goal && <span className="ml-1.5 rounded bg-[var(--accent)]/20 px-1.5 py-0.5 text-2xs font-bold text-[var(--accent-text)]">đang xem</span>}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
                         {t.filled}/{t.spots}
@@ -248,7 +261,7 @@ export const MonthPlanPanel: React.FC<Props> = (p) => {
                         if (id) return <span className={planned ? "font-bold text-[var(--accent)]" : "text-[var(--text)]"}>{p.nameOf(id)}</span>;
                         const u = unfilledBy.get(`${s.key}|${role}`);
                         return (
-                          <span className="text-rose-400" title={u?.detail}>
+                          <span className="text-[var(--danger)]" title={u?.detail}>
                             {s.kind === "session" ? "chưa có" : u?.reason === "no_registrant" ? "chưa ai đăng ký" : "chưa xếp được"}
                           </span>
                         );
