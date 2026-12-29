@@ -2,7 +2,7 @@ import { platformText } from "../lib/metricGlossary";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPlanMonth } from "../lib/defaultMonth";
 import { BoostSlot, Brand, BrandChannel, BrandContract, BrandMonthPlan, BrandMonthPlanSlot, BrandMonthlyCommitment, BrandStudio, CalendarEventRow, LiveSession, PlanCampRanges, PlanGroupTargets, PromoScheme, ShiftSlot, Studio, Talent } from "../types";
-import { AlertTriangle, CalendarRange, Lock, Save, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { AlertTriangle, CalendarRange, Check, ChevronDown, Layers, Lock, Save, SlidersHorizontal, Sparkles, Wand2, X } from "lucide-react";
 import { commitmentsRead, contractsRead, upsertMonthlyCommitment } from "../lib/db/brandContracts";
 import type { TabPrefetchCtx } from "../lib/db/prefetch";
 import { loadRememberedBrandId } from "../lib/defaultBrand";
@@ -43,6 +43,9 @@ import { boostFillItems, boostLacksTarget, summarizeBoost } from "../lib/schedul
 import { RebasePlan, RebaseSet, activeDrafts, buildRebase, collectRebase, mergeAllocated } from "../lib/scheduling/rebase";
 import { PlanGroupTargetsBlock } from "./PlanGroupTargets";
 import { PlanMonthGrid, type GridExtra } from "./monthplan/PlanMonthGrid";
+import { MoreMenu, type MoreMenuItem } from "./ui/MoreMenu";
+import { BrandLogo } from "./ui/BrandLogo";
+import { getBrandTheme } from "../lib/brandTheme";
 import type { SlotOutcome } from "../lib/scheduling/planWeeks";
 import { HistorySummary, RELIABLE_BLOCK_MIN_CA, STRATEGY_LABEL, SuggestResult, SuggestStrategy, buildBorrowedHistory, buildHistory, estimateSlots, suggestMonthPlan } from "../lib/scheduling/suggestEngine";
 import { RELIABILITY_LABEL, buildMonthForecaster, forecastReliability, planOutlook, slotForecasts, targetForChance } from "../lib/performance/monthForecast";
@@ -176,10 +179,10 @@ export default function MonthPlan({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  // Khung sửa tham số lịch + số tham chiếu (một dòng tóm tắt thay thẻ "Tham số lập kế hoạch", đề xuất 27/10). Kế hoạch mới thì mở sẵn.
-  const [paramsOpen, setParamsOpen] = useState(false);
-  // Ô target của thẻ "Bước tiếp: đặt target tháng" (kế hoạch đã chốt với target 0).
-  const [firstTarget, setFirstTarget] = useState("");
+  // Bố cục dọc gọn: chỉ mở 1 panel tại chỗ tại một thời điểm (Thiết lập / Nhóm ngày / Lý do gợi ý) — không dùng ngăn trượt.
+  const [inlinePanel, setInlinePanel] = useState<"settings" | "groups" | "suggestion" | null>(null);
+  const [alertsExpanded, setAlertsExpanded] = useState(false);
+  const [monthStatuses, setMonthStatuses] = useState<Map<string, BrandMonthPlan>>(new Map());
   // Chia lại target CẢ LƯỚI sau chốt (0162). `retargetKey` = brand|tháng|sàn đang mở panel — đổi brand/tháng thì panel tự đóng
   // (so khoá lúc vẽ, không dùng effect để reset).
   const [retargetKey, setRetargetKey] = useState<string | null>(null);
@@ -259,6 +262,11 @@ export default function MonthPlan({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    let alive = true;
+    fetchPlanStatuses(month).then((m) => alive && setMonthStatuses(m)).catch(() => alive && setMonthStatuses(new Map()));
+    return () => { alive = false; };
+  }, [month, lockedSlotsTick]);
+  useEffect(() => {
     if (!brandId) return;
     let alive = true;
     (lockedSlotsTick === 0 ? lockedPlanSlotsRead.take(brandId, platform) : fetchBrandLockedPlanSlots(brandId, platform)).then((r) => alive && setLockedSlots(r)).catch(() => alive && setLockedSlots([]));
@@ -301,6 +309,7 @@ export default function MonthPlan({
           setDrafts([]);
         }
         setDirty(false);
+        setInlinePanel(null);
         setSuggestion(null);
         setCompare(null);
         setCommitHoursDraft(null); // số đang gõ là của brand × sàn × tháng cũ — không mang sang
@@ -1182,35 +1191,25 @@ export default function MonthPlan({
   };
 
 
-  // ---- Đầu trang (đề xuất 27/10, user duyệt): dải 4 bước + hàng 5 số + một dòng tham số thay 3 thẻ cao 704px, để lưới lên màn đầu ----
+  // ---- Đầu trang (Demo Hướng 3): thanh chỉ số phẳng + 2 góc nhìn toàn chiều ngang ----
   const curMonth = today.slice(0, 7);
-  const monthTarget = locked ? totals.target : targetTotal;
-  // Kế hoạch đã chốt mà chưa có target: lối "Mở lịch tháng sau" ở Điều Phối (25/10) chốt lưới với target 0 — trước 27/10 không có
-  // chỗ nào nói phải làm gì tiếp (ô Target khoá khi đã chốt, wizard trỏ tới nút chỉ có ở nháp).
   const needsTarget = locked && drafts.length > 0 && totals.target <= 0;
   const rrTotal = monthRR && month <= curMonth && monthRR.total.targetToDate > 0 ? monthRR.total : null;
   const rrPct = rrTotal ? rrTotal.actual / rrTotal.targetToDate : null;
-  const steps: { label: string; value: string; done: boolean }[] = [
-    {
-      label: "Giờ & target",
-      value: `${planHours > 0 ? `${fmtH(planHours)}h` : "chưa có giờ"} · ${monthTarget > 0 ? fmtVndShort(monthTarget) : "chưa có target"}`,
-      done: planHours > 0 && monthTarget > 0
-    },
-    {
-      label: "Lưới ca",
-      value: `${totals.slots} ca · ${fmtH(totals.hours)}h${hoursDelta !== null && Math.abs(hoursDelta) >= 0.01 ? ` (${hoursDelta < 0 ? "thiếu" : "vượt"} ${fmtH(Math.abs(hoursDelta))}h)` : ""}`,
-      done: totals.slots > 0 && errors.length === 0
-    },
-    {
-      label: "Chốt",
-      value: locked ? (unsynced > 0 || dirty ? "có sửa chưa đồng bộ" : `đã chốt${plan?.lockedAt ? ` ${new Date(plan.lockedAt).toLocaleDateString("vi-VN")}` : ""}`) : plan ? "nháp đã lưu" : "chưa lưu",
-      done: locked && unsynced === 0 && !dirty
-    },
-    needsTarget
-      ? { label: "Target tháng", value: "chưa đặt", done: false }
-      : { label: "Theo dõi", value: rrPct !== null ? `${Math.round(rrPct * 100)}% target tới nay` : locked ? "chờ tới tháng" : "sau khi chốt", done: false }
+  const groupCount = GROUP_BUCKETS.filter((b) => (settings.groupTargets[b] ?? 0) > 0).length;
+  const statusBadge = locked
+    ? unsynced > 0 || dirty
+      ? { label: "Đã chốt · chưa đồng bộ", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+      : needsTarget
+        ? { label: "Đã chốt · chờ target", cls: "border-amber-500/40 bg-amber-500/15 text-amber-300" }
+        : { label: `Đã chốt${plan?.lockedAt ? ` · ${new Date(plan.lockedAt).toLocaleDateString("vi-VN")}` : ""}`, cls: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300" }
+    : plan
+      ? { label: dirty ? "Nháp · chưa lưu" : "Nháp đã lưu", cls: "border-sky-500/40 bg-sky-500/15 text-sky-300" }
+      : { label: "Chưa lập", cls: "border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-muted)]" };
+  const moreItems: MoreMenuItem[] = [
+    ...(editable && !locked && drafts.length > 0 ? [{ label: "Xoá hết ca trên lưới nháp", onClick: () => void clearAll(), danger: true }] : []),
+    ...(editable && plan ? [{ label: "Xoá hẳn kế hoạch tháng này", onClick: () => void removePlan(), danger: true, disabled: saving || loading }] : [])
   ];
-  const stepNow = steps.findIndex((x) => !x.done);
   const boostInfo = locked && boostSlots.length > 0 && boostSlots[0].planId === plan?.id ? summarizeBoost(boostSlots, today) : null;
   // Chi phí giờ thêm (06/11): lương host + trợ / giờ theo người đã live kênh 60 ngày qua; null khi không đọc được rate.
   const hourCost = useMemo(() => (brandId ? channelHourCost(platformSessions, talents, brandId, platform, today) : null), [platformSessions, talents, brandId, platform, today]);
@@ -1230,631 +1229,663 @@ export default function MonthPlan({
     .filter((k) => campRanges[k])
     .map((k) => `${CAMP_RANGE_LABEL[k]} ${Number(campRanges[k]!.start.slice(8))}–${Number(campRanges[k]!.end.slice(8))}/${Number(campRanges[k]!.end.slice(5, 7))}`)
     .join(" · ");
-  const showParams = paramsOpen || (!plan && drafts.length === 0 && !loading);
-  const TILE = "rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 min-w-0 flex flex-col gap-1";
-  const TILE_LABEL = "text-xs font-medium text-[var(--text-muted)] flex items-center gap-1";
-  const NUM_INPUT = "w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-lg font-black tabular-nums text-[var(--text)] disabled:opacity-60";
+  const togglePanel = (p: "settings" | "groups" | "suggestion") => {
+    setRetargetKey(null);
+    setRetargetPreview(null);
+    setInlinePanel((cur) => (cur === p ? null : p));
+  };
+
+  // Gom các cảnh báo vận hành vào tối đa 1 thanh mảnh (không xếp 3–4 hộp cảnh báo đẩy lưới tụt xuống).
+  const alerts: { id: string; tone: "amber" | "rose"; text: React.ReactNode; action?: React.ReactNode }[] = [];
+  if (locked && (unsynced > 0 || dirty)) {
+    alerts.push({
+      id: "unsynced",
+      tone: "amber",
+      text: <>Lưới có thay đổi chưa đồng bộ ra ca ({unsynced > 0 ? `${unsynced} ca chưa mở` : "có sửa chưa lưu"}) — bấm <b>Chốt lại</b>.</>
+    });
+  }
+  if (crossBrand.clashes.length > 0) {
+    alerts.push({
+      id: "clash",
+      tone: "rose",
+      text: <>{crossBrand.clashes.length} ca trùng phòng {brandStudio?.name ?? ""} (vd {crossBrand.clashes[0].date.slice(8)}/{crossBrand.clashes[0].date.slice(5, 7)} {crossBrand.clashes[0].startTime}: {crossBrand.clashes[0].roomTakenBy}).</>
+    });
+  }
+  if (overCapacity) {
+    alerts.push({
+      id: "cap",
+      tone: "rose",
+      text: <>Đỉnh {overCapacity.concurrent} ca cùng lúc toàn agency ({overCapacity.date.slice(8)}/{overCapacity.date.slice(5, 7)} {overCapacity.startTime}) — có {studios.length} phòng, {hostCapacity} host.</>
+    });
+  }
+  if (curMonthDrafts.length > 0 && !(month === curMonth && curMonthDrafts.some((b) => b.id === brandId))) {
+    alerts.push({
+      id: "curDraft",
+      tone: "amber",
+      text: <>Tháng này ({fmtMonth(curMonth)}) còn nháp: <b>{curMonthDrafts.map((b) => b.name).join(", ")}</b>.</>,
+      action: (
+        <button onClick={async () => { if (!(await leaveDirty())) return; userPicked.current = true; setBrandId(curMonthDrafts[0].id); setMonth(curMonth); }} className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 font-bold text-amber-100 hover:bg-amber-500/30">
+          Mở {curMonthDrafts[0].name} T{Number(curMonth.slice(5))}
+        </button>
+      )
+    });
+  }
+  if (nextMonthMissing.length > 0 && month !== nextMonth) {
+    alerts.push({
+      id: "nextMissing",
+      tone: "amber",
+      text: <>Tháng {fmtMonth(nextMonth)} chưa có lịch: <b>{nextMonthMissing.join(", ")}</b>.</>,
+      action: onOpenRoster ? (
+        <button onClick={async () => { if (!(await leaveDirty())) return; onOpenRoster(); }} className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 font-bold text-amber-100 hover:bg-amber-500/30">
+          Mở ở Điều Phối →
+        </button>
+      ) : undefined
+    });
+  }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* 1. Đầu trang 1 dòng: tiêu đề + trạng thái · dải chọn nhanh Brand · chọn tháng & menu phụ */}
       <PageHeader
         icon={CalendarRange}
-        title="Kế Hoạch Tháng"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>Kế Hoạch Tháng</span>
+            <span className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${statusBadge.cls}`}>{statusBadge.label}</span>
+          </span>
+        }
         description="Giờ cam kết + target của tháng → lưới ca → chốt (ca tự tạo ở Bảng Vận Hành) → theo dõi ca đạt/hụt ngay trên lưới."
+        tabs={
+          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Chọn brand">
+            {brands.map((b) => {
+              const st = monthStatuses.get(brandPlatformKey(b.id, platform))?.status;
+              const active = b.id === brandId;
+              const th = getBrandTheme(b.name);
+              const stTitle = st === "locked" ? "Đã chốt" : st === "draft" ? "Còn nháp" : "Chưa lập";
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  title={`${b.name}: ${stTitle} tháng ${fmtMonth(month)}`}
+                  onClick={async () => {
+                    if (b.id === brandId) return;
+                    if (!(await leaveDirty())) return;
+                    userPicked.current = true;
+                    setBrandId(b.id);
+                  }}
+                  style={active ? { background: th.primary, borderColor: th.primary, color: th.onPrimary } : { borderColor: th.primary }}
+                  className={`min-h-8 pl-1.5 pr-3 py-1 rounded-full border-2 text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                    active ? "" : "bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-elevated)]"
+                  }`}
+                >
+                  <BrandLogo brand={b} size="xs" />
+                  <span>{b.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        }
         actions={
           <>
-            <select value={brandId} onChange={async (e) => { const v = e.target.value; if (!(await leaveDirty())) return; userPicked.current = true; setBrandId(v); }} className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl px-3 py-2 text-[var(--text)] text-sm font-bold">
-              {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
             <MonthPicker value={month} onChange={async (m) => { if (!(await leaveDirty())) return; userPicked.current = true; setMonth(m); }} />
+            <MoreMenu items={moreItems} />
           </>
         }
       />
 
-      {curMonthDrafts.length > 0 && !(month === curMonth && curMonthDrafts.some((b) => b.id === brandId)) && (
-        <div className="bg-amber-950/40 border border-amber-900 rounded-xl px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>Kế hoạch <b>tháng này</b> ({fmtMonth(curMonth)}) còn nháp: <b>{curMonthDrafts.map((b) => b.name).join(", ")}</b> — chưa chốt thì chưa có ca để talent đăng ký và Dashboard chưa có target.</span>
-          <button
-            onClick={async () => { if (!(await leaveDirty())) return; userPicked.current = true; setBrandId(curMonthDrafts[0].id); setMonth(curMonth); }}
-            className="ml-auto px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 font-bold text-amber-100 hover:bg-amber-500/30"
-          >
-            Mở kế hoạch {curMonthDrafts[0].name} tháng {fmtMonth(curMonth)}
-          </button>
-        </div>
-      )}
+      {/* 2. Một khối gọn duy nhất trên lưới: 4 cột chỉ số phẳng + hàng thao tác & mở/đóng tại chỗ */}
+      <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
+        {/* 4 cột chỉ số ngang hàng (cùng nền, ngăn bằng đường kẻ mảnh) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border)]">
+          {/* Cột 1: Target GMV tháng */}
+          <div className="px-4 py-3 space-y-1 min-w-0">
+            <div className="text-2xs font-medium text-[var(--text-muted)] flex items-center gap-1">
+              {platformText("Target GMV", platform)} tháng
+              <Info of={`${platformText("Target GMV", platform)} tháng`} text={locked ? "Kế hoạch đã chốt: target tháng = tổng target các ca. Đổi cả tháng bằng \"Chia lại target…\" (ceo/admin)." : `${platformText("LIVE GMV", platform)} cần đạt; chia xuống từng ca, run-rate và % Target tính từ đây.`} />
+            </div>
+            {locked ? (
+              <b className={`text-xl font-black tabular-nums block ${needsTarget ? "text-amber-500" : "text-[var(--text)]"}`}>
+                {needsTarget ? "Chưa đặt" : fmtVndShort(totals.target)}
+              </b>
+            ) : (
+              <input
+                type="number" min="0" step="1000000"
+                aria-label={`${platformText("Target GMV", platform)} tháng`}
+                disabled={!editable || allGroupsSet}
+                title={allGroupsSet ? "Đã nhập đủ 4 nhóm ngày: target tháng = tổng 4 nhóm" : undefined}
+                value={settings.targetGmv || ""}
+                placeholder="0 = chưa đặt"
+                onChange={(e) => { const t = Number(e.target.value) || 0; setSettings((s) => ({ ...s, targetGmv: t })); if (t > 0) setDrafts((prev) => withForecast(prev, t)); setDirty(true); }}
+                className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2.5 py-1 text-base font-black tabular-nums text-[var(--text)] disabled:opacity-60"
+              />
+            )}
+            <div className="text-2xs text-[var(--text-faint)] tabular-nums truncate">
+              {locked ? `Σ ${totals.slots} ca` : targetTotal > 0 ? `= ${fmtVndShort(targetTotal)}` : "chưa đặt"}
+              {!locked && targetDelta !== null && Math.abs(targetDelta) >= 1 && (
+                <span className="text-amber-500"> · {targetDelta < 0 ? "thiếu" : "vượt"} {fmtVndShort(Math.abs(targetDelta))}</span>
+              )}
+              {!locked && committedGmv > 0 && targetTotal <= 0 && (
+                <> · <button onClick={() => { setSettings((st) => ({ ...st, targetGmv: committedGmv })); setDrafts((prev) => withForecast(prev, committedGmv)); setDirty(true); }} className="font-bold text-[var(--accent-text)] hover:underline">= HĐ ({fmtVndShort(committedGmv)})</button></>
+              )}
+            </div>
+          </div>
 
-      {nextMonthMissing.length > 0 && (
-        <div className="bg-amber-950/40 border border-amber-900 rounded-xl px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          {/* Từ 25/10 lịch tháng sau mở ở Điều Phối Lịch Live ("Mở lịch tháng sau": giờ + lưới + chốt + hạn đăng ký); target đặt ở đây sau đó. */}
-          <span>Tháng {fmtMonth(nextMonth)} chưa có lịch: <b>{nextMonthMissing.join(", ")}</b></span>
-          {onOpenRoster && (
-            <button onClick={async () => { if (!(await leaveDirty())) return; onOpenRoster(); }} className="ml-auto px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 font-bold text-amber-100 hover:bg-amber-500/30">
-              Mở lịch tháng {Number(nextMonth.slice(5))} ở Điều Phối →
-            </button>
-          )}
-        </div>
-      )}
+          {/* Cột 2: Giờ cam kết */}
+          <div className="px-4 py-3 space-y-1 min-w-0">
+            <label htmlFor="mp-commit-hours" className="text-2xs font-medium text-[var(--text-muted)] flex items-center gap-1">
+              Giờ cam kết
+              <Info of="Giờ cam kết" text={`Giờ + ${platformText("GMV", platform)} brand cam kết cho riêng tháng này.`} />
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                id="mp-commit-hours" type="number" min="0" step="1" aria-label="Giờ cam kết"
+                value={commitHoursText} placeholder="chưa có"
+                onChange={(e) => setCommitHoursDraft(e.target.value)}
+                className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2.5 py-1 text-base font-black tabular-nums text-[var(--text)]"
+              />
+              {commitDirty && (
+                <button type="button" onClick={() => void saveCommitment()} disabled={commitSaving} className="min-h-8 px-2.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-2xs font-bold shrink-0 flex items-center gap-1 disabled:opacity-50">
+                  <Check className="w-3.5 h-3.5" /> {commitSaving ? "…" : "Lưu"}
+                </button>
+              )}
+            </div>
+            <div className="text-2xs text-[var(--text-faint)] tabular-nums truncate">
+              lưới <b className={hoursDelta === null ? "text-[var(--text-muted)]" : Math.abs(hoursDelta) < 0.01 ? "text-emerald-500" : hoursDelta < 0 ? "text-rose-500" : "text-amber-500"}>{fmtH(totals.hours)}h{hoursDelta !== null && Math.abs(hoursDelta) >= 0.01 ? ` (${hoursDelta < 0 ? "−" : "+"}${fmtH(Math.abs(hoursDelta))}h)` : ""}</b>
+              {commitProgress && month <= curMonth && <> · live {fmtH(commitProgress.deliveredHours)}h</>}
+            </div>
+          </div>
 
-      {/* Dải 4 bước: mỗi bước một số + dấu xong; bước đang cần làm viền vàng. */}
-      <ol className="grid grid-cols-2 lg:grid-cols-4 gap-2" aria-label="Các bước kế hoạch tháng">
-        {steps.map((x, i) => (
-          <li key={x.label} className={`rounded-xl border px-3 py-2 min-w-0 ${i === stepNow ? "border-[var(--accent)]/60 bg-[var(--accent)]/10" : x.done ? "border-emerald-900 bg-[var(--surface)]" : "border-[var(--border)] bg-[var(--surface)]"}`}>
-            <div className="text-2xs font-medium text-[var(--text-faint)] flex items-center gap-1">{i + 1} · {x.label}{x.done && <span className="text-emerald-400 font-bold">✓</span>}</div>
-            <div className={`text-sm font-bold truncate ${i === stepNow ? "text-[var(--text)]" : "text-[var(--text-muted)]"}`} title={x.value}>{x.value}</div>
-          </li>
-        ))}
-      </ol>
-
-      {/* Hàng 5 số. Giải thích dài của từng ô nằm trong ⓘ. */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
-        <div className={TILE}>
-          <span className={TILE_LABEL}>{platformText("Target GMV", platform)} tháng <Info of={`${platformText("Target GMV", platform)} tháng`} text={locked ? "Kế hoạch đã chốt: target tháng = tổng target các ca. Đổi cả tháng: \"Chia lại theo lịch hiện có…\" (ceo/admin)." : `${platformText("LIVE GMV", platform)} cần đạt; chia xuống từng ca, run-rate và % Target tính từ đây.`} /></span>
-          {locked ? (
-            <b className={`text-xl font-black tabular-nums ${needsTarget ? "text-amber-400" : "text-[var(--text)]"}`}>{needsTarget ? "chưa đặt" : fmtVndShort(totals.target)}</b>
-          ) : (
-            <input type="number" min="0" step="1000000" aria-label={`${platformText("Target GMV", platform)} tháng`} disabled={!editable || allGroupsSet} title={allGroupsSet ? "Đã nhập đủ 4 nhóm ngày: target tháng = tổng 4 nhóm" : undefined} value={settings.targetGmv || ""} placeholder="0 = chưa đặt" onChange={(e) => { const t = Number(e.target.value) || 0; setSettings((s) => ({ ...s, targetGmv: t })); if (t > 0) setDrafts((prev) => withForecast(prev, t)); setDirty(true); }} className={NUM_INPUT} />
-          )}
-          <span className="text-2xs text-[var(--text-faint)] tabular-nums">
-            {locked ? `Σ target ${totals.slots} ca` : targetTotal > 0 ? `= ${fmtVndShort(targetTotal)}` : "chưa đặt"}
-            {!locked && targetDelta !== null && Math.abs(targetDelta) >= 1 && <span className="text-amber-400"> · lưới {targetDelta < 0 ? "thiếu" : "vượt"} {fmtVndShort(Math.abs(targetDelta))}</span>}
-          </span>
-        </div>
-
-        <div className={TILE}>
-          <span className={TILE_LABEL}>
-            Giờ cam kết
-            <Info of="Giờ cam kết" text={`Giờ + ${platformText("GMV", platform)} brand cam kết cho riêng tháng này (mỗi tháng một số, không nằm trong hợp đồng). Thưởng theo % cam kết ở hợp đồng so với ${platformText("GMV", platform)} cam kết này — không so target.`} />
-          </span>
-          <input id="mp-commit-hours" type="number" min="0" step="1" aria-label="Giờ cam kết" value={commitHoursText} placeholder="chưa có" onChange={(e) => setCommitHoursDraft(e.target.value)} className={NUM_INPUT} />
-          <span className="text-2xs text-[var(--text-faint)] tabular-nums">
-            lưới <b className={hoursDelta === null ? "text-[var(--text-muted)]" : Math.abs(hoursDelta) < 0.01 ? "text-emerald-400" : hoursDelta < 0 ? "text-rose-400" : "text-amber-400"}>{fmtH(totals.hours)}h{hoursDelta !== null && Math.abs(hoursDelta) >= 0.01 ? ` (${hoursDelta < 0 ? "thiếu" : "vượt"} ${fmtH(Math.abs(hoursDelta))}h)` : ""}</b>
-            {commitProgress && month <= curMonth && (
+          {/* Cột 3: Thực đạt tới nay HOẶC Dự báo lưới */}
+          <div className="px-4 py-3 space-y-1 min-w-0" data-testid={rrTotal ? undefined : "grid-forecast"}>
+            {rrTotal ? (
               <>
-                {" · "}đã live {fmtH(commitProgress.deliveredHours)}h
-                {commitProgress.unconfirmedSessions > 0 && <span className="text-amber-300" title="Ca đã qua giờ mà không có số liệu/report/giờ live — chưa tính là đã giao"> · chờ xác nhận {fmtH(commitProgress.unconfirmedHours)}h</span>}
-                {" · "}<span className={commitProgress.gapHours > 0 ? "text-rose-400" : "text-emerald-400"}>{commitProgress.gapHours > 0 ? `còn xếp ${fmtH(commitProgress.gapHours)}h` : "đủ giờ"}</span>
+                <div className="text-2xs font-medium text-[var(--text-muted)] flex items-center gap-1">
+                  Thực đạt tới nay
+                  <Info of="Thực đạt tới nay" text={`Σ ${platformText("GMV", platform)} ca kế hoạch đã có số liệu ÷ Σ target ca đã tới hạn.`} />
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <b className="text-xl font-black tabular-nums text-[var(--text)]">{fmtVndShort(rrTotal.actual)}</b>
+                  <b className={`text-sm font-black tabular-nums ${rrPct! >= 1 ? "text-emerald-500" : rrPct! >= 0.85 ? "text-amber-500" : "text-rose-500"}`}>{Math.round(rrPct! * 100)}%</b>
+                </div>
+                <div className="text-2xs text-[var(--text-faint)] tabular-nums truncate">trên {fmtVndShort(rrTotal.targetToDate)} tới nay</div>
+              </>
+            ) : (
+              <>
+                <div className="text-2xs font-medium text-[var(--text-muted)] flex items-center gap-1">
+                  Dự báo lưới
+                  <Info of="Dự báo lưới" text={`Engine target: giờ × loại ngày × khung giờ × vị trí ngày.${isAdmin ? pastErrorsText : ""}${calibration ? ` Đã hiệu chỉnh từ ${calibration.observations} ca kế hoạch.` : ""}`} />
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <b className="text-xl font-black tabular-nums text-[var(--text)]">{gridOutlook ? fmtVndShort(gridOutlook.p50) : "—"}</b>
+                  {gridOutlook?.pHit != null && (
+                    <span className={`text-2xs font-bold tabular-nums ${gridOutlook.pHit >= 0.8 ? "text-emerald-500" : gridOutlook.pHit >= 0.5 ? "text-sky-500" : "text-amber-500"}`}>
+                      đạt {Math.round(gridOutlook.pHit * 100)}%
+                    </span>
+                  )}
+                </div>
+                <div className="text-2xs text-[var(--text-faint)] tabular-nums truncate">
+                  {gridOutlook ? `dải ${fmtVndShort(gridOutlook.lo)} – ${fmtVndShort(gridOutlook.hi)}` : forecaster ? "lưới trống" : "chưa đủ lịch sử"}
+                </div>
               </>
             )}
-          </span>
-          {commitDirty && (
-            <button onClick={() => void saveCommitment()} disabled={commitSaving} className="text-2xs font-bold px-2 py-1 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white disabled:opacity-50">
-              {commitSaving ? "Đang lưu…" : "Lưu cam kết tháng này"}
-            </button>
-          )}
+          </div>
+
+          {/* Cột 4: Ngoài kế hoạch HOẶC Lưới ca */}
+          <div className="px-4 py-3 space-y-1 min-w-0">
+            {locked ? (
+              <>
+                <div className="text-2xs font-medium text-[var(--text-muted)] flex items-center gap-1">
+                  Ngoài kế hoạch
+                  <Info of="Ngoài kế hoạch" text="Ca ngoài kế hoạch (target 0) và ca tăng cường mở thêm sau chốt — hiện viền đứt trong lưới." />
+                </div>
+                <b className={`text-xl font-black tabular-nums block ${offPlan ? "text-sky-400" : "text-[var(--text)]"}`}>
+                  {offPlan ? `${offPlan.count} ca` : "0 ca"}
+                </b>
+                <div className="text-2xs text-[var(--text-faint)] tabular-nums truncate">
+                  {offPlan ? `${platformText("GMV", platform)} ${fmtVndShort(offPlan.gmv)}` : "không có ngoài KH"}
+                  {boostInfo ? ` · ${boostInfo.count} tăng cường` : ""}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-2xs font-medium text-[var(--text-muted)]">Lưới ca</div>
+                <b className="text-xl font-black tabular-nums text-[var(--text)] block">
+                  {totals.slots} ca <span className="text-xs font-bold text-[var(--text-muted)]">/ {totals.days} ngày</span>
+                </b>
+                <div className={`text-2xs truncate ${errors.length > 0 ? "text-rose-400 font-medium" : "text-[var(--text-faint)]"}`}>
+                  {errors.length > 0 ? `${errors[0]}${errors.length > 1 ? ` (+${errors.length - 1})` : ""}` : dirty ? "có sửa chưa lưu" : "lưới hợp lệ"}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
-        {rrTotal ? (
-          <div className={TILE}>
-            <span className={TILE_LABEL}>Thực đạt tới nay <Info of="Thực đạt tới nay" text={`Cùng phép tính run-rate của Dashboard: Σ ${platformText("GMV", platform)} ca kế hoạch đã có số liệu ÷ Σ target ca đã tới hạn (ca huỷ / qua giờ chưa có số liệu vẫn giữ target). Ca ngoài kế hoạch không có trong số này.`} /></span>
-            <b className="text-xl font-black tabular-nums text-[var(--text)]">{fmtVndShort(rrTotal.actual)}</b>
-            <span className="text-2xs text-[var(--text-faint)] tabular-nums"><b className={rrPct! >= 1 ? "text-emerald-400" : rrPct! >= 0.85 ? "text-amber-400" : "text-rose-400"}>{Math.round(rrPct! * 100)}%</b> của {fmtVndShort(rrTotal.targetToDate)} tới nay</span>
+        {/* Hàng thao tác gọn: Trái = mở/đóng tại chỗ (Thiết lập, Nhóm ngày) · Phải = đúng nút bước tiếp theo */}
+        <div className="border-t border-[var(--border)] bg-[var(--surface-base)]/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => togglePanel("settings")}
+              aria-expanded={inlinePanel === "settings"}
+              className={`min-h-8 px-2.5 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                inlinePanel === "settings"
+                  ? "border-[var(--accent)]/60 bg-[var(--accent)]/10 text-[var(--accent-text)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]/50"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span>Thiết lập</span>
+              <span className="hidden sm:inline text-2xs font-normal text-[var(--text-faint)]">
+                ({fmtH(settings.defaultSlotHours)}h · {brandStudio ? brandStudio.name : "chưa có phòng"})
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-faint)] transition-transform ${inlinePanel === "settings" ? "rotate-180" : ""}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => togglePanel("groups")}
+              aria-expanded={inlinePanel === "groups"}
+              className={`min-h-8 px-2.5 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition-colors ${
+                inlinePanel === "groups" || groupCount > 0
+                  ? "border-[var(--accent)]/60 bg-[var(--accent)]/10 text-[var(--accent-text)]"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]/50"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Target nhóm {groupCount > 0 ? `(${groupCount}/4)` : ""}</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-faint)] transition-transform ${inlinePanel === "groups" ? "rotate-180" : ""}`} />
+            </button>
+
+            {suggestion && (
+              <button
+                type="button"
+                onClick={() => togglePanel("suggestion")}
+                aria-expanded={inlinePanel === "suggestion"}
+                className={`min-h-8 px-2.5 py-1 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 ${
+                  inlinePanel === "suggestion"
+                    ? "border-sky-500/60 bg-sky-500/15 text-sky-400"
+                    : "border-sky-500/30 bg-sky-500/5 text-sky-400 hover:bg-sky-500/10"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Vì sao gợi ý?
+              </button>
+            )}
+
+            {locked && monthRR && monthRR.buckets.some((b) => b.targetToDate > 0) && (
+              <div className="hidden xl:flex items-center gap-2.5 pl-2 ml-1 border-l border-[var(--border)] text-2xs tabular-nums" data-testid="bucket-strip">
+                {monthRR.buckets.filter((b) => b.status !== "none").map((b) => (
+                  <span key={b.bucket} className="text-[var(--text-muted)]">
+                    {BUCKET_LABEL[b.bucket]}{" "}
+                    {b.runRate !== null ? <b className={b.runRate >= 1 ? "text-emerald-500" : b.runRate >= 0.85 ? "text-amber-500" : "text-rose-500"}>{Math.round(b.runRate * 100)}%</b> : <span className="text-[var(--text-faint)]">—</span>}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
-        ) : (
-          <div className={TILE} data-testid="grid-forecast">
-            <span className={TILE_LABEL}>Dự báo lưới <Info of="Dự báo lưới" text={`Engine target: giờ × loại ngày × khung giờ × vị trí ngày, mức = trung bình nhân 28 ngày gần nhất và 3 tháng gần nhất. Lúc lập kế hoạch mọi cách tính đều lệch ~20–23% (thử 8 cách, 07/11) vì GMV/giờ của kênh tự trôi theo nhu cầu brand — Dải: kênh lớn ±22%, kênh nhỏ ±45%, kênh sai nhiều hơn thì nới theo sai số thật của kênh.${isAdmin ? pastErrorsText : ""}${calibration ? ` Đã hiệu chỉnh từ ${calibration.observations} ca kế hoạch có thực tế ở các tháng khác.` : ""}`} /></span>
-            <b className="text-xl font-black tabular-nums text-[var(--text)]">{gridOutlook ? fmtVndShort(gridOutlook.p50) : "—"}</b>
-            <span className="text-2xs text-[var(--text-faint)] tabular-nums">
-              {gridOutlook ? <>dải {fmtVndShort(gridOutlook.lo)} – {fmtVndShort(gridOutlook.hi)}</> : forecaster ? "lưới trống" : "kênh chưa đủ lịch sử"}
-              {gridOutlook?.pHit != null && <> · đạt target <b className={gridOutlook.pHit >= 0.8 ? "text-emerald-400" : gridOutlook.pHit >= 0.5 ? "text-sky-400" : gridOutlook.pHit >= 0.2 ? "text-amber-400" : "text-rose-400"}>{Math.round(gridOutlook.pHit * 100)}%</b></>}
-            </span>
-            {gridOutlook && canRetarget && <span className="text-2xs text-[var(--text-faint)] tabular-nums">target khả thi: 80% ≈ {fmtVndShort(targetForChance(gridOutlook, 0.8))} · 50% ≈ {fmtVndShort(gridOutlook.p50)}</span>}
-            {isAdmin && reliabilityText && <span className={`text-2xs tabular-nums ${reliabilityTone}`}>{reliabilityText}</span>}
+
+          {/* Nhóm nút thao tác chính (bên phải) */}
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            {editable && !locked && (
+              <>
+                <button onClick={() => suggest("hours")} title="Xếp đủ giờ cam kết theo lịch sử của kênh" className="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--accent)]/50 bg-[var(--surface)] text-xs font-bold text-[var(--accent-text)] hover:bg-[var(--surface-hover)] flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" /> Gợi ý lịch
+                </button>
+                <button onClick={() => suggest("target")} disabled={targetTotal <= 0} title={targetTotal <= 0 ? `Nhập ${platformText("Target GMV", platform)} tháng trước` : "Xếp tới khi dự báo đạt target"} className="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)] disabled:opacity-40">
+                  Theo target
+                </button>
+                {monthSessions.length > 0 && (
+                  <button onClick={() => void loadFromSessions()} className="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)]">
+                    Dựng từ {monthSessions.length} ca
+                  </button>
+                )}
+                <button onClick={allocate} className="min-h-8 px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)] flex items-center gap-1">
+                  <Wand2 className="w-3.5 h-3.5" /> Chia target
+                </button>
+                <button onClick={() => save()} disabled={saving || loading || !dirty} className="min-h-8 px-3 py-1 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] text-xs font-bold text-[var(--text)] disabled:opacity-40 flex items-center gap-1.5">
+                  <Save className="w-3.5 h-3.5" /> Lưu nháp
+                </button>
+              </>
+            )}
+
+            {editable && locked && (
+              <button
+                onClick={() => { setInlinePanel(null); openRetarget(needsTarget ? committedGmv || 0 : undefined); }}
+                disabled={!canRetarget}
+                data-testid={needsTarget ? "needs-target" : undefined}
+                className={`min-h-8 px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 disabled:opacity-40 ${
+                  needsTarget && !(unsynced > 0 || dirty)
+                    ? "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white"
+                    : "border border-[var(--accent)]/60 bg-[var(--surface)] text-[var(--accent-text)] hover:bg-[var(--surface-hover)]"
+                }`}
+              >
+                <Wand2 className="w-3.5 h-3.5" /> {needsTarget ? "Nhận target brand…" : "Chia lại target…"}
+              </button>
+            )}
+
+            <button
+              onClick={lock}
+              disabled={saving || loading || errors.length > 0}
+              className={`min-h-8 px-3 py-1 rounded-lg text-xs font-bold disabled:opacity-40 flex items-center gap-1.5 ${
+                !locked || unsynced > 0 || dirty
+                  ? "bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white"
+                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:border-[var(--accent)]"
+              }`}
+            >
+              <Lock className="w-3.5 h-3.5" /> {locked ? "Chốt lại (đồng bộ ca)" : "Chốt kế hoạch"}
+            </button>
+          </div>
+        </div>
+
+        {/* Panel mở/đóng tại chỗ — chỉ hiện 1 panel tại một thời điểm */}
+        {inlinePanel === "settings" && (
+          <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)] space-y-4 text-xs">
+            <div className="flex items-center justify-between">
+              <b className="text-[var(--text)]">Thiết lập khung lịch, Campaign & Số tham chiếu báo cáo</b>
+              <button type="button" onClick={() => setInlinePanel(null)} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              {/* Cột 1: Khung giờ & Phòng */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">Độ dài ca (giờ)</span>
+                    <input type="number" step="0.5" min="0.5" max="12" disabled={!editable} value={settings.defaultSlotHours} onChange={(e) => { setSettings((s) => ({ ...s, defaultSlotHours: Number(e.target.value) })); setDirty(true); }} className={FIELD} />
+                  </label>
+                  <label className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">Tối đa ca / ngày</span>
+                    <input type="number" min="1" max="8" disabled={!editable} value={settings.maxSlotsPerDay} onChange={(e) => { setSettings((s) => ({ ...s, maxSlotsPerDay: Number(e.target.value) })); setDirty(true); }} className={FIELD} />
+                  </label>
+                  <label className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">Live từ</span>
+                    <input type="time" disabled={!editable} value={settings.liveWindowStart} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowStart: e.target.value })); setDirty(true); }} className={FIELD} />
+                  </label>
+                  <label className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">Đến{windowBounds(settings).end > 24 * 60 ? " (hôm sau)" : ""}</span>
+                    <input type="time" disabled={!editable} value={settings.liveWindowEnd} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowEnd: e.target.value })); setDirty(true); }} className={FIELD} />
+                  </label>
+                </div>
+                <p className="text-2xs text-[var(--text-muted)]">
+                  Phòng mặc định ({platform}): {brandStudio ? <b className="text-[var(--text)]">{brandStudio.name} ({brandStudio.roomNumber})</b> : <b className="text-amber-400">chưa chọn</b>}
+                  {onOpenCrm && brandId && <button type="button" onClick={() => onOpenCrm(brandId, platform)} className="ml-1.5 font-bold text-[var(--accent-text)] hover:underline">Đổi ở CRM →</button>}
+                </p>
+              </div>
+
+              {/* Cột 2: Khoảng ngày Campaign */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-2xs">
+                  <span className="font-medium text-[var(--text-muted)]">Khoảng ngày Campaign</span>
+                  <span className="text-[var(--text-faint)]">{campSummary ? "tuỳ chỉnh" : "trống = lịch cố định"}</span>
+                </div>
+                {(Object.keys(CAMP_RANGE_LABEL) as (keyof PlanCampRanges)[]).map((k) => {
+                  const r = campRanges[k];
+                  const setRange = (start: string, end: string) => {
+                    const next = { ...campRanges };
+                    if (start && end) next[k] = { start, end };
+                    else delete next[k];
+                    setSettings((s) => ({ ...s, campRanges: next }));
+                    if (!locked) setDrafts((prev) => withForecast(prev, targetTotal, { ...estimateCtx, camp: next }));
+                    setDirty(true);
+                  };
+                  return (
+                    <div key={k} className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                      <span className="w-full sm:w-20 text-[var(--text)] font-medium">{CAMP_RANGE_LABEL[k]}</span>
+                      <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} từ`} disabled={!editable} value={r?.start ?? ""} onChange={(e) => setRange(e.target.value, r?.end ?? e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
+                      <span className="text-[var(--text-faint)]">→</span>
+                      <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} đến`} disabled={!editable} value={r?.end ?? ""} onChange={(e) => setRange(r?.start ?? e.target.value, e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
+                      {r && editable && <button type="button" onClick={() => setRange("", "")} className="-m-1.5 p-1.5 text-[var(--text-faint)] hover:text-rose-400" title="Bỏ"><X className="w-3 h-3" /></button>}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Cột 3: Số tham chiếu báo cáo */}
+              <div className="space-y-2">
+                <label className="block">
+                  <span className="text-2xs text-[var(--text-muted)] block mb-1">{platformText("KPI Total GMV", platform)} <span className="text-[var(--text-faint)]">(cho Report Tháng)</span></span>
+                  <input type="number" min="0" step="1000000" aria-label={`${platformText("KPI Total GMV", platform)}`} disabled={!editable} value={settings.shopTargetGmv || ""} placeholder="brand chưa giao" onChange={(e) => { setSettings((s) => ({ ...s, shopTargetGmv: Number(e.target.value) || 0 })); setDirty(true); }} className={FIELD} />
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label htmlFor="mp-commit-gmv" className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">{platformText("GMV", platform)} hợp đồng</span>
+                    <input id="mp-commit-gmv" type="number" min="0" step="1000000" value={commitGmvText} placeholder="không cam kết" onChange={(e) => setCommitGmvDraft(e.target.value)} className={FIELD} />
+                  </label>
+                  <label className="block">
+                    <span className="text-2xs text-[var(--text-muted)] block mb-1">Ngân sách Ads</span>
+                    <input type="number" min="0" step="1000000" disabled={!editable} value={settings.adsBudget || ""} placeholder="0 = chưa đặt" onChange={(e) => { setSettings((s) => ({ ...s, adsBudget: Number(e.target.value) || 0 })); setDirty(true); }} className={FIELD} />
+                  </label>
+                </div>
+              </div>
+            </div>
+            {(forecastNotes.length > 0 || (isAdmin && reliabilityText)) && (
+              <div className="border-t border-[var(--border)]/60 pt-3 space-y-1 text-2xs text-[var(--text-muted)]" data-testid="forecast-drawer">
+                {isAdmin && reliabilityText && <p className={`tabular-nums ${reliabilityTone}`}>{reliabilityText}</p>}
+                {forecastNotes}
+              </div>
+            )}
           </div>
         )}
 
-        <div className={TILE}>
-          {locked ? (
-            <>
-              <span className={TILE_LABEL}>Ngoài kế hoạch <Info of="Ngoài kế hoạch" text={`Ca đã live nhưng không thuộc kế hoạch (target 0) — ${platformText("GMV", platform)} vẫn cộng vào thực đạt nên run-rate cao hơn thực. Ca tăng cường: OPS mở thêm sau chốt, target đề xuất riêng, không cộng vào target tháng. Cả hai hiện viền đứt trong lưới.`} /></span>
-              <b className={`text-xl font-black tabular-nums ${offPlan ? "text-sky-300" : "text-[var(--text)]"}`}>{offPlan ? `${offPlan.count} ca` : "0 ca"}</b>
-              <span className="text-2xs text-[var(--text-faint)] tabular-nums">
-                {offPlan ? `${platformText("GMV", platform)} ${fmtVndShort(offPlan.gmv)}` : "không có"}
-                {boostInfo ? ` · ${boostInfo.count} ca tăng cường${boostInfo.targetSum > 0 ? ` (đề xuất ${fmtVndShort(boostInfo.targetSum)})` : ""}` : ""}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className={TILE_LABEL}>Ca / ngày có ca</span>
-              <b className="text-xl font-black tabular-nums text-[var(--text)]">{totals.slots} / {totals.days}</b>
-              <span className={`text-2xs ${errors.length > 0 ? "text-rose-300" : "text-[var(--text-faint)]"}`}>{errors.length > 0 ? `${errors[0]}${errors.length > 1 ? ` · +${errors.length - 1} lỗi` : ""}` : dirty ? "có sửa chưa lưu" : "lưới hợp lệ"}</span>
-            </>
-          )}
-          {locked && errors.length > 0 && <span className="text-2xs text-rose-300">{errors[0]}{errors.length > 1 ? ` · +${errors.length - 1} lỗi` : ""}</span>}
-        </div>
-
-        <div className={TILE}>
-          <span className={TILE_LABEL}>{platformText("KPI Total GMV", platform)} <Info of={platformText("KPI Total GMV", platform)} text={`Mục tiêu brand giao cho ${platformText("Total GMV", platform)} (mọi kênh, gồm phần agency không live); Report Tháng đem so với ${platformText("Total GMV", platform)} của tháng. Không đổi target ca.`} /></span>
-          <input type="number" min="0" step="1000000" aria-label={`${platformText("KPI Total GMV", platform)}`} disabled={!editable} value={settings.shopTargetGmv || ""} placeholder="brand chưa giao" onChange={(e) => { setSettings((s) => ({ ...s, shopTargetGmv: Number(e.target.value) || 0 })); setDirty(true); }} className={NUM_INPUT} />
-          <span className="text-2xs text-[var(--text-faint)] tabular-nums">{settings.shopTargetGmv > 0 ? `= ${fmtVndShort(settings.shopTargetGmv)}${monthTarget > 0 ? ` · target live ${Math.round((monthTarget / settings.shopTargetGmv) * 100)}%` : ""}` : "không bắt buộc"}</span>
-        </div>
-      </div>
-
-      {/* Việc phải làm — luôn hiện. */}
-      {(committedGmv > 0 && monthTarget > 0 && monthTarget < committedGmv) || (!locked && committedGmv > 0 && targetTotal <= 0) ? (
-        <div className="space-y-1 text-2xs px-1">
-          {committedGmv > 0 && monthTarget > 0 && monthTarget < committedGmv && <p className="text-amber-300">Target thấp hơn {platformText("GMV", platform)} hợp đồng {fmtVndShort(committedGmv - monthTarget)} — run-rate đạt 100% vẫn hụt cam kết với brand.</p>}
-          {!locked && committedGmv > 0 && targetTotal <= 0 && (
-            <button onClick={() => { setSettings((st) => ({ ...st, targetGmv: committedGmv })); setDrafts((prev) => withForecast(prev, committedGmv)); setDirty(true); }} className="font-bold px-2 py-1 rounded-lg border border-[var(--accent)]/50 text-[var(--accent-text)]">
-              Đặt target = {platformText("GMV", platform)} hợp đồng ({fmtVndShort(committedGmv)})
-            </button>
-          )}
-        </div>
-      ) : null}
-
-      {/* Dự báo (engine + Kịch bản brand + lưu ý cách tính) gom vào MỘT ngăn đóng sẵn — 15/11, user: màn chỉ cần
-          nhập target rồi chia ra lưới ca; dự báo chỉ để đối chiếu lúc target về nên không chiếm chỗ của bước đó. */}
-      {forecastNotes.length > 0 && (
-        <details className="rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xs" data-testid="forecast-drawer">
-          <summary className="cursor-pointer px-3 py-2 min-h-9 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[var(--text-muted)]">
-            <span className="font-bold text-[var(--text)]">Dự báo của lịch</span>
-            {gridOutlook && <b className="tabular-nums text-[var(--text)]">{fmtVndShort(gridOutlook.p50)}</b>}
-            <span className="text-amber-300">· {forecastNotes.length} lưu ý</span>
-          </summary>
-          <div className="px-3 pb-3 space-y-1 text-2xs border-t border-[var(--border)]/60 pt-2">{forecastNotes}</div>
-        </details>
-      )}
-
-      {/* Một dòng tham số; "sửa" mở khung đầy đủ (kế hoạch mới thì mở sẵn). */}
-      <div className="rounded-xl border border-dashed border-[var(--border)] px-3 py-2 text-xs space-y-3">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--text-muted)]">
-          <span>Ca <b className="text-[var(--text)]">{fmtH(settings.defaultSlotHours)}h</b> · tối đa <b className="text-[var(--text)]">{settings.maxSlotsPerDay}</b>/ngày · live <b className="text-[var(--text)]">{settings.liveWindowStart}–{settings.liveWindowEnd}{windowBounds(settings).end > 24 * 60 ? " hôm sau" : ""}</b></span>
-          <span>Phòng {brandStudio ? <b className="text-[var(--text)]">{brandStudio.name} ({brandStudio.roomNumber})</b> : <b className="text-amber-300">chưa chọn</b>}</span>
-          <span>Campaign: <b className="text-[var(--text)]">{campSummary || "lịch cố định"}</b></span>
-          {settings.adsBudget > 0 && <span>Ads <b className="text-[var(--text)]">{fmtVndShort(settings.adsBudget)}</b></span>}
-          {committedGmv > 0 && <span>{platformText("GMV", platform)} hợp đồng <b className="text-[var(--text)]">{fmtVndShort(committedGmv)}</b></span>}
-          {sumGroupTargets(settings.groupTargets) > 0 && <span>Target nhóm ngày <b className="text-[var(--text)]">{fmtVndShort(sumGroupTargets(settings.groupTargets))}</b></span>}
-          <button onClick={() => setParamsOpen((v) => !v)} aria-expanded={showParams} className="ml-auto font-bold text-[var(--accent-text)] hover:underline">{showParams ? "đóng" : "sửa"}</button>
-        </div>
-        {showParams && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2 border-t border-[var(--border)]/60">
-            <div className="space-y-2">
-              <div className="grid grid-cols-4 gap-2">
-                <label className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">Ca (giờ)</span>
-                  <input type="number" step="0.5" min="0.5" max="12" disabled={!editable} value={settings.defaultSlotHours} onChange={(e) => { setSettings((s) => ({ ...s, defaultSlotHours: Number(e.target.value) })); setDirty(true); }} className={FIELD} />
-                </label>
-                <label className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">Tối đa/ngày</span>
-                  <input type="number" min="1" max="8" disabled={!editable} value={settings.maxSlotsPerDay} onChange={(e) => { setSettings((s) => ({ ...s, maxSlotsPerDay: Number(e.target.value) })); setDirty(true); }} className={FIELD} />
-                </label>
-                <label className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">Live từ</span>
-                  <input type="time" disabled={!editable} value={settings.liveWindowStart} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowStart: e.target.value })); setDirty(true); }} className={FIELD} />
-                </label>
-                <label className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">đến{windowBounds(settings).end > 24 * 60 ? " (rạng sáng hôm sau)" : ""}</span>
-                  <input type="time" title="Ca main campaign live qua 0h: nhập giờ rạng sáng (vd 01:00) — engine hiểu là hôm sau và gợi ý được ca vắt qua 0h" disabled={!editable} value={settings.liveWindowEnd} onChange={(e) => { setSettings((s) => ({ ...s, liveWindowEnd: e.target.value })); setDirty(true); }} className={FIELD} />
-                </label>
-              </div>
-              <p className="text-[var(--text-muted)]">
-                Phòng live ({platform}): {brandStudio ? <span className="text-[var(--text)]">{brandStudio.name} ({brandStudio.roomNumber})</span> : <span className="text-amber-300">chưa chọn</span>} — ca chốt ra gắn phòng này.
-                {onOpenCrm && brandId && <button onClick={() => onOpenCrm(brandId, platform)} className="ml-1 font-bold text-[var(--accent-text)] hover:underline">{brandStudio ? "Đổi ở CRM" : "Chọn ở CRM"} →</button>}
-              </p>
+        {inlinePanel === "groups" && (
+          <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)] space-y-3 text-xs">
+            <div className="flex items-center justify-between">
+              <b className="text-[var(--text)]">Target theo nhóm ngày (D-Day · Mid-Month · Pay Day · Daily)</b>
+              <button type="button" onClick={() => setInlinePanel(null)} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
             </div>
-            <div className="space-y-1">
-              <span className="font-medium text-[var(--text-muted)] block">Khoảng ngày Campaign <span className="text-[var(--text-faint)]">(trống = lịch cố định)</span></span>
-              {(Object.keys(CAMP_RANGE_LABEL) as (keyof PlanCampRanges)[]).map((k) => {
-                const r = campRanges[k];
-                const setRange = (start: string, end: string) => {
-                  const next = { ...campRanges };
-                  if (start && end) next[k] = { start, end };
-                  else delete next[k];
-                  setSettings((s) => ({ ...s, campRanges: next }));
-                  if (!locked) setDrafts((prev) => withForecast(prev, targetTotal, { ...estimateCtx, camp: next }));
-                  setDirty(true);
-                };
-                return (
-                  // Điện thoại: nhãn lên dòng riêng + ô ngày được co (min-w-0) — 2 ô date giữ bề rộng tự nhiên làm trang tràn ngang ở 375px (audit UX 2026-09-29).
-                  <div key={k} className="flex flex-wrap sm:flex-nowrap items-center gap-1.5">
-                    <span className="w-full sm:w-20 text-[var(--text)]">{CAMP_RANGE_LABEL[k]}</span>
-                    <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} từ`} disabled={!editable} value={r?.start ?? ""} onChange={(e) => setRange(e.target.value, r?.end ?? e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-1.5 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
-                    <span className="text-[var(--text-faint)]">→</span>
-                    <input type="date" aria-label={`${CAMP_RANGE_LABEL[k]} đến`} disabled={!editable} value={r?.end ?? ""} onChange={(e) => setRange(r?.start ?? e.target.value, e.target.value)} className="flex-1 min-w-0 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-1.5 py-1 text-2xs text-[var(--text)] font-mono disabled:opacity-60" />
-                    {r && editable && <button onClick={() => setRange("", "")} className="-m-1.5 p-1.5 text-[var(--text-faint)] hover:text-rose-400" title="Bỏ, dùng lịch cố định"><X className="w-3 h-3" /></button>}
-                  </div>
-                );
-              })}
-            </div>
-            <div className="space-y-2">
-              {/* Số chỉ để THAM CHIẾU/báo cáo — không đổi target ca (user 10/10: "GMV nào cũng GMV"). */}
-              <div className="grid grid-cols-2 gap-2">
-                <label htmlFor="mp-commit-gmv" className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">{platformText("GMV", platform)} hợp đồng <span className="text-[var(--text-faint)]">(tuỳ chọn)</span></span>
-                  <input id="mp-commit-gmv" type="number" min="0" step="1000000" value={commitGmvText} placeholder="không cam kết" onChange={(e) => setCommitGmvDraft(e.target.value)} className={FIELD} title={`Mức ${platformText("GMV", platform)} đã hứa với brand trong hợp đồng; cảnh báo nếu Target thấp hơn.`} />
-                </label>
-                <label className="block">
-                  <span className="font-medium text-[var(--text-muted)] block mb-1">Ngân sách Ads</span>
-                  <input type="number" min="0" step="1000000" disabled={!editable} value={settings.adsBudget || ""} placeholder="0 = chưa đặt" onChange={(e) => { setSettings((s) => ({ ...s, adsBudget: Number(e.target.value) || 0 })); setDirty(true); }} className={FIELD} title="Cả tháng — Report Tháng tính % đã dùng." />
-                </label>
-              </div>
-              {onOpenCrm && brandId && <button onClick={() => onOpenCrm(brandId, platform)} className="font-bold text-[var(--accent-text)] hover:underline">Hợp đồng ở CRM →</button>}
+            <div className="max-w-xl">
               <PlanGroupTargetsBlock rows={groupRows} targets={settings.groupTargets} targetTotal={targetTotal} historyRate={allocator?.old?.bucketRate ?? null} editable={editable} locked={locked} onChange={setGroupTargets} />
             </div>
           </div>
         )}
-      </div>
 
-      {needsTarget && !retargetOpen && (
-        <div className="rounded-2xl border border-[var(--accent)]/60 bg-[var(--accent)]/10 p-3 flex flex-wrap items-center gap-3 text-xs" data-testid="needs-target">
-          <p className="flex-1 min-w-[240px] text-[var(--text)]">
-            <b>Chờ target tháng {fmtMonth(month)}.</b> Lịch {totals.slots} ca · {fmtH(totals.hours)}h{gridOutlook ? <> · dự báo {fmtVndShort(gridOutlook.p50)}</> : ""}.
-            <InfoDot label="Nhập target vào đây thì app làm gì">
-              App so target với dự báo của lịch: lệch ≤ {Math.round(INTAKE_ALLOCATE_MAX * 100)}% chỉ chia target xuống ca,
-              {" "}{Math.round(INTAKE_ALLOCATE_MAX * 100)}–{Math.round(INTAKE_ADD_MAX * 100)}% gợi ý thêm ca bổ sung,
-              trên {Math.round(INTAKE_ADD_MAX * 100)}% báo cần thống nhất lại với brand.
-            </InfoDot>
-          </p>
-          {canRetarget ? (
-            <>
-              <input type="number" min="0" step="1000000" aria-label="Target tháng cần đặt" value={firstTarget} placeholder={committedGmv > 0 ? String(committedGmv) : "vd 5000000000"} onChange={(e) => setFirstTarget(e.target.value)} className="w-44 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1.5 font-mono text-[var(--text)]" />
-              <span className="text-[var(--text-faint)] tabular-nums">{Number(firstTarget) > 0 ? `= ${fmtVndShort(Number(firstTarget))}` : ""}</span>
-              <button onClick={() => openRetarget(Number(firstTarget) || 0)} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold">Nhận target brand…</button>
-            </>
-          ) : (
-            <span className="text-amber-300 font-bold">Chỉ ceo/admin đặt được — báo ceo/admin.</span>
-          )}
-        </div>
-      )}
-
-      {/* Thanh công cụ: nhóm trái (dựng/gợi ý/chia) và nhóm phải (lưu/chốt/xoá). Quy tắc lặp + Nạp từ quy tắc + ô chọn phương án đã bỏ 27/10
-          (0 quy tắc trong DB; chọn phương án nằm ở bảng so 3 phương án của panel "Vì sao gợi ý như vậy"). */}
-      <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {editable && !locked && (
-              <>
-                <button onClick={() => suggest("hours")} title="Xếp đủ giờ cam kết theo lịch sử của kênh" className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--accent)]/60 text-xs font-bold text-[var(--accent-text)] flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Gợi ý phân bổ</button>
-                <button onClick={() => suggest("target")} disabled={targetTotal <= 0} title={targetTotal <= 0 ? `Nhập ${platformText("Target GMV", platform)} tháng trước` : "Xếp tới khi dự báo đạt target"} className="px-3 py-1.5 rounded-lg border border-[var(--accent)]/40 text-xs font-bold text-[var(--accent-text)] disabled:opacity-40 flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5" /> Xếp theo target</button>
-              </>
-            )}
-            {editable && !locked && monthSessions.length > 0 && (
-              <button onClick={() => void loadFromSessions()} className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--accent)]/60 text-xs font-bold text-[var(--accent-text)] flex items-center gap-1.5" title="Lịch tháng đã nhập bằng file/tạo tay: dựng kế hoạch theo đúng các ca đó rồi Chốt để đồng bộ">
-                <CalendarRange className="w-3.5 h-3.5" /> Dựng lưới từ {monthSessions.length} ca đã nhập
-              </button>
-            )}
-            {/* Sau khi chốt: không chia lại từng ca / xoá hết — target từng ca là số đã cam kết (luật run-rate). Chia lại CẢ LƯỚI đi qua RPC riêng có nhật ký (0164). */}
-            {editable && !locked && (
-              <>
-                <button onClick={allocate} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text)] hover:border-[var(--accent)] flex items-center gap-1.5"><Wand2 className="w-3.5 h-3.5" /> Chia lại target</button>
-                <button onClick={clearAll} disabled={drafts.length === 0} className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-bold text-rose-400 disabled:opacity-40">Xoá hết</button>
-              </>
-            )}
-            {editable && locked && !needsTarget && (
-              <button onClick={() => openRetarget()} disabled={!canRetarget} className="px-3 py-1.5 rounded-lg border border-[var(--accent)]/60 text-xs font-bold text-[var(--accent-text)] hover:bg-[var(--surface-elevated)] disabled:opacity-40 flex items-center gap-1.5" title="Chỉ ceo/admin. Lấy mọi ca đang có trên lịch (kể cả ca OPS thêm và ca đã qua), bỏ ca huỷ, chia lại target tháng, có nhật ký"><Wand2 className="w-3.5 h-3.5" /> Chia lại theo lịch hiện có…</button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Phải khoá cả khi `loading` như nút Chốt/Xoá bên cạnh, không chỉ theo `dirty`: effect nạp brand/tháng mới chỉ `setDirty(false)`
-                TRONG .then(), nên suốt 1–2s chờ fetch thì `drafts` vẫn là lưới brand cũ — bấm kịp lúc đó là ghi lưới brand A vào kế hoạch
-                brand B, mà `replacePlanSlots` còn XOÁ các ca của B không khớp. Lỗi E2E 28/09 #7. */}
-            {/* Kế hoạch đã chốt KHÔNG có lớp nháp — lưu là ghi thẳng vào số đã chốt. Chỉ còn "Chốt lại" (lưu + đồng bộ ca). */}
-            {editable && !locked && (
-              <button onClick={() => save()} disabled={saving || loading || !dirty} className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-bold text-[var(--text)] disabled:opacity-40 flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> Lưu nháp</button>
-            )}
-            <button onClick={lock} disabled={saving || loading || errors.length > 0} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-bold disabled:opacity-40 flex items-center gap-1.5"><Lock className="w-3.5 h-3.5" /> {locked ? `Chốt lại (đồng bộ ca)` : `Chốt kế hoạch`}</button>
-            {editable && plan && (
-              <button onClick={removePlan} disabled={saving || loading} className="px-3 py-1.5 rounded-lg border border-rose-900 text-xs font-bold text-rose-400 hover:bg-rose-950/40 disabled:opacity-40 flex items-center gap-1.5" title="Xoá cả dòng kế hoạch tháng này (khác 'Xoá hết' — cái đó chỉ dọn lưới nháp)"><Trash2 className="w-3.5 h-3.5" /> Xoá kế hoạch</button>
-            )}
-          </div>
-        </div>
-        {(loading || msg) && (
-          <p className="text-2xs text-[var(--text-muted)] border-t border-[var(--border)]/60 pt-2">{loading ? "Đang tải…" : msg}</p>
-        )}
-      </div>
-
-      {/* Chia lại target CẢ LƯỚI sau chốt (0162): xem trước tính phía client, bấm Áp dụng mới ghi (RPC, chỉ ceo/admin, có nhật ký). */}
-      {retargetOpen && (
-        <div className="bg-[var(--surface)] border border-[var(--accent)]/50 rounded-2xl p-4 space-y-3 text-xs">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-bold text-[var(--text)]">{totals.target <= 0 ? `Nhận target brand tháng ${fmtMonth(month)}` : "Chia lại target theo lịch hiện có"}</h3>
-              <p className="text-2xs text-[var(--text-muted)] max-w-3xl">
-                Nhập target tháng, chọn target từng đợt campaign nếu muốn, rồi Xem trước → Áp dụng là chia xuống lưới ca.
-                <InfoDot label="Chia xuống những ca nào">
-                  Mọi ca của kênh trong tháng (ca trong kế hoạch + ca OPS thêm ngoài kế hoạch, kể cả ngày đã qua); ca huỷ về target 0; giờ ca không đổi.
-                  Ca OPS thêm được đưa vào kế hoạch ngay. Ghi xong thì % Target ca đã xong, run-rate và Dashboard đổi theo; mỗi lần có nhật ký target cũ → mới. Chỉ ceo/admin ghi được.
-                </InfoDot>
-              </p>
+        {inlinePanel === "suggestion" && suggestion && (
+          <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)] space-y-2">
+            <div className="flex items-center justify-end">
+              <button type="button" onClick={() => setInlinePanel(null)} className="text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
             </div>
-            <button onClick={() => { setRetargetKey(null); setRetargetPreview(null); }} className="px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3">
-            <div className="space-y-2">
-              <label className="block">
-                <span className="font-bold text-[var(--text-muted)] block mb-1">{platformText("Target GMV", platform)} tháng mới</span>
-                <input type="number" min="0" step="1000000" value={retargetTotal} onChange={(e) => { setRetargetTotal(e.target.value); setRetargetPreview(null); }} className={FIELD} />
-                <span className="text-2xs text-[var(--text-faint)] block mt-0.5">Hiện tại {fmtVndShort(totals.target)}{Number(retargetTotal) > 0 ? ` → ${fmtVndShort(Number(retargetTotal))}` : ""}.</span>
-              </label>
-              <label className="block">
-                <span className="font-bold text-[var(--text-muted)] block mb-1">Ghi chú vòng thử <span className="font-normal text-[var(--text-faint)]">(tuỳ chọn — tham số engine tự được ghi kèm)</span></span>
-                <input type="text" value={retargetNote} onChange={(e) => setRetargetNote(e.target.value)} placeholder="vd: vòng 3, share 0.7" className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg p-2 text-[var(--text)]" />
-              </label>
-            </div>
-            <PlanGroupTargetsBlock rows={groupBreakdown(rebaseSet ? activeDrafts(rebaseSet) : drafts, (d) => resolveCampBucketType(d, campRanges), retargetGroups)} targets={retargetGroups} targetTotal={Number(retargetTotal) || 0} historyRate={allocator?.old?.bucketRate ?? null} editable locked={false} onChange={(g) => { setRetargetGroups(g); setRetargetPreview(null); }} />
-          </div>
-          {intake && (() => {
-            const pct = intake.gapPct === null ? null : Math.round(intake.gapPct * 100);
-            const pickedH = pickedExtras.reduce((a, x) => a + x.hours, 0);
-            const perSlot = Math.max(1, settings.defaultSlotHours);
-            const tone = intake.tier === "renegotiate" ? "border-rose-500/40 bg-rose-500/10" : intake.tier === "add" ? "border-amber-500/40 bg-amber-500/10" : "border-[var(--border)] bg-[var(--surface-base)]";
-            return (
-              <div className={`rounded-xl border p-3 space-y-2 ${tone}`} data-testid="target-intake">
-                <p className="text-[var(--text)] tabular-nums">
-                  Target <b>{fmtVndShort(intake.total)}</b> · dự báo của lịch <b>{fmtVndShort(intake.forecast)}</b>
-                  {intake.outlook ? <span className="text-[var(--text-faint)]"> (dải {fmtVndShort(intake.outlook.lo)} – {fmtVndShort(intake.outlook.hi)})</span> : null} · {intake.slots} ca {fmtH(intake.hours)}h
-                  {pct !== null && <> · target {pct >= 0 ? "cao hơn" : "thấp hơn"} dự báo <b className={intake.tier === "renegotiate" ? "text-rose-400" : intake.tier === "add" ? "text-amber-300" : "text-[var(--text)]"}>{Math.abs(pct)}%</b></>}
-                </p>
-                {intake.outlook && (
-                  <p className="text-2xs text-[var(--text-muted)] tabular-nums">
-                    Khả năng đạt target này <b className="text-[var(--text)]">{Math.round((intake.outlook.pHit ?? 0) * 100)}%</b> · mức đạt 80% ≈ {fmtVndShort(targetForChance(intake.outlook, 0.8))} · 50% ≈ {fmtVndShort(intake.outlook.p50)}. Lịch và target ca vẫn xếp để GMV dự báo cao nhất.
-                  </p>
-                )}
-                {isAdmin && reliabilityText && <p className={`text-2xs tabular-nums ${reliabilityTone}`}>{reliabilityText}</p>}
-                {intake.tier === "no_forecast" && <p className="text-[var(--text-muted)]">Kênh chưa đủ lịch sử để dự báo — chỉ chia target xuống các ca.</p>}
-                {intake.tier === "allocate" && <p className="text-[var(--text-muted)]">Lệch trong ±{Math.round(INTAKE_ALLOCATE_MAX * 100)}% (sai số dự báo lúc lập kế hoạch ~13%) — không cần thêm ca, bấm Xem trước để chia target.</p>}
-                {intake.tier === "renegotiate" && (
-                  <p className="text-[var(--text)]">
-                    Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (~{Math.ceil(intake.hoursNeeded / perSlot)} ca {fmtH(perSlot)}h) để dự báo bằng target — vượt mức +{Math.round(INTAKE_ADD_MAX * 100)}% giờ ({fmtH(intake.hoursCap)}h), không bù bằng ca bổ sung. Thống nhất lại với brand: brand mua thêm giờ (sửa giờ cam kết ở ô bên trên rồi mở lại bước này) hoặc giữ target cao. Vẫn chia target được để Dashboard có mốc.
-                  </p>
-                )}
-                {intake.tier === "add" && (
-                  <>
-                    <p className="text-[var(--text)]">
-                      Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (tối đa +{Math.round(INTAKE_ADD_MAX * 100)}% = {fmtH(intake.hoursCap)}h). Gợi ý {intake.extras.length} ca bổ sung ở khung có dự báo GMV/giờ cao nhất, từ ngày mai. Ca bổ sung nằm TRONG kế hoạch (tính giờ + được chia target), không phải ca tăng cường. Mở ca trước, rồi mới chia target.
-                    </p>
-                    {intake.extras.length === 0 ? (
-                      <p className="text-amber-300">Hết chỗ xếp — nới khung live hoặc số ca mỗi ngày ở Tham số.</p>
-                    ) : (
-                      <>
-                        <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-                          {intake.extras.map((sl) => {
-                            const k = extraKey(sl);
-                            const on = !extraOff.has(k);
-                            return (
-                              <li key={k}>
-                                <label className="flex items-center gap-2 font-mono text-2xs text-[var(--text)]">
-                                  <input type="checkbox" checked={on} onChange={() => setExtraOff((prev) => { const n = new Set(prev); if (on) n.add(k); else n.delete(k); return n; })} />
-                                  {sl.date.slice(8)}/{sl.date.slice(5, 7)} {sl.startTime}–{sl.endTime} · dự báo {fmtVndShort(sl.expectedGmv)}
-                                </label>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                        {(() => {
-                          const gain = pickedExtras.reduce((a, x) => a + x.expectedGmv, 0);
-                          const cover = intake.gapGmv > 0 ? Math.round((gain / intake.gapGmv) * 100) : 0;
-                          return (
-                            <p className="text-2xs text-[var(--text-muted)] tabular-nums">
-                              Ca đã chọn dự báo thêm ~{fmtVndShort(gain)} — bù ~{cover}% phần chênh {fmtVndShort(intake.gapGmv)}. Giờ thêm ở khung còn trống thường hiệu suất thấp hơn giờ đang có, nên phần còn lại nằm ở target các ca.{costLine(pickedExtras.reduce((x, e) => x + e.hours, 0), gain)}
-                            </p>
-                          );
-                        })()}
-                        <div className="flex flex-wrap items-end gap-2">
-                          <label className="flex flex-col gap-1 text-2xs text-[var(--text-muted)]">
-                            Hạn đăng ký ca bổ sung
-                            <input type="datetime-local" value={extraDeadline} onChange={(e) => setExtraDeadline(e.target.value)} className="px-2 py-1 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)]" />
-                          </label>
-                          <button onClick={() => void openExtras()} disabled={extraBusy || pickedExtras.length === 0 || retargetBusy} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold disabled:opacity-40">
-                            {extraBusy ? "Đang mở…" : `Mở ${pickedExtras.length} ca bổ sung (${fmtH(pickedH)}h) + báo talent`}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })()}
-          <div className="flex flex-wrap items-center gap-2">
-            <button onClick={previewRetarget} disabled={retargetBusy} className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--accent)]/60 font-bold text-[var(--accent-text)] disabled:opacity-40">Xem trước</button>
-            <button onClick={() => void applyRetarget()} disabled={!retargetPreview || retargetBusy || loading || saving} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold disabled:opacity-40">{retargetBusy ? "Đang ghi…" : "Áp dụng & ghi nhật ký"}</button>
-            {dirty && <span className="text-2xs text-amber-300">Lưới có sửa chưa lưu — chỉ ca đã lưu được tính.</span>}
-          </div>
-          {retargetPreview && (() => {
-            const pv = retargetPreview.plan;
-            const bk = (d: string) => resolveCampBucketType(d, campRanges);
-            const rowsBefore = groupBreakdown(retargetPreview.set.rows.map((r) => r.draft), bk, {});
-            const rowsAfter = groupBreakdown(retargetPreview.after, bk, {});
-            const added = retargetPreview.set.rows.filter((r) => r.source === "added");
-            const dropped = retargetPreview.set.rows.filter((r) => r.state !== "active");
-            const dm = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
-            return (
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3 space-y-2">
-                <p className="text-[var(--text)]">
-                  <b>{pv.activeSlots}</b> ca còn hiệu lực chia target · tổng <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> · chia theo <b>{retargetPreview.basis === "v2" ? "trộn 2 cách (học hệ số và đơn giản)" : "dự báo engine"}</b>
-                </p>
-                <ul className="text-2xs text-[var(--text-muted)] space-y-0.5 list-disc pl-4">
-                  <li><b className="text-[var(--text)]">{pv.changed}</b> ca trong kế hoạch đổi target (<b className={pv.pastChanged > 0 ? "text-amber-300" : "text-[var(--text)]"}>{pv.pastChanged} ca đã qua</b>)</li>
-                  <li><b className="text-[var(--text)]">{pv.added}</b> ca trên lịch CHƯA có trong kế hoạch sẽ được thêm vào ({pv.addedPast} ca đã qua)</li>
-                  <li><b className="text-[var(--text)]">{dropped.length}</b> ca huỷ / không có ca thật bị bỏ khỏi phần chia (target về 0)</li>
-                  {retargetPreview.set.skippedSameTime > 0 && <li className="text-amber-300">{retargetPreview.set.skippedSameTime} ca trên lịch trùng đúng giờ với ca khác của kênh — không thêm được vào kế hoạch</li>}
-                  {retargetPreview.set.futureNoCalendar > 0 && <li>{retargetPreview.set.futureNoCalendar} ca kế hoạch sắp tới chưa có ca trên lịch (chưa mở ca) — vẫn tính vào phần chia</li>}
-                </ul>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-2xs">
-                    <thead><tr className="text-[var(--text-faint)] text-left"><th className="py-1">Nhóm ngày</th><th>Ca</th><th className="text-right">Target cũ</th><th className="text-right">Target mới</th><th className="text-right">Đổi</th></tr></thead>
-                    <tbody>
-                      {rowsBefore.map((r, i) => {
-                        const a = rowsAfter[i];
-                        const pct = r.slotTarget > 0 ? (a.slotTarget / r.slotTarget - 1) * 100 : null;
-                        return (
-                          <tr key={r.bucket} className="border-t border-[var(--border)]/50 text-[var(--text)]">
-                            <td className="py-1">{GROUP_LABEL[r.bucket]}</td><td>{r.slots}</td>
-                            <td className="text-right font-mono">{fmtVndShort(r.slotTarget)}</td><td className="text-right font-mono">{fmtVndShort(a.slotTarget)}</td>
-                            <td className="text-right font-mono">{pct === null ? "—" : `${pct > 0 ? "+" : ""}${fmtFixed(pct, 0)}%`}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                {(added.length > 0 || dropped.length > 0) && (
-                  <details className="text-2xs text-[var(--text-muted)]">
-                    <summary className="cursor-pointer font-bold">Chi tiết ca thêm vào ({added.length}) và ca bị bỏ ({dropped.length})</summary>
-                    <ul className="mt-1 space-y-0.5 max-h-48 overflow-auto">
-                      {added.map((r) => <li key={r.key} className="font-mono">+ {dm(r.draft.date)} {r.draft.startTime}–{r.draft.endTime} · {r.reason}</li>)}
-                      {dropped.map((r) => <li key={r.key} className="font-mono">− {dm(r.draft.date)} {r.draft.startTime}–{r.draft.endTime} · {r.reason} (target cũ {fmtVndShort(r.draft.targetGmv)})</li>)}
-                    </ul>
-                  </details>
-                )}
-              </div>
-            );
-          })()}
-          {retargetHistory.length > 0 && (
-            <div className="space-y-1">
-              <div className="font-bold text-[var(--text-muted)]">Nhật ký đổi target sau chốt ({retargetHistory.length} lượt — chia lại, sửa tay, thêm/bỏ ca)</div>
-              <ul className="space-y-0.5 text-2xs text-[var(--text-muted)]">
-                {retargetHistory.slice(0, 6).map((b) => (
-                  <li key={b.batchId} className="flex flex-wrap gap-x-3">
-                    <span className="font-mono">{new Date(b.changedAt).toLocaleString("vi-VN")}</span>
-                    <span>{b.slots} ca ({b.pastSlots} đã qua)</span>
-                    <span className="font-mono">Σ ca đổi {fmtVndShort(b.oldSum)} → {fmtVndShort(b.newSum)}</span>
-                    {b.note && <span className="text-[var(--text-faint)] truncate max-w-full">{b.note}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-
-      {(crossBrand.clashes.length > 0 || overCapacity) && (
-        <div className="bg-rose-950/30 border border-rose-900 rounded-xl px-4 py-2.5 text-xs text-rose-200 space-y-1">
-          {crossBrand.clashes.length > 0 && (
-            <p className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                {crossBrand.clashes.length} ca trong lưới trùng phòng {brandStudio?.name ?? ""} với brand khác (viền đỏ) — vd{" "}
-                {crossBrand.clashes.slice(0, 3).map((c) => `${c.date.slice(8)}/${c.date.slice(5, 7)} ${c.startTime}: ${c.roomTakenBy}`).join(" · ")}.
-                Chốt vẫn gắn phòng này cho mọi ca; đổi giờ hoặc đổi phòng từng ca sau khi chốt.
-              </span>
-            </p>
-          )}
-          {overCapacity && (
-            <p className="flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>
-                Đỉnh {overCapacity.concurrent} ca live cùng lúc toàn agency ({overCapacity.date.slice(8)}/{overCapacity.date.slice(5, 7)} {overCapacity.startTime}) — có {studios.length} phòng, {hostCapacity} host.
-              </span>
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Đ12 — brand chưa có lịch sử: nói rõ đang mượn gì, và bắt ops xác nhận MỨC trước khi engine
-          chạy. Panel này chỉ hiện khi thật sự tay trắng, brand có dữ liệu thì không bao giờ thấy. */}
-      {editable && coldStart && (
-        <div className="bg-sky-950/30 border border-sky-900/60 rounded-2xl p-3 space-y-2">
-          <p className="text-xs text-sky-200 font-bold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" /> {brand?.name ?? "Brand"} chưa có ca đối soát nào — engine chưa có lịch sử riêng
-          </p>
-          <p className="text-2xs text-[var(--text-muted)] leading-relaxed">
-            Có thể tham khảo <b>phân bổ</b> lịch sử toàn agency: khung giờ/thứ nào hiệu quả hơn, hệ số D-Day · lễ · khuyến mãi,
-            lợi suất giảm dần khi live nhiều ca trong ngày.
-            Riêng <b>mức {platformText("GMV/giờ", platform)}</b> phải tự nhập, vì mỗi brand khác ngành hàng, giá và tệp khách.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-2xs font-bold text-[var(--text-muted)]">{platformText("GMV/giờ", platform)} kỳ vọng</label>
-            <input
-              type="number" min="0" step="1000000"
-              value={levelOverride || ""}
-              placeholder={autoLevel > 0 ? `${Math.round(autoLevel).toLocaleString("vi-VN")} (app tự tính)` : "nhập số"}
-              onChange={(e) => setLevelOverride(Number(e.target.value) || 0)}
-              className="w-44 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-mono text-[var(--text)]"
+            <SuggestionPanel
+              platform={platform}
+              history={suggestion.history}
+              result={suggestion.result}
+              committedHours={planHours}
+              targetTotal={targetTotal}
+              compare={compare}
+              current={strategy}
+              onPick={(k) => { setStrategy(k); if (compare) { setSuggestion({ history: suggestion.history, result: compare[k] }); applySuggestion(drafts.filter((d) => d.id || d.slotId), compare[k]); } }}
             />
-            <span className="text-2xs text-[var(--text-faint)]">
-              {borrowLevel > 0
-                ? <>đang dùng <b className="text-sky-300">{fmtVndFull(borrowLevel)}/giờ</b> {borrowLevelSource}</>
-                : <span className="text-amber-300">Chưa có mức — nhập {platformText("Target GMV", platform)} tháng + giờ cần xếp ở Tham số, hoặc nhập thẳng vào đây.</span>}
-            </span>
-            {levelOverride > 0 && (
-              <button onClick={() => setLevelOverride(0)} className="text-2xs font-bold text-[var(--text-muted)] underline">về mức app tự tính</button>
-            )}
           </div>
-          {borrowLevel > 0 && !borrowedHistory && (
-            <p className="text-2xs text-rose-300">Cả agency chưa có ca đối soát nào — dùng quy tắc lặp hoặc vẽ tay.</p>
-          )}
-          {borrowedHistory && (
-            <p className="text-2xs text-[var(--text-faint)]">
-              Tham khảo từ {borrowedHistory.borrowedFrom!.brands} brand · {borrowedHistory.borrowedFrom!.sessions} ca · {borrowedHistory.borrowedFrom!.months} tháng.
-              Bấm "Gợi ý phân bổ". Số {platformText("GMV", platform)} đều tỷ lệ thuận với mức trên, và độ tin cậy luôn hiện là <b>thấp</b>.
-            </p>
-          )}
-        </div>
-      )}
-
-      {targetGap && targetGap.pct > engineParams.targetGapWarnPct && (
-        <div className="bg-amber-950/40 border border-amber-800/60 rounded-2xl p-3 flex flex-wrap items-center gap-3 text-xs text-amber-200">
-          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-          <div className="flex-1 min-w-[240px] space-y-0.5">
-            <p>
-              <b>Lưới này dự báo {fmtVndShort(targetGap.forecast)}, thiếu {fmtVndShort(targetGap.gap)} ({Math.round(targetGap.pct * 100)}%) so với target {fmtVndShort(targetTotal)}</b>
-              {" "}— target/ca đang cao hơn dự báo ×{fmtFixed((targetTotal / Math.max(1, targetGap.forecast)), 2)}.
-            </p>
-            <p className="text-amber-300/90">
-              {targetGap.fill
-                ? `Bù: thêm ~${fmtH(targetGap.extraHours)}h (${targetGap.extraSlots.length} ca) → ${targetGap.extraSlots.slice(0, 6).map((sl) => `${Number(sl.date.slice(8, 10))}/${Number(sl.date.slice(5, 7))} ${sl.startTime}–${sl.endTime}`).join(", ")}${targetGap.extraSlots.length > 6 ? ` +${targetGap.extraSlots.length - 6} ca` : ""}.${costLine(targetGap.extraHours, sumOf(forecastsFor(targetGap.extraSlots)))}`
-                : "Xếp kín mọi khung giờ vẫn chưa đạt target — cần tăng CVR/AOV hoặc đổi target."}
-            </p>
-          </div>
-          {targetGap.fill && (
-            <button onClick={() => { const r = targetGap.fill!; setSuggestion({ history: engineHistory, result: r }); applySuggestion(drafts, r); setMsg(`Đã bù ${targetGap.extraSlots.length} ca · ${fmtH(targetGap.extraHours)}h theo target.`); }} className="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/60 text-xs font-bold text-amber-200 hover:bg-amber-500/30 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> Bù giờ theo gợi ý
-            </button>
-          )}
-        </div>
-      )}
-      {targetGap && targetGap.pct < -engineParams.targetGapWarnPct && (
-        <p className="text-2xs text-emerald-400 px-1">Lưới này dự báo {fmtVndShort(targetGap.forecast)} — vượt target {Math.round(-targetGap.pct * 100)}%; target/ca đang thấp hơn dự báo.</p>
-      )}
-
-      {suggestion && (
-        <SuggestionPanel platform={platform} history={suggestion.history} result={suggestion.result} committedHours={planHours} targetTotal={targetTotal} compare={compare} current={strategy} onPick={(k) => { setStrategy(k); if (compare) { setSuggestion({ history: suggestion.history, result: compare[k] }); applySuggestion(drafts.filter((d) => d.id || d.slotId), compare[k]); } }} />
-      )}
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-2xs text-[var(--text-faint)]">
-        {locked ? (
-          <>
-            {forecaster?.slotBand ? (
-              <span title="Một ca chỉ ~20 đơn nên riêng biến động ngẫu nhiên đã lệch ±16%. Khoảng = p10–p90 thực tế ÷ kỳ vọng ca của kênh 3 tháng gần nhất.">
-                ca: <span className="text-rose-400">■</span> dưới khoảng bình thường ({Math.round(forecaster.slotBand.lo * 100)}% target) · chữ thường = trong khoảng · <span className="text-emerald-400">■</span> trên khoảng ({Math.round(forecaster.slotBand.hi * 100)}%)
-              </span>
-            ) : (
-              <>
-                <span><span className="text-emerald-400">■</span> đạt target ca</span>
-                <span><span className="text-rose-400">■</span> dưới target</span>
-              </>
-            )}
-            <span><span className="text-amber-400">chưa số liệu</span> = qua giờ chưa có số liệu</span>
-            <span><span className="text-sky-300">┅</span> tăng cường / ngoài kế hoạch — không tính vào target tháng</span>
-          </>
-        ) : (
-          <span>Bấm một ca để sửa giờ / target / bỏ ca</span>
         )}
-        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 align-middle" /> đã chốt người</span>
-        {boostInfo && boostInfo.pending > 0 && <span className="text-amber-300">{boostInfo.pending} ca tăng cường đang chờ target (engine chưa có dự báo cho ca này)</span>}
+
+        {retargetOpen && (
+          <div className="border-t border-[var(--accent)]/40 p-4 bg-[var(--surface)] space-y-3 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[var(--text)]">{totals.target <= 0 ? `Nhận target brand tháng ${fmtMonth(month)}` : "Chia lại target theo lịch hiện có"}</h3>
+                <p className="text-2xs text-[var(--text-muted)]">Nhập target tháng (và nhóm ngày nếu muốn), bấm Xem trước để đối chiếu trước khi ghi nhật ký.</p>
+              </div>
+              <button type="button" onClick={() => { setRetargetKey(null); setRetargetPreview(null); }} className="px-2.5 py-1 rounded-lg border border-[var(--border)] font-bold text-[var(--text-muted)] hover:text-[var(--text)]">Đóng</button>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-3">
+              <div className="space-y-2">
+                <label className="block">
+                  <span className="font-bold text-[var(--text-muted)] block mb-1">{platformText("Target GMV", platform)} tháng mới</span>
+                  <input type="number" min="0" step="1000000" value={retargetTotal} onChange={(e) => { setRetargetTotal(e.target.value); setRetargetPreview(null); }} className={FIELD} />
+                  <span className="text-2xs text-[var(--text-faint)] block mt-0.5">Hiện tại {fmtVndShort(totals.target)}{Number(retargetTotal) > 0 ? ` → ${fmtVndShort(Number(retargetTotal))}` : ""}.</span>
+                </label>
+                <label className="block">
+                  <span className="font-bold text-[var(--text-muted)] block mb-1">Ghi chú <span className="font-normal text-[var(--text-faint)]">(tuỳ chọn)</span></span>
+                  <input type="text" value={retargetNote} onChange={(e) => setRetargetNote(e.target.value)} placeholder="vd: chốt lại với brand" className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg p-2 text-[var(--text)]" />
+                </label>
+              </div>
+              <PlanGroupTargetsBlock rows={groupBreakdown(rebaseSet ? activeDrafts(rebaseSet) : drafts, (d) => resolveCampBucketType(d, campRanges), retargetGroups)} targets={retargetGroups} targetTotal={Number(retargetTotal) || 0} historyRate={allocator?.old?.bucketRate ?? null} editable locked={false} onChange={(g) => { setRetargetGroups(g); setRetargetPreview(null); }} />
+            </div>
+
+            {intake && (() => {
+              const pct = intake.gapPct === null ? null : Math.round(intake.gapPct * 100);
+              const pickedH = pickedExtras.reduce((a, x) => a + x.hours, 0);
+              const perSlot = Math.max(1, settings.defaultSlotHours);
+              const tone = intake.tier === "renegotiate" ? "border-rose-500/40 bg-rose-500/10" : intake.tier === "add" ? "border-amber-500/40 bg-amber-500/10" : "border-[var(--border)] bg-[var(--surface-base)]";
+              return (
+                <div className={`rounded-xl border p-3 space-y-2 ${tone}`} data-testid="target-intake">
+                  <p className="text-[var(--text)] tabular-nums">
+                    Target <b>{fmtVndShort(intake.total)}</b> · dự báo của lịch <b>{fmtVndShort(intake.forecast)}</b>
+                    {intake.outlook ? <span className="text-[var(--text-faint)]"> (dải {fmtVndShort(intake.outlook.lo)} – {fmtVndShort(intake.outlook.hi)})</span> : null} · {intake.slots} ca {fmtH(intake.hours)}h
+                    {pct !== null && <> · {pct >= 0 ? "cao hơn" : "thấp hơn"} dự báo <b className={intake.tier === "renegotiate" ? "text-rose-400" : intake.tier === "add" ? "text-amber-300" : "text-[var(--text)]"}>{Math.abs(pct)}%</b></>}
+                  </p>
+                  {intake.outlook && (
+                    <p className="text-2xs text-[var(--text-muted)] tabular-nums">
+                      Khả năng đạt target này <b className="text-[var(--text)]">{Math.round((intake.outlook.pHit ?? 0) * 100)}%</b> · đạt 80% ≈ {fmtVndShort(targetForChance(intake.outlook, 0.8))} · 50% ≈ {fmtVndShort(intake.outlook.p50)}.
+                    </p>
+                  )}
+                  {intake.tier === "no_forecast" && <p className="text-[var(--text-muted)]">Kênh chưa đủ lịch sử để dự báo — chỉ chia target xuống các ca.</p>}
+                  {intake.tier === "allocate" && <p className="text-[var(--text-muted)]">Lệch trong ±{Math.round(INTAKE_ALLOCATE_MAX * 100)}% — không cần thêm ca, bấm Xem trước để chia target.</p>}
+                  {intake.tier === "renegotiate" && (
+                    <p className="text-[var(--text)]">Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (~{Math.ceil(intake.hoursNeeded / perSlot)} ca) — vượt mức +{Math.round(INTAKE_ADD_MAX * 100)}% giờ ({fmtH(intake.hoursCap)}h).</p>
+                  )}
+                  {intake.tier === "add" && (
+                    <>
+                      <p className="text-[var(--text)]">Cần thêm ~<b>{fmtH(intake.hoursNeeded)}h</b> (tối đa {fmtH(intake.hoursCap)}h). Gợi ý {intake.extras.length} ca bổ sung:</p>
+                      {intake.extras.length === 0 ? (
+                        <p className="text-amber-300">Hết chỗ xếp — nới khung live hoặc số ca mỗi ngày ở Thiết lập.</p>
+                      ) : (
+                        <>
+                          <ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+                            {intake.extras.map((sl) => {
+                              const k = extraKey(sl);
+                              const on = !extraOff.has(k);
+                              return (
+                                <li key={k}>
+                                  <label className="flex items-center gap-2 font-mono text-2xs text-[var(--text)]">
+                                    <input type="checkbox" checked={on} onChange={() => setExtraOff((prev) => { const n = new Set(prev); if (on) n.add(k); else n.delete(k); return n; })} />
+                                    {sl.date.slice(8)}/{sl.date.slice(5, 7)} {sl.startTime}–{sl.endTime} · {fmtVndShort(sl.expectedGmv)}
+                                  </label>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                          <div className="flex flex-wrap items-end gap-2">
+                            <label className="flex flex-col gap-1 text-2xs text-[var(--text-muted)]">
+                              Hạn đăng ký ca bổ sung
+                              <input type="datetime-local" value={extraDeadline} onChange={(e) => setExtraDeadline(e.target.value)} className="px-2 py-1 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)]" />
+                            </label>
+                            <button type="button" onClick={() => void openExtras()} disabled={extraBusy || pickedExtras.length === 0 || retargetBusy} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold disabled:opacity-40">
+                              {extraBusy ? "Đang mở…" : `Mở ${pickedExtras.length} ca bổ sung (${fmtH(pickedH)}h)`}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })()}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={previewRetarget} disabled={retargetBusy} className="px-3 py-1.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--accent)]/60 font-bold text-[var(--accent-text)] disabled:opacity-40">Xem trước</button>
+              <button type="button" onClick={() => void applyRetarget()} disabled={!retargetPreview || retargetBusy || loading || saving} className="px-3.5 py-1.5 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-bold disabled:opacity-40">{retargetBusy ? "Đang ghi…" : "Áp dụng & ghi nhật ký"}</button>
+              {dirty && <span className="text-2xs text-amber-400">Lưới có sửa chưa lưu — chỉ ca đã lưu được tính.</span>}
+            </div>
+
+            {retargetPreview && (() => {
+              const pv = retargetPreview.plan;
+              const bk = (d: string) => resolveCampBucketType(d, campRanges);
+              const rowsBefore = groupBreakdown(retargetPreview.set.rows.map((r) => r.draft), bk, {});
+              const rowsAfter = groupBreakdown(retargetPreview.after, bk, {});
+              return (
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-base)] p-3 space-y-2">
+                  <p className="text-[var(--text)]"><b>{pv.activeSlots}</b> ca chia target · <b>{fmtVndShort(pv.oldTotal)}</b> → <b>{fmtVndShort(pv.newTotal)}</b> ({pv.changed} ca đổi, +{pv.added} ca thêm)</p>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-2xs">
+                      <thead><tr className="text-[var(--text-faint)] text-left"><th className="py-1">Nhóm ngày</th><th>Ca</th><th className="text-right">Target cũ</th><th className="text-right">Target mới</th><th className="text-right">Đổi</th></tr></thead>
+                      <tbody>
+                        {rowsBefore.map((r, i) => {
+                          const a = rowsAfter[i];
+                          const pct = r.slotTarget > 0 ? (a.slotTarget / r.slotTarget - 1) * 100 : null;
+                          return (
+                            <tr key={r.bucket} className="border-t border-[var(--border)]/50 text-[var(--text)]">
+                              <td className="py-1">{GROUP_LABEL[r.bucket]}</td><td>{r.slots}</td>
+                              <td className="text-right font-mono">{fmtVndShort(r.slotTarget)}</td><td className="text-right font-mono">{fmtVndShort(a.slotTarget)}</td>
+                              <td className="text-right font-mono">{pct === null ? "—" : `${pct > 0 ? "+" : ""}${fmtFixed(pct, 0)}%`}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {retargetHistory.length > 0 && (
+              <div className="space-y-1 border-t border-[var(--border)] pt-2">
+                <div className="font-bold text-[var(--text-muted)]">Nhật ký đổi target ({retargetHistory.length} lượt)</div>
+                <ul className="space-y-0.5 text-2xs text-[var(--text-muted)]">
+                  {retargetHistory.slice(0, 4).map((b) => (
+                    <li key={b.batchId} className="flex flex-wrap gap-x-3">
+                      <span className="font-mono">{new Date(b.changedAt).toLocaleString("vi-VN")}</span>
+                      <span>{b.slots} ca</span>
+                      <span className="font-mono">Σ {fmtVndShort(b.oldSum)} → {fmtVndShort(b.newSum)}</span>
+                      {b.note && <span className="text-[var(--text-faint)]">{b.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        {(loading || msg) && (
+          <div className="border-t border-[var(--border)]/60 px-4 py-1.5 text-2xs text-[var(--text-muted)] bg-[var(--surface-base)]/30">
+            {loading ? "Đang tải…" : msg}
+          </div>
+        )}
       </div>
 
-      {locked && monthRR && monthRR.buckets.some((b) => b.targetToDate > 0) && (
-        // Đạt/hụt theo CỤM (07/11): ca lẻ dao động ±16% vì may rủi, cả đợt mới là tín hiệu thật — vd CROCS 1–5/11: 12/14 ca "hụt"
-        // nhưng chỉ 4 ca dưới khoảng bình thường, còn cả đợt Daily đạt 77%.
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs tabular-nums" data-testid="bucket-strip">
-          <span className="text-[var(--text-faint)]">Theo đợt tới nay:</span>
-          {monthRR.buckets.filter((b) => b.status !== "none").map((b) => (
-            <span key={b.bucket} className="text-[var(--text-muted)]">
-              {BUCKET_LABEL[b.bucket]}{" "}
-              {b.runRate !== null ? (
-                <><b className={b.runRate >= 1 ? "text-emerald-400" : b.runRate >= 0.85 ? "text-amber-400" : "text-rose-400"}>{Math.round(b.runRate * 100)}%</b> <span className="text-[var(--text-faint)]">{fmtVndShort(b.actual)}/{fmtVndShort(b.targetToDate)}</span></>
-              ) : (
-                <span className="text-[var(--text-faint)]">chưa tới</span>
+      {/* 3. Thanh cảnh báo hợp nhất (tối đa 1 dòng gọn — bấm "+N" nếu muốn xem hết) */}
+      {alerts.length > 0 && (
+        <div className={`rounded-xl border px-3.5 py-2 text-xs space-y-1.5 ${alerts[0].tone === "rose" ? "bg-rose-950/30 border-rose-900 text-rose-200" : "bg-amber-950/40 border-amber-900 text-amber-200"}`}>
+          {(alertsExpanded ? alerts : alerts.slice(0, 1)).map((a, idx) => (
+            <div key={a.id} className="flex flex-wrap items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="flex-1 min-w-[200px]">{a.text}</span>
+              {a.action}
+              {idx === 0 && alerts.length > 1 && (
+                <button type="button" onClick={() => setAlertsExpanded((v) => !v)} className="text-2xs font-bold underline shrink-0">
+                  {alertsExpanded ? "Thu gọn" : `+${alerts.length - 1} lưu ý khác`}
+                </button>
               )}
-            </span>
+            </div>
           ))}
         </div>
       )}
 
+      {editable && coldStart && (
+        <div className="bg-sky-950/30 border border-sky-900/60 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs">
+          <Sparkles className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <span className="text-sky-200 font-bold">{brand?.name ?? "Brand"} chưa có ca đối soát — nhập {platformText("GMV/giờ", platform)} kỳ vọng:</span>
+          <input type="number" min="0" step="1000000" value={levelOverride || ""} placeholder={autoLevel > 0 ? `${Math.round(autoLevel).toLocaleString("vi-VN")} (tự tính)` : "nhập số"} onChange={(e) => setLevelOverride(Number(e.target.value) || 0)} className="w-40 bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 font-mono text-[var(--text)]" />
+          {borrowLevel > 0 && <span className="text-2xs text-sky-300 font-bold">{fmtVndFull(borrowLevel)}/h</span>}
+          {levelOverride > 0 && <button onClick={() => setLevelOverride(0)} className="text-2xs text-[var(--text-muted)] underline">về tự tính</button>}
+        </div>
+      )}
+
+      {targetGap && targetGap.pct > engineParams.targetGapWarnPct && (
+        <div className="bg-amber-950/40 border border-amber-800/60 rounded-xl px-3.5 py-2 flex flex-wrap items-center gap-3 text-xs text-amber-200">
+          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="flex-1 min-w-[200px]">
+            <b>Dự báo {fmtVndShort(targetGap.forecast)}, thiếu {fmtVndShort(targetGap.gap)} ({Math.round(targetGap.pct * 100)}%) so với target {fmtVndShort(targetTotal)}</b>
+            {targetGap.fill && <span className="text-amber-300/90 text-2xs"> · gợi ý bù +{fmtH(targetGap.extraHours)}h ({targetGap.extraSlots.length} ca).{costLine(targetGap.extraHours, sumOf(forecastsFor(targetGap.extraSlots)))}</span>}
+          </div>
+          {targetGap.fill && (
+            <button onClick={() => { const r = targetGap.fill!; setSuggestion({ history: engineHistory, result: r }); applySuggestion(drafts, r); setMsg(`Đã bù ${targetGap.extraSlots.length} ca · ${fmtH(targetGap.extraHours)}h theo target.`); }} className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-500/60 text-xs font-bold text-amber-200 hover:bg-amber-500/30 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5" /> Bù giờ
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 4. Lưới lịch tháng — trung tâm màn hình, 100% chiều ngang */}
       <PlanMonthGrid
         cells={cells}
         draftsByDay={draftsByDay}
@@ -1883,9 +1914,21 @@ export default function MonthPlan({
         onToggleBlackout={(day) => void toggleBlackout(day)}
       />
 
-      {locked && (unsynced > 0 || dirty) && (
-        <p className="text-2xs text-amber-300 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Kế hoạch đã chốt nhưng lưới có thay đổi chưa đồng bộ ra ca ({unsynced} ca chưa mở{dirty ? ", có sửa chưa lưu" : ""}) — bấm "Chốt lại (đồng bộ ca)".</p>
-      )}
+      {/* 5. Chú thích gọn dưới chân lưới */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-2xs text-[var(--text-faint)]">
+        {locked ? (
+          <>
+            <span><span className="text-emerald-400">■</span> đạt target ca</span>
+            <span><span className="text-rose-400">■</span> dưới target</span>
+            <span><span className="text-amber-400">chưa số liệu</span> = qua giờ chưa có số</span>
+            <span><span className="text-sky-300">┅</span> tăng cường / ngoài kế hoạch</span>
+          </>
+        ) : (
+          <span>Bấm vào từng ca để sửa nhanh giờ (2h / 3h / 4h), target hoặc bỏ ca</span>
+        )}
+        <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 align-middle" /> đã chốt người</span>
+        {boostInfo && boostInfo.pending > 0 && <span className="text-amber-300">{boostInfo.pending} ca tăng cường chờ target</span>}
+      </div>
     </div>
   );
 }
