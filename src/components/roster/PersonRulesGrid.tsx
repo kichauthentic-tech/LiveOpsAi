@@ -676,14 +676,14 @@ export const PersonRulesGrid: React.FC<{
         <span>Ctrl+Z hoàn tác</span>
       </p>
       {note && (
-        <div role="status" className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-xs text-[var(--text)] shadow-lg">
+        <div role="status" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-xs text-[var(--text)] shadow-lg">
           {note}
         </div>
       )}
       {pop && popRow && popCol && (
         <>
-          <div className="fixed inset-0 z-20" onMouseDown={() => setPop(null)} aria-hidden />
-          <div role="dialog" aria-modal="true" aria-label={popCol.label} style={{ left: pop.x, top: pop.y }} className="fixed z-30 min-w-[240px] max-w-[300px] space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text)] shadow-xl" onKeyDown={(e) => e.key === "Escape" && setPop(null)}>
+          <div className="fixed inset-0 z-50" onMouseDown={() => setPop(null)} aria-hidden />
+          <div role="dialog" aria-modal="true" aria-label={popCol.label} style={{ left: pop.x, top: pop.y }} className="fixed z-50 min-w-[240px] max-w-[300px] space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-elevated)] p-3 text-xs text-[var(--text)] shadow-xl" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); setPop(null); } }}>
             {popBody()}
             <button type="button" className="text-2xs text-[var(--text-faint)] underline" onClick={() => setPop(null)}>
               Đóng

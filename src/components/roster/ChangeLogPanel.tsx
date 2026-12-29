@@ -139,7 +139,7 @@ export const ChangeLogPanel: React.FC<Props> = ({ changes, sessions, nameOf, col
           {body(it.body)}
           {(it.reason || it.times > 1) && (
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-2xs text-[var(--text-muted)]">
-              {it.reason && <span className="rounded-md border border-amber-400/50 px-1.5 font-bold text-amber-300">{it.reason}</span>}
+              {it.reason && <span className="rounded-md border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-1.5 font-bold text-[var(--warning)]">{it.reason}</span>}
               {it.times > 1 && <span title="Số lần lưu giống hệt nhau liền nhau">lưu {it.times} lần</span>}
             </p>
           )}

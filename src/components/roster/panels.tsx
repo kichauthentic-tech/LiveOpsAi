@@ -13,6 +13,7 @@ import { ISSUE_SEVERITY, shiftHours, worstSeverity, type IssueCode, type RosterA
 import { famOf, plannedCost, rankCandidates, shiftCost, type CostMove, type FamiliarityMap, type RankContext } from "../../lib/roster/candidates";
 import { dayLabel } from "./ShiftPanel";
 import { InfoDot } from "../common/InfoDot";
+import SearchSelect from "../ui/SearchSelect";
 
 // Các tab con của Điều Phối Lịch Live. Chỉ vẽ + gọi callback; ghi DB ở RosterBoard.
 
@@ -58,16 +59,19 @@ export const WeekGrid: React.FC<{
   onPickRole?: (key: string, role: "host" | "co_host", anchor: HTMLElement) => void;
   /** Lịch sử xếp người (0252): số người từng xếp ca này + câu rê chuột. count 0 ⇒ không hiện nhãn ↺. */
   pastOf?: (shift: RosterShift) => { count: number; title: string };
-}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole, pastOf }) => {
+  /** Chế độ gọn (mặc định true): cột 118px để thấy trọn 7 ngày trên màn laptop không phải cuộn ngang. */
+  compact?: boolean;
+}> = ({ weekStart, month, channels, shifts, analysis, nameOf, roleOf, colorOf, selectedKey, canAdd, onSelect, onAdd, channelMeta, focus, cancelled, onSelectCancelled, onPickRole, pastOf, compact = true }) => {
   const today = getTodayDate();
   // Luôn đủ 7 cột cùng độ rộng (21/11): tuần vắt hai tháng thì ngày ngoài tháng để trống + mờ,
   // thay vì cắt bỏ khiến 1–2 cột còn lại giãn hết chiều ngang.
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const outside = (d: string) => !!month && d.slice(0, 7) !== month;
-  const labelW = channelMeta ? 168 : 140;
+  const labelW = compact ? 124 : channelMeta ? 168 : 140;
+  const colW = compact ? 118 : 164;
   // Hàng ngày dính trên đầu khi cuộn trang (08/12). Khung cuộn ngang chặn sticky dọc ⇒ hàng ngày là lưới riêng, cuộn ngang theo thân.
   const headRef = useRef<HTMLDivElement>(null);
-  const gridStyle = { minWidth: labelW + days.length * 164, gridTemplateColumns: `${labelW}px repeat(${days.length}, minmax(164px, 1fr))` };
+  const gridStyle = { minWidth: labelW + days.length * colW, gridTemplateColumns: `${labelW}px repeat(${days.length}, minmax(${colW}px, 1fr))` };
   // Tên trên thẻ thành nút riêng khi đổi nhanh được (không chế độ "Xếp theo người", ca chưa chia đoạn). Ca đã qua cũng đổi được (0248).
   const pickable = (s: RosterShift, role: "host" | "co_host", pill: React.ReactNode) =>
     onPickRole && !focus && !s.segmented ? (
@@ -104,7 +108,7 @@ export const WeekGrid: React.FC<{
           </div>
         </div>
         {/* Đủ rộng thì bỏ khung cuộn để tên kênh cũng dính được theo trang. */}
-        <div className="overflow-x-auto @min-[1316px]:overflow-x-visible" onScroll={(e) => { if (headRef.current) headRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+        <div className={`overflow-x-auto ${compact ? "@min-[950px]:overflow-x-visible" : "@min-[1316px]:overflow-x-visible"}`} onScroll={(e) => { if (headRef.current) headRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
         <div className="grid" style={gridStyle}>
           {channels.map((ch) => (
             <React.Fragment key={ch.key}>
@@ -148,35 +152,41 @@ export const WeekGrid: React.FC<{
                           }}
                           className={`relative block w-full cursor-pointer text-left rounded-lg border px-1.5 py-1.5 text-2xs leading-snug shadow-sm hover:bg-[var(--surface-hover)] ${CARD_WASH[sev]} ${CARD_STRIPE[sev]} ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""} ${focusCls} ${s.kind === "open" ? "border-dashed border-[var(--text-faint)]" : "border-solid border-[var(--border)]"}`}
                         >
-                          {/* Huy hiệu ở góc, không chen vào dòng giờ: thẻ hẹp nhất (150px) đã vừa khít giờ + chấm + "ĐK". */}
-                          {!!past?.count && (
-                            <span title={past.title} aria-label={past.title} className="absolute -right-1 -top-2 rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] px-1 text-2xs font-black leading-tight text-[var(--accent-text)]">
-                              ↺{past.count}
+                          {/* Chỉ hiện huy hiệu ↺ khi đổi người từ 2 lần trở lên để đỡ nhiễu; đổi 1 lần xem trong chi tiết ca. */}
+                          {(past?.count ?? 0) >= 2 && (
+                            <span title={past!.title} aria-label={past!.title} className="absolute -right-1 -top-2 rounded-full border border-[var(--accent)] bg-[var(--surface-elevated)] px-1 text-2xs font-black leading-tight text-[var(--accent-text)]">
+                              ↺{past!.count}
                             </span>
                           )}
-                          <span className="mb-1 flex items-center gap-1 whitespace-nowrap border-b border-[var(--border)] px-0.5 pb-1 font-mono text-xs font-bold text-[var(--text)]">
-                            {s.startTime}–{s.endTime}
-                            {SEV_DOT[sev] && <i className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[sev]}`} aria-label="có cảnh báo" />}
-                            {s.kind === "open" && s.drafted && (
-                              <span title="Ca nháp — chưa công bố, talent chưa thấy" className="rounded bg-[var(--accent)]/15 px-1 font-sans text-2xs font-bold text-[var(--accent-text)]">
-                                nháp
+                          <span className={`mb-1 flex flex-wrap items-center gap-x-1 gap-y-0.5 border-b border-[var(--border)] px-0.5 pb-1 font-mono ${compact ? "text-2xs" : "text-xs"} font-bold text-[var(--text)]`}>
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                              {s.startTime}–{s.endTime}
+                              {SEV_DOT[sev] && <i className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${SEV_DOT[sev]}`} aria-label="có cảnh báo" />}
+                            </span>
+                            {(s.kind === "open" && s.drafted) || showReg ? (
+                              <span className="ml-auto inline-flex items-center gap-1 font-sans">
+                                {s.kind === "open" && s.drafted && (
+                                  <span title="Ca nháp — chưa công bố, talent chưa thấy" className="rounded bg-[var(--accent)]/15 px-1 text-2xs font-bold leading-tight text-[var(--accent-text)]">
+                                    nháp
+                                  </span>
+                                )}
+                                {showReg && (() => {
+                                  const nCo = s.registrants.filter((id) => roleOf?.(id) === "Assistant").length;
+                                  const nHost = s.registrants.length - nCo;
+                                  return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} aria-label={`Đăng ký: ${nHost} host, ${nCo} trợ`} className={`inline-flex items-center gap-0.5 whitespace-nowrap ${s.registrants.length > 0 ? "text-[var(--success)]" : "text-[var(--text-faint)]"}`}><Users className="h-3 w-3 shrink-0" aria-hidden="true" />{nHost}·{nCo}</span>;
+                                })()}
                               </span>
-                            )}
-                            {showReg && (() => {
-                              const nCo = s.registrants.filter((id) => roleOf?.(id) === "Assistant").length;
-                              const nHost = s.registrants.length - nCo;
-                              return <span title={`${vacant ? "Ca đã chốt còn thiếu người" : s.drafted ? "Nháp" : "Ca mở"} · đăng ký: ${nHost} host · ${nCo} trợ`} aria-label={`Đăng ký: ${nHost} host, ${nCo} trợ`} className={`ml-auto inline-flex items-center gap-0.5 font-sans ${s.registrants.length > 0 ? "text-[var(--success)]" : "text-[var(--text-faint)]"}`}><Users className="h-3 w-3" aria-hidden="true" />{nHost}·{nCo}</span>;
-                            })()}
+                            ) : null}
                           </span>
-                          <span className="grid grid-cols-2 items-center gap-1">
-                            {pickable(s, "host", s.hostId ? <PersonPill name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-[var(--danger)]/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--danger)]">THIẾU HOST</span>)}
+                          <span className={compact ? "flex flex-col gap-1" : "grid grid-cols-2 items-center gap-1"}>
+                            {pickable(s, "host", s.hostId ? <PersonPill compact={compact} name={nameOf(s.hostId)} color={colorOf?.(s.hostId)} /> : unplanned ? <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span> : <span className="block whitespace-nowrap truncate rounded-full border border-[var(--danger)]/70 px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--danger)]">THIẾU HOST</span>)}
                             {pickable(
                               s,
                               "co_host",
                               s.coHostId ? (
-                                <PersonPill name={nameOf(s.coHostId)} color={colorOf?.(s.coHostId)} />
+                                <PersonPill compact={compact} name={nameOf(s.coHostId)} color={colorOf?.(s.coHostId)} />
                               ) : s.noAssistant ? (
-                                <PersonPill name="No Ass" color={NO_ASSISTANT_COLOR} />
+                                <PersonPill compact={compact} name="No Ass" color={NO_ASSISTANT_COLOR} />
                               ) : unplanned ? (
                                 <span className="block whitespace-nowrap truncate rounded-full border border-dashed border-[var(--text-faint)] px-1 py-0.5 text-center text-2xs font-bold tracking-tight text-[var(--text-faint)]">CHƯA XẾP</span>
                               ) : (
@@ -189,14 +199,14 @@ export const WeekGrid: React.FC<{
                     })}
                     {(cancelled ?? []).filter((s) => s.channelKey === ch.key && s.date === d).map((s) => {
                       const body = (
-                        <>
-                          <span className="flex items-center gap-1 whitespace-nowrap font-mono text-xs font-bold line-through">{s.startTime}–{s.endTime}</span>
-                          <span className="block text-2xs font-bold">Đã huỷ{s.cancelReason ? ` · ${s.cancelReason}` : ""}</span>
-                        </>
+                        <span className="flex items-center justify-between gap-1 whitespace-nowrap">
+                          <span className="font-mono text-2xs font-bold line-through">{s.startTime}–{s.endTime}</span>
+                          <span className="text-2xs font-bold truncate">Huỷ</span>
+                        </span>
                       );
-                      const cls = `block w-full text-left rounded-lg border border-dashed border-[var(--danger)]/50 px-1.5 py-1.5 text-[var(--danger)]/85 ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""}`;
+                      const cls = `block w-full text-left rounded-md border border-dashed border-[var(--danger)]/45 px-1.5 py-0.5 text-[var(--danger)]/85 ${selectedKey === s.key ? "ring-2 ring-[var(--accent)]" : ""}`;
                       return onSelectCancelled && s.date >= today ? (
-                        <button key={s.key} type="button" data-shift-key={s.key} onClick={() => onSelectCancelled(s.key)} title="Ca đã huỷ — bấm để mở lại" className={`${cls} hover:bg-[var(--danger)]/10`}>
+                        <button key={s.key} type="button" data-shift-key={s.key} onClick={() => onSelectCancelled(s.key)} title={`Ca đã huỷ${s.cancelReason ? ` · ${s.cancelReason}` : ""} — bấm để mở lại`} className={`${cls} hover:bg-[var(--danger)]/10`}>
                           {body}
                         </button>
                       ) : (
@@ -243,7 +253,7 @@ const RULE_ORDER: [IssueCode, string][] = [
   ["week_over", "Quá giờ tối đa/tuần"],
   ["draft_no_host", "Nháp có trợ nhưng chưa có host"],
   ["no_host", "Ca chưa có host"],
-  ["co_pending", "Ca nháp có host, chưa có trợ / No Asst (chưa công bố)"],
+  ["co_pending", "Ca nháp có host, chưa có trợ / No Asst (vẫn công bố được)"],
   ["no_co", "Ca chưa có trợ live"],
   ["rest", "Nghỉ ít sau ca khuya"],
   ["room", "Nối ca sát giờ nhưng phải đổi phòng"],
@@ -317,7 +327,8 @@ export const AbsencePanel: React.FC<{
     return talents.filter((t) => ids.has(t.id)).sort((a, b) => talentShortName(a).localeCompare(talentShortName(b), "vi"));
   }, [shifts, talents, weekStart, days]);
   const [who, setWho] = useState("");
-  const [day, setDay] = useState(days[0]);
+  const today = getTodayDate();
+  const [day, setDay] = useState(() => (today >= weekStart && today <= days[6] ? today : days[0]));
   const person = who || people[0]?.id || "";
   const mine = shifts.filter((s) => s.date === day && (s.hostId === person || s.coHostId === person));
   const nm = (id: string) => talentShortName(talents.find((t) => t.id === id));
@@ -331,22 +342,24 @@ export const AbsencePanel: React.FC<{
         </InfoDot>
       </p>
       <div className="flex flex-wrap items-end gap-3 text-xs">
+        <div className="flex flex-col gap-1 min-w-48">
+          <span className="font-bold text-[var(--text)]">Người báo nghỉ</span>
+          <SearchSelect
+            ariaLabel="Người báo nghỉ"
+            value={person}
+            onChange={setWho}
+            emptyLabel="Chọn người…"
+            searchPlaceholder="Tìm tên talent…"
+            options={people.map((t) => ({ value: t.id, label: talentShortName(t) }))}
+            className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] font-bold"
+          />
+        </div>
         <label className="flex flex-col gap-1">
-          Người báo nghỉ
-          <select value={person} onChange={(e) => setWho(e.target.value)} className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)] min-w-40">
-            {people.map((t) => (
-              <option key={t.id} value={t.id}>
-                {talentShortName(t)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1">
-          Ngày
+          <span className="font-bold text-[var(--text)]">Ngày</span>
           <select value={day} onChange={(e) => setDay(e.target.value)} className="px-2 py-1.5 rounded-lg bg-[var(--surface-base)] border border-[var(--border)] text-[var(--text)]">
             {days.map((d) => (
               <option key={d} value={d}>
-                {dayLabel(d)}
+                {dayLabel(d)}{d === today ? " (Hôm nay)" : ""}
               </option>
             ))}
           </select>
@@ -522,7 +535,10 @@ export const HoursCostPanel: React.FC<{
         <section className="rounded-xl border border-[var(--border)] p-3 space-y-2">
           <h4 className="text-sm font-black text-[var(--text)]">Giảm chi phí trên nháp tuần này</h4>
           <p className="text-xs text-[var(--text-muted)]">
-            Thử đổi người ở {openDrafts} ca nháp sang người có cast thấp hơn ít nhất 15% trong nhóm đủ điều kiện: rảnh giờ đó, đã làm kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Ca đã công bố không tự đổi (đổi phải có lý do). Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau) nên khoản tiết kiệm này không đổi bằng doanh thu.
+            Đổi người ở {openDrafts} ca nháp sang người quen kênh có cast thấp hơn ≥ 15%, không đổi ca đã công bố.
+            <InfoDot label="Điều kiện giảm chi phí">
+              Chỉ chọn người rảnh giờ đó, đã làm kênh ≥ 3 ca, không phạm luật, tuần ≤ 36 giờ sau khi xếp, mỗi người nhận thêm tối đa 9 giờ. Ưu tiên lần đổi gỡ được lỗi lịch. Đổi host không làm {platformText("GMV", "all")} đổi đo được (±5%, không lặp lại tháng sau).
+            </InfoDot>
           </p>
           <div className="flex flex-wrap items-end gap-2 text-xs">
             <label className="flex flex-col gap-1">
@@ -669,7 +685,7 @@ export const RulesPanel: React.FC<{ rules: RosterRules; readOnly: boolean; busy:
   );
   return (
     <div className="space-y-4">
-      <p className="text-xs text-[var(--text-muted)]">Ngưỡng dùng chung cho cả agency: giờ tối đa/tuần CHẶN, còn lại chỉ cảnh báo.<InfoDot label="Vì sao chặn ở giờ tuần">Bộ luật Lao động 2019: giờ làm bình thường ≤ 48 giờ/tuần. Vượt thì không công bố và không đổi người được.</InfoDot></p>
+      <p className="text-xs text-[var(--text-muted)]">Ngưỡng dùng chung cho cả agency: trùng giờ người là lỗi chặn, các ngưỡng giờ dưới đây là cảnh báo để trainer tự quyết.<InfoDot label="Vì sao giờ tuần là cảnh báo">Mức chuẩn tham chiếu 48 giờ/tuần. Quá ngưỡng sẽ hiện cảnh báo màu đỏ khi kiểm tra và công bố, vẫn cho lưu để không kẹt lịch gấp.</InfoDot></p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {num("maxWeekHours", "Giờ tối đa / tuần (cảnh báo)", "Quá ngưỡng thì hiện cảnh báo, vẫn lưu được.", 0.5)}
         {num("warnWeekHours", "Giờ cảnh báo / tuần", "Vượt thì tô vàng.", 0.5)}

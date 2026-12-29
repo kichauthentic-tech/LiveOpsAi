@@ -50,8 +50,13 @@ export interface ApplyResult {
   rejected: string[];
 }
 
-export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult>; onApplyRules?: (rows: RuleProposalRow[]) => Promise<ApplyResult>; hideFab?: boolean }> = ({ getData, onOpenShift, onApply, onApplyRules, hideFab }) => {
-  const [open, setOpen] = useState(false);
+export const RosterChat: React.FC<{ getData: () => RosterChatData; onOpenShift: (key: string, date: string) => void; onApply?: (rows: ProposalRow[]) => Promise<ApplyResult>; onApplyRules?: (rows: RuleProposalRow[]) => Promise<ApplyResult>; hideFab?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }> = ({ getData, onOpenShift, onApply, onApplyRules, hideFab, open: controlledOpen, onOpenChange }) => {
+  const [innerOpen, setInnerOpen] = useState(false);
+  const open = controlledOpen !== undefined ? controlledOpen : innerOpen;
+  const setOpen = (v: boolean) => {
+    setInnerOpen(v);
+    onOpenChange?.(v);
+  };
   const [stored] = useState(readModel);
   const [model, setModel] = useState<RosterChatModel>(stored ?? "sonnet");
   // Chưa chọn lần nào: server có khoá Claude thì Sonnet, chỉ có Gemini thì Flash-Lite.

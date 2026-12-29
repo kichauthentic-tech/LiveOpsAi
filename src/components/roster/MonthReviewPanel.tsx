@@ -121,11 +121,11 @@ export const MonthReviewPanel: React.FC<{
                 <td className="px-2 py-1.5 text-right tabular-nums">{r.costMissing && r.planCost <= 0 ? <span className="text-[var(--text-faint)]">—</span> : fmtVndShort(r.planCost)}</td>
                 <td className="px-2 py-1.5 text-right tabular-nums">
                   {r.costMissing && r.actualCost <= 0 ? (
-                    <span className="text-2xs text-amber-300">chưa có rate</span>
+                    <span className="text-2xs text-[var(--warning)]">chưa có rate</span>
                   ) : (
                     <>
                       {fmtVndShort(r.actualCost)}
-                      {r.costMissing && <span className="text-amber-300" title="Thiếu rate vài ca nên tiền thấp hơn thật"> *</span>}
+                      {r.costMissing && <span className="text-[var(--warning)]" title="Thiếu rate vài ca nên tiền thấp hơn thật"> *</span>}
                     </>
                   )}
                 </td>

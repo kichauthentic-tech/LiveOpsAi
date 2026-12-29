@@ -345,10 +345,10 @@ export const NextDesk: React.FC<DeskProps & { registrations: ShiftRegistration[]
       <div className="grid gap-2 grid-cols-2 lg:grid-cols-4">
         <StatTile frame="card" label="Giờ cam kết" value={`${h0(committed)} giờ`} hint={`${rows.filter((x) => x.c.source !== "none").length}/${rows.length} kênh đã có cam kết`} />
         <StatTile frame="card" label="Giờ cần mở" value={`${h0(toOpen)} giờ`} />
-        <StatTile frame="card" label="Đã mở" value={`${h0(opened)} giờ`} tone={opened + 0.5 < toOpen ? "text-rose-400" : "text-emerald-400"} hint="ca đã chốt + ca mở chờ đăng ký" />
-        <StatTile frame="card" label="Kế hoạch đã chốt" value={`${locked}/${rows.length}`} tone={locked < rows.length ? "text-amber-300" : "text-emerald-400"} hint="kênh đang vận hành" />
+        <StatTile frame="card" label="Đã mở" value={`${h0(opened)} giờ`} tone={opened + 0.5 < toOpen ? "text-[var(--danger)]" : "text-[var(--success)]"} hint="ca đã chốt + ca mở chờ đăng ký" />
+        <StatTile frame="card" label="Kế hoạch đã chốt" value={`${locked}/${rows.length}`} tone={locked < rows.length ? "text-[var(--warning)]" : "text-[var(--success)]"} hint="kênh đang vận hành" />
       </div>
-      {cm.error && <p className="text-xs text-amber-300">Không đọc được cam kết hợp đồng — cột cam kết để trống.</p>}
+      {cm.error && <p className="text-xs text-[var(--warning)]">Không đọc được cam kết hợp đồng — cột cam kết để trống.</p>}
       <MonthDeadline month={month} today={p.today} openSlots={rows.reduce((a, x) => a + x.r.openSlots, 0)} canWrite={!!p.canWrite} />
       <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <table className="w-full text-sm">
@@ -357,10 +357,8 @@ export const NextDesk: React.FC<DeskProps & { registrations: ShiftRegistration[]
               <th className="px-3 py-2 font-medium">Kênh</th>
               <th className="px-3 py-2 font-medium">Bước tiếp theo</th>
               <th className="px-3 py-2 font-medium text-right">Cam kết</th>
-              <th className="px-3 py-2 font-medium text-right">Hao hụt</th>
-              <th className="px-3 py-2 font-medium text-right">Cần mở</th>
-              <th className="px-3 py-2 font-medium">Đã mở</th>
-              <th className="px-3 py-2 font-medium">Target · dự báo của lịch</th>
+              <th className="px-3 py-2 font-medium">Đã mở / cần mở</th>
+              <th className="px-3 py-2 font-medium">Target · dự báo</th>
             </tr>
           </thead>
           <tbody>
@@ -391,37 +389,25 @@ export const NextDesk: React.FC<DeskProps & { registrations: ShiftRegistration[]
                         ))}
                     </div>
                   </td>
-                  <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap">
+                  <td className="px-3 py-3 text-right tabular-nums whitespace-nowrap" title={`Hao hụt ước tính: ${Math.round(s.applied * 100)}%`}>
                     {c.source === "none" ? (
                       <span className="text-[var(--text-faint)]">chưa có</span>
                     ) : (
                       <>
                         <b className="text-[var(--text)]">{c.hours > 0 ? `${h0(c.hours)} giờ` : "—"}</b>
-                        <p className={`text-2xs ${r.gmvSuspicious ? "text-amber-300 font-bold" : "text-[var(--text-faint)]"}`}>
+                        <p className={`text-2xs ${r.gmvSuspicious ? "text-[var(--warning)] font-bold" : "text-[var(--text-faint)]"}`}>
                           {r.gmvSuspicious && <AlertTriangle className="inline w-3 h-3 mr-0.5 -mt-0.5" />}
                           {platformText("GMV", "all")} {c.gmv ? (r.gmvSuspicious ? `${c.gmv.toLocaleString("vi-VN")}?` : money(c.gmv)) : "—"}
                         </p>
                       </>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-right">
-                    <ShrinkCell s={s} />
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {r.toOpen != null ? (
-                      <span>
-                        <b className="text-[var(--text)]">{h0(Math.ceil(r.toOpen))}</b>
-                      </span>
-                    ) : (
-                      <span className="text-[var(--text-faint)]">—</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-3 min-w-[110px]">
+                  <td className="px-3 py-3 min-w-[130px]">
                     <div className="relative h-2 rounded-full bg-[var(--surface-base)]">
                       <i className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${fill}%`, background: fill >= 99.5 ? "var(--success)" : "var(--warning)" }} />
                     </div>
                     <p className="mt-1 text-2xs tabular-nums text-[var(--text-muted)]">
-                      {h0(r.opened)} giờ{r.openSlots > 0 ? ` · ${r.openSlots} ca mở` : ""}
+                      <b className="text-[var(--text)]">{h0(r.opened)}</b>{r.toOpen != null ? ` / ${h0(Math.ceil(r.toOpen))}h` : "h"}{r.openSlots > 0 ? ` · ${r.openSlots} ca mở` : ""}
                     </p>
                   </td>
                   <td className="px-3 py-3 text-xs tabular-nums whitespace-nowrap">
@@ -508,7 +494,7 @@ const MonthDeadline: React.FC<{ month: string; today: string; openSlots: number;
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <b className="text-sm text-[var(--text)]">Mốc đăng ký & chốt lịch {monthLabel(month)}</b>
-        <span className={missing ? "text-amber-300" : "text-[var(--text-muted)]"}>
+        <span className={missing ? "text-[var(--warning)]" : "text-[var(--text-muted)]"}>
           {!loaded ? "Đang tải mốc…" : missing ? featureOffText("đặt hạn đăng ký theo tháng") : `Đợt 1 ${status(saved?.signupDeadline)} · đợt 2 ${status(saved?.signupDeadline2 ?? saved?.signupDeadline)}`}
           {" · "}
           {openSlots > 0 ? `${openSlots} ca mở chờ đăng ký` : "chưa có ca mở — chốt Kế Hoạch Tháng để có ca cho talent đăng ký"}
@@ -516,7 +502,7 @@ const MonthDeadline: React.FC<{ month: string; today: string; openSlots: number;
       </div>
       {loaded && !missing && <MilestonesEditor month={month} value={value} onChange={(v) => setEdit({ month, v })} disabled={!canWrite || busy} />}
       {canWrite && loaded && !missing && (
-        <button type="button" disabled={busy || !changed} onClick={() => void save()} className="px-3 py-1.5 rounded-lg border border-[var(--border)] font-bold text-[var(--text)] disabled:opacity-40">
+        <button type="button" disabled={busy || !changed} onClick={() => void save()} className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-contrast)] font-black disabled:opacity-40">
           {saved ? "Lưu mốc + báo talent" : "Đặt mốc + báo talent"}
         </button>
       )}
