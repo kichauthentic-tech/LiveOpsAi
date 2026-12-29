@@ -62,7 +62,8 @@
     return { id, product: L[0], variant: at > 1 ? L[1] : "", stock: +String(L[at + 1] ?? "").replace(/[.,]/g, "") };
   };
   const norm = (s) => s.replace(/\s+/g, " ").trim();
-  const isFor = (row) => { const L = (drawer()?.innerText ?? "").split(/\n+/).map(norm).filter(Boolean).slice(0, 5); return L.includes(norm(row.product)) && (!row.variant || L.includes(norm(row.variant))); };
+  const nv = (s) => norm(s).replace(/\s*[|,]\s*| - /g, "|").toLowerCase(); // ngăn ghi phân loại bằng "|", bảng ghi " - " (29/12/2026)
+  const isFor = (row) => { const L = (drawer()?.innerText ?? "").split(/\n+/).map(norm).filter(Boolean).slice(0, 5); return L.includes(norm(row.product)) && (!row.variant || L.map(nv).includes(nv(row.variant))); };
   const pageItems = () => [...document.querySelectorAll("[class*=pagination] li")].filter((e) => /^\d+$/.test(e.innerText.trim()));
   const goPage = async (n) => {
     const li = pageItems().find((e) => e.innerText.trim() === String(n));
