@@ -95,7 +95,10 @@ export function PlanMonthGrid(p: Props) {
   const editing = edit ? allDrafts.find((d) => d.key === edit.key) : undefined;
   const openEdit = (d: PlanDraftSlot, el: HTMLElement) => {
     const r = el.getBoundingClientRect();
-    setEdit({ key: d.key, x: Math.max(8, Math.min(window.innerWidth - 268, r.left)), y: Math.min(window.innerHeight - 290, r.bottom + 6) });
+    const popH = 360;
+    const x = Math.max(8, Math.min(window.innerWidth - 268, r.left));
+    const y = r.bottom + popH > window.innerHeight ? Math.max(8, r.top - popH) : r.bottom + 6;
+    setEdit({ key: d.key, x, y });
   };
 
   const rows: (string | null)[][] = [];
@@ -103,7 +106,7 @@ export function PlanMonthGrid(p: Props) {
 
   return (
     <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-3 overflow-x-auto">
-      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(120px,0.8fr)] gap-1.5 min-w-[1200px]">
+      <div className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(108px,0.78fr)] gap-1.5 min-w-[1040px]">
         {WEEKDAY_LABELS.map((w, i) => (
           <div key={w} className={`text-center text-2xs font-bold py-1 rounded-lg ${i >= 5 ? "text-rose-300 bg-rose-950/30" : "text-[var(--text-faint)] bg-[var(--surface-base)]"}`}>{w}</div>
         ))}
@@ -149,7 +152,7 @@ function DayCell({ day, p, onEdit, editingKey }: { day: string; p: Props; onEdit
     <div className={`min-h-[84px] rounded-xl border p-1.5 flex flex-col gap-1 ${isBlackout ? "bg-[var(--surface-base)] border-dashed border-rose-800 opacity-70" : style ? style.cell : "bg-[var(--surface-base)] border-[var(--border)]"}`}>
       <div className="flex items-center justify-between gap-1">
         <span className={`text-xs font-black ${style ? style.text : "text-[var(--text)]"}`}>{Number(day.slice(-2))}{style ? ` · ${campNames(BUCKET_LABEL, day.slice(0, 7), p.platform)[bucket]}` : ""}</span>
-        <span className="text-2xs text-[var(--text-faint)] flex items-center gap-1 tabular-nums" title={list.length > 0 ? `${list.length} ca · ${fmtH(sum.hours)}h · target ${fmtVndShort(sum.target)}` : undefined}>
+        <span className="text-2xs text-[var(--text-faint)] flex items-center gap-1 tabular-nums" title={list.length > 0 ? `${list.length} ca · ${fmtH(sum.hours)}h · target ${fmtVndShort(sum.target)}${fc.length > 0 ? ` · dự báo ngày ${fmtVndShort(fcSum)}` : ""}` : undefined}>
           {p.locked && sum.pct !== null ? <b className={pctTone(sum.pct)}>{Math.round(sum.pct * 100)}%</b> : sum.target > 0 ? fmtVndShort(sum.target) : ""}
           {/* -m-1.5 p-1.5: vùng bấm 24×24 (sàn WCAG 2.5.8) mà không đẩy cao dòng ngày — M5. */}
           {!past && (
@@ -159,7 +162,6 @@ function DayCell({ day, p, onEdit, editingKey }: { day: string; p: Props; onEdit
           )}
         </span>
       </div>
-      {fc.length > 0 && <div className="text-2xs text-sky-300 tabular-nums" title="Tổng dự báo các ca chưa live trong ngày">dự báo ngày {fmtVndShort(fcSum)}</div>}
       {label && <div className="text-2xs text-[var(--accent-text)] truncate" title={label}>{label}</div>}
       {isBlackout && <div className="text-2xs text-rose-400 font-bold">cấm live</div>}
       {list.map((d) => <SlotChip key={d.key} d={d} p={p} active={d.key === editingKey} onEdit={onEdit} />)}
@@ -335,6 +337,31 @@ const SlotEditor = ({ d, x, y, p, onClose, ref }: { d: PlanDraftSlot; x: number;
           <input type="time" disabled={tLocked} value={endVal} onChange={(e) => setTime("end", e.target.value)} className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-lg px-2 py-1 font-mono text-[var(--text)] disabled:opacity-60" />
         </label>
       </div>
+      {!tLocked && (
+        <div className="flex items-center gap-1.5">
+          <span className="text-2xs text-[var(--text-faint)]">Nhanh:</span>
+          {[2, 3, 4].map((hrs) => {
+            const [sh, sm] = startVal.split(":").map(Number);
+            const totalMin = ((sh || 0) * 60 + (sm || 0) + hrs * 60) % (24 * 60);
+            const nextEnd = `${String(Math.floor(totalMin / 60)).padStart(2, "0")}:${String(totalMin % 60).padStart(2, "0")}`;
+            const isCur = endVal === nextEnd;
+            return (
+              <button
+                key={hrs}
+                type="button"
+                onClick={() => setTime("end", nextEnd)}
+                className={`min-h-6 px-2 rounded-md border text-2xs font-bold tabular-nums ${
+                  isCur
+                    ? "border-[var(--accent)]/60 bg-[var(--accent)]/10 text-[var(--accent-text)]"
+                    : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                {hrs}h
+              </button>
+            );
+          })}
+        </div>
+      )}
       <label className="block">
         <span className="font-medium text-[var(--text-muted)] block mb-1">Target GMV của ca</span>
         <input
