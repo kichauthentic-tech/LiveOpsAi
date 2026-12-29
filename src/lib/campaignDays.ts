@@ -35,11 +35,17 @@ export interface CampaignWindow {
 
 /**
  * Tháng sàn công bố lịch riêng: danh sách đợt THAY CẢ THÁNG (ngày ngoài danh sách là ngày thường, kể cả ngày đôi).
- * Nguồn: lịch chiến dịch TikTok Shop Quý 1/2027 (Tết). Shopee không đổi. Bản SQL: private.plan_camp_bucket (migration 0277) —
+ * Nguồn: lịch chiến dịch TikTok Shop Quý 1/2027 (Tết). Shopee không đổi. Bản SQL: private.plan_camp_bucket (migration 0277, 0278) —
  * sửa bảng này thì sửa cả ở đó.
  */
 export const CALENDAR_EXCEPTIONS: Partial<Record<SchedulePlatform, Record<string, CampaignWindow[]>>> = {
   TikTok: {
+    // Không có đợt 1.1 (29/12): 30–31/12 là ngày thường.
+    "2026-12": [
+      { type: "dday", from: 10, to: 12 },
+      { type: "midmonth", from: 13, to: 15 },
+      { type: "payday", from: 23, to: 25 }
+    ],
     "2027-01": [{ type: "midmonth", from: 13, to: 25, name: "Sắm Tết" }],
     "2027-02": [
       { type: "payday", from: 24, to: 25 },

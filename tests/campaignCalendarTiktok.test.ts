@@ -26,7 +26,12 @@ describe("lịch TikTok Q1/2027", () => {
   test("Shopee và các tháng ngoài bảng giữ lịch chung", () => {
     expect(daysOf("2027-01", "Shopee")).toEqual({ dday: [1, 31], midmonth: [13, 14, 15], payday: [23, 24, 25] });
     expect(daysOf("2027-04", "TikTok")).toEqual(daysOf("2027-04", "Shopee"));
-    expect(daysOf("2026-12", "TikTok")).toEqual(daysOf("2026-12", "Shopee"));
+    expect(daysOf("2026-11", "TikTok")).toEqual(daysOf("2026-11", "Shopee"));
+  });
+  test("không còn D-Day 1.1: 30–31/12 và 1/1 là ngày thường trên TikTok", () => {
+    expect(daysOf("2026-12", "TikTok")).toEqual({ dday: [10, 11, 12], midmonth: [13, 14, 15], payday: [23, 24, 25] });
+    expect(["2026-12-30", "2026-12-31", "2027-01-01"].map((d) => resolveCampBucketType(d, "TikTok"))).toEqual(["daily", "daily", "daily"]);
+    expect(daysOf("2026-12", "Shopee").dday).toEqual([10, 11, 12, 30, 31]);
   });
   test("tên đợt Sắm Tết, chỉ ở TikTok tháng 1", () => {
     expect(getCampaignDayInfo("2027-01-18", "TikTok")).toMatchObject({ shortLabel: "Sắm Tết", spanIndex: 5, spanLength: 13 });
