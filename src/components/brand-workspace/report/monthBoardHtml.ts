@@ -23,7 +23,8 @@ export interface LaneItem {
 export interface Lane { label: string; color: string; items: LaneItem[] }
 export interface StageBand { start: string; end: string; label: string; camp: boolean; avg: number; tone: "high" | "low" | "normal" }
 
-const W = 980, LEFT = 132, BAND = 40, GH = 170, ROW = 23, OTHER = "#8d8d97";
+export const BOARD_W = 980, BOARD_LEFT = 132, BOARD_OTHER = "#8d8d97";
+const W = BOARD_W, LEFT = BOARD_LEFT, BAND = 40, GH = 170, ROW = 23, OTHER = BOARD_OTHER;
 const nf = (v: number, d = 0) => v.toLocaleString(numLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 /** Bề rộng ước lượng của chữ 11px. */
 const wide = (s: string) => s.length * 6.2;

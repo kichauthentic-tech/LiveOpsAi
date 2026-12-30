@@ -11,7 +11,8 @@ import { isCampDay, lacksDaily, moneyLeft, moveOf, platformRows, programImpacts,
 import { DemoHead, DemoKpis, DemoLegend, DemoPage, DemoPanel, DemoTable, Html, type DemoKpi } from "./DemoBlocks";
 import { esc, fmtM, fmtP, hbars, svg, tbl, TX, waterfall, type Cell, type TableRow } from "./demoCharts";
 import { useFlow } from "./flow";
-import { monthBoardHtml, type Lane, type LaneItem } from "./monthBoardHtml";
+import { type Lane, type LaneItem } from "./monthBoardHtml";
+import { MonthBoardView } from "./MonthBoardView";
 import { boardOf, type BoardInput } from "../../../lib/report/monthBoard";
 
 // Trang "Thay đổi trong tháng" (27/12/2026), chung cho report TikTok và Shopee. User: "voucher bắt đầu ngày nào, kết thúc ngày nào, sản phẩm
@@ -322,7 +323,16 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
       <DemoHead no={no} title={title} headline={headline} />
       <DemoKpis items={kpis} />
       <DemoPanel title={t(`${gmv} theo ngày và các chương trình đang chạy`, `Daily ${gmv} and active programmes`)} sub={copy.chartSub?.()}>
-        <div style={{ overflowX: "auto" }}><Html html={lanes ? monthBoardHtml(boardOf(c, live, board), stages.map((s) => ({ start: s.start, end: s.end, label: s.camp ? campLabel(s.camp) : span(s.start, s.end), camp: !!s.camp, avg: s.gmv, tone: s.tone })), lanes, gmv) : chartHtml(c, stages, classicRows(c, prog.rows, stock))} style={{ minWidth: 760 }} /></div>
+        {lanes ? (
+          <MonthBoardView
+            board={boardOf(c, live, board)}
+            stages={stages.map((s) => ({ start: s.start, end: s.end, label: s.camp ? campLabel(s.camp) : span(s.start, s.end), camp: !!s.camp, avg: s.gmv, tone: s.tone }))}
+            lanes={lanes}
+            salesName={gmv}
+          />
+        ) : (
+          <div style={{ overflowX: "auto" }}><Html html={chartHtml(c, stages, classicRows(c, prog.rows, stock))} style={{ minWidth: 760 }} /></div>
+        )}
         {!lanes && <DemoLegend>
           <span><i style={{ background: "var(--gold)" }} />{t("Ngày campaign", "Campaign day")}</span>
           <span><i style={{ background: "var(--blue)" }} />{t("Giảm giá, voucher, combo", "Price cut, voucher, combo")}</span>
