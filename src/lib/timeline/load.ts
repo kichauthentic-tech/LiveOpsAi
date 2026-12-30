@@ -1,6 +1,7 @@
 import { effectiveCamp, type CampOverrides } from "../campaignDays";
 import { fetchAdsDaily } from "../db/adsDaily";
-import { fetchMonthCampRanges } from "../db/monthPlans";
+import { fetchMonthPlanSummary } from "../db/monthPlans";
+import type { PlanTarget } from "./overview";
 import { sideTotal } from "../ads/adsTracking";
 import { readAdsDays, type AdsDay } from "../dataraw/adsCampaignOverview";
 import { lastDataDay } from "../dataraw/filePeriod";
@@ -33,6 +34,10 @@ export interface SourceInfo {
 }
 export interface TimelineData {
   days: Omit<TimelineDay, "hours" | "zeroHours" | "liveGmv">[];
+  /** Dữ liệu từng ngày của tháng liền trước (chỉ nạp khi xem 1 tháng) để so sánh MoM và phân rã GMV. */
+  daysBefore: Omit<TimelineDay, "hours" | "zeroHours" | "liveGmv">[];
+  /** Mục tiêu tháng từ Kế Hoạch Tháng (cộng dồn nếu xem nhiều tháng). */
+  planTarget: PlanTarget | null;
   promos: PromoResult;
   /** Shopee: đơn mỗi ngày theo loại khuyến mãi (sàn không tách theo ngày cho từng chương trình). */
   promoTypes?: PromoDays[];
@@ -156,14 +161,20 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const campaigns = campaignBook(), flashDays = new Map<string, FlashDay>();
   const dayFiles: ShopeeDayFiles = { shop: [], voucher: [], promo: [], flash: [], kol: [], byDay: [] };
   const before = shiftMonth(months[0], -1);
+  const target: PlanTarget = { shopTargetGmv: 0, liveTargetGmv: 0, adsBudget: 0 };
   const old = (type: BatchType) => fetchOverlappingBatchRows(brandId, type, `${before}-01`, monthEnd(before)).catch(() => null);
-  const [, oldPromo, oldVoucher, oldShop, oldMix, orders, ordersBefore] = await Promise.all([
+  const [, oldPromo, oldVoucher, oldShop, oldMix, oldAds, orders, ordersBefore] = await Promise.all([
     Promise.all(months.map(async (m) => {
-      const [shop, promo, voucher, flash, campaign, mix, kol, perDay, campRanges, daily] = await Promise.all([
+      const [shop, promo, voucher, flash, campaign, mix, kol, perDay, planSum, daily] = await Promise.all([
         batch("shop", "shopee_shop_stats", m), batch("promo", "shopee_discount", m), batch("voucher", "shopee_voucher", m), batch("flash", "shopee_flash_sale", m), batch("campaign", "shopee_campaigns", m),
-        batch("mix", "shopee_composition", m), batch("kol", "shopee_affiliate_orders", m), batch("promoDays", "shopee_promo_days", m), fetchMonthCampRanges(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
+        batch("mix", "shopee_composition", m), batch("kol", "shopee_affiliate_orders", m), batch("promoDays", "shopee_promo_days", m), fetchMonthPlanSummary(brandId, m, "Shopee").catch(() => null), fetchAdsDaily(brandId, m, "Shopee").catch((e) => { adsInfo.error = e instanceof Error ? e.message : String(e); return []; })
       ]);
-      camps[m] = effectiveCamp(campRanges);
+      camps[m] = effectiveCamp(planSum?.campRanges ?? null);
+      if (planSum) {
+        target.shopTargetGmv += planSum.shopTargetGmv;
+        target.liveTargetGmv += planSum.targetGmv;
+        target.adsBudget += planSum.adsBudget;
+      }
       const keep = (key: keyof ShopeeDayFiles, type: BatchType, b: typeof shop) => { if (b?.hasAnyBatch) dayFiles[key].push({ month: m, until: lastDay(type, b.periodEnd, b.importedAt, m), rows: b.rows }); };
       keep("shop", "shopee_shop_stats", shop); keep("voucher", "shopee_voucher", voucher); keep("promo", "shopee_discount", promo); keep("flash", "shopee_flash_sale", flash); keep("kol", "shopee_affiliate_orders", kol); keep("byDay", "shopee_promo_days", perDay);
       if (shop) shopeeDays(shop.rows, voucher?.rows ?? [], `${m}-01`, monthEnd(m)).forEach(({ date, ...d }) => book.put(date, d));
@@ -183,14 +194,21 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
       if (promo?.hasAnyBatch) files.push({ month: m, kind: "promo", rows: promo.rows });
       if (voucher?.hasAnyBatch) files.push({ month: m, kind: "voucher", rows: voucher.rows });
     })),
-    old("shopee_discount"), old("shopee_voucher"), months.length > 1 ? null : old("shopee_shop_stats"), months.length > 1 ? null : old("shopee_composition"), loadOrders(batch, book.put, "shopee", months), orderBefore("shopee", brandId, months)
+    old("shopee_discount"), old("shopee_voucher"), months.length > 1 ? null : old("shopee_shop_stats"), months.length > 1 ? null : old("shopee_composition"), months.length > 1 ? [] : fetchAdsDaily(brandId, before, "Shopee").catch(() => []), loadOrders(batch, book.put, "shopee", months), orderBefore("shopee", brandId, months)
   ]);
+  const prevBook = dayBook();
+  if (months.length === 1 && oldShop) {
+    shopeeDays(oldShop.rows, oldVoucher?.rows ?? [], `${before}-01`, monthEnd(before)).forEach(({ date, ...d }) => prevBook.put(date, d));
+    oldAds.filter((d) => d.actual).forEach((d) => prevBook.put(d.date, shopeeAdsDay(d.actual!)));
+  }
+  const daysBefore = months.length === 1 && oldShop?.hasAnyBatch ? prevBook.days([before]) : [];
+  const planTarget = target.shopTargetGmv > 0 || target.liveTargetGmv > 0 || target.adsBudget > 0 ? target : null;
   if (oldPromo?.hasAnyBatch) files.push({ month: before, kind: "promo", rows: oldPromo.rows });
   if (oldVoucher?.hasAnyBatch) files.push({ month: before, kind: "voucher", rows: oldVoucher.rows });
   const promos = shopeePromoBars(files, months);
   const promoTypes = shopeePromoDays(files.filter((f) => f.kind === "promo" && months.includes(f.month)).flatMap((f) => f.rows), files.filter((f) => f.kind === "voucher" && months.includes(f.month)).flatMap((f) => f.rows));
   promos.bars.push(...shopeeFlashBars(campaigns.rows(), flashDays));
-  return { days: book.days(months), promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], dayFiles, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
+  return { days: book.days(months), daysBefore, planTarget, promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], dayFiles, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
 }
 
 async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {
@@ -206,14 +224,20 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const byDay: ProgramDays = new Map(), saleItems: Record<string, number> = {};
   const promoDays: TimelineData["promoDays"] = [];
   const allAds: AdsDay[] = [];
+  const target: PlanTarget = { shopTargetGmv: 0, liveTargetGmv: 0, adsBudget: 0 };
 
   const [orders] = await Promise.all([loadOrders(batch, put, "tiktok", months), ...months.map(async (m) => {
     const a = `${m}-01`, z = monthEnd(m);
-    const [shop, promo, ads, st, campaign, src, who, daily, campRanges] = await Promise.all([
+    const [shop, promo, ads, st, campaign, src, who, daily, planSum] = await Promise.all([
       batch("shop", "shop_analytics", m), batch("promo", "shop_promotion", m), batch("ads", "ads_campaign_overview", m), batch("stock", "tiktok_stock_history", m), batch("campaign", "tiktok_campaigns", m), batch("traffic", "product_card_traffic_stats", m), batch("customers", "tiktok_customers", m), batch("promoDays", "tiktok_promo_days", m),
-      fetchMonthCampRanges(brandId, m, "TikTok").catch(() => null)
+      fetchMonthPlanSummary(brandId, m, "TikTok").catch(() => null)
     ]);
-    camps[m] = effectiveCamp(campRanges);
+    camps[m] = effectiveCamp(planSum?.campRanges ?? null);
+    if (planSum) {
+      target.shopTargetGmv += planSum.shopTargetGmv;
+      target.liveTargetGmv += planSum.targetGmv;
+      target.adsBudget += planSum.adsBudget;
+    }
     if (shop) {
       for (const d of readShopDays(shop.columns, shop.rows, a, z)) {
         const card = d.productCard ?? 0;
@@ -258,9 +282,34 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   if (promoDays.length) for (const b of sanBars.platform) if (/flash sale/i.test(b.name) && !b.idle) b.detail = (b.detail ?? "").replace("Sàn không cung cấp số đơn", "Số đơn chung của Flash Sale TikTok ở Đơn từng ngày");
   // File của tháng liền trước: để trừ ra đơn riêng của tháng (số trong file là luỹ kế).
   const before = shiftMonth(months[0], -1);
-  const [prevPromo, ordersBefore, trafficBefore, customersBefore] = await Promise.all([fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null), orderBefore("tiktok", brandId, months),
+  const [prevPromo, prevShop, prevAds, ordersBefore, trafficBefore, customersBefore] = await Promise.all([
+    fetchOverlappingBatchRows(brandId, "shop_promotion", `${before}-01`, monthEnd(before)).catch(() => null),
+    months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "shop_analytics", `${before}-01`, monthEnd(before)).catch(() => null),
+    months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "ads_campaign_overview", `${before}-01`, monthEnd(before)).catch(() => null),
+    orderBefore("tiktok", brandId, months),
     months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "product_card_traffic_stats", `${before}-01`, monthEnd(before)).then((b) => bookFromTikTok(b.rows, before, b.periodEnd)).catch(() => null),
-    months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "tiktok_customers", `${before}-01`, monthEnd(before)).then((b) => customersFromTikTok(b.rows, before, b.periodEnd)).catch(() => null)]);
+    months.length > 1 ? null : fetchOverlappingBatchRows(brandId, "tiktok_customers", `${before}-01`, monthEnd(before)).then((b) => customersFromTikTok(b.rows, before, b.periodEnd)).catch(() => null)
+  ]);
+  const prevBook = dayBook();
+  if (months.length === 1 && prevShop?.hasAnyBatch) {
+    const pa = `${before}-01`, pz = monthEnd(before);
+    for (const d of readShopDays(prevShop.columns, prevShop.rows, pa, pz)) {
+      const card = d.productCard ?? 0;
+      const live = Math.min(d.linkedLiveAttr, d.gmv);
+      prevBook.put(d.date, {
+        gmv: d.gmv, live, card: Math.min(card, Math.max(0, d.gmv - live)), other: Math.max(0, d.gmv - live - card), orders: d.orders, visitors: d.visitors,
+        platformPct: d.grossRevenue > 0 && d.grossRevenue >= d.gmv ? ((d.grossRevenue - d.gmv) / d.grossRevenue) * 100 : null
+      });
+    }
+    const prevAdsDays = prevAds ? readAdsDays(prevAds.columns, prevAds.rows).filter((d) => d.date >= pa && d.date <= pz) : [];
+    if (prevAdsDays.length) prevAdsDays.forEach((d) => prevBook.put(d.date, { ads: d.cost }));
+    else {
+      const prevByHand = await fetchAdsDaily(brandId, before).catch(() => []);
+      prevByHand.filter((d) => d.actual).forEach((d) => prevBook.put(d.date, { ads: sideTotal(d.actual!) }));
+    }
+  }
+  const daysBefore = months.length === 1 && prevShop?.hasAnyBatch ? prevBook.days([before]) : [];
+  const planTarget = target.shopTargetGmv > 0 || target.liveTargetGmv > 0 || target.adsBudget > 0 ? target : null;
   if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, prevPromo.importedAt, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
   if (stock.length) {
     // Hàng hết suốt kỳ không có lượt bán trong file tồn ⇒ cần danh sách hàng từng bán ở tháng đó và tháng trước.
@@ -268,5 +317,5 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     const aggs = await Promise.all(ms.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).catch(() => null)));
     for (const g of aggs) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
   }
-  return { days: book.days(months), promos: promoBars(promoFiles, months, byDay), ...(Object.keys(saleItems).length ? { saleItems } : {}), ...sanBars, gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore, promoDays, adsDays: allAds };
+  return { days: book.days(months), daysBefore, planTarget, promos: promoBars(promoFiles, months, byDay), ...(Object.keys(saleItems).length ? { saleItems } : {}), ...sanBars, gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore, promoDays, adsDays: allAds };
 }

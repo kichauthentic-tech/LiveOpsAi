@@ -23,7 +23,9 @@ import type { LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types
 import { orderDayRows } from "../../lib/timeline/orderDays";
 import { shopeeOrderDayRows } from "../../lib/timeline/orderDaysShopee";
 import { OrderDaysGrid } from "./timeline/OrderDaysGrid";
+import { SmartOverviewPanel } from "./timeline/SmartOverviewPanel";
 import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./timeline/TimelineChart";
+import { alignPrevDays, buildImpactCards, buildOverviewSummary, buildWeekBuckets, filterSmartTimeline } from "../../lib/timeline/overview";
 import { isCampDay } from "../../lib/report/monthChanges";
 import { bookOf } from "../../lib/orders/load";
 import { mergeBooks } from "../../lib/orders/orderView";
@@ -141,12 +143,22 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     const noteBars = Object.entries(notes).filter(([d]) => d >= start && d <= end).sort().map(([d, text]): TimelineBar => ({ id: `n${d}`, lane: "note", name: text, start: d, end: d, orders: null, gmv: null }));
     if (noteBars.length) { lanes.note = { empty: "" }; shown.push(...noteBars); }
     const liveOnly = isLiveOnly(raw), days = markBigOrders(raw), basis = liveOnly ? asLiveBasis(days) : days;
+    // Ghép giờ live cho tháng liền trước để so sánh hiệu suất live (GMV/giờ).
+    let prevDays: TimelineDay[] = [];
+    if (data.daysBefore.length) {
+      const pStart = data.daysBefore[0].date, pEnd = data.daysBefore[data.daysBefore.length - 1].date;
+      const pLive = liveDays(sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform), pStart, pEnd);
+      prevDays = markBigOrders(data.daysBefore.map((d) => {
+        const l = pLive.get(d.date);
+        return { ...d, hours: l?.hours ?? 0, zeroHours: l?.zeroHours ?? 0, liveGmv: l ? l.liveGmv : null };
+      }));
+    }
     const stages = buildStages(basis, camps);
     const nums = spec.numLanes.filter((l) => (l.key === "flash" ? days.some((d) => d.flash) || !shown.some((b) => b.lane === "flash") : !l.optional || days.some((d) => d[l.key] != null)));
     const read = buildFindings(basis, shown, stages, { liveOnly, nums, spec, gifts: data.gifts, noPromo: new Set((data.sources.promo?.months ?? []).filter((m) => !m.until).map((m) => m.month)) });
     const extra = platformFindings(days, data.platform, shown.filter((b) => b.lane === "flash"), spec.words.gmv === "GMV" ? "GMV" : spec.words.gmv.toLowerCase(), data.pending);
     const at = Math.min(3, read.length);
-    return { days, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: [...read.slice(0, at), ...extra, ...read.slice(at)], title: headline(basis, stages, liveOnly, spec.words) };
+    return { days, prevDays, products, basis, liveOnly, nums, bars: shown, lanes, stages, points: changePoints(basis, shown), findings: [...read.slice(0, at), ...extra, ...read.slice(at)], title: headline(basis, stages, liveOnly, spec.words) };
   }, [data, notes, sessions, brandId, brandName, platform, spec, wide, today]);
 
   // Đơn hàng: khách đặt giờ nào, kênh nào, trả bao nhiêu, vì sao hủy. Phí sàn chỉ hiện ở màn này.
@@ -160,16 +172,72 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   const who = data?.customers ?? [], lastWho = who[who.length - 1];
   const isCamp = useCallback((d: string) => isCampDay(d, platform, data?.camps[d.slice(0, 7)] ?? null), [data, platform]);
 
-  // Hai cách xem của tab Toàn cảnh: biểu đồ, hoặc bảng đơn từng ngày (28/12/2026).
+  // Hai cách xem của tab Toàn cảnh: biểu đồ (Tập trung GMV / Đầy đủ), hoặc bảng đơn từng ngày (28/12/2026).
   const [byOrder, setByOrder] = useState(false);
+  const [focused, setFocused] = useState(true);
+  const [selectedWeekId, setSelectedWeekId] = useState<string | null>(null);
   const grid = byOrder && !!spec.orderDays;
   const orderRows = useMemo(() => (!grid || !data || !view ? [] : data.dayFiles ? shopeeOrderDayRows({ days: view.days, orders: data.orders, files: data.dayFiles }) : orderDayRows({ days: view.days, orders: data.orders, promos: data.promoDays, ads: data.adsDays, handles: sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform).map((s) => s.shopTikTokHandle) })), [grid, data, view, sessions, brandId, platform]);
   const gridDates = useMemo(() => view?.days.map((d) => d.date) ?? [], [view]);
 
+  const weeks = useMemo(() => (view && !wide ? buildWeekBuckets(view.days, spec, isCamp) : []), [view, wide, spec, isCamp]);
+  const activeWeekIdx = useMemo(() => (selectedWeekId ? weeks.findIndex((w) => w.id === selectedWeekId) : -1), [weeks, selectedWeekId]);
+  const smart = useMemo(() => {
+    if (!view || !data) return null;
+    const isWholeMonth = activeWeekIdx < 0;
+    let activeDays = view.days;
+    let prevDays: TimelineDay[] = [];
+    let compareLabel: string | null = null;
+    if (!isWholeMonth) {
+      const wk = weeks[activeWeekIdx];
+      activeDays = between(view.days, wk.start, wk.end);
+      if (activeWeekIdx > 0) {
+        const pw = weeks[activeWeekIdx - 1];
+        prevDays = between(view.days, pw.start, pw.end);
+        compareLabel = `so với ${pw.label.toLowerCase()} (${pw.rangeLabel})`;
+      } else if (view.prevDays.length) {
+        prevDays = view.prevDays.slice(-wk.days);
+        compareLabel = `so với cuối tháng ${+view.prevDays[0].date.slice(5, 7)}`;
+      }
+    } else if (!wide && view.prevDays.length) {
+      prevDays = alignPrevDays(view.days, view.prevDays);
+      const pm = +view.prevDays[0].date.slice(5, 7);
+      const knownCur = view.days.filter((d) => d.gmv != null).length;
+      compareLabel = prevDays.length < view.prevDays.length ? `so với ${knownCur} ngày đầu tháng ${pm}` : `so với tháng ${pm}`;
+    }
+    const summary = buildOverviewSummary({
+      days: activeDays,
+      prevDays,
+      compareLabel,
+      spec,
+      target: data.planTarget,
+      orders,
+      gifts: data.gifts,
+      isWholeMonth: isWholeMonth && !wide
+    });
+    const activeBars = isWholeMonth ? view.bars : view.bars.filter((b) => b.end >= activeDays[0].date && b.start <= activeDays[activeDays.length - 1].date);
+    const activeFindings = isWholeMonth ? view.findings : view.findings.filter((f) => f.end >= activeDays[0].date && f.start <= activeDays[activeDays.length - 1].date);
+    const { drivers, leaks } = buildImpactCards({
+      days: activeDays,
+      bars: activeBars,
+      stages: view.stages,
+      findings: activeFindings,
+      summary,
+      spec,
+      stockProducts: view.products,
+      orders,
+      traffic,
+      customers: who.length === 1 ? { cur: lastWho, prev: data.customersBefore } : null,
+      isWholeMonth: isWholeMonth && !wide
+    });
+    const filtered = filterSmartTimeline({ days: view.days, bars: view.bars, lanes: view.lanes, nums: view.nums, focused });
+    return { summary, drivers, leaks, filtered };
+  }, [view, data, weeks, activeWeekIdx, wide, spec, orders, traffic, who, lastWho, focused]);
+
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
-  const show = (m: string | null) => { setHover(null); setPinned(null); setSel(null); setWide(m === null); if (m) setMonth(m); };
+  const show = (m: string | null) => { setHover(null); setPinned(null); setSel(null); setSelectedWeekId(null); setWide(m === null); if (m) setMonth(m); };
   useEffect(() => {
     if (!sel) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSel(null); };
@@ -281,6 +349,13 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   );
 
   const shownDay = hover ?? pinned ?? best ?? view.days[view.days.length - 1].date;
+  const chartBars = smart ? smart.filtered.bars : view.bars;
+  const chartLanes = smart ? smart.filtered.lanes : view.lanes;
+  const chartNums = smart ? smart.filtered.nums : view.nums;
+  const hiddenTotal = smart ? smart.filtered.hiddenBars + smart.filtered.hiddenNums : 0;
+  const activeWeek = activeWeekIdx >= 0 ? weeks[activeWeekIdx] : null;
+  const chartRange = range ?? (activeWeek ? { start: activeWeek.start, end: activeWeek.end, color: "var(--accent)" } : null);
+
   return (
     <div className="space-y-4 tl">
       {header}
@@ -289,41 +364,61 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
           <p className="tl-head">{view.title}</p>
           {status}
         </div>
-        {spec.orderDays && (
-          <div className="flex gap-1.5" role="group" aria-label="Cách xem">
-            <button aria-pressed={!grid} onClick={() => setByOrder(false)} className={seg(!grid)}>Biểu đồ</button>
-            <button aria-pressed={grid} onClick={() => { setSel(null); setHover(null); setByOrder(true); }} className={seg(grid)}>Đơn từng ngày</button>
-          </div>
-        )}
       </div>
-      <div ref={chartRef}>
+
+      {smart && (
+        <SmartOverviewPanel
+          spec={spec}
+          weeks={weeks}
+          selectedWeekId={selectedWeekId}
+          onSelectWeek={(id) => { setSelectedWeekId(id); setSel(null); }}
+          summary={smart.summary}
+          drivers={smart.drivers}
+          leaks={smart.leaks}
+          onFocusRange={focus}
+          onOpenTab={(nextTab) => { setTab(nextTab); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}
+        />
+      )}
+
+      <section className="space-y-3 pt-2" ref={chartRef}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2>Diễn biến theo ngày</h2>
+            {!grid && focused && hiddenTotal > 0 && (
+              <p className="text-xs text-[var(--text-muted)]">
+                Đang ưu tiên các yếu tố tác động lớn đến {spec.words.gmv} (đã ẩn {smart?.filtered.hiddenBars ?? 0} mục nhỏ và {smart?.filtered.hiddenNums ?? 0} làn phụ).
+              </p>
+            )}
+          </div>
+          <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Cách xem biểu đồ">
+            <button aria-pressed={!grid && focused} onClick={() => { setByOrder(false); setFocused(true); }} className={seg(!grid && focused)}>
+              Tập trung {spec.words.gmv}
+            </button>
+            <button aria-pressed={!grid && !focused} onClick={() => { setByOrder(false); setFocused(false); }} className={seg(!grid && !focused)}>
+              Đầy đủ
+            </button>
+            {spec.orderDays && (
+              <button aria-pressed={grid} onClick={() => { setSel(null); setHover(null); setByOrder(true); }} className={seg(grid)}>
+                Đơn từng ngày
+              </button>
+            )}
+          </div>
+        </div>
         {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} labels={spec.groupLabels} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số liệu đơn từng ngày của kỳ này</div>) : (
           <>
             <div className="tl-strip" aria-live="polite">
               {sel ? <SelStrip spec={spec} days={view.basis} liveOnly={view.liveOnly} bars={view.bars} sel={sel} onClose={() => setSel(null)} /> : <DayStrip key={shownDay === pinned ? `p${pinned}` : "h"} spec={spec} nums={view.nums} days={view.days} bars={view.bars} date={shownDay} note={notes?.[shownDay]} canNote={!hover || hover === pinned} onNote={onNote} />}
             </div>
-            <TimelineChart spec={spec} days={view.days} stages={view.stages} bars={view.bars} points={view.points} lanes={view.lanes} nums={view.nums} range={range} onHover={setHover} onDay={onDay} onPick={onPick} />
+            <TimelineChart spec={spec} days={view.days} stages={view.stages} bars={chartBars} points={view.points} lanes={chartLanes} nums={chartNums} range={chartRange} onHover={setHover} onDay={onDay} onPick={onPick} />
           </>
         )}
-      </div>
+      </section>
       {!grid && (
         <div className="tl-key">
           {view.days.some((d) => d.gmv == null && d.liveGmv != null) && <span>Cột nhạt: chỉ có số liệu livestream</span>}
           {view.days.some((d) => d.bigOrders) && <span>Cột ghi số đơn: ngày có đơn rất lớn, không tính vào mức mỗi ngày của giai đoạn</span>}
-          {view.bars.some((b) => b.endEstimated) && <span>Thanh mờ dần: đã dừng sớm, không rõ ngày dừng</span>}
+          {chartBars.some((b) => b.endEstimated) && <span>Thanh mờ dần: đã dừng sớm, không rõ ngày dừng</span>}
         </div>
-      )}
-
-      {(view.findings.length > 0 || orders || traffic || who.length === 1) && (
-        <section className="space-y-3 pt-5">
-          <h2>Nhận định</h2>
-          <div className="tl-rd">
-            {view.findings.map((f) => <button key={f.title} onClick={() => focus(f.title, f.start, f.end)}><h3>{f.title}</h3><p>{f.body}</p></button>)}
-            {orders && <button onClick={() => { setTab("orders"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{orderHeadline(orders.cur)}</h3><p>Xem theo giờ, theo kênh và lý do huỷ.</p></button>}
-            {traffic && <button onClick={() => { setTab("traffic"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{trafficHeadline(traffic.cur, spec.words.gmv)}</h3><p>Xem nguồn khách.</p></button>}
-            {who.length === 1 && <button onClick={() => { setTab("customers"); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}><h3>{customerHeadline(lastWho)}</h3><p>Xem khách mới và khách quen.</p></button>}
-          </div>
-        </section>
       )}
     </div>
   );
