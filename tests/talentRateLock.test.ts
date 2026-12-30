@@ -25,23 +25,38 @@ import { renderToString } from "react-dom/server";
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 vi.mock("../src/hooks/useAuth", () => ({ useAuth: () => ({ reauthenticate: async () => ({ error: null }), signOut: async () => {} }) }));
 
-describe("MyTalentProfile — cổng mật khẩu", () => {
-  test("vẽ lần đầu: chỉ có ô mật khẩu, không có rate / thu nhập", async () => {
+describe("MyTalentProfile — bảo vệ rate & thu nhập tại chỗ", () => {
+  test("vẽ lần đầu: hiện hiệu suất & giờ công, KHÔNG lọt rate / số tiền lương ra HTML, có nút mở khoá", async () => {
     const { MyTalentProfile } = await import("../src/components/MyTalentProfile");
     const html = renderToString(
       React.createElement(MyTalentProfile, {
         activeUser: { id: "u1", name: "Trợ Test", email: "t@x.vn", assignedTalentId: "t1" } as never,
         talents: [{ id: "t1", name: "Trợ Test", ratePerHour: 85000, assistantRatePerHour: 85000, ratePerSession: 0, role: "assistant" }] as never,
         sessions: [],
-        payrollSessions: [],
+        payrollSessions: [
+          {
+            id: "s1",
+            brandId: "b1",
+            brandName: "VERA",
+            platform: "TikTok",
+            date: "2026-12-10",
+            startTime: "10:00",
+            endTime: "12:00",
+            status: "Completed",
+            hostId: "h1",
+            coHostId: "t1",
+            actualGmv: 0
+          }
+        ] as never,
         financeRecords: [],
         talentRateHistory: [],
         onOpenAccount: () => {}
       })
     );
+    expect(html).toContain("Xem thu nhập");
     expect(html).toContain("Nhập mật khẩu để xem");
-    expect(html).toContain('type="password"');
+    expect(html).toContain("••••••");
     expect(html).not.toMatch(/85[.,]?000/);
-    expect(html).not.toContain("Thu nhập tạm tính");
+    expect(html).not.toMatch(/170[.,]?000/);
   });
 });

@@ -1,6 +1,6 @@
 import { SwapInbox } from "../shiftSwap/SwapInbox";
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Clock } from "lucide-react";
 import type { Brand, LiveSession, ShiftSlot, Talent, UserRole } from "../../types";
 import { getTodayDate } from "../../lib/dateUtils";
 import { fmtDateVn, fmtFixed, fmtVndShort } from "../../lib/format";
@@ -97,8 +97,17 @@ export const TalentToday: React.FC<Props> = ({
 
   const thisWeek = weekRange(today, 0);
   const thisWeekDays = useMemo(() => (myTalentId ? agendaDays(mine, myTalentId, thisWeek.from, thisWeek.to) : []), [mine, myTalentId, thisWeek.from, thisWeek.to]);
-  const thisWeekCount = thisWeekDays.reduce((a, d) => a + d.items.length, 0);
-  const thisWeekHours = thisWeekDays.reduce((a, d) => a + d.hours, 0);
+  // Chỉ đếm các ca còn lại trong tuần (bỏ ca đã kết thúc trong hôm nay để số "tuần này còn X ca" khớp thực tế).
+  const thisWeekRemaining = useMemo(
+    () =>
+      thisWeekDays.flatMap((d) => d.items).filter((it) => myWindow(it.session, myTalentId).endMs > nowMs),
+    [thisWeekDays, myTalentId, nowMs]
+  );
+  const thisWeekCount = thisWeekRemaining.length;
+  const thisWeekHours = thisWeekRemaining.reduce((a, it) => {
+    const w = myWindow(it.session, myTalentId);
+    return a + Math.max(0, (w.endMs - w.startMs) / 3600_000);
+  }, 0);
 
   // Bấm cảnh báo trùng giờ ⇒ mở Cửa sổ Ca của ca đó (lịch bên dưới là Lịch & Studio, có viền đỏ cho ca trùng).
   const jumpTo = (s: LiveSession) => setOpenId(s.id);
@@ -124,7 +133,7 @@ export const TalentToday: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Màn rộng: ca kế tiếp bên trái, việc cần làm (trùng giờ / lịch mới / thêm lịch) bên phải — cùng một màn đầu. */}
+      {/* Màn rộng: ca kế tiếp bên trái, việc cần làm (trùng giờ / đổi ca / lịch mới) bên phải — cùng một màn đầu. */}
       <div className={wide ? "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-3 items-start" : "space-y-3"}>
         {hero ? (
           <HeroCard hero={hero} mine={mine} sessions={sessions} brand={brandById.get(hero.session.brandId)} roleText={roleText(hero.session)} today={today} myTalentId={myTalentId} onOpen={setOpenId} />
@@ -147,19 +156,18 @@ export const TalentToday: React.FC<Props> = ({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
               <span>
                 <b className="text-rose-50">Bạn bị xếp {clashes.length} chỗ trùng giờ</b> · {[...new Set(clashes.map((c) => `${dayLabel(c.session.date)} ${c.session.startTime}`))].slice(0, 3).join(", ")}.
-                Một người chỉ làm được một ca — bấm để xem, mở ca → "Không đi được ca này" để OPS đổi người.
+                Một người chỉ làm được một ca — bấm để xem, mở ca → "Báo bận khẩn cấp" hoặc "Nhường/đổi ca".
               </span>
             </button>
           )}
 
           <SwapInbox sessions={sessions} myTalentId={myTalentId} />
 
-          {pendingAcks.length > 0 && onAck && <AckBar pending={pendingAcks} onAck={onAck} />}
+          {pendingAcks.length > 0 && onAck && <AckBar pending={pendingAcks} onAck={onAck} onOpenSession={setOpenId} />}
         </div>
       </div>
 
-      {/* Lịch = ĐÚNG module Lịch & Studio (LiveCalendar, cách nhìn talent: chỉ đọc, "Của tôi" / "Toàn agency") — user 08/11: "làm
-          y chang Lịch & Studio cho talent". App truyền vào để dùng chung dữ liệu phòng/kênh/lịch mở ca. */}
+      {/* Lịch (LiveCalendar, cách nhìn talent đã tối ưu gọn cho mobile: Tuần / Tháng / Ngày · Của tôi / Toàn agency). */}
       {calendar}
 
       {openSession && (
@@ -253,9 +261,10 @@ const HeroCard: React.FC<{
   );
 };
 
-/** Một nút cho cả loạt ca mới — từng ca được đánh dấu "Ca mới" / "Đổi giờ" ngay trên dòng của nó ở danh sách bên dưới. */
-const AckBar: React.FC<{ pending: PendingAck[]; onAck: (ids: string[]) => Promise<boolean> }> = ({ pending, onAck }) => {
+/** Một nút cho cả loạt ca mới — bấm "Xem chi tiết" để duyệt từng ca mới / đổi giờ ngay trước khi bấm "Đã xem". */
+const AckBar: React.FC<{ pending: PendingAck[]; onAck: (ids: string[]) => Promise<boolean>; onOpenSession: (id: string) => void }> = ({ pending, onAck, onOpenSession }) => {
   const [busy, setBusy] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const changed = pending.filter((p) => p.state.kind === "changed").length;
   const fresh = pending.length - changed;
   const last = pending[pending.length - 1].session.date;
@@ -265,17 +274,58 @@ const AckBar: React.FC<{ pending: PendingAck[]; onAck: (ids: string[]) => Promis
     setBusy(false);
   };
   return (
-    <section className="rounded-xl border border-[var(--accent)]/60 bg-[var(--surface)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2" aria-label="Lịch mới cần xác nhận">
-      <p className="text-xs text-[var(--text)] flex items-center gap-2 min-w-0">
-        <span className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0" />
-        <span>
-          <b>{[fresh > 0 ? `${fresh} ca mới` : "", changed > 0 ? `${changed} ca đổi giờ` : ""].filter(Boolean).join(" · ")}</b>
-          <span className="text-[var(--text-muted)]"> tới {fmtDateVn(last, false)} — có chấm vàng ở dưới</span>
-        </span>
-      </p>
-      <button type="button" onClick={submit} disabled={busy} className="px-4 py-2 min-h-9 rounded-lg bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5">
-        <CheckCircle2 className="w-4 h-4" /> Đã xem
-      </button>
+    <section className="rounded-xl border border-amber-500/50 bg-[var(--surface)] px-3 py-2.5 space-y-2" aria-label="Lịch mới cần xác nhận">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-[var(--text)] flex items-center gap-2 min-w-0">
+          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+          <span>
+            <b>{[fresh > 0 ? `${fresh} ca mới` : "", changed > 0 ? `${changed} ca đổi giờ` : ""].filter(Boolean).join(" · ")}</b>
+            <span className="text-[var(--text-muted)]"> tới {fmtDateVn(last, false)} — có viền vàng trên lịch</span>
+          </span>
+        </p>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="px-2.5 py-2 min-h-9 rounded-lg border border-[var(--border)] text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text)] inline-flex items-center gap-1"
+          >
+            Xem ({pending.length})
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} />
+          </button>
+          <button type="button" onClick={submit} disabled={busy} className="px-4 py-2 min-h-9 rounded-lg bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4" /> Đã xem
+          </button>
+        </div>
+      </div>
+      {expanded && (
+        <ul className="border-t border-[var(--border-muted)] pt-2 space-y-1 max-h-48 overflow-y-auto">
+          {pending.map((p) => {
+            const s = p.session;
+            return (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenSession(s.id)}
+                  className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-[var(--surface-elevated)] flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                >
+                  <span className={`px-1.5 py-0.5 rounded text-2xs font-bold ${p.state.kind === "changed" ? "bg-amber-500/20 text-amber-300" : "bg-sky-500/20 text-sky-300"}`}>
+                    {p.state.kind === "changed" ? "Đổi giờ" : "Mới"}
+                  </span>
+                  <b className="text-[var(--text)]">{dayLabel(s.date)}</b>
+                  <span className="font-mono font-bold text-[var(--text)]">{s.startTime}–{s.endTime}</span>
+                  <span className="text-[var(--text-muted)]">{s.brandName} · {s.platform}</span>
+                  {p.state.kind === "changed" && (
+                    <span className="text-2xs text-amber-300">
+                      (cũ: {dayLabel(p.state.before.date)} {p.state.before.startTime}–{p.state.before.endTime})
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 };

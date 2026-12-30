@@ -39,7 +39,11 @@ export const ShiftSwapPanel: React.FC<{ session: LiveSession; allSessions: LiveS
   if (!open) {
     return (
       <div className="pt-3 border-t border-[var(--border)]">
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 text-2xs font-bold text-sky-300 hover:text-sky-200 transition-colors">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded-lg border border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/15 text-xs font-bold text-sky-300 transition-colors"
+        >
           <ArrowLeftRight className="w-3.5 h-3.5" /> Nhường hoặc đổi ca này
         </button>
       </div>

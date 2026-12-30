@@ -71,6 +71,10 @@ interface LiveCalendarProps {
   onLogAudit?: (entry: { action: string; details: string; category: AuditLogEntry["category"] }) => Promise<void>;
   /** Tiêu đề trang — app talent nhúng cùng lịch này vào tab "Ca của tôi" (08/11) nên đặt tên khác "Lịch & Studio". */
   title?: string;
+  /** Ca mới / đổi giờ chưa bấm "Đã xem" của talent — viền vàng để dễ nhận diện trên lịch. */
+  pendingAckIds?: ReadonlySet<string>;
+  /** Ở chế độ talent: mặc định chỉ hiện ca của mình hay mở sẵn Toàn agency. */
+  defaultOnlyMine?: boolean;
 }
 
 // Lịch Ngày (trục phòng): tối thiểu 64px mỗi giờ, mỗi làn cao LANE_H — đủ cho thẻ "gọn" 3 dòng (Host + Trợ live
@@ -118,7 +122,9 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   onSetSessionExcluded,
   onRequestDropout,
   onLogAudit,
-  title = "Lịch & Studio"
+  title = "Lịch & Studio",
+  pendingAckIds,
+  defaultOnlyMine = true
 }) => {
   // Sync sessions with propSessions so clean test mode is respected
   const [sessions, setSessions] = useState<LiveSession[]>(propSessions);
@@ -134,7 +140,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   // và "Của tôi" (công tắc sang Toàn agency). Talent thấy số như ops (user chốt 11/10, phương án A).
   const talentView = currentRole === "talent";
   const [viewMode, setViewMode] = useState<"month" | "week" | "day" | "talent_workload">(talentView ? "week" : "day");
-  const [onlyMine, setOnlyMine] = useState(true);
+  const [onlyMine, setOnlyMine] = useState(defaultOnlyMine);
   const mineBeforeBrand = useRef(true);
   // Lịch ngày theo phòng cho talent (user 02/12, đảo quyết định 08/11 "talent không cần Phòng theo giờ"): luôn hiện CẢ agency trong
   // ngày — xem phòng nào đang live ai, target bao nhiêu — ca của mình có chip "Bạn"; mở ca người khác chỉ xem kết quả (SessionWindow).
@@ -176,7 +182,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
   const clashList = useMemo(() => findPersonClashes(sessions), [sessions]);
   const clashMap = useMemo(() => clashedSessionIds(clashList), [clashList]);
   const clashWhy = useMemo(() => clashDescriptions(clashList), [clashList]);
-  const clashRing = (id: string) => (clashMap.has(id) ? "ring-2 ring-rose-500" : undefined);
+  const clashRing = (id: string) =>
+    clashMap.has(id) ? "ring-2 ring-rose-500" : pendingAckIds?.has(id) ? "ring-2 ring-amber-400" : undefined;
   // Tooltip của thẻ ca: nếu ca bị trùng người thì ghi rõ trùng với ca nào, đặt TRƯỚC câu hướng dẫn kéo thả.
   const clashTip = (id: string, base: string) => {
     const why = clashWhy.get(id);
@@ -731,16 +738,203 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
     );
   };
 
+  const activeFilterCount = [selectedStudioFilter, selectedHostFilter, talentView ? "ALL" : selectedBrandFilter].filter((v) => v !== "ALL").length + (searchQuery.trim() ? 1 : 0);
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3 sm:space-y-5">
+      {talentView ? (
+        /* Thanh điều khiển gọn cho Talent: Desktop gom 1 hàng trái-phải tận dụng hết chiều ngang; Mobile tự wrap 2 hàng gọn + dải brand 1 hàng vuốt ngang. */
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2.5 sm:p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            {/* Cụm trái: Chế độ xem + Phạm vi */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] font-bold">
+                {([
+                  ["week", "Tuần", CalendarIcon],
+                  ["month", "Tháng", CalendarIcon],
+                  ["day", "Ngày", Building2]
+                ] as const).map(([id, label, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={viewMode === id}
+                    onClick={() => setViewMode(id)}
+                    className={`px-2.5 sm:px-3 py-1.5 min-h-8 rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap ${
+                      viewMode === id ? "seg-on font-black" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" /> {label}
+                  </button>
+                ))}
+              </div>
+
+              {viewMode !== "day" && (
+                <div role="group" aria-label="Phạm vi lịch" className="flex items-center bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] font-bold">
+                  {([[true, "Của tôi"], [false, "Toàn agency"]] as const).map(([v, label]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-pressed={onlyMine === v}
+                      onClick={() => setOnlyMine(v)}
+                      className={`px-2.5 sm:px-3 py-1.5 min-h-8 rounded-lg transition-all whitespace-nowrap ${
+                        onlyMine === v ? "seg-on font-black" : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Cụm phải: Điều hướng ngày + chọn ngày + Lọc + Thêm lịch điện thoại */}
+            <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto lg:ml-auto">
+              <div className="flex items-center gap-0.5 bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] flex-1 sm:flex-initial justify-between">
+                <button
+                  type="button"
+                  onClick={handlePrevPeriod}
+                  className="p-1.5 hover:bg-[var(--surface-elevated)] text-[var(--text-muted)] rounded-lg transition-colors"
+                  title="Thời gian trước"
+                  aria-label="Thời gian trước"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGoToday}
+                  className="px-2 py-1 text-2xs font-bold bg-[var(--surface-elevated)] hover:bg-[var(--surface-hover)] text-[var(--accent-text)] rounded-lg transition-colors shrink-0"
+                >
+                  Hôm nay
+                </button>
+
+                <span className="font-mono font-bold text-[var(--text)] px-1.5 text-xs text-center truncate">
+                  {viewMode === "month" && `Tháng ${currentMonth < 10 ? "0" + currentMonth : currentMonth}/${currentYear}`}
+                  {viewMode === "week" && weekCols >= 7 && `${currentWeekDates[0]?.dayNum}/${parseDateString(currentWeekDates[0]?.dateStr || "").month} – ${currentWeekDates[6]?.dayNum}/${parseDateString(currentWeekDates[6]?.dateStr || "").month}`}
+                  {viewMode === "week" && weekCols < 7 && `${weekShownDates[0]?.dayNum}/${parseDateString(weekShownDates[0]?.dateStr || "").month} – ${weekShownDates[weekShownDates.length - 1]?.dayNum}/${parseDateString(weekShownDates[weekShownDates.length - 1]?.dateStr || "").month}`}
+                  {viewMode === "day" && `${getDayOfWeekName(selectedDate)}, ${fmtDateVn(selectedDate, false)}`}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleNextPeriod}
+                  className="p-1.5 hover:bg-[var(--surface-elevated)] text-[var(--text-muted)] rounded-lg transition-colors"
+                  title="Thời gian tiếp"
+                  aria-label="Thời gian tiếp"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <label
+                title="Chọn ngày"
+                className="relative flex items-center justify-center w-9 h-9 shrink-0 bg-[var(--surface-base)] rounded-xl border border-[var(--border)] cursor-pointer hover:bg-[var(--surface-elevated)]"
+              >
+                <CalendarIcon className="w-3.5 h-3.5 text-[var(--accent-text)] pointer-events-none" />
+                <input
+                  type="date"
+                  aria-label="Chọn ngày"
+                  value={selectedDate}
+                  onClick={(e) => (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.()}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val) {
+                      setWeekWinStart(null);
+                      setSelectedDate(val);
+                      const parsed = parseDateString(val);
+                      setCurrentYear(parsed.year);
+                      setCurrentMonth(parsed.month);
+                    }
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                aria-expanded={showFilters}
+                className={`shrink-0 flex items-center gap-1.5 h-9 px-2.5 rounded-xl border font-bold transition-colors ${
+                  showFilters || activeFilterCount > 0
+                    ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-text)]"
+                    : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Lọc</span>
+                {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
+              </button>
+
+              <CalendarFeedCard chip />
+            </div>
+          </div>
+
+          {/* Hàng 3: Brand chips 1 hàng vuốt ngang gọn */}
+          {talentBrands.length > 1 && (
+            <div role="group" aria-label="Lọc theo brand" className="flex flex-nowrap overflow-x-auto no-scrollbar gap-1.5 pb-0.5 text-xs font-bold">
+              {[{ id: "ALL", name: "Tất cả" }, ...talentBrands].map((b) => {
+                const on = selectedBrandFilter === b.id;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pickTalentBrand(on ? "ALL" : b.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 min-h-8 px-2.5 rounded-full border whitespace-nowrap transition-all ${
+                      on ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent-text)] font-black" : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {b.id !== "ALL" && <BrandLogo brand={brandById.get(b.id)} size="xs" className="rounded bg-white" />}
+                    {b.name}
+                  </button>
+                );
+              })}
+              {selectedBrandFilter !== "ALL" && pastState === "loading" && <span role="status" className="self-center shrink-0 text-[var(--text-muted)]">Đang tải…</span>}
+              {selectedBrandFilter !== "ALL" && pastState === "error" && (
+                <button type="button" onClick={() => setPastRetry((n) => n + 1)} className="self-center shrink-0 text-rose-400 underline">Thử lại</button>
+              )}
+            </div>
+          )}
+
+          {/* Bộ lọc mở rộng (chỉ hiện khi bấm nút Lọc) */}
+          {showFilters && (
+            <div className="pt-2 border-t border-[var(--border-muted)] grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+              <div className="relative">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  placeholder="Tìm theo tên phiên, Host, Brand..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-[var(--surface-base)] border border-[var(--border)] rounded-xl pl-9 pr-3 py-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
+                />
+              </div>
+              <select
+                value={selectedStudioFilter}
+                onChange={(e) => setSelectedStudioFilter(e.target.value)}
+                className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
+              >
+                <option value="ALL">Tất cả phòng Studio ({studios.length})</option>
+                {studios.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+              <SearchSelect
+                value={selectedHostFilter === "ALL" ? "" : selectedHostFilter}
+                onChange={(v) => setSelectedHostFilter(v || "ALL")}
+                className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
+                emptyLabel={`Tất cả talent (${talents.length})`}
+                ariaLabel="Talent"
+                options={talents.map((t) => ({ value: t.id, label: `${t.name} (${talentRoleLabel(t.role)})` }))}
+              />
+            </div>
+          )}
+        </div>
+      ) : (
       <PageHeader
         icon={CalendarIcon}
         title={title}
-        description={
-          talentView
-            ? "Lịch ca của bạn và toàn agency theo tháng, tuần, ngày. Ca của bạn có nhãn \"Bạn\"; ca người khác chỉ xem kết quả."
-            : "Ca live theo tháng, tuần, phòng studio và host. Kéo thẻ ca sang hàng phòng khác để đổi phòng (giữ giờ), sang ngày khác để đổi ngày; đổi giờ thì mở ca → Sửa."
-        }
+        description="Ca live theo tháng, tuần, phòng studio và host. Kéo thẻ ca sang hàng phòng khác để đổi phòng (giữ giờ), sang ngày khác để đổi ngày; đổi giờ thì mở ca → Sửa."
         tabs={
           <div className="overflow-x-auto no-scrollbar pb-1 lg:pb-0">
             <div className="flex items-center bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] text-xs font-bold whitespace-nowrap min-w-max">
@@ -764,7 +958,6 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               >
                 <CalendarIcon className="w-3.5 h-3.5" /> Lịch Tuần
               </button>
-              {/* Talent: "Lịch ngày" (user 02/12) — cùng lưới phòng × giờ, chỉ đọc; trước 02/12 ẩn (user 08/11). */}
               <button
                 onClick={() => setViewMode("day")}
                 className={`px-3 py-2 rounded-lg transition-all flex items-center gap-1.5 ${
@@ -773,7 +966,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                     : "text-[var(--text-muted)] hover:text-[var(--text)]"
                 }`}
               >
-                <Building2 className="w-3.5 h-3.5" /> {talentView ? "Lịch ngày" : "Phòng theo giờ"}
+                <Building2 className="w-3.5 h-3.5" /> Phòng theo giờ
               </button>
               {canManageSlots && <button
                 onClick={() => setViewMode("talent_workload")}
@@ -848,21 +1041,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               />
             </label>
           </div>
-          {talentView && viewMode !== "day" ? (
-            <div role="group" aria-label="Phạm vi lịch" className="flex items-center bg-[var(--surface-base)] p-1 rounded-xl border border-[var(--border)] text-xs font-bold">
-              {([[true, "Của tôi"], [false, "Toàn agency"]] as const).map(([v, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={onlyMine === v}
-                  onClick={() => setOnlyMine(v)}
-                  className={`px-3 py-2 min-h-8 rounded-lg transition-all ${onlyMine === v ? "seg-on font-black" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          ) : talentView ? null : canManageSlots && onOpenRoster ? (
+          {canManageSlots && onOpenRoster && (
           <button
             type="button"
             onClick={() => onOpenRoster()}
@@ -871,40 +1050,11 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
           >
             <Plus className="w-4 h-4" /> Mở ca ở Điều Phối Lịch Live
           </button>
-          ) : null}
-          {/* Talent: nút thêm lịch ca vào điện thoại ngay trên lịch (link .ics riêng, 0177) — user 15/12. */}
-          {talentView && <CalendarFeedCard chip />}
+          )}
           </>
         }
       >
-        {/* Chọn ngày nằm cùng hàng tiêu đề (`actions`), chế độ xem là `tabs` (đầu trang một hàng 06/11). */}
-        {/* Filter Dropdowns & Search — đặt ngay trên lịch để lọc áp dụng tức thì cho view đang xem */}
-        {talentBrands.length > 1 && (
-          <div role="group" aria-label="Lọc theo brand" className="flex flex-wrap gap-1.5 pb-2.5 text-xs font-bold">
-            {[{ id: "ALL", name: "Tất cả" }, ...talentBrands].map((b) => {
-              const on = selectedBrandFilter === b.id;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pickTalentBrand(on ? "ALL" : b.id)}
-                  className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-2.5 rounded-xl border whitespace-nowrap transition-all ${
-                    on ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-text)] font-black" : "border-[var(--border)] bg-[var(--surface-base)] text-[var(--text-muted)] hover:text-[var(--text)]"
-                  }`}
-                >
-                  {b.id !== "ALL" && <BrandLogo brand={brandById.get(b.id)} size="sm" className="rounded-md bg-white" />}
-                  {b.name}
-                </button>
-              );
-            })}
-            {selectedBrandFilter !== "ALL" && pastState === "loading" && <span role="status" className="self-center text-[var(--text-muted)]">Đang tải ca cũ…</span>}
-            {selectedBrandFilter !== "ALL" && pastState === "error" && (
-              <button type="button" onClick={() => setPastRetry((n) => n + 1)} className="self-center min-h-9 text-rose-600 dark:text-rose-400 underline">Chưa tải được ca cũ — thử lại</button>
-            )}
-          </div>
-        )}
-        <div className={`grid grid-cols-1 sm:grid-cols-2 ${talentView ? "lg:grid-cols-3" : "lg:grid-cols-4"} gap-2.5 text-xs`}>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
           <div className="flex gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-3" />
@@ -917,7 +1067,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             />
           </div>
           {(() => {
-            const activeFilters = [selectedStudioFilter, selectedHostFilter, talentView ? "ALL" : selectedBrandFilter].filter((v) => v !== "ALL").length;
+            const activeFilters = [selectedStudioFilter, selectedHostFilter, selectedBrandFilter].filter((v) => v !== "ALL").length;
             return (
               <button
                 type="button"
@@ -955,7 +1105,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             options={talents.map((t) => ({ value: t.id, label: `${t.name} (${talentRoleLabel(t.role)})` }))}
           />
 
-          {!talentView && <select
+          <select
             value={selectedBrandFilter}
             onChange={(e) => setSelectedBrandFilter(e.target.value)}
             className="bg-[var(--surface-base)] border border-[var(--border)] rounded-xl p-2 text-[var(--text)] focus:outline-none focus:border-[var(--accent)] text-xs font-bold"
@@ -964,11 +1114,12 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
             {brands.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
-          </select>}
+          </select>
           </div>
         </div>
 
       </PageHeader>
+      )}
 
       {/* Đang kéo: nhãn nổi cố định — trước đây là một dải chèn vào giữa trang, đẩy cả lịch xuống đúng lúc đang kéo. */}
       {draggedSessionId && (
@@ -1004,7 +1155,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
       {/* VIEW 1: MONTH VIEW (Lịch Tháng - Bảng Lịch 30/31 Ngày) */}
       {viewMode === "month" && (
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2.5 sm:p-6 shadow-xl space-y-3 sm:space-y-4">
+          {!talentView && (
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[var(--border)] pb-3 gap-2">
             <div>
               <h3 className="font-black text-[var(--text)] text-base flex items-center gap-2">
@@ -1013,8 +1165,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               <p className="text-xs text-[var(--text-muted)]">{canEdit ? "Kéo thả để đổi lịch · " : ""}Màu thẻ = màu nhận diện của brand</p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap text-2xs font-semibold">
-              {/* Talent: hàng nút brand phía trên đã là chú giải màu. */}
-              {!talentView && monthBrandNames.map((name) => {
+              {monthBrandNames.map((name) => {
                 const theme = getBrandTheme(name);
                 return (
                   <span
@@ -1029,11 +1180,82 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               })}
             </div>
           </div>
+          )}
 
-          {/* Month Calendar Grid — dưới xl, 7 cột chia nhau <100px/ô thì card session không còn đọc
-              được, nên cho cuộn ngang với bề rộng tối thiểu thay vì bóp card thành sọc vô nghĩa.
-              02/12: bỏ "ô gọn chỉ có giờ" ở màn hẹp (26/11) — team muốn thấy thẻ ca đầy đủ, tự vuốt ngang xem. */}
-          <div className="overflow-x-auto -mx-1 px-1 pb-1">
+          {/* Mobile Month Grid cho Talent (< sm): lưới 7 cột vừa khít màn hình, không cuộn ngang 1080px. Chạm ô ngày xem ca chi tiết ở danh sách ngay dưới. */}
+          {talentView && (
+            <div className="sm:hidden space-y-1.5">
+              <div className="grid grid-cols-7 gap-1">
+                {["T2", "T3", "T4", "T5", "T6", "T7", "CN"].map((d, idx) => (
+                  <div
+                    key={d}
+                    className={`py-1 text-center font-bold text-2xs rounded-lg ${
+                      idx >= 5 ? "text-rose-400" : "text-[var(--text-faint)]"
+                    }`}
+                  >
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {monthGridDays.map((cell) => {
+                  const daySessions = filteredSessions.filter((s) => s.date === cell.dateStr && s.status !== "Cancelled");
+                  const daySlots = openSlots.filter((sl) => sl.date === cell.dateStr);
+                  const isSelected = cell.dateStr === selectedDate;
+                  const isToday = cell.dateStr === getTodayDateString();
+                  const hasLive = daySessions.some((s) => s.status === "Live Now");
+                  const hasClash = daySessions.some((s) => clashMap.has(s.id));
+                  const hasNew = daySessions.some((s) => pendingAckIds?.has(s.id));
+                  const dots = [
+                    ...daySessions.map((s) => ({ c: clashMap.has(s.id) ? "#f43f5e" : getBrandTheme(s.brandName).accent, open: false })),
+                    ...daySlots.map((sl) => ({ c: getBrandTheme(sl.brandName).accent, open: true }))
+                  ];
+                  return (
+                    <button
+                      key={cell.dateStr}
+                      type="button"
+                      onClick={() => setSelectedDate(cell.dateStr)}
+                      aria-pressed={isSelected}
+                      className={`relative min-h-[50px] py-1.5 px-0.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-colors ${
+                        !cell.isCurrentMonth
+                          ? "opacity-35 border-transparent"
+                          : isSelected
+                            ? "border-[var(--accent)] bg-[var(--accent)]/15"
+                            : isToday
+                              ? "border-amber-500/70 bg-amber-500/10"
+                              : hasClash
+                                ? "border-rose-500/60 bg-rose-950/20"
+                                : "border-[var(--border-muted)] bg-[var(--surface-base)]/40"
+                      }`}
+                    >
+                      <span
+                        className={`text-xs font-black tabular-nums leading-none ${
+                          isToday ? "text-amber-400" : isSelected ? "text-[var(--accent-text)]" : "text-[var(--text)]"
+                        }`}
+                      >
+                        {cell.dayNum}
+                      </span>
+                      <span className="h-1.5 flex items-center justify-center gap-0.5">
+                        {dots.slice(0, 3).map((d, k) => (
+                          <i
+                            key={k}
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={d.open ? { boxShadow: `inset 0 0 0 1.5px ${d.c}` } : { background: d.c }}
+                          />
+                        ))}
+                        {dots.length > 3 && <span className="text-[9px] font-black leading-none text-[var(--text-faint)]">+</span>}
+                      </span>
+                      {hasLive && <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />}
+                      {hasNew && !hasLive && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Month Calendar Grid — đầy đủ trên desktop (và mọi màn cho OPS); ẩn trên mobile khi talentView vì đã có lưới gọn ở trên. */}
+          <div className={`${talentView ? "hidden sm:block" : ""} overflow-x-auto -mx-1 px-1 pb-1`}>
           <div className="grid grid-cols-7 gap-1 sm:gap-2 min-w-[1080px] xl:min-w-0">
             {/* Header days of week */}
             {["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ Nhật"].map((d, idx) => (
@@ -1210,7 +1432,8 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
 
       {/* VIEW 2: WEEK VIEW (Lịch Tuần - 7 Ngày Từ T2 Đến CN) */}
       {viewMode === "week" && (
-        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+        <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-2.5 sm:p-6 shadow-xl space-y-3 sm:space-y-4">
+          {!talentView && (
           <div className="border-b border-[var(--border)] pb-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
             <div>
               <h3 className="font-black text-[var(--text)] text-base flex items-center gap-2 whitespace-nowrap">
@@ -1219,6 +1442,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
               {canEdit && <p className="text-xs text-[var(--text-muted)]">Kéo thả để đổi lịch</p>}
             </div>
           </div>
+          )}
 
           {/* Vừa màn (26/11): đủ chỗ thì 7 cột T2–CN như cũ; hẹp hơn thì hiện ít ngày hơn, thẻ ca giữ nguyên cỡ, không vuốt ngang.
               Khi ít hơn 7 ngày: dải 7 ngày của tuần ở trên để biết đang xem ngày nào và nhảy ngày. */}
@@ -1352,7 +1576,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                   </div>
 
                   {/* Session cards under this day — cột tuần cao ra theo số thẻ, không cuộn trong ô. */}
-                  <div className="space-y-2 min-h-[160px]">
+                  <div className={`space-y-2 ${talentView ? "min-h-0 sm:min-h-[140px]" : "min-h-[160px]"}`}>
                     {daySlots.map((sl) => (
                       <SessionEventCard
                         key={sl.id}

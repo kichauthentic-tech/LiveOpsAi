@@ -148,6 +148,9 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
   const isPending = pending || tone === "pending";
   const shownTone: SessionCardTone = isPending && tone === "upcoming" ? "pending" : tone;
 
+  const showDur = !!durationBadge && !(lateBadge?.lost && durationBadge.kind === "early");
+  const pctWidth = pctBadge ? Math.min(100, Math.max(0, parseInt(pctBadge.label, 10) || 0)) : 0;
+
   return (
     <div className={`sc-wrap${fill ? " sc-wrap-fill" : ""}`}>
       <div
@@ -163,6 +166,7 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
         style={style}
         className={`sc${fill ? " sc-fill" : ""} ${className}`}
       >
+        {/* Tầng 1: Đầu ca — luôn gọn đúng 1 hàng (Logo + Giờ · Sàn + Trạng thái). */}
         <div className="sc-head">
           {logo ? (
             <img className="sc-blogo" data-pad={logo.needsLightChip ? "true" : undefined} src={logo.src} alt={`Logo ${logo.alt}`} loading="lazy" draggable={false} />
@@ -175,23 +179,12 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </span>
           <span className="sc-bname">{brandName}</span>
           <span className="sc-badges">
-            {lateBadge && (
-              <span className="sc-dur sc-late" data-kind={lateBadge.lost ? "late-lost" : "late"} title={lateBadge.title}>
-                <span className="sc-late-pre">Trễ </span>
-                {lateBadge.value}
-              </span>
-            )}
-            {durationBadge && !(lateBadge?.lost && durationBadge.kind === "early") && (
-              <span className="sc-dur" data-kind={durationBadge.kind} title={durationBadge.title}>
-                <span className="sc-dur-pre">{durationBadge.prefix}</span>
-                {durationBadge.value}
-              </span>
-            )}
             <PlatformLogo platform={platform} />
             <StatusIcon tone={shownTone} />
           </span>
         </div>
 
+        {/* Tầng 2: Nhân sự (chữ gọn có icon, bỏ hộp xám dày; đổi người giữ bảng thẳng cột). */}
         {meta.length > 0 && (
           <div className="sc-who">
             {meta.map((m, i) =>
@@ -216,22 +209,50 @@ export const SessionEventCard: React.FC<SessionEventCardProps> = ({
           </div>
         )}
 
+        {/* Dòng lệch giờ / trễ (chỉ hiện khi có, gọn nhẹ không đẩy hàng đầu xuống dòng). */}
+        {(lateBadge || showDur) && (
+          <div className="sc-alerts">
+            {lateBadge && (
+              <span className="sc-dur sc-late" data-kind={lateBadge.lost ? "late-lost" : "late"} title={lateBadge.title}>
+                <span className="sc-late-pre">Trễ </span>
+                {lateBadge.value}
+              </span>
+            )}
+            {showDur && durationBadge && (
+              <span className="sc-dur" data-kind={durationBadge.kind} title={durationBadge.title}>
+                <span className="sc-dur-pre">{durationBadge.prefix}</span>
+                {durationBadge.value}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Tầng 3: GMV / Target full-width + thanh tiến độ 3px. */}
         {(!!targetGmv || resultGmv !== undefined || title) && (
           <div className="sc-foot">
             {title && <span className="sc-title">{title}</span>}
             {!targetGmv && resultGmv !== undefined && (
-              <span className="sc-pill sc-pill-result" title={`GMV thực đạt: ${fmtVndFull(resultGmv)}`}>{fmtVndShort(resultGmv)}</span>
+              <span className="sc-pill sc-pill-result" title={`GMV thực đạt: ${fmtVndFull(resultGmv)}`}>
+                {fmtVndShort(resultGmv)}
+              </span>
             )}
             {!!targetGmv && (
               pctBadge ? (
-                <span className="sc-pill sc-pill-split" title={`${pctBadge.title} · ${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
-                  <b data-level={pctBadge.level}>{pctBadge.label}</b>
-                  <em>{fmtVndShort(pctBadge.actualGmv)}</em>
-                  <i><Target className="sc-tg" strokeWidth={2.6} aria-label="Target" />{fmtVndShort(targetGmv)}</i>
-                </span>
+                <div className="sc-metric" data-level={pctBadge.level} title={`${pctBadge.title} · ${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
+                  <div className="sc-metric-row">
+                    <span className="sc-metric-vals">
+                      <b>{fmtVndShort(pctBadge.actualGmv)}</b>
+                      <i>/ {fmtVndShort(targetGmv)}</i>
+                    </span>
+                    <em className="sc-metric-pct" data-level={pctBadge.level}>{pctBadge.label}</em>
+                  </div>
+                  <div className="sc-bar" aria-hidden>
+                    <span style={{ width: `${pctWidth}%` }} data-level={pctBadge.level} />
+                  </div>
+                </div>
               ) : (
                 <span className="sc-pill" title={`${platformText("Target GMV", platform === "Website" ? null : platform)}: ${fmtVndFull(targetGmv)}`}>
-                  <Target className="sc-tg" strokeWidth={2.6} aria-label="Target" />{fmtVndShort(targetGmv)}
+                  <Target className="sc-tg" strokeWidth={2.4} aria-label="Target" />{fmtVndShort(targetGmv)}
                 </span>
               )
             )}

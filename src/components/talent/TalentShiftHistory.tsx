@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ChevronDown, ExternalLink, LayoutList, Table2 } from "lucide-react";
 import type { Brand, LiveSession, Talent } from "../../types";
 import { getTodayDate } from "../../lib/dateUtils";
 import { fmtDateVn, fmtFixed } from "../../lib/format";
@@ -85,6 +85,9 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
   const [view, setView] = useState<"log" | "timesheet">("log");
   const [month, setMonth] = useState(today.slice(0, 7));
   const [channel, setChannel] = useState(""); // "" = ca của tôi, mọi kênh
+  const [onlyMissingAds, setOnlyMissingAds] = useState(false);
+  const [mobileLayout, setMobileLayout] = useState<"cards" | "table">("cards");
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const names = useMemo(() => talentMap(talents), [talents]);
   const months = useMemo(() => historyMonths(sessions, today), [sessions, today]);
 
@@ -134,10 +137,12 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
   const rows = useMemo(() => historyRows({ sessions: all, month, channel: channel || null, today, myTalentId, talents: names, lates }), [all, month, channel, today, myTalentId, names, lates]);
   const sheet = useMemo(() => myTimesheet(sessions, month, today, myTalentId, names), [sessions, month, today, myTalentId, names]);
 
-  const platforms = new Set(rows.map((r) => r.platform));
-  const cols = COLS(platforms, (s) => onSessionsUpdated([s])).filter((c) => !c.only || platforms.has(c.only));
-  const active = rows.filter((r) => r.state !== "cancelled");
   const missingAds = rows.filter((r) => r.canEnterAds && r.session.report?.adsCost == null).length;
+  const shownRows = onlyMissingAds && missingAds > 0 ? rows.filter((r) => r.canEnterAds && r.session.report?.adsCost == null) : rows;
+  const platforms = new Set(shownRows.map((r) => r.platform));
+  const onSavedSession = (s: LiveSession) => onSessionsUpdated([s]);
+  const cols = COLS(platforms, onSavedSession).filter((c) => !c.only || platforms.has(c.only));
+  const active = shownRows.filter((r) => r.state !== "cancelled");
   const monthText = (m: string) => `Tháng ${Number(m.slice(5))}/${m.slice(0, 4)}`;
 
   return (
@@ -164,19 +169,153 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
 
       {view === "log" ? (
         <>
-          <p className="px-1 text-xs text-[var(--text-muted)]">
-            {active.length} ca · {hours(active.reduce((a, r) => a + r.liveMinutes, 0)) || 0} giờ
-            {channel && ` · GMV ${int(active.reduce((a, r) => a + (r.gmvLive ?? 0), 0))}`}
-            {missingAds > 0 && <b className="text-amber-300"> · {missingAds} ca của bạn chưa nhập Ads cost</b>}
-            {loading && " · đang tải ca cũ..."}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <p className="text-xs text-[var(--text-muted)]">
+              {active.length} ca · {hours(active.reduce((a, r) => a + r.liveMinutes, 0)) || 0} giờ
+              {channel && ` · GMV ${int(active.reduce((a, r) => a + (r.gmvLive ?? 0), 0))}`}
+              {loading && " · đang tải ca cũ..."}
+            </p>
+            <div className="flex items-center gap-2">
+              {missingAds > 0 && (
+                <button
+                  type="button"
+                  aria-pressed={onlyMissingAds}
+                  onClick={() => setOnlyMissingAds((v) => !v)}
+                  className={`min-h-8 px-2.5 rounded-full border text-xs font-bold transition-colors ${
+                    onlyMissingAds
+                      ? "border-amber-400 bg-amber-500/20 text-amber-200"
+                      : "border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                  }`}
+                >
+                  Chưa nhập Ads ({missingAds})
+                </button>
+              )}
+              <div className="flex md:hidden rounded-lg border border-[var(--border)] overflow-hidden" role="group" aria-label="Kiểu hiển thị">
+                <button
+                  type="button"
+                  aria-pressed={mobileLayout === "cards"}
+                  onClick={() => setMobileLayout("cards")}
+                  title="Dạng thẻ"
+                  className={`p-1.5 min-h-8 ${mobileLayout === "cards" ? "seg-on" : "text-[var(--text-muted)]"}`}
+                >
+                  <LayoutList className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={mobileLayout === "table"}
+                  onClick={() => setMobileLayout("table")}
+                  title="Dạng bảng"
+                  className={`p-1.5 min-h-8 ${mobileLayout === "table" ? "seg-on" : "text-[var(--text-muted)]"}`}
+                >
+                  <Table2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
           {loadError && (
             <p role="alert" className="text-xs text-rose-300">
               Chưa tải được ca cũ: {loadError}{" "}
               <button type="button" onClick={() => setRetry((x) => x + 1)} className="font-bold underline">Thử lại</button>
             </p>
           )}
-          <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+
+          {/* Mobile Card view: dễ đọc trên điện thoại & nhập Ads cost không bị chạm nhầm khi cuộn ngang. */}
+          {mobileLayout === "cards" && (
+            <div className="md:hidden space-y-2">
+              {shownRows.map((r) => {
+                const open = expandedCardId === r.id;
+                const links = [r.link1, r.link2].filter((l) => /^https?:\/\//i.test(l));
+                return (
+                  <article
+                    key={r.id}
+                    className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-2.5 ${r.state === "active" ? "" : "opacity-65"}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-[var(--text)]">
+                          {weekday(r.date)} {fmtDateVn(r.date, false)} · <span className="font-mono">{r.start}–{r.end}</span>
+                        </p>
+                        <p className="text-2xs text-[var(--text-muted)] truncate">
+                          {r.brand} · {r.platform}
+                          {r.liveMinutes > 0 && ` · ${hours(r.liveMinutes)}g`}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs font-black tabular-nums text-[var(--text)]">{r.gmvLive != null ? int(r.gmvLive) : "—"}</p>
+                        <p className="text-2xs tabular-nums text-[var(--text-faint)]">{r.gmvPerHour != null ? `${int(r.gmvPerHour)}/g` : "GMV Live"}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-muted)]">
+                      <div className="text-2xs text-[var(--text-muted)] min-w-0">
+                        {r.host && <span>Host: <b className="text-[var(--text)]">{r.host}</b></span>}
+                        {r.tro && <span>{r.host ? " · " : ""}Trợ: <b className="text-[var(--text)]">{r.tro}</b></span>}
+                      </div>
+                      {r.canEnterAds ? (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-2xs font-bold text-[var(--text-faint)]">Ads:</span>
+                          <AdsCostInput session={r.session} onSaved={onSavedSession} className="w-28" />
+                        </div>
+                      ) : r.session.report?.adsCost != null ? (
+                        <span className="text-2xs tabular-nums text-[var(--text-muted)]">Ads: <b>{int(r.session.report.adsCost)}</b></span>
+                      ) : null}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedCardId(open ? null : r.id)}
+                      aria-expanded={open}
+                      className="w-full flex items-center justify-between pt-1 text-2xs font-bold text-[var(--text-faint)] hover:text-[var(--text)]"
+                    >
+                      <span>{open ? "Thu gọn chỉ số" : "Xem thêm chỉ số"}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+                    </button>
+
+                    {open && (
+                      <div className="pt-2 border-t border-[var(--border-muted)] grid grid-cols-2 gap-x-3 gap-y-1.5 text-2xs text-[var(--text-muted)]">
+                        <div>{r.platform === "Shopee" ? METRIC.abs : METRIC.aov}: <b className="text-[var(--text)] tabular-nums">{int(r.aov) || "—"}</b></div>
+                        <div>{r.platform === "Shopee" ? METRIC.viewers : METRIC.views}: <b className="text-[var(--text)] tabular-nums">{int(r.views) || "—"}</b></div>
+                        {r.platform === "TikTok" && (
+                          <>
+                            <div>{METRIC.liveImpressions}: <b className="text-[var(--text)] tabular-nums">{int(r.impressions) || "—"}</b></div>
+                            <div>{METRIC.err}: <b className="text-[var(--text)] tabular-nums">{pct(r.err) || "—"}</b></div>
+                            <div>{METRIC.liveCtr}: <b className="text-[var(--text)] tabular-nums">{pct(r.ctrLive) || "—"}</b></div>
+                            <div>{METRIC.ctor}: <b className="text-[var(--text)] tabular-nums">{pct(r.ctor) || "—"}</b></div>
+                          </>
+                        )}
+                        {r.platform === "Shopee" && (
+                          <>
+                            <div>ATC: <b className="text-[var(--text)] tabular-nums">{int(r.atc) || "—"}</b></div>
+                            <div>GPM: <b className="text-[var(--text)] tabular-nums">{int(r.gpm) || "—"}</b></div>
+                          </>
+                        )}
+                        <div>{r.platform === "Shopee" ? METRIC.avgViewingDuration : METRIC.avgView}: <b className="text-[var(--text)] tabular-nums">{int(r.avgView) ? `${int(r.avgView)}s` : "—"}</b></div>
+                        <div>Nguồn: <b className="text-[var(--text)]">{r.source || "—"}</b></div>
+                        {r.late && <div className="col-span-2 text-amber-300">Trễ: {r.late}</div>}
+                        {r.statusLive && <div className="col-span-2">Ghi chú: {r.statusLive}</div>}
+                        {links.length > 0 && (
+                          <div className="col-span-2 flex items-center gap-3">
+                            {links.map((l, i) => (
+                              <a key={l} href={l} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-[var(--accent-text)]">
+                                Link {i + 1} <ExternalLink className="w-3 h-3" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+              {shownRows.length === 0 && (
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center text-xs text-[var(--text-muted)]">
+                  {loading ? "Đang tải..." : `Không có ca nào trong ${monthText(month).toLowerCase()}.`}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className={`${mobileLayout === "cards" ? "hidden md:block" : ""} overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]`}>
             <table className="w-full text-xs text-[var(--text-muted)]">
               <thead>
                 <tr className="border-b border-[var(--border)] text-2xs text-[var(--text-faint)]">
@@ -186,7 +325,7 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shownRows.map((r) => (
                   <tr key={r.id} data-open={!!channel && r.mine} className={`border-b border-[var(--border-muted)] last:border-0 ${r.state === "active" ? "" : "opacity-60"}`}>
                     <td className={`${TD} sticky-col`}>
                       <b className="text-[var(--text)]">{weekday(r.date)} {fmtDateVn(r.date, false)}</b>
@@ -196,7 +335,7 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
                     {cols.map((c) => <td key={c.label} className={`${TD} ${c.text ? "text-left" : "text-right"}`}>{c.cell(r)}</td>)}
                   </tr>
                 ))}
-                {rows.length === 0 && (
+                {shownRows.length === 0 && (
                   <tr><td colSpan={cols.length + 2} className="p-6 text-center">{loading ? "Đang tải..." : `Không có ca nào trong ${monthText(month).toLowerCase()}.`}</td></tr>
                 )}
               </tbody>

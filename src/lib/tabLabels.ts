@@ -39,7 +39,7 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
 
 // Cùng id nhưng talent thấy tên khác (menu talent).
 export const TALENT_TAB_LABELS: Record<string, string> = {
-  shift_scheduling: "Ca đang mở"
+  shift_scheduling: "Đăng ký ca"
 };
 
 export const BRAND_TAB_LABELS: Record<string, string> = {

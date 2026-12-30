@@ -73,8 +73,10 @@ describe("Ca của tôi theo tuần", () => {
     expect(A.TALENT_WEEK_GRID_QUERY).toBe("(min-width: 1280px)");
   });
 
-  test("chấm đỏ: 23 ca chờ nhận + 2 chỗ trùng = 3 (một cho lịch mới, một cho mỗi chỗ trùng)", () => {
+  test("chấm đỏ: 23 ca chờ nhận + 2 chỗ trùng + 1 lời mời đổi ca = 4", () => {
     expect(A.myBadgeCount(23, 2)).toBe(3);
+    expect(A.myBadgeCount(23, 2, 1)).toBe(4);
+    expect(A.myBadgeCount(0, 0, 2)).toBe(2);
     expect(A.myBadgeCount(0, 0)).toBe(0);
     expect(A.myBadgeCount(1, 0)).toBe(1);
   });

@@ -55,8 +55,9 @@ export function agendaDays(mine: LiveSession[], talentId: string, from: string, 
 }
 
 /** Chấm đỏ của tab "Ca của tôi" = việc host làm được trên điện thoại: có lịch mới cần xem (1 dù bao nhiêu ca) + mỗi chỗ bị
- *  xếp trùng giờ. Bản 1 đếm từng ca chờ nhận + ca "cần giao" (giao ca do admin làm trên máy phòng live) ⇒ 26 với một host. */
-export const myBadgeCount = (pendingAcks: number, clashes: number): number => (pendingAcks > 0 ? 1 : 0) + clashes;
+ *  xếp trùng giờ + lời mời đổi/nhường ca đang chờ mình trả lời. */
+export const myBadgeCount = (pendingAcks: number, clashes: number, incomingSwaps = 0): number =>
+  (pendingAcks > 0 ? 1 : 0) + clashes + incomingSwaps;
 
 /** Dòng hiệu suất có kết luận (trên/dưới mặt bằng) tách khỏi dòng "trong dao động" — đo 16/10: 96/105 dòng là "trong dao động",
  *  27/36 người không có dòng nào kết luận được. */

@@ -8,6 +8,7 @@ import { DAY_PART_LABEL, dayPartOf, openSlotsFrom, slotHours, slotTakesSignup, t
 import { BrandLogo } from "./ui/BrandLogo";
 import { getBrandTheme } from "../lib/brandTheme";
 import { PlatformLogo } from "./ui/PlatformLogo";
+import { useConfirm } from "../hooks/useConfirm";
 
 // Đăng Ký Ca của talent — màn riêng, tách khỏi Agency từ 08/10. OP vẫn là người chốt (user chốt 11/10 phương án B: chỉ đăng ký
 // từng ca mở — không có khai giờ rảnh). Bản 2 (16/10, user: "giao diện rất khó dùng"): MỘT CA = MỘT Ô TO, CHẠM CẢ Ô LÀ BÁO RẢNH /
@@ -20,8 +21,7 @@ import { PlatformLogo } from "./ui/PlatformLogo";
 // đăng ký (chạm để đăng ký, ca vừa đăng ký chuyển sang tab kia), "registered" = ca mình đã đăng ký và còn chờ trainer chốt (chạm để
 // huỷ trước hạn). Ca được chốt thì không còn "mở" nữa ⇒ rời khỏi tab này, sang "Ca của tôi".
 interface Props {
-  mode: "open" | "registered";
-  onOpenTab?: (tab: string) => void;
+  initialMode?: "open" | "registered";
   brands: Brand[];
   shiftSlots: ShiftSlot[];
   shiftRegistrations: ShiftRegistration[];
@@ -51,9 +51,12 @@ const pill = (on: boolean) =>
     on ? "bg-[var(--accent)] border-[var(--accent)] text-white" : "bg-[var(--surface)] border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)]"
   }`;
 
-export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots, shiftRegistrations, myTalentId, myShifts, onRegister, onUnregister }: Props) {
+export default function TalentShiftSignup({ initialMode = "open", brands, shiftSlots, shiftRegistrations, myTalentId, myShifts, onRegister, onUnregister }: Props) {
+  const confirm = useConfirm();
   const today = getTodayDate();
+  const [mode, setMode] = useState<"open" | "registered">(initialMode);
   const [busy, setBusy] = useState<string | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const brandById = useMemo(() => new Map(brands.map((b) => [b.id, b])), [brands]);
   // Hạn đăng ký do trainer đặt: theo THÁNG (0180, 24/10; 0200 tách 2 đợt) — hạn tuần cũ (0176) vẫn xét nếu còn dòng. Qua hạn thì DB chặn — màn khoá ô
   // trước cho khỏi bấm vô ích. Chưa chạy migration ⇒ không có hạn.
@@ -86,15 +89,18 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
     return !!d && new Date(d) <= new Date();
   };
   const allOpen = useMemo(() => openSlotsFrom(shiftSlots, today), [shiftSlots, today]);
-  // "Đã đăng ký" = MỌI ca mình đăng ký từ đầu tháng này (kể cả đã chốt/huỷ) để xem lại; "Đang mở" = ca còn mở chưa đăng ký.
-  const openSlots = useMemo(() => {
-    // Ca đã chốt mà mình đang đứng (host/trợ) thì không hiện lại như chỗ trống để mình tự đăng ký vai còn lại.
-    if (mode === "open") return allOpen.filter((s) => !mineBySlot.has(s.id) && !(s.status === "finalized" && s.sessionId && myShifts.some((m) => m.id === s.sessionId)));
+  const openAvailable = useMemo(
+    () => allOpen.filter((s) => !mineBySlot.has(s.id) && !(s.status === "finalized" && s.sessionId && myShifts.some((m) => m.id === s.sessionId))),
+    [allOpen, mineBySlot, myShifts]
+  );
+  const registeredAll = useMemo(() => {
     const from = `${today.slice(0, 7)}-01`;
     return shiftSlots
       .filter((s) => mineBySlot.has(s.id) && s.date >= from)
       .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
-  }, [allOpen, shiftSlots, mineBySlot, mode, today, myShifts]);
+  }, [shiftSlots, mineBySlot, today]);
+  // "Đã đăng ký" = MỌI ca mình đăng ký từ đầu tháng này (kể cả đã chốt/huỷ) để xem lại; "Đang mở" = ca còn mở chưa đăng ký.
+  const openSlots = mode === "open" ? openAvailable : registeredAll;
   const sessionById = useMemo(() => new Map(myShifts.map((s) => [s.id, s])), [myShifts]);
   // Kết quả của ca đã khoá: chờ chốt (qua hạn) / đã xếp cho mình / chốt không có tên mình / huỷ.
   const outcomeOf = (slot: ShiftSlot): string => {
@@ -158,9 +164,22 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
     setBusy(null);
   };
   const registerAll = async () => {
-    if (!myTalentId) return;
+    if (!myTalentId || bulkTargets.length === 0) return;
+    const totalHours = bulkTargets.reduce((a, s) => a + slotHours(s), 0);
+    const ok = await confirm(
+      `Đăng ký hết ${bulkTargets.length} ca đang hiện (${hoursText(totalHours)} trong ${monthLabel(month)})?\nBạn vẫn có thể chạm từng ca ở mục "Đã đăng ký" để huỷ trước hạn.`,
+      { confirmLabel: `Đăng ký ${bulkTargets.length} ca` }
+    );
+    if (!ok) return;
     setBusy("all");
-    for (const s of bulkTargets) if (!(await onRegister(s.id, myTalentId))) break;
+    setBulkProgress({ done: 0, total: bulkTargets.length });
+    let done = 0;
+    for (const s of bulkTargets) {
+      if (!(await onRegister(s.id, myTalentId))) break;
+      done += 1;
+      setBulkProgress({ done, total: bulkTargets.length });
+    }
+    setBulkProgress(null);
     setBusy(null);
   };
 
@@ -226,13 +245,33 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
 
   return (
     <div className="space-y-4 max-w-3xl lg:max-w-none">
-      <div className="px-1">
-        <h2 className="text-lg font-black text-[var(--text)]">{mode === "open" ? "Ca đang mở" : "Ca đã đăng ký"}</h2>
-        <p className="text-sm text-[var(--text-muted)]">
-          {mode === "open"
-            ? "Chạm vào mọi ca bạn làm được — đăng ký càng nhiều càng dễ được xếp."
-            : "Trước hạn chạm vào ca để huỷ; qua hạn chỉ xem."}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div>
+          <h2 className="text-lg font-black text-[var(--text)]">Đăng ký ca</h2>
+          <p className="text-sm text-[var(--text-muted)]">
+            {mode === "open"
+              ? "Chạm vào mọi ca bạn làm được — đăng ký càng nhiều càng dễ được xếp."
+              : "Trước hạn chạm vào ca để huỷ; qua hạn chỉ xem kết quả."}
+          </p>
+        </div>
+        <div role="group" aria-label="Chế độ đăng ký" className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 gap-1">
+          <button
+            type="button"
+            aria-pressed={mode === "open"}
+            onClick={() => setMode("open")}
+            className={`min-h-9 px-3 rounded-lg text-xs font-bold transition-colors ${mode === "open" ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+          >
+            Đang mở ({openAvailable.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "registered"}
+            onClick={() => setMode("registered")}
+            className={`min-h-9 px-3 rounded-lg text-xs font-bold transition-colors ${mode === "registered" ? "seg-on" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+          >
+            Đã đăng ký ({registeredAll.length})
+          </button>
+        </div>
       </div>
 
       {!myTalentId && (
@@ -248,10 +287,10 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
               ? "Bạn đã đăng ký hết các ca đang mở."
               : "Hiện chưa có ca nào cần người. OPS mở ca tháng sau khi chốt kế hoạch tháng — bạn sẽ nhận thông báo."
             : "Bạn chưa đăng ký ca nào trong tháng này."}
-          {onOpenTab && allOpen.length > 0 && (
+          {(mode === "open" ? registeredAll.length > 0 : openAvailable.length > 0) && (
             <button
               type="button"
-              onClick={() => onOpenTab(mode === "open" ? "shift_registered" : "shift_scheduling")}
+              onClick={() => setMode(mode === "open" ? "registered" : "open")}
               className="block mx-auto mt-2 min-h-9 text-sm font-bold text-[var(--accent-text)]"
             >
               {mode === "open" ? "Xem ca đã đăng ký →" : "Xem ca đang mở →"}
@@ -366,7 +405,7 @@ export default function TalentShiftSignup({ mode, onOpenTab, brands, shiftSlots,
                   disabled={!!busy}
                   className="ml-auto px-4 min-h-9 rounded-full border border-[var(--accent)] text-[var(--accent-text)] text-sm font-bold hover:bg-[var(--accent)]/10 disabled:opacity-50"
                 >
-                  Đăng ký hết {bulkTargets.length} ca đang hiện
+                  {bulkProgress ? `Đang đăng ký ${bulkProgress.done}/${bulkProgress.total}…` : `Đăng ký hết ${bulkTargets.length} ca đang hiện`}
                 </button>
               )}
             </div>

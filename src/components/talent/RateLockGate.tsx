@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import { RATE_LOCK_MAX_TRIES, cooldownLeftSec } from "../../lib/talent/rateLock";
 
-// Cổng mật khẩu trước tab "Tôi" (rate + thu nhập). Xem lib/talent/rateLock.ts.
+// Cổng mật khẩu mở khoá phần rate + thu nhập trong tab "Tôi". Xem lib/talent/rateLock.ts.
 // Dùng `reauthenticate` của useAuth (signInWithPassword lại cùng tài khoản) — không tạo phiên thứ hai.
-export const RateLockGate: React.FC<{ name: string; onUnlocked: () => void; onSignOut: () => void }> = ({ name, onUnlocked, onSignOut }) => {
+export const RateLockGate: React.FC<{ name: string; onUnlocked: () => void; onSignOut: () => void; onClose?: () => void }> = ({ name, onUnlocked, onSignOut, onClose }) => {
   const { reauthenticate } = useAuth();
   const [password, setPassword] = useState("");
   const [checking, setChecking] = useState(false);
@@ -48,15 +48,20 @@ export const RateLockGate: React.FC<{ name: string; onUnlocked: () => void; onSi
   };
 
   return (
-    <div className="max-w-sm mx-auto mt-10 bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 space-y-4">
+    <div className={`w-full max-w-sm mx-auto ${onClose ? "" : "mt-10"} bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 space-y-4 shadow-2xl`}>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-[var(--accent)]/15 text-[var(--accent-text)] flex items-center justify-center shrink-0">
           <Lock className="w-5 h-5" />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h2 className="text-base font-black text-[var(--text)] leading-tight">Nhập mật khẩu để xem</h2>
-          <p className="text-xs text-[var(--text-muted)] truncate">Trang này có rate và thu nhập của {name}</p>
+          <p className="text-xs text-[var(--text-muted)] truncate">Mở khoá rate và thu nhập của {name}</p>
         </div>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Đóng" className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-elevated)]">
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
       <form onSubmit={submit} className="space-y-3">
         <input

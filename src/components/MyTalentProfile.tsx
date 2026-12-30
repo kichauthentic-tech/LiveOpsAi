@@ -1,7 +1,7 @@
 import { platformText } from "../lib/metricGlossary";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { SystemUser, Talent, LiveSession, SessionFinance, TalentRateHistoryEntry } from "../types";
-import { ShieldAlert, ChevronRight, Clock, Wallet, Clapperboard, Store } from "lucide-react";
+import { ShieldAlert, ChevronRight, Clock, Wallet, Clapperboard, Store, Lock, Unlock } from "lucide-react";
 import { computeTalentMonthlyIncome } from "../lib/pnl";
 import { NIGHT_OT } from "../lib/nightOt";
 import { todayVn } from "../lib/performance/brandCommitment";
@@ -91,14 +91,24 @@ const RoleTag: React.FC<{ role: "host" | "assistant" }> = ({ role }) => (
 // rate ở 33/33 talent (30/09).
 const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => <span className="font-normal text-[var(--text-faint)]">{children}</span>;
 
-const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
+interface MyTalentProfileBodyProps extends MyTalentProfileProps {
+  /** Đã nhập mật khẩu mở khoá phần nhạy cảm (rate + thu nhập + thành tiền). */
+  unlocked: boolean;
+  onRequestUnlock: () => void;
+  onLockNow: () => void;
+}
+
+const MyTalentProfileBody: React.FC<MyTalentProfileBodyProps> = ({
   activeUser,
   talents,
   sessions,
   payrollSessions,
   financeRecords,
   talentRateHistory,
-  onOpenAccount
+  onOpenAccount,
+  unlocked,
+  onRequestUnlock,
+  onLockNow
 }) => {
   const myTalent = talents.find((t) => t.id === activeUser.assignedTalentId);
 
@@ -120,11 +130,11 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
     return map;
   }, [talents]);
 
-  // rateHidden = rate của mình bị mask — tính thu nhập lúc này sẽ ra số SAI (rate đã bị zero-hoá), nên bỏ tính hẳn.
+  // rateHidden = rate của mình bị mask; !unlocked = chưa nhập mật khẩu ⇒ KHÔNG tính hay render số tiền/rate ra DOM.
   const income = useMemo(() => {
-    if (!myTalent || myTalent.rateHidden) return { rows: [], total: 0, missingRate: false };
+    if (!unlocked || !myTalent || myTalent.rateHidden) return { rows: [], total: 0, missingRate: false };
     return computeTalentMonthlyIncome(payrollSessions, myTalent.id, incomeMonth, financeBySessionId, talentById, talentRateHistory);
-  }, [payrollSessions, myTalent, incomeMonth, financeBySessionId, talentById, talentRateHistory]);
+  }, [unlocked, payrollSessions, myTalent, incomeMonth, financeBySessionId, talentById, talentRateHistory]);
   const incomeBySession = useMemo(() => {
     const m = new Map<string, { hours: number; payout: number; night: number }>();
     for (const r of income.rows) {
@@ -196,10 +206,14 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
 
   const initials = myTalent.name.trim().split(/\s+/).slice(-2).map((w) => w[0]?.toUpperCase() ?? "").join("");
   const progress = doneHours + leftHours > 0 ? (doneHours / (doneHours + leftHours)) * 100 : 0;
-  const tableHours = monthDone.reduce((a, s) => a + (incomeBySession.get(s.id)?.hours ?? sessionMinutes(s) / 60), 0);
   const logBrands = [...new Set(monthDone.map((s) => s.brandName))];
   const logRows = monthDone.filter((s) => logBrand === "all" || s.brandName === logBrand);
-  const incomeValue = myTalent.rateHidden ? (
+  // Tổng ở đáy bảng công khớp đúng các dòng đang hiện (kể cả khi đang lọc theo 1 brand).
+  const filteredLogHours = logRows.reduce((a, s) => a + (incomeBySession.get(s.id)?.hours ?? sessionMinutes(s) / 60), 0);
+  const filteredLogPayout = logRows.reduce((a, s) => a + (incomeBySession.get(s.id)?.payout ?? 0), 0);
+  const incomeValue = !unlocked ? (
+    <span className="tracking-widest text-[var(--text-muted)]">••••••</span>
+  ) : myTalent.rateHidden ? (
     <span className="text-sm text-[var(--text-muted)]">chưa xem được</span>
   ) : income.rows.length === 0 ? (
     <span className="text-sm"><Empty>chưa có ca tính lương</Empty></span>
@@ -209,16 +223,18 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
     money(income.total)
   );
   const nightTotal = incomeByRole.host.night + incomeByRole.co_host.night;
-  const bothRoles = !myTalent.rateHidden && incomeByRole.host.sessions.size > 0 && incomeByRole.co_host.sessions.size > 0;
-  const note = myTalent.rateHidden
-    ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — liên hệ Admin để gán lại."
-    : noRate
-      ? "Rate của bạn OPS chưa nhập nên chưa tính được lương — nhờ OPS nhập ở Talent Pool."
-      : income.missingRate
-        ? "Có ca trong tháng chưa được đặt rate, nên số thu nhập đang thiếu phần của những ca đó."
-        : income.rows.length === 0 && monthDone.length > 0
-          ? "Ca nhập bổ sung từ file của tháng cũ không vào bảng lương ở đây — lương những tháng đó đã chốt ngoài app."
-          : null;
+  const bothRoles = unlocked && !myTalent.rateHidden && incomeByRole.host.sessions.size > 0 && incomeByRole.co_host.sessions.size > 0;
+  const note = !unlocked
+    ? null
+    : myTalent.rateHidden
+      ? "Tài khoản của bạn chưa được liên kết đúng hồ sơ Talent nên chưa xem được Rate Card — liên hệ Admin để gán lại."
+      : noRate
+        ? "Rate của bạn OPS chưa nhập nên chưa tính được lương — nhờ OPS nhập ở Talent Pool."
+        : income.missingRate
+          ? "Có ca trong tháng chưa được đặt rate, nên số thu nhập đang thiếu phần của những ca đó."
+          : income.rows.length === 0 && monthDone.length > 0
+            ? "Ca nhập bổ sung từ file của tháng cũ không vào bảng lương ở đây — lương những tháng đó đã chốt ngoài app."
+            : null;
 
   return (
     <div className="space-y-4 max-w-2xl lg:max-w-7xl">
@@ -234,13 +250,40 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
           <div className="min-w-0">
             <h2 className="text-lg font-black text-[var(--text)] leading-tight truncate">{myTalent.name}</h2>
             <p className="text-xs text-[var(--text-muted)]">
-              {talentRoleLabel(myTalent.role)} · rate {rateText}
-              {!myTalent.rateHidden && (myTalent.assistantRatePerHour || 0) > 0 && (myTalent.ratePerHour || 0) > 0 && myTalent.assistantRatePerHour !== myTalent.ratePerHour ? ` · trợ ${fmtVndFull(myTalent.assistantRatePerHour || 0)}/giờ` : ""}
+              {talentRoleLabel(myTalent.role)}
+              {unlocked ? (
+                <>
+                  {" "}· rate {rateText}
+                  {!myTalent.rateHidden && (myTalent.assistantRatePerHour || 0) > 0 && (myTalent.ratePerHour || 0) > 0 && myTalent.assistantRatePerHour !== myTalent.ratePerHour ? ` · trợ ${fmtVndFull(myTalent.assistantRatePerHour || 0)}/giờ` : ""}
+                </>
+              ) : (
+                <> · rate <span className="tracking-widest">••••</span></>
+              )}
             </p>
           </div>
           <ChevronRight className="w-4 h-4 text-[var(--text-faint)] shrink-0 md:hidden" />
         </button>
-        <MonthPicker value={incomeMonth} onChange={setIncomeMonth} size="sm" />
+        <div className="flex items-center gap-2">
+          {unlocked ? (
+            <button
+              type="button"
+              onClick={onLockNow}
+              className="inline-flex items-center gap-1.5 px-2.5 min-h-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-elevated)] text-xs font-bold text-[var(--text-muted)]"
+              title="Ẩn lại rate và thu nhập ngay"
+            >
+              <Unlock className="w-3.5 h-3.5" /> Khoá lại
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onRequestUnlock}
+              className="inline-flex items-center gap-1.5 px-3 min-h-8 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-300"
+            >
+              <Lock className="w-3.5 h-3.5" /> Xem thu nhập
+            </button>
+          )}
+          <MonthPicker value={incomeMonth} onChange={setIncomeMonth} size="sm" />
+        </div>
       </header>
 
       {/* Tháng này: 4 con số trả lời "tháng này tôi thế nào" trong một hàng */}
@@ -251,7 +294,15 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
               tone="accent"
               icon={<Wallet className="w-3.5 h-3.5" />}
               label="Thu nhập tạm tính"
-              sub={!myTalent.rateHidden && nightTotal > 0 ? `gồm OT đêm ${money(nightTotal)}` : undefined}
+              sub={
+                !unlocked ? (
+                  <button type="button" onClick={onRequestUnlock} className="font-bold text-amber-300 hover:underline">
+                    Nhập mật khẩu để xem
+                  </button>
+                ) : !myTalent.rateHidden && nightTotal > 0 ? (
+                  `gồm OT đêm ${money(nightTotal)}`
+                ) : undefined
+              }
             >
               {incomeValue}
             </Tile>
@@ -382,9 +433,9 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
                             {asHost && s.actualGmv > 0 ? <span className="text-[var(--text-faint)]"> · {fmtVndShort(s.actualGmv)}</span> : null}
                           </span>
                           <span className="font-mono font-bold text-[var(--text)] text-right">{h1(pay?.hours ?? sessionMinutes(s) / 60)}</span>
-                          <span className="font-mono text-right text-[var(--text-muted)]" title={pay && pay.night > 0 ? `Gồm OT đêm ${money(pay.night)}` : undefined}>
-                            {pay && pay.payout > 0 ? money(pay.payout) : ""}
-                            {pay && pay.night > 0 ? <span className="block text-2xs leading-none text-emerald-500">+OT đêm</span> : null}
+                          <span className="font-mono text-right text-[var(--text-muted)]" title={unlocked && pay && pay.night > 0 ? `Gồm OT đêm ${money(pay.night)}` : undefined}>
+                            {!unlocked ? "••••" : pay && pay.payout > 0 ? money(pay.payout) : ""}
+                            {unlocked && pay && pay.night > 0 ? <span className="block text-2xs leading-none text-emerald-500">+OT đêm</span> : null}
                           </span>
                         </div>
                       );
@@ -393,8 +444,11 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2 px-1 text-xs font-black text-[var(--text)]">
-                <span>Tổng tháng</span>
-                <span className="font-mono">{h1(tableHours)}{!myTalent.rateHidden && income.total > 0 ? ` · ${money(income.total)}` : ""}</span>
+                <span>{logBrand === "all" ? "Tổng tháng" : `Tổng · ${logBrand}`}</span>
+                <span className="font-mono">
+                  {h1(filteredLogHours)}
+                  {!unlocked ? " · ••••••" : !myTalent.rateHidden && filteredLogPayout > 0 ? ` · ${money(filteredLogPayout)}` : ""}
+                </span>
               </div>
             </>
           )}
@@ -407,13 +461,14 @@ const MyTalentProfileBody: React.FC<MyTalentProfileProps> = ({
   );
 };
 
-// Cổng mật khẩu (09/11): host/trợ dùng chung PC công ty, người trước quên đăng xuất ⇒ vào Tôi phải nhập lại mật khẩu.
-// Trạng thái mở khoá chỉ nằm trong bộ nhớ của component này: rời tab / tải lại trang / đăng xuất đều khoá lại.
-// Thao tác (chạm, phím, cuộn) gia hạn; không thao tác RATE_LOCK_IDLE_MS thì khoá lại — kiểm cả khi tab bị ẩn rồi hiện lại.
+// Bảo vệ rate & thu nhập tại chỗ (chống nhìn trộm trên PC dùng chung, không khoá phần hiệu suất / giờ công và không chặn
+// lối vào Tài khoản trên điện thoại). Mở khoá chỉ sống trong bộ nhớ component: rời tab / tải lại / đăng xuất / 3 phút không
+// thao tác đều tự khoá lại.
 export const MyTalentProfile: React.FC<MyTalentProfileProps> = (props) => {
   const { signOut } = useAuth();
   const lastActive = useRef<number | null>(null);
   const [unlocked, setUnlocked] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
 
   useEffect(() => {
     if (!unlocked) return;
@@ -437,18 +492,41 @@ export const MyTalentProfile: React.FC<MyTalentProfileProps> = (props) => {
     };
   }, [unlocked]);
 
-  if (!unlocked) {
-    const myTalent = props.talents.find((t) => t.id === props.activeUser.assignedTalentId);
-    return (
-      <RateLockGate
-        name={myTalent?.name ?? props.activeUser.name}
-        onUnlocked={() => {
-          lastActive.current = Date.now();
-          setUnlocked(true);
+  const myTalent = props.talents.find((t) => t.id === props.activeUser.assignedTalentId);
+
+  return (
+    <>
+      <MyTalentProfileBody
+        {...props}
+        unlocked={unlocked}
+        onRequestUnlock={() => setGateOpen(true)}
+        onLockNow={() => {
+          lastActive.current = null;
+          setUnlocked(false);
         }}
-        onSignOut={() => void signOut()}
       />
-    );
-  }
-  return <MyTalentProfileBody {...props} />;
+      {gateOpen && !unlocked && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mở khoá xem rate và thu nhập"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setGateOpen(false);
+          }}
+        >
+          <RateLockGate
+            name={myTalent?.name ?? props.activeUser.name}
+            onClose={() => setGateOpen(false)}
+            onUnlocked={() => {
+              lastActive.current = Date.now();
+              setUnlocked(true);
+              setGateOpen(false);
+            }}
+            onSignOut={() => void signOut()}
+          />
+        </div>
+      )}
+    </>
+  );
 };

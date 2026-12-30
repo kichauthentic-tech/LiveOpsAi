@@ -107,8 +107,7 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
             label: "Của tôi",
             items: [
               { id: "my_shifts", label: "Ca của tôi", icon: CalendarCheck, perm: undefined },
-              { id: "shift_scheduling", label: "Ca đang mở", icon: CalendarClock, perm: undefined },
-              { id: "shift_registered", label: "Ca đã đăng ký", icon: CalendarCheck2, perm: undefined },
+              { id: "shift_scheduling", label: "Đăng ký ca", icon: CalendarClock, perm: undefined },
               { id: "talent_history", label: "Lịch sử ca", icon: History, perm: undefined },
               { id: "my_talent_profile", label: "Tôi", icon: User, perm: undefined }
             ]

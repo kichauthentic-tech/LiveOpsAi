@@ -34,6 +34,13 @@ interface HeaderProps {
     onMarkRead: (ids?: string[]) => void;
     onOpen: (n: AppNotification) => void;
   };
+  /** Lối vào trang Tài khoản trên điện thoại cho role talent (thanh bên bị ẩn nên không còn thẻ người dùng ở góc dưới). */
+  mobileAccount?: {
+    name: string;
+    avatar?: string;
+    active?: boolean;
+    onOpen: () => void;
+  };
 }
 
 const WorkspaceSwitcher: React.FC<{
@@ -216,7 +223,8 @@ export const Header: React.FC<HeaderProps> = ({
   brands = [],
   notifications,
   onOpenHelp,
-  scopeControl
+  scopeControl,
+  mobileAccount
 }) => {
   return (
     <header className="h-16 px-2 sm:px-6 flex items-center justify-between bg-[var(--surface)]/40 backdrop-blur-md relative z-40 text-[var(--text)] gap-2 sm:gap-4">
@@ -244,6 +252,27 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
         {notifications && <NotificationBell {...notifications} />}
+
+        {mobileAccount && (
+          <button
+            type="button"
+            onClick={mobileAccount.onOpen}
+            title={`${mobileAccount.name} — Tài khoản`}
+            aria-label="Tài khoản của tôi"
+            aria-current={mobileAccount.active ? "page" : undefined}
+            className={`md:hidden w-9 h-9 rounded-full overflow-hidden border flex items-center justify-center shrink-0 transition-colors ${
+              mobileAccount.active
+                ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/30"
+                : "border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text)] hover:border-[var(--accent)]"
+            }`}
+          >
+            {mobileAccount.avatar ? (
+              <img src={mobileAccount.avatar} alt="" className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-xs font-black uppercase">{mobileAccount.name.trim().charAt(0) || "?"}</span>
+            )}
+          </button>
+        )}
 
         <ThemeSwitcher />
 

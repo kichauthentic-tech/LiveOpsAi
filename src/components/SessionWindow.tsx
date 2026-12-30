@@ -336,7 +336,8 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
   // Nhường/đổi ca (0212): có đoạn nào của tôi trong ca (kể cả khi không phải người chính) → nút của tôi; ca của người khác → lối vào B.
   const iHoldPart = !!viewer.myTalentId && effectiveSegments(s).some((g) => g.talentId === viewer.myTalentId);
   const swapOpen = !isOps && s.status !== "Cancelled" && s.date >= today && !monthClosed;
-  const canDropout = isMine && !isOps && !!onRequestDropout && s.status !== "Cancelled" && s.date >= today;
+  // Người đứng một đoạn giữa ca (staffSegments) cũng cần báo bận được như host/trợ gốc.
+  const canDropout = (isMine || iHoldPart) && !isOps && !!onRequestDropout && s.status !== "Cancelled" && s.date >= today;
   const doDropout = async () => {
     if (!onRequestDropout) return;
     setDropoutSending(true);
@@ -719,9 +720,16 @@ export const SessionWindow: React.FC<SessionWindowProps> = ({
                   Đã báo cho vận hành. <b>Lịch chưa đổi</b> — chờ OPS xác nhận người thay, và theo dõi thông báo ở chuông.
                 </p>
               ) : !dropoutOpen ? (
-                <button onClick={() => setDropoutOpen(true)} className="inline-flex items-center gap-1.5 text-2xs font-bold text-amber-300 hover:text-amber-200 transition-colors">
-                  <Hand className="w-3.5 h-3.5" /> Tôi không đi được ca này
-                </button>
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setDropoutOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded-lg border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/15 text-xs font-bold text-amber-300 transition-colors"
+                  >
+                    <Hand className="w-3.5 h-3.5" /> Báo bận khẩn cấp (nhờ OPS thay)
+                  </button>
+                  <p className="text-2xs text-[var(--text-faint)]">Nếu đã có người nhận thay, ưu tiên dùng "Nhường hoặc đổi ca này" ở trên.</p>
+                </div>
               ) : (
                 <div className="rounded-xl border border-amber-800 bg-amber-950/40 p-3 space-y-2">
                   <p className="text-xs text-amber-200">

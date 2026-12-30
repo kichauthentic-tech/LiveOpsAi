@@ -640,8 +640,9 @@ export default function App() {
   // được trên điện thoại — có lịch mới cần xem (1) + chỗ bị xếp trùng giờ; KHÔNG đếm ca "cần giao" (admin giao trên máy phòng
   // live, user chốt 16/10). Chấm của "Đăng ký" = ca đang mở mình chưa đăng ký.
   const myTalentIdForApp = currentRole === "talent" ? activeUser.assignedTalentId : undefined;
-  const talentMyShifts = useMemo(() => mySessions(visibleSessions, myTalentIdForApp), [visibleSessions, myTalentIdForApp]);
-  const talentClashCount = useMemo(() => myClashes(visibleSessions, myTalentIdForApp, getTodayDate()).length, [visibleSessions, myTalentIdForApp]);
+  // Dùng visibleScheduleSessions (gồm cả ca Website) để badge/trùng giờ/nhận lịch/đăng ký khớp với lịch hiển thị ở TalentToday.
+  const talentMyShifts = useMemo(() => mySessions(visibleScheduleSessions, myTalentIdForApp), [visibleScheduleSessions, myTalentIdForApp]);
+  const talentClashCount = useMemo(() => myClashes(visibleScheduleSessions, myTalentIdForApp, getTodayDate()).length, [visibleScheduleSessions, myTalentIdForApp]);
   const talentOpenCount = useMemo(() => {
     if (!myTalentIdForApp) return 0;
     const mine = new Set(shiftRegistrations.filter((r) => r.talentId === myTalentIdForApp).map((r) => r.slotId));
@@ -651,9 +652,20 @@ export default function App() {
   }, [shiftSlots, shiftRegistrations, myTalentIdForApp, talentMyShifts]);
   // T2 (0169): ca mới xếp / đổi giờ chưa bấm "Đã nhận".
   const { acks: talentAcks, loadedAt: talentAcksAt, ack: handleAckShifts } = useShiftAcks(!!myTalentIdForApp);
-  const talentAckCount = useMemo(
-    () => (talentAcks ? myPendingAcks(visibleSessions, myTalentIdForApp, talentAcks, talentAcksAt).length : 0),
-    [visibleSessions, myTalentIdForApp, talentAcks, talentAcksAt]
+  const talentPendingAcks = useMemo(
+    () => (talentAcks ? myPendingAcks(visibleScheduleSessions, myTalentIdForApp, talentAcks, talentAcksAt) : []),
+    [visibleScheduleSessions, myTalentIdForApp, talentAcks, talentAcksAt]
+  );
+  const talentAckCount = talentPendingAcks.length;
+  const talentPendingAckIds = useMemo(() => new Set(talentPendingAcks.map((p) => p.session.id)), [talentPendingAcks]);
+  const talentIncomingSwapCount = useMemo(
+    () => (myTalentIdForApp ? swaps.items.filter((r) => r.status === "pending_peer" && r.toTalent === myTalentIdForApp).length : 0),
+    [swaps.items, myTalentIdForApp]
+  );
+  const talentMyBadge = myBadgeCount(talentAckCount, talentClashCount, talentIncomingSwapCount);
+  // Gộp tab "Ca đang mở" + "Ca đã đăng ký" thành 1 tab "Đăng ký ca" — giữ hỗ trợ link cũ /da-dang-ky.
+  const [signupInitialMode, setSignupInitialMode] = useState<"open" | "registered">(() =>
+    initialRoute?.tab === "shift_registered" ? "registered" : "open"
   );
 
   // Workspace thật đang áp dụng — role "brand" bị ép cứng vào brand của chính họ (không cho
@@ -1577,7 +1589,21 @@ export default function App() {
   const WEBSITE_NAV_GROUPS = BRAND_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.id === "brand_calendar") })).filter((g) => g.items.length > 0);
   const baseNavGroups =
     isWebsiteWs ? WEBSITE_NAV_GROUPS : effectiveWorkspace.type === "brand" ? BRAND_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !hiddenBrandTabs.has(i.id)) })) : AGENCY_NAV_GROUPS;
-  const navGroups = swapWaiting > 0 ? baseNavGroups.map((g) => ({ ...g, items: g.items.map((i) => (i.id === "calendar" ? { ...i, count: swapWaiting } : i)) })) : baseNavGroups;
+  const navGroups =
+    currentRole === "talent"
+      ? baseNavGroups.map((g) => ({
+          ...g,
+          items: g.items.map((i) =>
+            i.id === "my_shifts" && talentMyBadge > 0
+              ? { ...i, count: talentMyBadge }
+              : i.id === "shift_scheduling" && talentOpenCount > 0
+                ? { ...i, count: talentOpenCount }
+                : i
+          )
+        }))
+      : swapWaiting > 0
+        ? baseNavGroups.map((g) => ({ ...g, items: g.items.map((i) => (i.id === "calendar" ? { ...i, count: swapWaiting } : i)) }))
+        : baseNavGroups;
   // Brand có kênh trên một sàn — danh sách brand của màn số liệu agency theo sàn đó.
   const brandsOn = (p: ReportPlatform) => visibleBrands.filter((b) => (brandPlatformsMap[b.id] ?? []).includes(p));
   // Màn "mọi kênh" của agency khi đang "Tất cả": mỗi sàn một khối (đầu khối có nhãn sàn), số hiệu suất không cộng giữa hai sàn.
@@ -1730,7 +1756,15 @@ export default function App() {
   // "Nhân sự ca" (agency) đã bỏ 08/10 — chỉ còn "Đăng Ký Ca" của talent dùng id này. Link /nhan-su-ca và activeTab đã lưu của
   // ops/ceo/admin chuyển về Bảng Vận Hành (nơi chốt người), không rơi vào màn "Quyền Truy Cập Bị Hạn Chế".
   useEffect(() => {
-    if (!profile || currentRole === "talent") return;
+    if (!profile) return;
+    if (currentRole === "talent") {
+      // Link cũ /da-dang-ky hoặc localStorage cũ: mở thẳng tab Đăng ký ca ở chế độ "Đã đăng ký".
+      if (activeTab === "shift_registered") {
+        setSignupInitialMode("registered");
+        setActiveTab("shift_scheduling");
+      }
+      return;
+    }
     if (activeTab === "shift_scheduling") {
       setActiveTab("calendar");
       return;
@@ -1922,6 +1956,19 @@ export default function App() {
                 onMarkRead: notifications.markRead,
                 onOpen: handleOpenNotification
               }}
+              mobileAccount={
+                currentRole === "talent"
+                  ? {
+                      name: activeUser.name,
+                      avatar: talents.find((t) => t.id === activeUser.assignedTalentId)?.avatar || activeUser.avatar,
+                      active: activeTab === "account_settings",
+                      onOpen: () => {
+                        setActiveTab("account_settings");
+                        setMobileMenuOpen(false);
+                      }
+                    }
+                  : undefined
+              }
             />
           </div>
         </div>
@@ -2325,6 +2372,7 @@ export default function App() {
                         myTalentId={activeUser.assignedTalentId}
                         currentRole={currentRole}
                         schemes={promoSchemes}
+                        pendingAckIds={talentPendingAckIds}
                         onSessionsUpdated={handleSessionsUpdated}
                         onRequestDropout={handleRequestDropout}
                       />
@@ -2334,8 +2382,7 @@ export default function App() {
 
                 {(activeTab === "shift_scheduling" || activeTab === "shift_registered") && currentRole === "talent" && (
                   <TalentShiftSignup
-                    mode={activeTab === "shift_registered" ? "registered" : "open"}
-                    onOpenTab={setActiveTab}
+                    initialMode={activeTab === "shift_registered" ? "registered" : signupInitialMode}
                     brands={visibleBrands}
                     shiftSlots={shiftSlots}
                     shiftRegistrations={shiftRegistrations}
@@ -2781,7 +2828,7 @@ export default function App() {
               setActiveTab(tab);
               setMobileMenuOpen(false);
             }}
-            badges={{ my_shifts: myBadgeCount(talentAckCount, talentClashCount), shift_scheduling: talentOpenCount }}
+            badges={{ my_shifts: talentMyBadge, shift_scheduling: talentOpenCount }}
           />
         )}
       </div>
