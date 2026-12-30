@@ -491,8 +491,10 @@ export const KeyMetricsDemoPage: React.FC<{
   monthLabel: (m: string) => string;
   /** "1–26" khi tháng còn dở. */
   windowNote?: string;
+  /** Bảng phụ đặt dưới bảng Key Metrics cả tháng (vd Key Metrics theo loại ngày ở flow 11 trang). */
+  extra?: React.ReactNode;
   insight: React.ReactNode;
-}> = ({ no, title, headline, months, directShare, monthLabel, windowNote, insight }) => {
+}> = ({ no, title, headline, months, directShare, monthLabel, windowNote, extra, insight }) => {
   // Audit 27/11: chỉ còn "Cả tháng". 4 tab loại ngày trùng từng ô với bảng "Số đo từng loại ngày" ở trang Phân tích nguyên nhân. Bảng đó user bỏ 27/12.
   const tab: KeyMetricsTab = "all";
   const table = keyMetricsTable(months, tab);
@@ -552,6 +554,7 @@ export const KeyMetricsDemoPage: React.FC<{
           </span>
         </DemoLegend>
       </DemoPanel>
+      {extra}
       {insight}
     </DemoPage>
   );

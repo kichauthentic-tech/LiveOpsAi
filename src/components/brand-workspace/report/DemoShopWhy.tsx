@@ -433,7 +433,26 @@ const FunnelPanel: React.FC<{ funnel: NonNullable<DemoWhyProps["funnel"]>; prevS
   );
 };
 
-export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, peakRows = [], extra, insight }) => {
+export const DayTypeFactorPanel: React.FC<Pick<DemoWhyProps, "dayRows" | "peakRows">> = ({ dayRows, peakRows = [] }) => {
+  const DAY = useDayNames();
+  if (!dayRows.length) return null;
+  const dayHtml = tbl(
+    [t("Loại ngày", "Day type"), METRIC.liveHours, METRIC.viewsPerHour, METRIC.liveCtr, METRIC.ctor, METRIC.aov, METRIC.gmvPerHour, t("Đánh giá", "Assessment")],
+    withPeaks(dayRows, peakRows).map((r) => factorCells(r, DAY[r.key], FACTOR_ORDER.map((f) => r.change[f]), r.change.gmvPerHour)),
+    [7]
+  );
+  return (
+    <div className="pn">
+      <div className="pnh">{t("Thay đổi các yếu tố theo loại ngày", "Factor changes by day type")}</div>
+      <div className="pns">{t("% thay đổi tháng này so với tháng trước; mỗi loại ngày so với chính nó theo lịch Campaign. Chỉ tô ô thay đổi từ 10% trở lên.", "% change this month vs last month; each day type compared with itself per the Campaign calendar. Only changes of 10% or more are coloured.")}</div>
+      {peakNote(peakRows, METRIC.gmvPerHour) && <p className="pns"><b>{peakNote(peakRows, METRIC.gmvPerHour)}</b></p>}
+      <Tbl html={dayHtml} />
+      <div className="legend"><span>{t(`Màu xanh: tăng · màu đỏ: giảm. ${METRIC.liveHours} do lịch quyết định nên đọc kèm số giờ, không coi là tốt hay xấu.`, `Green: up · red: down. ${METRIC.liveHours} are set by the schedule, so read it alongside the hours, not as good or bad.`)}</span></div>
+    </div>
+  );
+};
+
+export const DemoWhyPage: React.FC<DemoWhyProps & { hideDayRows?: boolean }> = ({ no, title, fallbackHeadline, windowLabel, prevShort, stats, drivers, driverLabels, funnel, dayRows, peakRows = [], hideDayRows = false, extra, insight }) => {
   const DAY = useDayNames();
   const { lean } = useFlow();
   const c = (p: number | null, q: number | null) => pctOf(p, q);
@@ -470,15 +489,6 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
     );
   }
 
-  // Thay đổi các yếu tố theo loại ngày
-  const dayHtml = dayRows.length
-    ? tbl(
-        [t("Loại ngày", "Day type"), METRIC.liveHours, METRIC.viewsPerHour, METRIC.liveCtr, METRIC.ctor, METRIC.aov, METRIC.gmvPerHour, t("Đánh giá", "Assessment")],
-        withPeaks(dayRows, peakRows).map((r) => factorCells(r, DAY[r.key], FACTOR_ORDER.map((f) => r.change[f]), r.change.gmvPerHour)),
-        [7]
-      )
-    : "";
-
   return (
     <>
       <DemoHead no={no} title={title} headline={peakHeadline(peakRows, METRIC.gmvPerHour, gphChange) ?? headline} kpis={kpis} />
@@ -490,15 +500,7 @@ export const DemoWhyPage: React.FC<DemoWhyProps> = ({ no, title, fallbackHeadlin
         </div>
         {!lean && funnel && <FunnelPanel funnel={funnel} prevShort={prevShort} />}
       </div>
-      {dayHtml && (
-        <div className="pn">
-          <div className="pnh">{t("Thay đổi các yếu tố theo loại ngày", "Factor changes by day type")}</div>
-          <div className="pns">{t("% thay đổi tháng này so với tháng trước; mỗi loại ngày so với chính nó theo lịch Campaign. Chỉ tô ô thay đổi từ 10% trở lên.", "% change this month vs last month; each day type compared with itself per the Campaign calendar. Only changes of 10% or more are coloured.")}</div>
-          {peakNote(peakRows, METRIC.gmvPerHour) && <p className="pns"><b>{peakNote(peakRows, METRIC.gmvPerHour)}</b></p>}
-          <Tbl html={dayHtml} />
-          <div className="legend"><span>{t(`Màu xanh: tăng · màu đỏ: giảm. ${METRIC.liveHours} do lịch quyết định nên đọc kèm số giờ, không coi là tốt hay xấu.`, `Green: up · red: down. ${METRIC.liveHours} are set by the schedule, so read it alongside the hours, not as good or bad.`)}</span></div>
-        </div>
-      )}
+      {!hideDayRows && <DayTypeFactorPanel dayRows={dayRows} peakRows={peakRows} />}
       {extra}
       {insight}
     </>

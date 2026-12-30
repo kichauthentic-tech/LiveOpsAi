@@ -62,7 +62,7 @@ import { LiveGmvMaxPanel } from "./report/LiveGmvMaxPanel";
 import { adsShopShare, liveAdsCoverage, liveGmvMaxMonth } from "../../lib/report/liveGmvMax";
 import { ProductsPageBody, productsKpis, skuExtras, type ProductsPageData } from "./report/ProductsPage";
 import { HostPageBody, hostKpis, type HostPageData, MIN_RANK_SESSIONS } from "./report/HostPage";
-import { DemoInsight, DemoShopPage, DemoWhyPage } from "./report/DemoShopWhy";
+import { DayTypeFactorPanel, DemoInsight, DemoShopPage, DemoWhyPage } from "./report/DemoShopWhy";
 import { attributionByType, attributionMonth } from "../../lib/report/liveAttribution";
 import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
@@ -1658,6 +1658,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             funnel={funnel && funnel.length === 5 ? { impressions: funnel[0], views: funnel[1], productImpressions: funnel[2], productClicks: funnel[3], orders: funnel[4] } : null}
             dayRows={dayTypeRows}
             peakRows={classic ? [] : peakRows}
+            hideDayRows={!classic}
             extra={!classic && part("shop", null)}
             insight={demoInsight("why")}
           />
@@ -1918,6 +1919,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
             directShare={scope.inhouseLive ? undefined : keyDirectShare}
             monthLabel={monthShort}
             windowNote={cmp.partial ? `1–${Number(cmp.curEnd.slice(8))}` : undefined}
+            extra={!classic && <DayTypeFactorPanel dayRows={dayTypeRows} peakRows={peakRows} />}
             insight={demoInsight("keymetrics")}
           />
       </>
