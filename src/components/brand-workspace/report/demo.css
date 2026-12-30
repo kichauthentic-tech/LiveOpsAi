@@ -152,6 +152,7 @@
 .rt .tabs{display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;}
 .rt .tabs button{font: inherit; font-size: 12px; font-weight: 600; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; cursor: pointer;}
 .rt .tabs button:hover{color: var(--cream);}
+.rt .tabs button.on{color: var(--gold); background: color-mix(in srgb, var(--gold) 15%, transparent); border-color: color-mix(in srgb, var(--gold) 50%, var(--line)); font-weight: 700;}
 .rt .pill{display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap;}
 .rt .pill.g{color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent);}
 .rt .pill.r{color: var(--red); background: color-mix(in srgb, var(--red) 15%, transparent); border-color: color-mix(in srgb, var(--red) 30%, transparent);}

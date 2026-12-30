@@ -228,9 +228,10 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const h = s.headline;
   const o = s.overview;
   const { showToast } = useToast();
-  // Audit 27/11 (cùng TikTok): Key Metrics chỉ "Cả tháng" — tab loại ngày trùng bảng "Số đo từng loại ngày" ở trang Nguyên nhân.
-  const kmTab: ShopeeTab = "all";
+  const [pickedKmTab, setPickedKmTab] = useState<ShopeeTab>("all");
   const pm = useMemo(() => shopeePageModel(s), [s]);
+  const kmTabs: ShopeeTab[] = (["all", ...SHOPEE_BUCKETS] as ShopeeTab[]).filter((k) => k === "all" || pm.km[k].sessions.some((n) => n > 0));
+  const kmTab: ShopeeTab = kmTabs.includes(pickedKmTab) ? pickedKmTab : "all";
   // Ads ngoài phạm vi dịch vụ (0190) ⇒ bỏ lời nhắc thiếu file Ads.
   const opsNotes = useMemo(() => (canManage ? shopeeNotes(s, "ops").filter((t) => scope.ads || !/file Ads/.test(t)) : []), [canManage, s, scope.ads]);
   const months = pm.model.months;
@@ -820,6 +821,15 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
                   `Green (better) / red (worse) when a metric changes 10% or more vs the month before. ${METRIC.liveHours} and volume metrics that follow hours (${SM.gmv}, ${METRIC.orders}, ${METRIC.itemsSoldShopee}, ${METRIC.viewers}, ${METRIC.atc}) are coloured by direction: green up, red down.`
                 )}
               >
+                {kmTabs.length > 1 && (
+                  <div className="tabs" role="tablist" aria-label={tr("Loại ngày", "Day type")} data-export-hide>
+                    {kmTabs.map((k) => (
+                      <button key={k} type="button" role="tab" aria-selected={k === kmTab} className={k === kmTab ? "on" : undefined} onClick={() => setPickedKmTab(k)}>
+                        {k === "all" ? tr("Toàn tháng", "Full month") : SHOPEE_TAB_LABEL[k]}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <DemoTable html={tbl(kmHead, kmRows)} id="km" />
                 <DemoLegend>
                   <span>

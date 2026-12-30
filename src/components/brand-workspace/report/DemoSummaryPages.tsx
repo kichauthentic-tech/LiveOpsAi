@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { fmtFixed, fmtNum } from "../../../lib/format";
 import { CHANNEL, METRIC, metricFor } from "../../../lib/metricGlossary";
 import { fmtKeyMetric, KEY_METRIC_GROUPS, KEY_METRICS, type KeyMetricKey } from "../../../lib/report/keyMetrics";
-import { keyMetricsTable, type KeyMetricsMonth, type KeyMetricsTab, type ScoreRow } from "../../../lib/report/brandReport";
+import { KEY_METRICS_TABS, keyMetricsTable, type KeyMetricsMonth, type KeyMetricsTab, type ScoreRow } from "../../../lib/report/brandReport";
 import type { BridgePoint, PlanHourRow } from "../../../lib/report/reportVisuals";
 import type { CampDayBucket } from "../../../lib/campaignDays";
 import { parseRatePct, type RefundTrackRow } from "../../../lib/report/nextMonthPlan";
@@ -495,8 +495,11 @@ export const KeyMetricsDemoPage: React.FC<{
   extra?: React.ReactNode;
   insight: React.ReactNode;
 }> = ({ no, title, headline, months, directShare, monthLabel, windowNote, extra, insight }) => {
-  // Audit 27/11: chỉ còn "Cả tháng". 4 tab loại ngày trùng từng ô với bảng "Số đo từng loại ngày" ở trang Phân tích nguyên nhân. Bảng đó user bỏ 27/12.
-  const tab: KeyMetricsTab = "all";
+  const DAY = useDayNames();
+  const [pickedTab, setPickedTab] = useState<KeyMetricsTab>("all");
+  const tabs = KEY_METRICS_TABS.filter((k) => k === "all" || months.some((m) => m.stats[k].sessions > 0));
+  const tab: KeyMetricsTab = tabs.includes(pickedTab) ? pickedTab : "all";
+  const tabLabel = (k: KeyMetricsTab) => (k === "all" ? t("Toàn tháng", "Full month") : DAY[k as CampDayBucket]);
   const table = keyMetricsTable(months, tab);
   const byKey = new Map(table.rows.map((r) => [r.def.key, r]));
   const rows: TableRow[] = [];
@@ -540,12 +543,25 @@ export const KeyMetricsDemoPage: React.FC<{
     <DemoPage>
       <DemoHead no={no} title={title} headline={headline} />
       <DemoPanel
-        title={t(`${KEY_METRICS.length} chỉ số qua ${months.length} tháng, ${windowNote ? `cùng kỳ ${windowNote}` : "tính cả tháng"}`, `${KEY_METRICS.length} metrics over ${enCount(months.length, "month")}, ${windowNote ? `same period ${windowNote}` : "full month"}`)}
+        title={
+          tab === "all"
+            ? t(`${KEY_METRICS.length} chỉ số qua ${months.length} tháng, ${windowNote ? `cùng kỳ ${windowNote}` : "tính cả tháng"}`, `${KEY_METRICS.length} metrics over ${enCount(months.length, "month")}, ${windowNote ? `same period ${windowNote}` : "full month"}`)
+            : t(`${KEY_METRICS.length} chỉ số qua ${months.length} tháng — ${tabLabel(tab)}${windowNote ? ` (cùng kỳ ${windowNote})` : ""}`, `${KEY_METRICS.length} metrics over ${enCount(months.length, "month")} — ${tabLabel(tab)}${windowNote ? ` (same period ${windowNote})` : ""}`)
+        }
         sub={t(
           `Tỷ lệ và số theo giờ tô xanh (tốt lên) / đỏ (xấu đi) khi thay đổi từ 10% trở lên so với tháng liền trước. ${METRIC.liveHours} và các chỉ số số lượng đi theo giờ (${METRIC.gmv}, ${METRIC.orders}, ${METRIC.itemsSold}, ${METRIC.productImpressions}, ${METRIC.productClicks}, ${METRIC.views}, ${METRIC.liveImpressions}) cùng ${METRIC.upt} (gồm quà tặng) và ${METRIC.avgPrice} tô theo chiều: tăng xanh, giảm đỏ.`,
           `Rates and per-hour figures turn green (better) / red (worse) when they change 10% or more vs the month before. ${METRIC.liveHours} and volume metrics that follow hours (${METRIC.gmv}, ${METRIC.orders}, ${METRIC.itemsSold}, ${METRIC.productImpressions}, ${METRIC.productClicks}, ${METRIC.views}, ${METRIC.liveImpressions}) together with ${METRIC.upt} (includes free gifts) and ${METRIC.avgPrice}, are coloured by direction: green up, red down.`
         )}
       >
+        {tabs.length > 1 && (
+          <div className="tabs" role="tablist" aria-label={t("Loại ngày", "Day type")} data-export-hide>
+            {tabs.map((k) => (
+              <button key={k} type="button" role="tab" aria-selected={k === tab} className={k === tab ? "on" : undefined} onClick={() => setPickedTab(k)}>
+                {tabLabel(k)}
+              </button>
+            ))}
+          </div>
+        )}
         <DemoTable html={tbl(head, rows)} id="km" />
         <DemoLegend>
           {directShare && <span>{t("Dòng Direct vs Indirect lấy từ file Shop Analytics, tính trên mọi phiên của tài khoản shop.", "The Direct vs Indirect row comes from the Shop Analytics file, across all sessions of the shop account.")}</span>}
