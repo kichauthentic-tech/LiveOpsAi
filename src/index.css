@@ -885,6 +885,11 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 .sc-chip[data-me="true"] > svg { opacity: 1; }
 .sc-chip > svg { width: 11px; height: 11px; flex: none; opacity: .78; }
 .sc-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 155px) {
+  .sc-who { gap: 3px; }
+  .sc-chip { font-size: 10.5px; padding: 1px 4px; gap: 2.5px; }
+  .sc-chip > svg { width: 10px; height: 10px; }
+}
 
 /* Dòng lệch giờ / trễ — chỉ xuất hiện khi có, tách khỏi hàng đầu nên không đẩy sàn/tick xuống dòng. */
 .sc-alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
@@ -934,26 +939,24 @@ html:not(.dark) [class~="border-slate-700"], html:not(.dark) [class~="border-sla
 .sc-foot { display: flex; align-items: center; gap: 8px; min-width: 0; padding-top: 4px; border-top: 1px solid color-mix(in srgb, var(--b) 22%, var(--border)); }
 .sc-foot:not(:has(.sc-pill, .sc-metric)) { display: none; }
 .sc-title { display: none; flex: 1 1 0; font-size: 11px; font-weight: 600; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.sc-pill { flex: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 800; line-height: 1.1; white-space: nowrap; color: var(--text); display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--b) 16%, transparent); border: 1px solid color-mix(in srgb, var(--b) 38%, transparent); }
+.sc-pill { flex: none; font-size: 11px; font-weight: 800; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--text); display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--b) 16%, transparent); border: 1px solid color-mix(in srgb, var(--b) 38%, transparent); }
 .dark .sc-pill { background: color-mix(in srgb, var(--b) 24%, transparent); border-color: color-mix(in srgb, var(--b) 48%, transparent); }
 .sc-pill-result { background: color-mix(in srgb, var(--text) 7%, transparent); border-color: var(--border); color: var(--text); }
 .sc-tg { display: inline-block; width: 11px; height: 11px; margin-right: 3px; color: var(--b); flex: none; }
 .sc-brief .sc-tg { display: none; }
 
 .sc-metric { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
-.sc-metric-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.sc-metric-vals { display: inline-flex; align-items: baseline; gap: 3px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.sc-metric-vals > b { font-weight: 900; color: var(--text); }
-.sc-metric-vals > i { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
-/* Thẻ hẹp (ô Lịch Tháng / cột 7 ngày ~115–155px): tách Thực đạt + % lên hàng 1, Target xuống hàng 2 để không bao giờ tràn số 3 chữ số (vd 158,4M / 107,6M 147%). */
+.sc-metric-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 4px; font-size: 11px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sc-metric-vals { display: inline-flex; align-items: baseline; gap: 2px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.sc-metric-vals > b { font-weight: 800; color: var(--text); }
+.sc-metric-vals > i { font-style: normal; font-size: 10.5px; font-weight: 600; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+/* Thẻ hẹp (ô Lịch Tháng / cột 7 ngày / ca 2h Lịch Ngày ~101–155px): giữ "Thực / Target" liền một cụm (không rớt "/ 5,6M" lẻ loi xuống dòng);
+   thu cỡ chữ nhẹ để số thường vừa 1 hàng, chỉ khi số quá dài (vd 158,4M / 107,6M 147%) thì % tự xuống dòng gọn góc phải. */
 @container (max-width: 155px) {
-  .sc-metric-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; row-gap: 2px; }
-  .sc-metric-vals { display: contents; }
-  .sc-metric-vals > b { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sc-metric-pct { grid-column: 2; grid-row: 1; text-align: right; }
-  .sc-metric-vals > i { grid-column: 1 / -1; grid-row: 2; }
+  .sc-metric-row { font-size: 10.5px; }
+  .sc-metric-vals > i { font-size: 10px; }
 }
-.sc-metric-pct { font-style: normal; font-weight: 900; flex: none; }
+.sc-metric-pct { font-style: normal; font-weight: 800; flex: none; margin-left: auto; }
 .sc-metric-pct[data-level="hit"] { color: #059669; }
 .dark .sc-metric-pct[data-level="hit"] { color: #34d399; }
 .sc-metric-pct[data-level="mid"] { color: #64748b; }
