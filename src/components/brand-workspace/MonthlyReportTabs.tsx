@@ -31,7 +31,7 @@ import { contextInsight, HostInsightRow, hostVsPeer, InsightSection, peopleInsig
 import { CAMP_DAY_BUCKET_ORDER, effectiveCamp, resolveCampBucketType, type CampDayBucket, type CampOverrides, campNames, campBucketLabel } from "../../lib/campaignDays";
 import { liveFunnel, sessionSpread } from "../../lib/report/rhythm";
 import { adsMonthStats, adsPrevSameCut } from "../../lib/dataraw/adsCampaignOverview";
-import { fmtKeyMetric, KEY_METRICS, keyMetricSheetColumns, keyMetricSheetLabel, keyMetricSheetValue, keyMetricValue, type KeyMetrics } from "../../lib/report/keyMetrics";
+import { addKeyInput, emptyKeyCounts, fmtKeyMetric, KEY_METRICS, keyInputFromRow, keyMetrics, keyMetricSheetColumns, keyMetricSheetLabel, keyMetricSheetValue, keyMetricValue, type KeyMetrics } from "../../lib/report/keyMetrics";
 import { byHost, byHostDayType, dayTypeTeamTotals, dayTypeMetrics, sumDayTypeParts, HOST_DAY_TYPE_ORDER, dataQuality, filterSessions, hostKey, splitUnassignedHost, DataQuality } from "../../lib/performance/hostPerformance";
 
 import { fmtDateVn, fmtFixed, fmtVndFull, fmtVndShort } from "../../lib/format";
@@ -68,7 +68,7 @@ import { adsTrackingMonth, type AdsDayRow } from "../../lib/ads/adsTracking";
 import { fetchAdsDaily } from "../../lib/db/adsDaily";
 import { AffiliateTrackPanel } from "./report/AffiliateTrackPanel";
 import { MonthChangesPage, changeSheets } from "./report/MonthChangesPage";
-import type { BoardInput } from "../../lib/report/monthBoard";
+import type { BoardInput, DailyLiveMetrics } from "../../lib/report/monthBoard";
 import type { ShopDayLite } from "../../lib/dataraw/monthlyProductSlice";
 import { liveDays } from "../../lib/timeline/sessions";
 import { CH_COLOR, KeyMetricsDemoPage, NmvDemoPage, SummaryDemoPage, type NmvMonth } from "./report/DemoSummaryPages";
@@ -1275,7 +1275,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const shownPrev = <T,>(x: T | null): T | null => (hiddenMonths.has(prevMonth) ? null : x);
   const visibleSections = SECTIONS.filter((s) => sectionShown[s.id]);
   const nav = flowNav({
-    summary: true, changes: sectionShown.changes, why: true, people: true, slots: canManage || hostData.slots.some((x) => x.cur != null) || !!view.orders.cur, products: sectionShown.products,
+    summary: true, changes: sectionShown.changes, people: true, slots: canManage || hostData.slots.some((x) => x.cur != null) || !!view.orders.cur, products: sectionShown.products,
     customers: sectionShown.orders || sectionShown.traffic || !!view.customers.cur, ads: sectionShown.ads, affiliate: sectionShown.affiliate, next: true, keymetrics: true
   });
   const secNo = (id: ReportSectionId) => (classic ? String(visibleSections.findIndex((s) => s.id === id) + 1) : nav.no(id));
@@ -1313,6 +1313,31 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   });
   const railItems = pages.map((x) => ({ id: x.id, label: x.label }));
   const liveByDate = useMemo(() => liveDays(sessions, start, end), [sessions, start, end]);
+  const liveMetricsByDate = useMemo(() => {
+    const byDate = new Map<string, ReturnType<typeof emptyKeyCounts>>();
+    for (const r of liveCurrent?.rows ?? []) {
+      const d = vnDateOf(r.startTime);
+      if (d < start || d > end) continue;
+      const acc = byDate.get(d) ?? emptyKeyCounts();
+      addKeyInput(acc, keyInputFromRow(r));
+      byDate.set(d, acc);
+    }
+    const out = new Map<string, DailyLiveMetrics>();
+    for (const [d, acc] of byDate) {
+      const m = keyMetrics(acc);
+      out.set(d, {
+        gmv: m.gmv,
+        hours: m.hours,
+        gmvPerHour: m.gmvPerHour,
+        viewsPerHour: m.viewsPerHour,
+        err: m.err,
+        liveCtr: m.liveCtr,
+        ctor: m.ctor,
+        aov: m.aov
+      });
+    }
+    return out;
+  }, [liveCurrent, start, end]);
   // Cột từng ngày ở trang Diễn biến tách theo đúng các kênh (và màu) của bảng Total GMV theo kênh.
   const showAds = sectionShown.ads;
   const boardInput = (): BoardInput => {
@@ -1676,7 +1701,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     ),
     changes: () => (
       <>
-          <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="TikTok" changes={view.changes} live={liveByDate} canManage={canManage} board={boardInput()} />
+          <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="TikTok" changes={view.changes} live={liveByDate} canManage={canManage} board={boardInput()} liveMetrics={liveMetricsByDate} />
       </>
     ),
     products: () => (
@@ -1932,7 +1957,6 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
   const flowBody: Record<FlowPageId, () => React.ReactNode> = {
     summary: () => lead("summary"),
     changes: () => lead("changes"),
-    why: () => lead("why"),
     people: () => lead("people"),
     slots: () => <SlotsPage no={nav.no("slots")} title={nav.title("slots")} platform="TikTok" data={hostData} book={view.orders.cur} prev={shownPrev(view.orders.prev)} camps={view.changes?.camps ?? null} canManage={canManage} insight={demoInsight("slots")} />,
     products: () => <>{lead("products")}{pageInsight("products")}</>,
@@ -1953,7 +1977,7 @@ export const MonthlyReportTabs: React.FC<MonthlyReportTabsProps> = ({ brandId, b
     ads: () => lead("ads"),
     affiliate: () => lead("affiliate"),
     next: () => lead("next"),
-    keymetrics: () => lead("keymetrics")
+    keymetrics: () => <>{lead("keymetrics")}{part("why", t("Nguyên nhân livestream tăng, giảm", "What drove livestream results"), { insight: true })}</>
   };
 
 

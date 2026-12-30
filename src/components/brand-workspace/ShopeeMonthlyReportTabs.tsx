@@ -7,7 +7,7 @@ import { PAL, alpha, SECTIONS, type ReportSectionId } from "./report/theme";
 import { fmtInt } from "./report/format";
 import { PageHead, PagePager, PageRail, type PageMetric } from "./report/ui";
 import { MonthChangesPage, changeSheets } from "./report/MonthChangesPage";
-import type { BoardInput } from "../../lib/report/monthBoard";
+import type { BoardInput, DailyLiveMetrics } from "../../lib/report/monthBoard";
 import { DemoHead as WhyHead, DemoInsight, factorCells, peakHeadline, peakNote, withPeaks, type DemoKpi as WhyKpi } from "./report/DemoShopWhy";
 import { DemoHead, DemoLegend, DemoPage, DemoPanel, DemoStack, DemoTable, Html } from "./report/DemoBlocks";
 import { ShopeeAdsPage, shopeeAdsMetrics } from "./report/ShopeeAdsPage";
@@ -462,7 +462,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const visible = PAGES.filter((p) => shown[p.id]);
   const hasPromo = !!shop && !!(shop.discount || shop.voucher || trend.some((m) => m.discountSales != null || m.voucherSales != null));
   const nav = flowNav({
-    summary: true, changes: shown.changes, why: true, people: true, slots: canManage || hostData.slots.some((x) => x.cur != null) || !!s.orders?.cur, products: shown.products || hasPromo,
+    summary: true, changes: shown.changes, people: true, slots: canManage || hostData.slots.some((x) => x.cur != null) || !!s.orders?.cur, products: shown.products || hasPromo,
     customers: !!shop || shown.orders || shown.traffic || shown.nmv, ads: shown.ads, affiliate: shown.affiliate, next: true, keymetrics: true
   });
   const pages: { id: ShopeePageId | FlowPageId; label: string }[] = classic ? visible : nav.pages;
@@ -511,6 +511,31 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     if (!m.size) for (const [d, hours, liveGmv] of s.changes?.live ?? []) m.set(d, { hours, liveGmv });
     return m;
   }, [s.streams, s.changes]);
+  const liveMetricsByDate = useMemo(() => {
+    const acc = new Map<string, { gmv: number; hours: number; orders: number; views: number }>();
+    for (const x of s.streams) {
+      const cur = acc.get(x.date) ?? { gmv: 0, hours: 0, orders: 0, views: 0 };
+      cur.gmv += x.gmv;
+      cur.hours += x.hours;
+      cur.orders += x.orders;
+      cur.views += x.viewers;
+      acc.set(x.date, cur);
+    }
+    const out = new Map<string, DailyLiveMetrics>();
+    for (const [d, v] of acc) {
+      out.set(d, {
+        gmv: v.gmv,
+        hours: v.hours,
+        gmvPerHour: v.hours > 0 ? v.gmv / v.hours : null,
+        viewsPerHour: v.hours > 0 && v.views > 0 ? v.views / v.hours : null,
+        err: null,
+        liveCtr: null,
+        ctor: null,
+        aov: v.orders > 0 ? v.gmv / v.orders : null
+      });
+    }
+    return out;
+  }, [s.streams]);
   // Cột từng ngày đã trừ đơn hủy ⇒ phần live lấy Sales(Confirmed Order) cho cùng cách tính. Các kênh khác Shopee không cho số đã trừ hủy theo ngày.
   const showAds = shown.ads;
   const boardInput = (): BoardInput => {
@@ -887,7 +912,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ),
     changes: () => (
       <>
-            <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="Shopee" changes={s.changes ?? null} live={liveByDate} canManage={canManage} board={boardInput()} />
+            <MonthChangesPage no={secNo("changes")} title={secTitle("changes")} platform="Shopee" changes={s.changes ?? null} live={liveByDate} canManage={canManage} board={boardInput()} liveMetrics={liveMetricsByDate} />
       </>
     ),
     orders: () => (
@@ -1051,7 +1076,6 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
   const flowBody: Record<FlowPageId, () => React.ReactNode> = {
     summary: () => <>{lead("summary")}{shop?.channels && part("channels", null)}</>,
     changes: () => lead("changes"),
-    why: () => lead("why"),
     people: () => lead("people"),
     slots: () => <SlotsPage no={nav.no("slots")} title={nav.title("slots")} platform="Shopee" data={hostData} book={s.orders?.cur ?? null} prev={s.orders?.prev ?? null} camps={s.changes?.camps ?? null} canManage={canManage} insight={insight("slots")} />,
     products: () => <>{shown.products ? lead("products") : <PageHead no={secNo("products")} title={secTitle("products")} headline={shopHeads.promo} />}{hasPromo && part("promo", SHOP_PAGE_META.promo.title, { kpis: true })}{shown.products && insight("products")}</>,
@@ -1059,7 +1083,7 @@ export const ShopeeMonthlyReportTabs: React.FC<Props> = ({ brandId, brandName, m
     ads: () => lead("ads"),
     affiliate: () => lead("affiliate"),
     next: () => lead("next"),
-    keymetrics: () => lead("keymetrics")
+    keymetrics: () => <>{lead("keymetrics")}{part("why", tr("Nguyên nhân doanh số live tăng, giảm", "What drove live sales"), { insight: true })}</>
   };
 
   return (

@@ -13,7 +13,7 @@ import { esc, fmtM, fmtP, hbars, svg, tbl, TX, waterfall, type Cell, type TableR
 import { useFlow } from "./flow";
 import { type Lane, type LaneItem } from "./monthBoardHtml";
 import { MonthBoardView } from "./MonthBoardView";
-import { boardOf, type BoardInput } from "../../../lib/report/monthBoard";
+import { boardOf, platformSubsidyByDate, type BoardInput, type DailyLiveMetrics } from "../../../lib/report/monthBoard";
 
 // Trang "Thay đổi trong tháng" (27/12/2026), chung cho report TikTok và Shopee. User: "voucher bắt đầu ngày nào, kết thúc ngày nào, sản phẩm
 // ngày nào hết hàng, ngày nào về hàng, ảnh hưởng thế nào tới số". Chỉ nêu số, không khuyến nghị giá hay voucher (phần của brand).
@@ -236,10 +236,10 @@ const zeroNames = (names: string[]) => {
   return list.slice(0, 8).join(", ") + (list.length > 8 ? t(` và ${list.length - 8} chương trình khác`, ` and ${list.length - 8} more`) : "");
 };
 
-interface Props { no: string; title: string; platform: Platform; changes: ReportChanges | null; live: Live; canManage: boolean; /** Số từng ngày của bảng: kênh, Ads, đơn hàng. */ board?: BoardInput }
+interface Props { no: string; title: string; platform: Platform; changes: ReportChanges | null; live: Live; canManage: boolean; /** Số từng ngày của bảng: kênh, Ads, đơn hàng. */ board?: BoardInput; /** Key Metrics livestream theo ngày để highlight khi rê/ghim ngày. */ liveMetrics?: Map<string, DailyLiveMetrics> }
 const NO_BOARD: BoardInput = { parts: [], ads: null, book: null };
 
-export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes: c, live, canManage, board = NO_BOARD }) => {
+export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes: c, live, canManage, board = NO_BOARD, liveMetrics }) => {
   const { lean } = useFlow();
   const v = useMemo(() => (c && c.days.length >= 2 ? { stages: stageRows(c, live), prog: programImpacts(c), runs: programRuns(c), stock: c.stock.map((e) => stockImpact(e, c)), money: moneyLeft(c) } : null), [c, live]);
   const copy = COPY[platform];
@@ -329,6 +329,11 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
             stages={stages.map((s) => ({ start: s.start, end: s.end, label: s.camp ? campLabel(s.camp) : span(s.start, s.end), camp: !!s.camp, avg: s.gmv, tone: s.tone }))}
             lanes={lanes}
             salesName={gmv}
+            changeDays={c.days}
+            visitLabel={platform === "TikTok" ? t("khách vào shop", "shop visitors") : t("lượt nhấp", "clicks")}
+            platformSubsidy={platformSubsidyByDate(board.book)}
+            subsidyLabel={platform === "TikTok" ? t("TikTok trả thêm", "TikTok co-funded") : t("Sàn trợ giá", "Platform subsidy")}
+            liveMetrics={liveMetrics}
           />
         ) : (
           <div style={{ overflowX: "auto" }}><Html html={chartHtml(c, stages, classicRows(c, prog.rows, stock))} style={{ minWidth: 760 }} /></div>

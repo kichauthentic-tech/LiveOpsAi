@@ -24,7 +24,36 @@ export interface BoardDay {
   ads: number | null;
   hours: number;
 }
+export interface DailyLiveMetrics {
+  gmv: number;
+  hours: number;
+  gmvPerHour: number | null;
+  viewsPerHour: number | null;
+  err: number | null;
+  liveCtr: number | null;
+  ctor: number | null;
+  aov: number | null;
+}
+
 export interface Board { parts: BoardPart[]; days: BoardDay[]; hasOther: boolean }
+
+/** % sàn trợ giá theo ngày từ file đơn hàng (sàn giảm ÷ (khách trả + sàn giảm)). */
+export function platformSubsidyByDate(book: OrderBook | null): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!book) return out;
+  const acc = new Map<string, { plat: number; paid: number }>();
+  for (const [d, , , , plat, , paid] of book.prices) {
+    const cur = acc.get(d) ?? { plat: 0, paid: 0 };
+    cur.plat += plat;
+    cur.paid += paid;
+    acc.set(d, cur);
+  }
+  for (const [d, v] of acc) {
+    const denom = v.paid + v.plat;
+    if (v.plat > 0 && denom > 0) out.set(d, (v.plat / denom) * 100);
+  }
+  return out;
+}
 
 /** Kênh dưới mức này của cả kỳ thì vẽ ra không thấy: dồn vào "Kênh khác". */
 const MIN_SHARE = 0.02;
