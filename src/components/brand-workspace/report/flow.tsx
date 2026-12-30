@@ -41,16 +41,15 @@ export const PartHead: React.FC<{ title: string; text?: React.ReactNode }> = ({ 
 /** Quan sát lặp lại tiêu đề trang, Tác động lặp lại ô số ⇒ bản tự sinh chỉ còn Nguyên nhân và Đề xuất. Câu đội sửa tay vẫn hiện. */
 export const leanBlocks = (b: InsightBlocks): InsightBlocks => ({ ...b, observe: "", impact: "" });
 
-export type FlowPageId = "summary" | "changes" | "why" | "people" | "slots" | "products" | "customers" | "ads" | "affiliate" | "next" | "keymetrics";
+export type FlowPageId = "summary" | "changes" | "people" | "slots" | "products" | "customers" | "ads" | "affiliate" | "next" | "keymetrics";
 /** Trang trong thanh mục lục: bố cục cũ hoặc flow mới. */
 export type PageId = ReportSectionId | FlowPageId;
-// Nhãn ngắn để 11 mục nằm vừa một hàng.
+// Nhãn ngắn để 10 mục nằm vừa một hàng (Nguyên nhân gộp vào Key Metrics).
 export const FLOW_PAGES: { id: FlowPageId; label: string; title: string }[] = byLang(
   () => [
     { id: "summary", label: t("Kết quả", "Results"), title: t("Kết quả", "Results") },
     { id: "changes", label: t("Diễn biến", "Timeline"), title: t("Diễn biến tháng", "How the month unfolded") },
     { id: "keymetrics", label: "Key Metrics", title: "Key Metrics" },
-    { id: "why", label: t("Nguyên nhân", "Root cause"), title: t("Nguyên nhân livestream tăng, giảm", "What drove livestream results") },
     { id: "people", label: "Host", title: "Host" },
     { id: "slots", label: t("Khung giờ", "Time slots"), title: t("Khung giờ", "Time slots") },
     { id: "products", label: t("Sản phẩm", "Products"), title: t("Sản phẩm", "Products") },
@@ -63,7 +62,7 @@ export const FLOW_PAGES: { id: FlowPageId; label: string; title: string }[] = by
 );
 
 /** Link cũ `#mr-orders` mở đúng trang đang chứa phần đó. */
-const HOME: Record<string, FlowPageId> = { shop: "why", orders: "customers", traffic: "customers", nmv: "customers", growth: "customers", channels: "summary", promo: "products" };
+const HOME: Record<string, FlowPageId> = { why: "keymetrics", shop: "keymetrics", orders: "customers", traffic: "customers", nmv: "customers", growth: "customers", channels: "summary", promo: "products" };
 export const flowPageOf = (id: string): FlowPageId | null => (FLOW_PAGES.some((p) => p.id === id) ? (id as FlowPageId) : HOME[id] ?? null);
 
 export interface FlowNav { pages: { id: FlowPageId; label: string; title: string }[]; no: (id: string) => string; title: (id: string) => string }

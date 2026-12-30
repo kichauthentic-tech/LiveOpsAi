@@ -80,12 +80,12 @@ describe("trang và mục lục", () => {
     expect(isClassicReport({ status: "draft", publishedAt: "2026-10-05T00:00:00Z" })).toBe(false);
     expect(isClassicReport(null)).toBe(false);
   });
-  test("khung giờ, hàng, khách, Ads, Affiliate mỗi thứ một trang; số trang liền nhau khi ẩn bớt; link cũ về đúng trang", () => {
-    const all = { summary: true, changes: false, why: true, people: true, slots: true, products: true, customers: true, ads: false, affiliate: true, next: true, keymetrics: true };
+  test("khung giờ, hàng, khách, Ads, Affiliate mỗi thứ một trang; Nguyên nhân gộp vào Key Metrics; số trang liền nhau khi ẩn bớt; link cũ về đúng trang", () => {
+    const all = { summary: true, changes: false, people: true, slots: true, products: true, customers: true, ads: false, affiliate: true, next: true, keymetrics: true };
     const nav = flowNav(all);
-    expect(nav.pages.map((p) => p.id)).toEqual(["summary", "keymetrics", "why", "people", "slots", "products", "customers", "affiliate", "next"]);
-    expect([nav.no("why"), nav.no("orders"), nav.no("affiliate"), nav.no("next"), nav.no("keymetrics")]).toEqual(["3", "7", "8", "9", "2"]);
-    expect([flowPageOf("orders"), flowPageOf("traffic"), flowPageOf("shop"), flowPageOf("growth"), flowPageOf("promo"), flowPageOf("abc")]).toEqual(["customers", "customers", "why", "customers", "products", null]);
+    expect(nav.pages.map((p) => p.id)).toEqual(["summary", "keymetrics", "people", "slots", "products", "customers", "affiliate", "next"]);
+    expect([nav.no("why"), nav.no("orders"), nav.no("affiliate"), nav.no("next"), nav.no("keymetrics")]).toEqual(["2", "6", "7", "8", "2"]);
+    expect([flowPageOf("orders"), flowPageOf("traffic"), flowPageOf("why"), flowPageOf("shop"), flowPageOf("growth"), flowPageOf("promo"), flowPageOf("abc")]).toEqual(["customers", "customers", "keymetrics", "keymetrics", "customers", "products", null]);
   });
 });
 
