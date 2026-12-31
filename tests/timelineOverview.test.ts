@@ -3,10 +3,14 @@ import {
   alignPrevDays,
   buildFunnelBridge,
   buildImpactCards,
+  buildMonthForecast,
   buildOverviewSummary,
   buildWeekBuckets,
-  filterSmartTimeline
+  filterSmartTimeline,
+  formatOverviewCopyText
 } from "../src/lib/timeline/overview";
+import { normalizeSkuName } from "../src/lib/dataraw/monthlyProductSlice";
+import type { ProductStock } from "../src/lib/timeline/stock";
 import { SHOPEE_TIMELINE, TIKTOK_TIMELINE } from "../src/lib/timeline/spec";
 import type { TimelineBar, TimelineDay } from "../src/lib/timeline/types";
 
@@ -157,5 +161,112 @@ describe("timeline/overview", () => {
     });
     expect(drivers.some((d) => d.id === "ch-up-live")).toBe(true);
     expect(leaks.some((l) => l.id === "ch-dn-card")).toBe(true);
+  });
+
+  test("buildWeekBuckets tách riêng nền ngày Daily để không bị nhiễu khi tuần có ngày Campaign", () => {
+    const days: TimelineDay[] = [
+      // T1: 01–06 (Daily 10M/ngày)
+      ...Array.from({ length: 6 }, (_, i) => makeDay(`2026-12-0${i + 1}`, { gmv: 10_000_000 })),
+      // T2: 07–13 (Daily 12M/ngày, riêng 12/12 Campaign 60M)
+      ...Array.from({ length: 7 }, (_, i) => {
+        const d = `2026-12-${String(i + 7).padStart(2, "0")}`;
+        return makeDay(d, { gmv: d === "2026-12-12" ? 60_000_000 : 12_000_000 });
+      })
+    ];
+    const weeks = buildWeekBuckets(days, TIKTOK_TIMELINE, (d) => d === "2026-12-12");
+    expect(weeks[1].dailyGmvPerDay).toBeCloseTo(12_000_000, -2);
+    expect(weeks[1].campGmvPerDay).toBeCloseTo(60_000_000, -2);
+    // Nền Daily tăng đúng +20% (10M -> 12M) thay vì bị lẫn ngày 12/12
+    expect(weeks[1].vsPrevDailyPct).toBeCloseTo(20, 1);
+  });
+
+  test("buildMonthForecast dự báo chốt tháng có tính trọng số ngày Campaign còn lại", () => {
+    // 10 ngày đầu: 9 ngày Daily (10M) + 1 ngày Camp (30M) = 120M
+    const days = Array.from({ length: 10 }, (_, i) => {
+      const d = `2026-12-${String(i + 1).padStart(2, "0")}`;
+      return makeDay(d, { gmv: i === 5 ? 30_000_000 : 10_000_000 });
+    });
+    const fc = buildMonthForecast({
+      days,
+      monthLastDate: "2026-12-20",
+      targetGmv: 300_000_000,
+      isCamp: (d) => d === "2026-12-06" || d === "2026-12-15"
+    });
+    expect(fc).not.toBeNull();
+    // Còn 10 ngày (9 Daily × 10M + 1 Camp × 30M = 120M) ⇒ dự báo 240M
+    expect(fc!.projectedGmv).toBeCloseTo(240_000_000, -2);
+    expect(fc!.gapToTarget).toBeCloseTo(-60_000_000, -2);
+    expect(fc!.remainingCampDays).toBe(1);
+    expect(fc!.needPerDay).toBeCloseTo(18_000_000, -2);
+  });
+
+  test("buildImpactCards quy đổi GMV thất thoát hết hàng SKU theo skuPrices và cảnh báo CIR Ads phình", () => {
+    const prev = Array.from({ length: 5 }, (_, i) =>
+      makeDay(`2026-11-0${i + 1}`, { gmv: 20_000_000, ads: 2_000_000 })
+    );
+    const cur = Array.from({ length: 5 }, (_, i) =>
+      makeDay(`2026-12-0${i + 1}`, { gmv: 20_000_000, ads: 4_000_000 })
+    );
+    const summary = buildOverviewSummary({
+      days: cur,
+      prevDays: prev,
+      compareLabel: "so với tháng 11",
+      spec: TIKTOK_TIMELINE
+    });
+    const prod: ProductStock = {
+      product: "Dép Classic Clog",
+      short: "Dép Classic Clog",
+      stock: new Map([
+        ["2026-12-01", 20],
+        ["2026-12-02", 15],
+        ["2026-12-03", 10],
+        ["2026-12-04", 0],
+        ["2026-12-05", 0]
+      ]),
+      sold: new Map(),
+      imported: new Map(),
+      mainStock: new Map(),
+      mainVariants: [],
+      variants: 1,
+      skus: [],
+      totalSold: 30 // 10 món/ngày trên 3 ngày còn hàng
+    };
+    const stockBar: TimelineBar = {
+      id: "st1",
+      lane: "stock",
+      name: "Hết hàng: Dép Classic Clog",
+      item: "Dép Classic Clog",
+      start: "2026-12-04",
+      end: "2026-12-05",
+      orders: null,
+      gmv: null,
+      tone: "bad"
+    };
+    const { leaks } = buildImpactCards({
+      days: cur,
+      bars: [stockBar],
+      stages: [],
+      findings: [],
+      summary,
+      spec: TIKTOK_TIMELINE,
+      stockProducts: [prod],
+      skuPrices: { [normalizeSkuName("Dép Classic Clog")]: 1_000_000 }
+    });
+    const stockLeak = leaks.find((l) => l.id === "stock-st1");
+    expect(stockLeak).toBeDefined();
+    // 10 món/ngày × 2 ngày × 1M = 20M
+    expect(stockLeak!.score).toBeCloseTo(20_000_000, -2);
+    expect(stockLeak!.badge).toContain("20");
+    expect(leaks.some((l) => l.id === "ads-cir-up")).toBe(true);
+
+    const txt = formatOverviewCopyText({
+      brandName: "CROCS",
+      platform: "TikTok",
+      periodLabel: "Tháng 12/2026",
+      summary,
+      drivers: [],
+      leaks
+    });
+    expect(txt).toContain("[Toàn cảnh CROCS · TikTok — Tháng 12/2026]");
   });
 });

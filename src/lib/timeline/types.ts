@@ -2,7 +2,7 @@
 // cùng một trục ngày. Tầng này thuần (không gọi DB) để test được; đọc dữ liệu ở lib/timeline/load.ts.
 
 export type NumKey = "platformPct" | "ads" | "voucherPct" | "adsSales" | "clicks" | "conv" | "flash" | "placed" | "paidPerOrder";
-export type SegKey = "live" | "card" | "other" | "kolLive" | "video";
+export type SegKey = "live" | "creatorLive" | "affVideo" | "shopVideo" | "card" | "other" | "kolLive" | "video";
 export type LaneKey = "camp" | "price" | "voucher" | "combo" | "gift" | "flash" | "platform" | "stock" | "note";
 
 /** Một khung giờ Flash Sale: "20h" đến "22h". */
@@ -48,6 +48,12 @@ export interface TimelineDay {
   /** Cả shop, từ Shop Analytics. null = chưa có file cho ngày này. */
   gmv: number | null;
   live: number | null;
+  /** TikTok: GMV từ buổi LIVE của Creator/Affiliate. */
+  creatorLive?: number | null;
+  /** TikTok: GMV từ video Affiliate. */
+  affVideo?: number | null;
+  /** TikTok: GMV từ video của shop. */
+  shopVideo?: number | null;
   card: number | null;
   other: number | null;
   orders: number | null;
@@ -100,3 +106,13 @@ export interface ChangePoint { date: string; text: string; items: string[] }
 /** Hàng quà tặng mà sàn ghi giá vào doanh số (còn nằm trong `gmv`). */
 export interface GiftSales { name: string; sales: number; orders: number }
 export interface Finding { title: string; body: string; start: string; end: string }
+/** Phiên livestream của Creator/Affiliate gắn vào ngày cụ thể (từ tiktok_affiliate_lives). */
+export interface CreatorDayLive {
+  date: string;
+  startTime: string;
+  who: string;
+  title: string;
+  minutes: number;
+  gmv: number;
+  orders: number;
+}

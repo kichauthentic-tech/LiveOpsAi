@@ -13,19 +13,43 @@ import { addDays } from "../../lib/dateUtils";
 import { monthEndIso } from "../../lib/refundStatus";
 import { asLiveBasis, between, buildFindings, buildStages, campBars, changePoints, compareAround, headline, isLiveOnly, markBigOrders, mean } from "../../lib/timeline/build";
 import { dm, mil, vn } from "../../lib/timeline/dates";
-import { loadTimeline, type TimelineData } from "../../lib/timeline/load";
+import { loadCreatorLivesMonth, loadTimeline, type TimelineData } from "../../lib/timeline/load";
 import type { NumLane, SourceSpec, TimelineSpec } from "../../lib/timeline/spec";
 import { platformFindings } from "../../lib/timeline/platform";
 import { pickBars } from "../../lib/timeline/promos";
 import { liveDays } from "../../lib/timeline/sessions";
 import { productStocks, stockBars, stockCoverage } from "../../lib/timeline/stock";
-import type { LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types";
+import type { CreatorDayLive, LaneKey, TimelineBar, TimelineDay } from "../../lib/timeline/types";
 import { orderDayRows } from "../../lib/timeline/orderDays";
 import { shopeeOrderDayRows } from "../../lib/timeline/orderDaysShopee";
+import { AnalyticsInvestigatorDrawer } from "./timeline/AnalyticsInvestigatorDrawer";
+import { DayXRayPanel } from "./timeline/DayXRayPanel";
+import { LivestreamSection } from "./timeline/LivestreamSection";
 import { OrderDaysGrid } from "./timeline/OrderDaysGrid";
 import { SmartOverviewPanel } from "./timeline/SmartOverviewPanel";
 import { barColor, LANES, TimelineChart, type LaneNote, type Pick } from "./timeline/TimelineChart";
-import { alignPrevDays, buildImpactCards, buildOverviewSummary, buildWeekBuckets, filterSmartTimeline } from "../../lib/timeline/overview";
+import {
+  buildCreatorMatrix,
+  buildDayTypeMixCheck,
+  buildDayXRay,
+  buildDiagnosticEvidence,
+  buildHalfMonthCompare,
+  buildHostSlotCheck,
+  buildLiveFunnelCheck,
+  buildLivestreamAnalysis,
+  buildSkuDropCheck,
+  buildStockPlan,
+  buildSubsidyPriceCheck,
+  buildVariantOosAndRestocks
+} from "../../lib/timeline/diagnostics";
+import {
+  alignPrevDays,
+  buildImpactCards,
+  buildOverviewSummary,
+  buildSuggestedQuestions,
+  buildWeekBuckets,
+  filterSmartTimeline
+} from "../../lib/timeline/overview";
 import { isCampDay } from "../../lib/report/monthChanges";
 import { bookOf } from "../../lib/orders/load";
 import { mergeBooks } from "../../lib/orders/orderView";
@@ -210,6 +234,8 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       prevDays,
       compareLabel,
       spec,
+      isCamp,
+      monthLastDate: !wide && isWholeMonth ? monthEndIso(month) : undefined,
       target: data.planTarget,
       orders,
       gifts: data.gifts,
@@ -217,6 +243,23 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     });
     const activeBars = isWholeMonth ? view.bars : view.bars.filter((b) => b.end >= activeDays[0].date && b.start <= activeDays[activeDays.length - 1].date);
     const activeFindings = isWholeMonth ? view.findings : view.findings.filter((f) => f.end >= activeDays[0].date && f.start <= activeDays[activeDays.length - 1].date);
+    const brandPlatformSessions = sessions.filter((s) => s.brandId === brandId && platformOf(s) === platform);
+    const shopHandles = brandPlatformSessions.map((s) => s.shopTikTokHandle);
+    const curStart = activeDays[0]?.date ?? "", curEnd = activeDays[activeDays.length - 1]?.date ?? "";
+    const prevStart = prevDays[0]?.date ?? "", prevEnd = prevDays[prevDays.length - 1]?.date ?? "";
+    const curSess = curStart ? brandPlatformSessions.filter((s) => s.date >= curStart && s.date <= curEnd) : [];
+    const prevSess = prevStart ? brandPlatformSessions.filter((s) => s.date >= prevStart && s.date <= prevEnd) : [];
+
+    // Chạy kiểm chứng giả thuyết ngầm — chỉ nổi lên thành thẻ chẩn đoán khi brand này thực sự có triệu chứng đó.
+    const creatorMatrix = buildCreatorMatrix(activeDays, isCamp, spec);
+    const halfMonth = isWholeMonth && !wide ? buildHalfMonthCompare(view.days, view.bars, spec) : null;
+    const { rows: variantOos, restocksByDate } = buildVariantOosAndRestocks(view.products);
+    const liveFunnel = buildLiveFunnelCheck(curSess, prevSess);
+    const hostSlot = buildHostSlotCheck(curSess, prevSess);
+    const subsidyPrice = buildSubsidyPriceCheck(activeDays, prevDays);
+    const skuDrops = isWholeMonth && !wide ? buildSkuDropCheck(data.topSkus, data.topSkusBefore, view.products) : [];
+    const dayTypeMix = buildDayTypeMixCheck(activeDays, prevDays, isCamp);
+
     const { drivers, leaks } = buildImpactCards({
       days: activeDays,
       bars: activeBars,
@@ -225,18 +268,84 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       summary,
       spec,
       stockProducts: view.products,
+      skuPrices: data.skuPrices,
       orders,
+      orderFiles: data.orders,
+      orderFileBefore: data.ordersBefore,
+      shopHandles,
       traffic,
       customers: who.length === 1 ? { cur: lastWho, prev: data.customersBefore } : null,
+      creatorMatrix,
+      halfMonth,
+      variantOos,
+      liveFunnel,
+      hostSlot,
+      subsidyPrice,
+      skuDrops,
+      dayTypeMix,
       isWholeMonth: isWholeMonth && !wide
     });
     const filtered = filterSmartTimeline({ days: view.days, bars: view.bars, lanes: view.lanes, nums: view.nums, focused });
-    return { summary, drivers, leaks, filtered };
-  }, [view, data, weeks, activeWeekIdx, wide, spec, orders, traffic, who, lastWho, focused]);
+    const defaultBrandTarget = data.planTarget?.liveTargetGmv || summary.channelBridge.find((c) => c.key === "live")?.cur || 0;
+    const defaultOtherTarget = Math.max(0, (data.planTarget?.shopTargetGmv || summary.totalGmv) - defaultBrandTarget);
+    const stockPlan = buildStockPlan({
+      topSkus: data.topSkus,
+      stockProducts: view.products,
+      brandTargetGmv: defaultBrandTarget,
+      otherTargetGmv: defaultOtherTarget
+    });
+    const liveAnalysis = buildLivestreamAnalysis({
+      curSessions: curSess,
+      prevSessions: prevSess,
+      platform,
+      totalShopGmv: summary.totalGmv,
+      liveTargetGmv: isWholeMonth && !wide ? (data.planTarget?.liveTargetGmv ?? 0) : 0
+    });
+    const diagnosticsEvidence = buildDiagnosticEvidence({
+      creatorMatrix,
+      halfMonth,
+      variantOos,
+      stockPlan,
+      liveFunnel,
+      hostSlot,
+      subsidyPrice,
+      skuDrops,
+      dayTypeMix
+    });
+    return {
+      summary,
+      drivers,
+      leaks,
+      filtered,
+      halfMonth,
+      stockPlan,
+      liveAnalysis,
+      restocksByDate,
+      diagnosticsEvidence
+    };
+  }, [view, data, weeks, activeWeekIdx, wide, month, spec, isCamp, sessions, brandId, platform, orders, traffic, who, lastWho, focused]);
 
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
+  const [investigatorOpen, setInvestigatorOpen] = useState(false);
+  const [investigatorQuestion, setInvestigatorQuestion] = useState<string | null>(null);
+  const [lazyCreatorLives, setLazyCreatorLives] = useState<Record<string, CreatorDayLive[]>>({});
+
+  // Chỉ tải tiktok_affiliate_lives cho đúng 1 tháng khi user bấm soi ngày có Creator Live > 0 (tiết kiệm egress).
+  useEffect(() => {
+    if (!pinned || platform !== "TikTok" || !view) return;
+    const dayObj = view.days.find((d) => d.date === pinned);
+    if (!dayObj || !(dayObj.creatorLive && dayObj.creatorLive > 0)) return;
+    const m = pinned.slice(0, 7);
+    const cacheKey = `${brandId}|${m}`;
+    if (lazyCreatorLives[cacheKey]) return;
+    let alive = true;
+    void loadCreatorLivesMonth(brandId, m).then((rows) => {
+      if (alive) setLazyCreatorLives((prev) => ({ ...prev, [cacheKey]: rows }));
+    });
+    return () => { alive = false; };
+  }, [pinned, platform, view, brandId, lazyCreatorLives]);
   const show = (m: string | null) => { setHover(null); setPinned(null); setSel(null); setSelectedWeekId(null); setWide(m === null); if (m) setMonth(m); };
   useEffect(() => {
     if (!sel) return;
@@ -355,6 +464,79 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
   const hiddenTotal = smart ? smart.filtered.hiddenBars + smart.filtered.hiddenNums : 0;
   const activeWeek = activeWeekIdx >= 0 ? weeks[activeWeekIdx] : null;
   const chartRange = range ?? (activeWeek ? { start: activeWeek.start, end: activeWeek.end, color: "var(--accent)" } : null);
+  const pinnedCreatorLives = pinned ? (lazyCreatorLives[`${brandId}|${pinned.slice(0, 7)}`] ?? data.creatorLives) : data.creatorLives;
+  const pinnedXRay =
+    pinned && smart
+      ? buildDayXRay({
+          date: pinned,
+          days: view.days,
+          bars: view.bars,
+          spec,
+          isCamp,
+          creatorLives: pinnedCreatorLives,
+          restocksByDate: smart.restocksByDate,
+          orderBook: orders?.cur ?? null
+        })
+      : null;
+
+  const periodLabel = activeWeek
+    ? `${activeWeek.label} (${activeWeek.rangeLabel})`
+    : wide
+      ? "3 tháng gần nhất"
+      : `Tháng ${+month.slice(5)}/${month.slice(0, 4)}`;
+  const suggestedQuestions = smart
+    ? buildSuggestedQuestions({
+        brandName,
+        spec,
+        summary: smart.summary,
+        leaks: smart.leaks,
+        halfMonth: smart.halfMonth,
+        stockPlan: smart.stockPlan,
+        pinnedDate: pinned
+      })
+    : [];
+  const investigatorEvidence = smart
+    ? {
+        brandName,
+        platform,
+        periodLabel,
+        compareLabel: smart.summary.compareLabel,
+        kpis: smart.summary.kpis,
+        channelBridge: smart.summary.channelBridge.map((c) => ({
+          channel: c.label,
+          current: mil(c.cur),
+          previous: smart.summary.prevGmv != null ? mil(c.prev) : null,
+          delta: smart.summary.prevGmv != null ? mil(c.delta) : null,
+          sharePct: `${vn(c.sharePct)}%`
+        })),
+        funnelBridge: smart.summary.funnelBridge,
+        forecast: smart.summary.forecast,
+        drivers: smart.drivers.map((d) => ({ tag: d.tag, title: d.title, detail: d.body })),
+        leaks: smart.leaks.map((l) => ({ tag: l.tag, title: l.title, detail: l.body })),
+        livestream: smart.liveAnalysis.hasSessions
+          ? {
+              headline: smart.liveAnalysis.headline,
+              metrics: smart.liveAnalysis.metrics,
+              slots: smart.liveAnalysis.slots.map((s) => ({ slot: s.label, hours: vn(s.hours, 1), gmvPerHour: s.gmvPerHour != null ? mil(s.gmvPerHour) : null, deltaPct: s.rateDeltaPct })),
+              hosts: smart.liveAnalysis.hosts.map((h) => ({ host: h.name, hours: vn(h.hours, 1), gmv: mil(h.gmv), gmvPerHour: mil(h.gmvPerHour), deltaPct: h.rateDeltaPct }))
+            }
+          : null,
+        diagnostics: smart.diagnosticsEvidence,
+        pinnedDayXRay: pinnedXRay
+          ? {
+              date: pinnedXRay.date,
+              isCamp: pinnedXRay.isCamp,
+              gmv: pinnedXRay.gmv != null ? mil(pinnedXRay.gmv) : null,
+              sameTypeAvg: pinnedXRay.sameTypeAvg != null ? mil(pinnedXRay.sameTypeAvg) : null,
+              segments: pinnedXRay.segments.map((s) => ({ channel: s.label, value: mil(s.value), sharePct: `${vn(s.sharePct)}%` })),
+              liveHours: pinnedXRay.liveHours,
+              creatorLives: pinnedXRay.creatorLives.slice(0, 5),
+              ads: pinnedXRay.ads != null ? mil(pinnedXRay.ads) : null,
+              restocksToday: pinnedXRay.restocksToday
+            }
+          : null
+      }
+    : {};
 
   return (
     <div className="space-y-4 tl">
@@ -368,6 +550,10 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
 
       {smart && (
         <SmartOverviewPanel
+          brandName={brandName}
+          platform={platform}
+          periodLabel={periodLabel}
+          periodKey={`${loadKey}|${selectedWeekId ?? "all"}`}
           spec={spec}
           weeks={weeks}
           selectedWeekId={selectedWeekId}
@@ -375,10 +561,41 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
           summary={smart.summary}
           drivers={smart.drivers}
           leaks={smart.leaks}
+          diagnosticsEvidence={smart.diagnosticsEvidence}
+          onOpenInvestigator={(q) => {
+            if (q) setInvestigatorQuestion(q);
+            setInvestigatorOpen(true);
+          }}
           onFocusRange={focus}
           onOpenTab={(nextTab) => { setTab(nextTab); chartRef.current?.closest("main")?.scrollTo({ top: 0 }); }}
         />
       )}
+
+      {smart && smart.liveAnalysis.hasSessions && (
+        <LivestreamSection
+          analysis={smart.liveAnalysis}
+          periodLabel={periodLabel}
+          compareLabel={smart.summary.compareLabel}
+          onAskAi={(q) => {
+            setInvestigatorQuestion(q);
+            setInvestigatorOpen(true);
+          }}
+        />
+      )}
+
+      <AnalyticsInvestigatorDrawer
+        open={investigatorOpen}
+        onOpen={() => setInvestigatorOpen(true)}
+        onClose={() => setInvestigatorOpen(false)}
+        brandName={brandName}
+        platform={platform}
+        periodLabel={periodLabel}
+        periodKey={`${loadKey}|${selectedWeekId ?? "all"}`}
+        suggestedQuestions={suggestedQuestions}
+        evidence={investigatorEvidence}
+        initialQuestion={investigatorQuestion}
+        onConsumedInitialQuestion={() => setInvestigatorQuestion(null)}
+      />
 
       <section className="space-y-3 pt-2" ref={chartRef}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -386,7 +603,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
             <h2>Diễn biến theo ngày</h2>
             {!grid && focused && hiddenTotal > 0 && (
               <p className="text-xs text-[var(--text-muted)]">
-                Đang ưu tiên các yếu tố tác động lớn đến {spec.words.gmv} (đã ẩn {smart?.filtered.hiddenBars ?? 0} mục nhỏ và {smart?.filtered.hiddenNums ?? 0} làn phụ).
+                Đang ưu tiên các yếu tố tác động lớn đến {spec.words.gmv} (đã ẩn {smart?.filtered.hiddenBars ?? 0} mục nhỏ và {smart?.filtered.hiddenNums ?? 0} làn phụ). Bấm vào bất kỳ ngày nào trên biểu đồ để mở bảng Giải phẫu ngày.
               </p>
             )}
           </div>
@@ -404,6 +621,17 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
             )}
           </div>
         </div>
+        {pinnedXRay && !grid && (
+          <DayXRayPanel
+            data={pinnedXRay}
+            spec={spec}
+            onAskAi={(q) => {
+              setInvestigatorQuestion(q);
+              setInvestigatorOpen(true);
+            }}
+            onClose={() => setPinned(null)}
+          />
+        )}
         {grid ? (orderRows.length ? <OrderDaysGrid key={loadKey} rows={orderRows} dates={gridDates} bars={view.bars} labels={spec.groupLabels} /> : <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 text-sm text-[var(--text-muted)]">Chưa có số liệu đơn từng ngày của kỳ này</div>) : (
           <>
             <div className="tl-strip" aria-live="polite">

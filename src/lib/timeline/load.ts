@@ -5,7 +5,8 @@ import type { PlanTarget } from "./overview";
 import { sideTotal } from "../ads/adsTracking";
 import { readAdsDays, type AdsDay } from "../dataraw/adsCampaignOverview";
 import { lastDataDay } from "../dataraw/filePeriod";
-import { fetchOverlappingBatchRows, fetchProductListAgg, normalizeSkuName, topSkuFromAgg } from "../dataraw/monthlyProductSlice";
+import { fetchOverlappingBatchRows, fetchProductListAgg, normalizeSkuName, skuPerfFromAgg, topSkuFromAgg, type TopSkuRow } from "../dataraw/monthlyProductSlice";
+import { readContentStats } from "../dataraw/affiliateContent";
 import { readShopDays } from "../dataraw/shopAnalyticsDays";
 import { readStockRows, type StockRow } from "../dataraw/stockHistory";
 import { shiftMonth } from "../performance/teamReview";
@@ -22,7 +23,7 @@ import { ORDER_FILES, orderFileOf } from "../orders/load";
 import type { OrderFile } from "../orders/orderView";
 import { customersFromShopee, customersFromTikTok, type CustomerBook } from "../customers/customerBook";
 import { bookFromShopee, bookFromTikTok, type TrafficBook } from "../traffic/trafficBook";
-import type { GiftSales, TimelineBar, TimelineDay } from "./types";
+import type { CreatorDayLive, GiftSales, TimelineBar, TimelineDay } from "./types";
 
 // Đọc mọi nguồn của Analytics cho một brand × sàn. Mỗi nguồn hỏng riêng không làm hỏng cả màn: ghi vào `sources`.
 
@@ -46,6 +47,14 @@ export interface TimelineData {
   gifts: GiftSales[];
   stock: StockRow[];
   sellers: Set<string>;
+  /** Đơn giá bán bình quân theo tên SKU chuẩn hoá (để quy đổi thiệt hại hết hàng ra tiền). */
+  skuPrices: Record<string, number>;
+  /** Top SKU bán chạy của kỳ đang xem (để lập Product & Stock Plan tháng sau). */
+  topSkus: TopSkuRow[];
+  /** Top SKU của tháng liền trước (để phát hiện Hero SKU còn hàng nhưng tụt doanh số mạnh). */
+  topSkusBefore: TopSkuRow[];
+  /** Các phiên Creator/Affiliate Live theo ngày (TikTok). */
+  creatorLives: CreatorDayLive[];
   camps: Record<string, CampOverrides>;
   /** Campaign đăng ký với sàn, gồm cả các đợt trước kỳ xem để so. */
   platform: TimelineBar[];
@@ -141,7 +150,51 @@ function campaignBook() {
 }
 const inOrder = (sources: Partial<Record<SourceKey, SourceInfo>>) => { for (const s of Object.values(sources)) s.months.sort((x, y) => x.month.localeCompare(y.month)); return sources; };
 
-export const loadTimeline = (loader: TimelineSpec["loader"], brandId: string, months: string[]): Promise<TimelineData> => LOADERS[loader](brandId, months);
+const TIMELINE_CACHE_TTL_MS = 5 * 60_000;
+const timelineCache = new Map<string, { at: number; data: TimelineData }>();
+const creatorLivesCache = new Map<string, CreatorDayLive[]>();
+
+export async function loadTimeline(loader: TimelineSpec["loader"], brandId: string, months: string[]): Promise<TimelineData> {
+  const key = `${loader}|${brandId}|${months.join(",")}`;
+  const hit = timelineCache.get(key);
+  if (hit && Date.now() - hit.at < TIMELINE_CACHE_TTL_MS) return hit.data;
+  const data = await LOADERS[loader](brandId, months);
+  if (timelineCache.size >= 12) {
+    const oldest = timelineCache.keys().next().value;
+    if (oldest) timelineCache.delete(oldest);
+  }
+  timelineCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
+/** Tải lười danh sách phiên Creator Live của ĐÚNG 1 tháng (chỉ gọi khi user bấm soi Day X-Ray ngày có Creator Live > 0) để tiết kiệm egress Supabase. */
+export async function loadCreatorLivesMonth(brandId: string, month: string): Promise<CreatorDayLive[]> {
+  const key = `${brandId}|${month}`;
+  const cached = creatorLivesCache.get(key);
+  if (cached) return cached;
+  const a = `${month}-01`, z = monthEnd(month);
+  const res = await fetchOverlappingBatchRows(brandId, "tiktok_affiliate_lives", a, z).catch(() => null);
+  const out: CreatorDayLive[] = [];
+  if (res?.hasAnyBatch) {
+    for (const c of readContentStats(res.rows)) {
+      const d = c.at.slice(0, 10);
+      if (d >= a && d <= z && c.gmv > 0) {
+        out.push({
+          date: d,
+          startTime: c.at.slice(11, 16),
+          who: c.who || "Creator",
+          title: c.title,
+          minutes: c.minutes,
+          gmv: c.gmv,
+          orders: c.orders
+        });
+      }
+    }
+  }
+  out.sort((x, y) => x.date.localeCompare(y.date) || y.gmv - x.gmv);
+  creatorLivesCache.set(key, out);
+  return out;
+}
 const orderBefore = (loader: keyof typeof ORDER_FILES, brandId: string, months: string[]): Promise<OrderFile | null> => {
   const m = shiftMonth(months[0], -1);
   return months.length > 1 ? Promise.resolve(null) : fetchOverlappingBatchRows(brandId, ORDER_FILES[loader].orders, `${m}-01`, monthEnd(m)).then((b) => orderFileOf(b, null, m)).catch(() => null);
@@ -208,7 +261,7 @@ async function loadShopee(brandId: string, months: string[]): Promise<TimelineDa
   const promos = shopeePromoBars(files, months);
   const promoTypes = shopeePromoDays(files.filter((f) => f.kind === "promo" && months.includes(f.month)).flatMap((f) => f.rows), files.filter((f) => f.kind === "voucher" && months.includes(f.month)).flatMap((f) => f.rows));
   promos.bars.push(...shopeeFlashBars(campaigns.rows(), flashDays));
-  return { days: book.days(months), daysBefore, planTarget, promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), promoDays: [], adsDays: [], dayFiles, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
+  return { days: book.days(months), daysBefore, planTarget, promos, promoTypes, ...campaigns.result(), gifts, stock: [], sellers: new Set(), skuPrices: {}, topSkus: [], topSkusBefore: [], creatorLives: [], promoDays: [], adsDays: [], dayFiles, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore: oldShop && bookFromShopee(oldShop.rows, before, oldShop.periodEnd), customers: byMonth(customers), customersBefore: oldShop && customersFromShopee(oldShop.rows, oldMix?.rows ?? [], before, oldShop.periodEnd) };
 }
 
 async function loadTikTok(brandId: string, months: string[]): Promise<TimelineData> {
@@ -224,7 +277,22 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const byDay: ProgramDays = new Map(), saleItems: Record<string, number> = {};
   const promoDays: TimelineData["promoDays"] = [];
   const allAds: AdsDay[] = [];
+  const creatorLives: CreatorDayLive[] = [];
   const target: PlanTarget = { shopTargetGmv: 0, liveTargetGmv: 0, adsBudget: 0 };
+
+  const splitFiveChannels = (d: ReturnType<typeof readShopDays>[number]) => {
+    const live = Math.min(d.linkedLiveAttr, d.gmv);
+    let rem = Math.max(0, d.gmv - live);
+    const creatorLive = Math.min(d.creatorLiveAttr, rem);
+    rem = Math.max(0, rem - creatorLive);
+    const affVideo = Math.min(d.creatorVideoAttr, rem);
+    rem = Math.max(0, rem - affVideo);
+    const shopVideo = Math.min(d.linkedVideoAttr, rem);
+    rem = Math.max(0, rem - shopVideo);
+    const card = Math.min(d.productCard ?? 0, rem);
+    const other = Math.max(0, rem - card);
+    return { live, creatorLive, affVideo, shopVideo, card, other };
+  };
 
   const [orders] = await Promise.all([loadOrders(batch, put, "tiktok", months), ...months.map(async (m) => {
     const a = `${m}-01`, z = monthEnd(m);
@@ -240,10 +308,9 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
     }
     if (shop) {
       for (const d of readShopDays(shop.columns, shop.rows, a, z)) {
-        const card = d.productCard ?? 0;
-        const live = Math.min(d.linkedLiveAttr, d.gmv);
+        const ch = splitFiveChannels(d);
         put(d.date, {
-          gmv: d.gmv, live, card: Math.min(card, Math.max(0, d.gmv - live)), other: Math.max(0, d.gmv - live - card), orders: d.orders, visitors: d.visitors,
+          gmv: d.gmv, ...ch, orders: d.orders, visitors: d.visitors,
           // "Tổng doanh thu" gồm phần giảm do TikTok trả; "GMV" là phần khách trả ⇒ hiệu là tiền sàn bù.
           platformPct: d.grossRevenue > 0 && d.grossRevenue >= d.gmv ? ((d.grossRevenue - d.gmv) / d.grossRevenue) * 100 : null
         });
@@ -294,10 +361,9 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   if (months.length === 1 && prevShop?.hasAnyBatch) {
     const pa = `${before}-01`, pz = monthEnd(before);
     for (const d of readShopDays(prevShop.columns, prevShop.rows, pa, pz)) {
-      const card = d.productCard ?? 0;
-      const live = Math.min(d.linkedLiveAttr, d.gmv);
+      const ch = splitFiveChannels(d);
       prevBook.put(d.date, {
-        gmv: d.gmv, live, card: Math.min(card, Math.max(0, d.gmv - live)), other: Math.max(0, d.gmv - live - card), orders: d.orders, visitors: d.visitors,
+        gmv: d.gmv, ...ch, orders: d.orders, visitors: d.visitors,
         platformPct: d.grossRevenue > 0 && d.grossRevenue >= d.gmv ? ((d.grossRevenue - d.gmv) / d.grossRevenue) * 100 : null
       });
     }
@@ -311,11 +377,38 @@ async function loadTikTok(brandId: string, months: string[]): Promise<TimelineDa
   const daysBefore = months.length === 1 && prevShop?.hasAnyBatch ? prevBook.days([before]) : [];
   const planTarget = target.shopTargetGmv > 0 || target.liveTargetGmv > 0 || target.adsBudget > 0 ? target : null;
   if (prevPromo?.hasAnyBatch && lastDay("shop_promotion", prevPromo.periodEnd, prevPromo.importedAt, before) >= `${before}-01`) promoFiles.push({ month: before, promos: readPromos(prevPromo.columns, prevPromo.rows) });
-  if (stock.length) {
-    // Hàng hết suốt kỳ không có lượt bán trong file tồn ⇒ cần danh sách hàng từng bán ở tháng đó và tháng trước.
-    const ms = [...new Set([...months, shiftMonth(months[0], -1)])];
-    const aggs = await Promise.all(ms.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).catch(() => null)));
-    for (const g of aggs) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
+  const skuPrices: Record<string, number> = {};
+  const topSkuMap = new Map<string, TopSkuRow>();
+  const prevSkuMap = new Map<string, TopSkuRow>();
+  // Luôn đọc summary.productAgg (chỉ vài KB) cho kỳ đang xem và tháng liền trước để có Top SKU + đơn giá SKU + kiểm chứng tụt Hero SKU.
+  const aggMonths = [...new Set([...months, ...(months.length === 1 || stock.length ? [before] : [])])];
+  const aggs = await Promise.all(aggMonths.map((m) => fetchProductListAgg(brandId, `${m}-01`, monthEnd(m)).then((g) => ({ m, g })).catch(() => ({ m, g: null }))));
+  for (const { m, g } of aggs) {
+    if (!g) continue;
+    if (stock.length) for (const s of topSkuFromAgg(g, 15).items) if (s.gmv > 0) sellers.add(normalizeSkuName(s.name));
+    for (const row of skuPerfFromAgg(g).byName.values()) {
+      const qty = row.itemsSold || row.orders;
+      if (row.gmv > 0 && qty > 0) {
+        const key = normalizeSkuName(row.name);
+        if (!skuPrices[key]) skuPrices[key] = row.gmv / qty;
+      }
+      if (months.includes(m) && row.gmv > 0) {
+        const prev = topSkuMap.get(row.name);
+        if (prev) {
+          prev.gmv += row.gmv;
+          prev.gmvLive += row.gmvLive;
+          prev.orders += row.orders;
+          prev.itemsSold = (prev.itemsSold ?? 0) + (row.itemsSold ?? 0);
+        } else {
+          topSkuMap.set(row.name, { ...row });
+        }
+      } else if (m === before && row.gmv > 0) {
+        prevSkuMap.set(row.name, { ...row });
+      }
+    }
   }
-  return { days: book.days(months), daysBefore, planTarget, promos: promoBars(promoFiles, months, byDay), ...(Object.keys(saleItems).length ? { saleItems } : {}), ...sanBars, gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore, promoDays, adsDays: allAds };
+  const topSkus = [...topSkuMap.values()].sort((a, b) => b.gmv - a.gmv).slice(0, 30);
+  const topSkusBefore = [...prevSkuMap.values()].sort((a, b) => b.gmv - a.gmv).slice(0, 30);
+  creatorLives.sort((a, b) => a.date.localeCompare(b.date) || b.gmv - a.gmv);
+  return { days: book.days(months), daysBefore, planTarget, promos: promoBars(promoFiles, months, byDay), ...(Object.keys(saleItems).length ? { saleItems } : {}), ...sanBars, gifts: [], stock: stock.sort((x, y) => x.date.localeCompare(y.date)), sellers, skuPrices, topSkus, topSkusBefore, creatorLives, camps, sources: inOrder(sources), orders, ordersBefore, traffic: byMonth(traffic), trafficBefore, customers: byMonth(customers), customersBefore, promoDays, adsDays: allAds };
 }

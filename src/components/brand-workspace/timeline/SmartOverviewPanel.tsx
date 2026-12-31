@@ -1,11 +1,22 @@
-import React from "react";
-import { ArrowDownRight, ArrowUpRight, Layers, ShieldAlert, TrendingUp } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, Check, Copy, Layers, Loader2, MessageSquareText, ShieldAlert, Sparkles, Target, TrendingUp } from "lucide-react";
+import { authedFetch } from "../../../lib/authedFetch";
 import type { AnalyticsTab } from "../../../lib/routes";
 import { mil, vn } from "../../../lib/timeline/dates";
-import type { ImpactCard, OverviewSummary, WeekBucket } from "../../../lib/timeline/overview";
+import {
+  formatOverviewCopyText,
+  type AiBriefResult,
+  type ImpactCard,
+  type OverviewSummary,
+  type WeekBucket
+} from "../../../lib/timeline/overview";
 import type { TimelineSpec } from "../../../lib/timeline/spec";
 
 interface Props {
+  brandName: string;
+  platform: "TikTok" | "Shopee";
+  periodLabel: string;
+  periodKey: string;
   spec: TimelineSpec;
   weeks: WeekBucket[];
   selectedWeekId: string | null;
@@ -13,6 +24,8 @@ interface Props {
   summary: OverviewSummary;
   drivers: ImpactCard[];
   leaks: ImpactCard[];
+  diagnosticsEvidence?: unknown;
+  onOpenInvestigator?: (question?: string) => void;
   onFocusRange: (title: string, start: string, end: string) => void;
   onOpenTab: (tab: AnalyticsTab) => void;
 }
@@ -21,6 +34,10 @@ const fmtSignedMil = (v: number): string => `${v >= 0 ? "+" : "−"}${mil(Math.a
 const fmtSignedPct = (v: number): string => `${v >= 0 ? "+" : "−"}${vn(Math.abs(v), Math.abs(v) < 10 ? 1 : 0)}%`;
 
 export const SmartOverviewPanel: React.FC<Props> = ({
+  brandName,
+  platform,
+  periodLabel,
+  periodKey,
   spec,
   weeks,
   selectedWeekId,
@@ -28,9 +45,22 @@ export const SmartOverviewPanel: React.FC<Props> = ({
   summary,
   drivers,
   leaks,
+  diagnosticsEvidence,
+  onOpenInvestigator,
   onFocusRange,
   onOpenTab
 }) => {
+  const [aiBrief, setAiBrief] = useState<AiBriefResult | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  // Đổi kỳ hoặc đổi tuần thì reset bản tóm tắt AI cũ để không hiển thị nhầm số kỳ khác.
+  useEffect(() => {
+    setAiBrief(null);
+    setAiError(null);
+  }, [periodKey]);
+
   const showWeeks = weeks.length >= 2 && weeks.length <= 6;
   const maxChVal = Math.max(...summary.channelBridge.map((c) => Math.max(c.cur, c.prev)), 1);
   const maxFunnelAbs = Math.max(...summary.funnelBridge.map((f) => Math.abs(f.moneyImpact)), 1);
@@ -41,9 +71,162 @@ export const SmartOverviewPanel: React.FC<Props> = ({
     else onOpenTab(card.action.tab);
   };
 
+  const handleGenerateBrief = async () => {
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const res = await authedFetch("/api/gemini/analytics-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandName,
+          platform,
+          periodLabel,
+          compareLabel: summary.compareLabel,
+          kpis: summary.kpis,
+          channelBridge: summary.channelBridge.map((c) => ({
+            channel: c.label,
+            current: mil(c.cur),
+            previous: hasPrev ? mil(c.prev) : null,
+            delta: hasPrev ? fmtSignedMil(c.delta) : null,
+            sharePct: `${vn(c.sharePct)}%`
+          })),
+          funnelBridge: summary.funnelBridge.map((f) => ({
+            factor: f.label,
+            previous: f.prevText,
+            current: f.curText,
+            pctChange: fmtSignedPct(f.pctChange),
+            moneyImpact: fmtSignedMil(f.moneyImpact)
+          })),
+          forecast: summary.forecast
+            ? {
+                target: mil(summary.forecast.targetGmv),
+                actual: mil(summary.forecast.actualGmv),
+                actualPct: `${vn(summary.forecast.actualPct)}%`,
+                projected: mil(summary.forecast.projectedGmv),
+                projectedPct: `${vn(summary.forecast.projectedPct)}%`,
+                gap: fmtSignedMil(summary.forecast.gapToTarget),
+                remainingDays: summary.forecast.remainingDays,
+                needPerDay: mil(summary.forecast.needPerDay)
+              }
+            : null,
+          drivers: drivers.map((d) => ({ tag: d.tag, title: d.title, detail: d.body })),
+          leaks: leaks.map((l) => ({ tag: l.tag, title: l.title, detail: l.body })),
+          diagnostics: diagnosticsEvidence ?? null
+        })
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success || !json?.brief) {
+        setAiError(json?.error ?? "Không tạo được bản tóm tắt AI lúc này.");
+        return;
+      }
+      setAiBrief(json.brief as AiBriefResult);
+    } catch {
+      setAiError("Không kết nối được tới máy chủ AI — thử lại sau ít phút.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    const text = formatOverviewCopyText({
+      brandName,
+      platform,
+      periodLabel,
+      summary,
+      drivers,
+      leaks,
+      aiBrief
+    });
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback không làm crash nếu trình duyệt chặn clipboard
+    }
+  };
+
+  const fc = summary.forecast;
+
   return (
     <div className="space-y-4 ov">
-      {/* 1. Bộ lọc Tuần trong tháng (đọc nhanh nhịp từng tuần W1 -> W4/W5) */}
+      {/* 0. Thanh thao tác nhanh: Tóm tắt AI & Copy báo cáo 1 chạm */}
+      <div className="ov-toolbar">
+        <div className="text-xs text-[var(--text-muted)]">
+          Kỳ đang đọc: <b className="text-[var(--text)]">{periodLabel}</b>
+          {summary.compareLabel && <> · {summary.compareLabel}</>}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            disabled={aiLoading}
+            onClick={() => void handleGenerateBrief()}
+            className="ov-ai-btn"
+          >
+            {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {aiLoading ? "Đang tóm tắt…" : aiBrief ? "Tạo lại tóm tắt AI" : "Tóm tắt AI"}
+          </button>
+          {onOpenInvestigator && (
+            <button type="button" onClick={() => onOpenInvestigator()} className="ov-copy-btn">
+              <MessageSquareText className="w-3.5 h-3.5 text-[var(--accent)]" />
+              Hỏi AI điều tra
+            </button>
+          )}
+          <button type="button" onClick={() => void handleCopy()} className="ov-copy-btn">
+            {copied ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? "Đã copy" : "Copy tóm tắt"}
+          </button>
+        </div>
+      </div>
+
+      {aiError && (
+        <div className="ov-ai-err">{aiError}</div>
+      )}
+
+      {aiBrief && (
+        <section className="ov-card ov-brief">
+          <div className="ov-card-head">
+            <div>
+              <h3>
+                <Sparkles className="w-4 h-4 inline mr-1.5 -mt-0.5 text-[var(--accent)]" />
+                Tóm tắt điều hành AI · {periodLabel}
+              </h3>
+              <p className="ov-verdict">{aiBrief.verdict}</p>
+            </div>
+          </div>
+          <div className="ov-brief-grid">
+            {aiBrief.highlights.length > 0 && (
+              <div>
+                <h4 className="ov-brief-sub">Điểm chính</h4>
+                <ul className="ov-brief-list">
+                  {aiBrief.highlights.map((h, i) => (
+                    <li key={i}>{h}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {aiBrief.actions.length > 0 && (
+              <div>
+                <h4 className="ov-brief-sub">Hành động ưu tiên</h4>
+                <div className="ov-brief-acts">
+                  {aiBrief.actions.map((a, i) => (
+                    <div key={i} className="ov-brief-act">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className={`ov-badge ${/cao/i.test(a.priority) ? "dn" : "nt"}`}>{a.priority}</span>
+                        <b>{a.title}</b>
+                      </div>
+                      <p>{a.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* 1. Bộ lọc Tuần trong tháng (tách nền Daily vs Campaign để không bị ảo giác ngày sale) */}
       {showWeeks && (
         <div className="ov-weeks" role="group" aria-label="Xem nhanh theo tuần">
           <button
@@ -58,17 +241,36 @@ export const SmartOverviewPanel: React.FC<Props> = ({
             </div>
             <div className="ov-wk-val">{summary.totalGmv > 0 ? mil(summary.totalGmv) : "–"}</div>
             <div className="ov-wk-sub">
-              {summary.compareLabel ? summary.compareLabel : "Tổng hợp mọi tuần"}
+              {summary.dailyBasis.curPerDay != null ? (
+                <span>
+                  Daily {mil(summary.dailyBasis.curPerDay)}/ngày
+                  {summary.dailyBasis.deltaPct != null && (
+                    <> (<em className={`ov-tone ${Math.abs(summary.dailyBasis.deltaPct) < 5 ? "nt" : summary.dailyBasis.deltaPct > 0 ? "up" : "dn"}`}>{fmtSignedPct(summary.dailyBasis.deltaPct)}</em>)</>
+                  )}
+                </span>
+              ) : (
+                <span>Tổng hợp mọi tuần</span>
+              )}
             </div>
           </button>
-          {weeks.map((w) => {
+          {weeks.map((w, idx) => {
             const on = selectedWeekId === w.id;
+            const prevW = idx > 0 ? weeks[idx - 1] : null;
+            const showDailyLine = (w.campDays > 0 || (prevW?.campDays ?? 0) > 0) && w.dailyGmvPerDay != null;
             const tone =
               w.vsPrevPct == null
                 ? "nt"
                 : Math.abs(w.vsPrevPct) < 5
                   ? "nt"
                   : w.vsPrevPct > 0
+                    ? "up"
+                    : "dn";
+            const dTone =
+              w.vsPrevDailyPct == null
+                ? "nt"
+                : Math.abs(w.vsPrevDailyPct) < 5
+                  ? "nt"
+                  : w.vsPrevDailyPct > 0
                     ? "up"
                     : "dn";
             return (
@@ -88,12 +290,20 @@ export const SmartOverviewPanel: React.FC<Props> = ({
                 </div>
                 <div className="ov-wk-sub">
                   {w.vsPrevPct != null ? (
-                    <span className={`ov-tone ${tone}`}>{fmtSignedPct(w.vsPrevPct)} so với tuần trước</span>
+                    <span className={`ov-tone ${tone}`}>{fmtSignedPct(w.vsPrevPct)} tổng</span>
                   ) : (
                     <span>Tổng {mil(w.gmv)}</span>
                   )}
                   {w.campDays > 0 && <em className="ov-camp-dot">{w.campDays} ngày Campaign</em>}
                 </div>
+                {showDailyLine && (
+                  <div className="ov-wk-daily">
+                    Daily {mil(w.dailyGmvPerDay!)}/ngày
+                    {w.vsPrevDailyPct != null && (
+                      <> · <em className={`ov-tone ${dTone}`}>{fmtSignedPct(w.vsPrevDailyPct)}</em></>
+                    )}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -114,6 +324,42 @@ export const SmartOverviewPanel: React.FC<Props> = ({
           </div>
         ))}
       </div>
+
+      {/* 2b. Dự báo chốt tháng (Landing Forecast) — chỉ hiện khi tháng đang chạy và có Target */}
+      {fc && (
+        <section className="ov-card ov-fc">
+          <div className="ov-fc-top">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Target className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <b>Dự báo chốt tháng: {mil(fc.projectedGmv)}</b>
+              <span className={`ov-badge ${fc.gapToTarget >= 0 ? "up" : "dn"}`}>
+                {fc.gapToTarget >= 0
+                  ? `Dự báo vượt ${mil(fc.gapToTarget)} (${vn(fc.projectedPct)}%)`
+                  : `Dự báo thiếu ${mil(Math.abs(fc.gapToTarget))} (${vn(fc.projectedPct)}%)`}
+              </span>
+            </div>
+            <div className="text-xs text-[var(--text-muted)]">
+              Còn <b className="text-[var(--text)]">{fc.remainingDays} ngày</b>
+              {fc.remainingCampDays > 0 && <> ({fc.remainingCampDays} ngày Campaign)</>} · Cần đạt{" "}
+              <b className="text-[var(--text)]">{mil(fc.needPerDay)}/ngày</b> (Daily hiện tại {mil(fc.currentDailyAvg)}/ngày)
+            </div>
+          </div>
+          <div className="ov-fc-track" role="img" aria-label={`Đã đạt ${vn(fc.actualPct)}% target, dự báo ${vn(fc.projectedPct)}%`}>
+            <div
+              className="ov-fc-proj"
+              style={{ width: `${Math.min(100, fc.projectedPct)}%` }}
+            />
+            <div
+              className="ov-fc-act"
+              style={{ width: `${Math.min(100, fc.actualPct)}%` }}
+            />
+          </div>
+          <div className="ov-fc-leg">
+            <span>Đã đạt: <b>{mil(fc.actualGmv)}</b> ({vn(fc.actualPct)}%)</span>
+            <span>Target tháng: <b>{mil(fc.targetGmv)}</b></span>
+          </div>
+        </section>
+      )}
 
       {/* 3. Phân rã biến động GMV: Theo Kênh & Theo Phễu (Traffic × CR × AOV) */}
       {(summary.channelBridge.length > 0 || summary.funnelBridge.length > 0) && (
