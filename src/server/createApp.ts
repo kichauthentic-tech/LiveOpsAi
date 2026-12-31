@@ -886,6 +886,186 @@ Hãy chấm điểm mức độ phù hợp (matchScore, 0-100) cho MỖI talent 
     }
   });
 
+  // API Route: AI Executive Brief cho tab Toàn cảnh (Analytics) — chỉ diễn giải từ JSON số liệu đã tính sẵn, tuyệt đối không bịa số.
+  app.post("/api/gemini/analytics-brief", rateLimit(60_000, 20), async (req, res) => {
+    try {
+      if (!(await requireAuthedCallerOrReject(req, res))) return;
+      if (rejectIfPayloadTooLarge(req, res)) return;
+      const ai = getGeminiClient();
+      if (!ai) return res.status(503).json({ success: false, code: "ai_not_configured", error: AI_NOT_CONFIGURED });
+
+      const { brandName, platform, periodLabel, compareLabel, kpis, channelBridge, funnelBridge, forecast, drivers, leaks, diagnostics } = req.body ?? {};
+      const cleanPayload = {
+        brandName: String(brandName ?? "Brand").slice(0, 80),
+        platform: platform === "Shopee" ? "Shopee" : "TikTok Shop",
+        periodLabel: String(periodLabel ?? "").slice(0, 80),
+        compareLabel: compareLabel ? String(compareLabel).slice(0, 80) : null,
+        kpis: Array.isArray(kpis) ? kpis.slice(0, 8) : [],
+        channelBridge: Array.isArray(channelBridge) ? channelBridge.slice(0, 6) : [],
+        funnelBridge: Array.isArray(funnelBridge) ? funnelBridge.slice(0, 4) : [],
+        forecast: forecast ?? null,
+        drivers: Array.isArray(drivers) ? drivers.slice(0, 5) : [],
+        leaks: Array.isArray(leaks) ? leaks.slice(0, 5) : [],
+        diagnostics: diagnostics ?? null
+      };
+
+      const prompt = `Bạn là Giám đốc vận hành thương mại điện tử (E-commerce Operations Lead) viết bản phân tích gốc rễ (Root Cause Brief) cho cuộc họp tuần/tháng với sếp và Brand của tài khoản ${cleanPayload.brandName} trên ${cleanPayload.platform}.
+
+Dữ liệu ĐÃ KIỂM CHỨNG của kỳ "${cleanPayload.periodLabel}"${cleanPayload.compareLabel ? ` (${cleanPayload.compareLabel})` : ""}:
+${JSON.stringify(cleanPayload)}
+
+Quy tắc BẮT BUỘC:
+1. Chỉ sử dụng đúng các con số, tên kênh, tên SKU, tên creator có trong JSON trên. TUYỆT ĐỐI KHÔNG tự bịa thêm số liệu hoặc tên thực thể không có trong JSON.
+2. Nếu có dữ liệu đối chứng Creator 2×2, Nửa đầu vs Nửa sau tháng, Lủng size/Restock hoặc cảnh báo Stock Plan tháng sau trong "diagnostics", hãy dùng chúng để chỉ rõ nguyên nhân gốc rễ (Root Cause).
+3. Viết tiếng Việt chuyên nghiệp, ngắn gọn, đi thẳng vào nguyên nhân tác động đến GMV và hành động cụ thể. Không dùng khẩu ngữ.
+4. Trả về đúng định dạng JSON:
+{
+  "verdict": "1 câu kết luận sắc bén về bức tranh tổng thể và nguyên nhân chính chi phối GMV kỳ này",
+  "highlights": [
+    "Highlight: điểm tăng trưởng / hiệu quả tốt nhất kèm số cụ thể",
+    "Root Cause / Đối chứng: giải thích rõ nguyên nhân tăng giảm theo kênh, phễu hoặc nửa đầu/nửa sau tháng",
+    "Warning: rủi ro lớn nhất về tồn kho, CIR Ads, Creator hoặc tỷ lệ huỷ"
+  ],
+  "actions": [
+    { "priority": "Cao", "title": "Tiêu đề hành động ngắn (5-10 từ)", "detail": "1 câu cụ thể cần làm gì tuần/tháng tới với Brand hoặc đội vận hành" }
+  ]
+}
+Tối đa 4 highlights và 3 actions.`;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-flash-latest",
+        contents: prompt,
+        config: { responseMimeType: "application/json" }
+      });
+
+      const parsed = JSON.parse(response.text || "{}");
+      if (!parsed || typeof parsed.verdict !== "string" || !parsed.verdict.trim()) {
+        return res.status(502).json({ success: false, code: "ai_upstream_error", error: AI_UPSTREAM_ERROR });
+      }
+      return res.json({
+        success: true,
+        brief: {
+          verdict: parsed.verdict.trim(),
+          highlights: Array.isArray(parsed.highlights) ? parsed.highlights.slice(0, 4).map(String) : [],
+          actions: Array.isArray(parsed.actions)
+            ? parsed.actions.slice(0, 4).map((a: Record<string, unknown>) => ({
+                priority: String(a?.priority ?? "Cao"),
+                title: String(a?.title ?? ""),
+                detail: String(a?.detail ?? "")
+              }))
+            : []
+        }
+      });
+    } catch (error) {
+      console.error("Gemini Analytics Brief Error:", error);
+      res.status(502).json({ success: false, code: "ai_upstream_error", error: AI_UPSTREAM_ERROR });
+    }
+  });
+
+  // API Route: AI Điều tra nguyên nhân gốc rễ (nhiều lượt hỏi đáp trên Evidence Pack, hỗ trợ Nhanh / Chuyên sâu).
+  app.post("/api/gemini/analytics-investigate", rateLimit(60_000, 30), async (req, res) => {
+    try {
+      if (!(await requireAuthedCallerOrReject(req, res))) return;
+      if (rejectIfPayloadTooLarge(req, res)) return;
+
+      const { question, history, evidence, mode } = req.body ?? {};
+      const q = String(question ?? "").trim().slice(0, 800);
+      if (!q) return res.status(400).json({ success: false, error: "Vui lòng nhập câu hỏi cần điều tra." });
+      const deep = mode === "deep";
+
+      const anthropicKey = (process.env.ANTHROPIC_API_KEY || "").trim();
+      const ai = getGeminiClient();
+      if (!ai) {
+        if (!deep || !anthropicKey) {
+          return res.status(503).json({ success: false, code: "ai_not_configured", error: AI_NOT_CONFIGURED });
+        }
+      }
+
+      const recentHistory = Array.isArray(history)
+        ? history
+            .slice(-6)
+            .map((m: Record<string, unknown>) => `${m?.role === "assistant" ? "Chuyên viên phân tích" : "Quản lý"}: ${String(m?.text ?? "").slice(0, 1200)}`)
+            .join("\n")
+        : "";
+
+      const prompt = `Bạn là Giám đốc vận hành thương mại điện tử trả lời thẳng câu hỏi của quản lý dựa trên dữ liệu ĐÃ KIỂM CHỨNG dưới đây.
+
+Dữ liệu bằng chứng:
+${JSON.stringify(evidence ?? {})}
+
+${recentHistory ? `Trao đổi trước đó:\n${recentHistory}\n\n` : ""}Câu hỏi của quản lý:
+"${q}"
+
+Quy tắc BẮT BUỘC:
+1. TỰ suy luận và loại trừ các giả thuyết ngầm trong đầu — TUYỆT ĐỐI KHÔNG liệt kê dài dòng từng giả thuyết hay những yếu tố bằng 0 / không liên quan. Đi thẳng vào KẾT LUẬN.
+2. Không viết câu mở bài ("Dưới đây là báo cáo..."). Bắt đầu ngay bằng \`### Kết luận\`.
+3. CHỈ dùng số liệu có thật trong dữ liệu trên, tuyệt đối không bịa số. KHÔNG nhắc tên biến kỹ thuật/JSON (\`isCamp\`, \`creatorLives\`, \`pinnedDayXRay\`, \`null\`, \`false\`...).
+4. Giữ tổng câu trả lời thật súc tích (khoảng 120–220 từ), đúng 3 mục gọn:
+### Kết luận
+(1–2 câu chốt thẳng nguyên nhân chính kèm con số quyết định)
+
+### Bằng chứng chính
+- (Tối đa 3–4 gạch đầu dòng súc tích, chỉ giữ các yếu tố thực sự tác động, in đậm **con số**)
+
+### Hành động đề xuất
+- (2–3 đầu việc cụ thể làm ngay; chỉ thêm 1 dòng "- Cần xác minh thêm: ..." nếu thực sự thiếu dữ liệu quan trọng)`;
+
+      let answer = "";
+      let modelLabel = "Gemini Flash";
+
+      // Chế độ Chuyên sâu: ưu tiên Claude Sonnet (nếu có key) → Gemini Pro → fallback Gemini Flash
+      if (deep && anthropicKey) {
+        try {
+          const { default: Anthropic } = await import("@anthropic-ai/sdk");
+          const client = new Anthropic({ apiKey: anthropicKey });
+          const msg = await client.messages.create({
+            model: "claude-sonnet-5-5",
+            max_tokens: 1800,
+            messages: [{ role: "user", content: prompt }]
+          });
+          answer = msg.content
+            .filter((b): b is Extract<typeof b, { type: "text" }> => b.type === "text")
+            .map((b) => b.text)
+            .join("\n")
+            .trim();
+          modelLabel = "Claude Sonnet";
+        } catch (claudeErr) {
+          console.warn("Claude Sonnet fallback to Gemini:", claudeErr);
+        }
+      }
+
+      if (!answer && ai) {
+        const tryModels = deep
+          ? [
+              { id: "gemini-pro-latest", label: "Gemini Pro" },
+              { id: "gemini-flash-latest", label: "Gemini Flash" }
+            ]
+          : [{ id: "gemini-flash-latest", label: "Gemini Flash" }];
+        let lastErr: unknown = null;
+        for (const m of tryModels) {
+          try {
+            const response = await ai.models.generateContent({ model: m.id, contents: prompt });
+            const txt = String(response.text ?? "").trim();
+            if (txt) {
+              answer = txt;
+              modelLabel = m.label;
+              break;
+            }
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        if (!answer && lastErr) throw lastErr;
+      }
+
+      if (!answer) return res.status(502).json({ success: false, code: "ai_upstream_error", error: AI_UPSTREAM_ERROR });
+      return res.json({ success: true, answer, modelLabel });
+    } catch (error) {
+      console.error("Gemini Analytics Investigate Error:", error);
+      res.status(502).json({ success: false, code: "ai_upstream_error", error: AI_UPSTREAM_ERROR });
+    }
+  });
+
   // Hỏi số liệu (Phòng Điều Hành, 11/10/2026): Claude + Gemini, tự chuyển khi một bên hết lượt — src/server/askData.ts.
   registerAskRoute(app, requireRoleCaller);
   // Trợ lý lịch của Điều Phối Lịch Live (02/12/2026): một lượt model mỗi request, vòng công cụ chạy ở trình duyệt — src/server/rosterChat.ts.

@@ -144,14 +144,36 @@ export async function fetchMonthPlan(
  * Chỉ khoảng ngày campaign của kế hoạch (27/12) — Analytics và phần thay đổi của Report Tháng không dùng gì khác, trước đây kéo
  * cả lưới ca (31–221 KB mỗi lần mở) rồi bỏ. null = tháng chưa có kế hoạch của sàn này, cùng nghĩa với `fetchMonthPlan`.
  */
-export async function fetchMonthCampRanges(brandId: string, month: string, platform: ReportPlatform): Promise<BrandMonthPlan["campRanges"] | null> {
-  const rows = await dedupeInFlight(`brand_month_plans.camp|${brandId}|${month}`, async () => {
-    const { data, error } = await supabase.from("brand_month_plans").select("platform, camp_ranges").eq("brand_id", brandId).eq("month", `${month}-01`);
+export interface MonthPlanSummary {
+  campRanges: BrandMonthPlan["campRanges"];
+  shopTargetGmv: number;
+  targetGmv: number;
+  adsBudget: number;
+}
+
+export async function fetchMonthPlanSummary(brandId: string, month: string, platform: ReportPlatform): Promise<MonthPlanSummary | null> {
+  const rows = await dedupeInFlight(`brand_month_plans.summary|${brandId}|${month}`, async () => {
+    const { data, error } = await supabase
+      .from("brand_month_plans")
+      .select("platform, camp_ranges, shop_target_gmv, target_gmv, ads_budget")
+      .eq("brand_id", brandId)
+      .eq("month", `${month}-01`);
     if (error) throw error;
-    return (data ?? []) as Pick<DbPlan, "platform" | "camp_ranges">[];
+    return (data ?? []) as Pick<DbPlan, "platform" | "camp_ranges" | "shop_target_gmv" | "target_gmv" | "ads_budget">[];
   });
   const row = rows.find((r) => schedulePlatformOf(r) === platform);
-  return row ? row.camp_ranges ?? {} : null;
+  if (!row) return null;
+  return {
+    campRanges: row.camp_ranges ?? {},
+    shopTargetGmv: Number(row.shop_target_gmv ?? 0),
+    targetGmv: Number(row.target_gmv ?? 0),
+    adsBudget: Number(row.ads_budget ?? 0)
+  };
+}
+
+export async function fetchMonthCampRanges(brandId: string, month: string, platform: ReportPlatform): Promise<BrandMonthPlan["campRanges"] | null> {
+  const summary = await fetchMonthPlanSummary(brandId, month, platform);
+  return summary ? summary.campRanges : null;
 }
 
 /** Kế hoạch của mọi brand trong tháng. Khoá = `brandPlatformKey` (brandId cho TikTok, "brandId|Shopee" cho Shopee). */

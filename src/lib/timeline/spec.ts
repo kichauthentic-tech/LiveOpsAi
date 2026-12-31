@@ -62,7 +62,10 @@ export const TIKTOK_TIMELINE: TimelineSpec = {
   loader: "tiktok",
   words: { gmv: "GMV", live: "LIVE GMV", visit: "khách vào shop" },
   segments: [
-    { key: "live", label: "Livestream", color: "var(--accent)" },
+    { key: "live", label: "Brand Live", color: "var(--accent)" },
+    { key: "creatorLive", label: "Creator Live", color: "var(--tl-combo)" },
+    { key: "affVideo", label: "Video Affiliate", color: "var(--tl-gift)" },
+    { key: "shopVideo", label: "Video shop", color: "var(--tl-flash)" },
     { key: "card", label: "Product card", color: "var(--tl-card)" },
     { key: "other", label: "Kênh khác", color: "var(--tl-rest)" }
   ],
