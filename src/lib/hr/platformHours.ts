@@ -3,6 +3,8 @@
 // Logic thuần, không import supabase.
 
 const MIN = 60_000;
+/** Ca cuối của file thường tắt live sớm vài phút so với giờ kết thúc ca — vẫn coi là file đã tới ca đó. */
+const LAST_SHIFT_SLACK_MIN = 15;
 
 export interface LiveRoomSpan {
   startMs: number;
@@ -39,7 +41,7 @@ export function roomSpans(rooms: ({ started_at: string; ended_at: string } | nul
 export function liveMinutesByShift(rooms: LiveRoomSpan[], shifts: WorkedSpan[]): Map<string, number | null> {
   const until = rooms.length ? rooms[rooms.length - 1].endMs : -Infinity;
   const ordered = [...shifts].sort((a, b) => a.startMs - b.startMs);
-  const out = new Map<string, number | null>(ordered.map((s) => [s.id, s.endMs <= until ? 0 : null]));
+  const out = new Map<string, number | null>(ordered.map((s) => [s.id, s.endMs - LAST_SHIFT_SLACK_MIN * MIN <= until ? 0 : null]));
   for (const r of rooms) {
     const touched = ordered.filter((s) => s.startMs < r.endMs && s.endMs > r.startMs);
     let from = r.startMs;

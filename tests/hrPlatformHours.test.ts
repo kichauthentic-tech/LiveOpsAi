@@ -39,3 +39,10 @@ test("brand tự live tiếp trong cùng phòng: số lúc giao ca khớp giờ 
   expect(checks([ca("a", "10:00", "13:00", { liveDurationMinutes: 181 })], rooms).checks).toEqual([]);
   expect(checks([ca("a", "10:00", "13:00")], rooms).checks.map((c) => c.reason)).toEqual(["Sàn ghi live 6h00, giờ công của ca 3h00"]);
 });
+
+test("ca cuối tháng tắt live sớm 2 phút vẫn so được; ca kế tiếp mà phòng chỉ lấn 2 phút thì chưa", () => {
+  const m = liveMinutesByShift(roomSpans([room("09:00", "11:58")]), [span("a", "09:00", "12:00")]);
+  expect(m.get("a")).toBe(178);
+  const n = liveMinutesByShift(roomSpans([room("09:00", "12:02")]), [span("a", "09:00", "12:00"), span("b", "12:00", "15:00")]);
+  expect(n.get("b")).toBeNull();
+});
