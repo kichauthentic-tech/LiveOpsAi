@@ -214,7 +214,9 @@ export function fillHrWorkbook(wb: Workbook, data: HrMonth, month: string): void
     { head: "Giờ ca", width: 12, get: (a) => hr(a.caMinutes), fmt: HOURS, sum: true },
     { head: "Giờ host", width: 12, get: (a) => hr(a.hostMinutes), fmt: HOURS, sum: true },
     { head: "Giờ trợ live", width: 12, get: (a) => hr(a.coHostMinutes), fmt: HOURS, sum: true },
-    { head: "Ca không có trợ", width: 12, get: (a) => a.noAssistant || null, fmt: "0", sum: true }
+    { head: "Ca không có trợ", width: 12, get: (a) => a.noAssistant || null, fmt: "0", sum: true },
+    { head: "Ca đã so với sàn", width: 12, get: (a) => a.compared || null, fmt: "0", sum: true },
+    { head: "Sàn lệch giờ công (giờ)", width: 14, get: (a) => (a.compared ? hr(a.platformDiff) : null), fmt: "+0.0#;-0.0#;0" }
   ], data.accounts);
 
   listSheet(wb, "Người theo account", `Giờ công từng người theo account ${label}`, [

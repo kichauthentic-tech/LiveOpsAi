@@ -1,17 +1,20 @@
 // HCNS — bảng giờ công tháng (02/01/2027). KHÔNG có công thức riêng: giờ của từng người đi qua `payLines` (cùng luật với
 // lương ở pnl.ts, sheet chấm công và tab Tôi), giờ của ca qua `billableSessionHours`. Chỉ GIỜ, không có tiền — tiền ở Kế Toán / P&L.
 import type { BrandMonthlyCommitment, LiveSession, Talent } from "../../types";
-import { billableSessionHours } from "../pnl";
+import { billableSessionHours, payAdjustments } from "../pnl";
 import { isUnconfirmedPast } from "../sessionStatus";
 import { isScheduleOnly } from "../reportPlatform";
 import { payLines } from "../shiftLog/sheetRows";
+import { liveMinutesByShift, type LiveRoomSpan, type WorkedSpan } from "./platformHours";
 import { feedReport, feedSegments, feedSession, talentMap } from "../shiftLog/history";
 
-/** Giờ live TikTok đo từ sàn lệch giờ công của ca từ mức này thì đưa vào danh sách cần kiểm. */
-export const CHECK_DIFF_MIN = 30;
+/** Giờ live trong Dữ Liệu Gốc lệch giờ công của ca từ mức này thì đưa vào danh sách cần kiểm (T12/2026: dưới 15' là lệch bấm bật/tắt). */
+export const CHECK_DIFF_MIN = 15;
+/** Chưa có Dữ Liệu Gốc thì so tạm với file giao ca — kém chính xác hơn nên mức cao hơn. */
+const HANDOVER_DIFF_MIN = 30;
 
-/** Giờ live lưu theo ca có đủ tin để so không. Shopee: Live List không có mã phiên, đo 12/2026 ra 17/17 báo nhầm. */
-const LIVE_MINUTES_TRUSTED: Record<LiveSession["platform"], boolean> = { TikTok: true, Shopee: false, Website: false };
+/** Giờ live trong file giao ca có đủ tin để so không. Shopee: Live List không có mã phiên, đo 12/2026 ra 17/17 báo nhầm. */
+const HANDOVER_TRUSTED: Record<LiveSession["platform"], boolean> = { TikTok: true, Shopee: false, Website: false };
 
 export interface HrLine {
   sessionId: string;
@@ -58,6 +61,9 @@ export interface HrAccount {
   coHostMinutes: number;
   noAssistant: number;
   committedHours: number | null;
+  /** Số ca đã so được với Dữ Liệu Gốc của sàn, và tổng (giờ trên sàn − giờ công) của các ca đó, phút. */
+  compared: number;
+  platformDiff: number;
 }
 
 export interface HrCheck {
@@ -82,9 +88,12 @@ export const HEAVY_DAY_MIN = 12 * 60;
 
 export const accountMinutes = (p: HrPerson, key: string) => p.lines.reduce((sum, l) => (l.accountKey === key ? sum + l.minutes : sum), 0);
 
-const hours = (min: number) => Math.round((min / 60) * 10) / 10;
+/** 155 → "2h35". */
+const hm = (min: number) => `${Math.floor(Math.round(min) / 60)}h${String(Math.round(min) % 60).padStart(2, "0")}`;
 
-export function buildHrMonth(input: { month: string; sessions: LiveSession[]; talents: Talent[]; commitments: BrandMonthlyCommitment[] }): HrMonth {
+export const accountKeyOf = (s: LiveSession) => `${s.brandId}|${s.platform || "TikTok"}`;
+
+export function buildHrMonth(input: { month: string; sessions: LiveSession[]; talents: Talent[]; commitments: BrandMonthlyCommitment[]; rooms?: Map<string, LiveRoomSpan[]> }): HrMonth {
   const { month, sessions, talents } = input;
   const names = talentMap(talents);
   const [y, m] = month.split("-").map(Number);
@@ -96,6 +105,16 @@ export function buildHrMonth(input: { month: string; sessions: LiveSession[]; ta
   const ordered = sessions
     .filter((s) => s.date.startsWith(month) && s.status !== "Cancelled" && !s.isBackfill)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+  const live = new Map<string, number | null>();
+  const worked = new Map<string, WorkedSpan[]>();
+  for (const s of ordered) {
+    const key = accountKeyOf(s);
+    if (s.status !== "Completed" || !input.rooms?.get(key)?.length) continue;
+    const startMs = Date.parse(`${s.date}T${s.startTime.slice(0, 5)}:00+07:00`) + payAdjustments(s).late * 60_000;
+    worked.set(key, [...(worked.get(key) ?? []), { id: s.id, startMs, endMs: startMs + billableSessionHours(s) * 3_600_000 }]);
+  }
+  for (const [key, spans] of worked) for (const [id, min] of liveMinutesByShift(input.rooms!.get(key)!, spans)) live.set(id, min);
 
   for (const s of ordered) {
     const platform = s.platform || "TikTok";
@@ -114,20 +133,30 @@ export function buildHrMonth(input: { month: string; sessions: LiveSession[]; ta
     const caMinutes = Math.round(billableSessionHours(s) * 60);
     if (!s.report && !isScheduleOnly(s)) flag("Chưa giao ca — công đang tính đủ theo lịch");
     if (!lines.some((l) => l.role === "host")) flag("Chưa có host");
-    const live = LIVE_MINUTES_TRUSTED[s.platform || "TikTok"] ? s.liveDurationMinutes ?? 0 : 0;
-    if (live > 0 && Math.abs(live - caMinutes) >= CHECK_DIFF_MIN) flag(`Giờ trên sàn ${hours(live)}h, giờ công của ca ${hours(caMinutes)}h`);
+    const handover = HANDOVER_TRUSTED[s.platform || "TikTok"] ? s.liveDurationMinutes ?? 0 : 0;
+    let onPlatform = live.get(s.id) ?? null;
+    // Brand tự live tiếp trong cùng phòng (VERA TikTok): phòng dài hơn ca nhưng số lúc giao ca khớp giờ công ⇒ phần dư không phải của team.
+    if (onPlatform !== null && onPlatform > caMinutes && handover > 0 && Math.abs(handover - caMinutes) < CHECK_DIFF_MIN) onPlatform = Math.min(onPlatform, handover);
+    if (onPlatform === 0) flag("Không thấy phiên live trên sàn trong giờ ca");
+    else if (onPlatform !== null) {
+      if (Math.abs(Math.round(onPlatform - caMinutes)) >= CHECK_DIFF_MIN) flag(`Sàn ghi live ${hm(onPlatform)}, giờ công của ca ${hm(caMinutes)}`);
+    } else if (handover > 0 && Math.abs(handover - caMinutes) >= HANDOVER_DIFF_MIN) flag(`File giao ca ghi live ${hm(handover)}, giờ công của ca ${hm(caMinutes)}`);
 
-    const key = `${s.brandId}|${platform}`;
+    const key = accountKeyOf(s);
     let a = accounts.get(key);
     if (!a) {
       const committed = input.commitments
         .filter((c) => c.brandId === s.brandId && c.platform === platform && c.periodMonth.startsWith(month))
         .reduce((sum, c) => sum + (c.committedHours ?? 0), 0);
-      a = { key, brandName: s.brandName, platform, shifts: 0, caMinutes: 0, hostMinutes: 0, coHostMinutes: 0, noAssistant: 0, committedHours: committed > 0 ? committed : null };
+      a = { key, brandName: s.brandName, platform, shifts: 0, caMinutes: 0, hostMinutes: 0, coHostMinutes: 0, noAssistant: 0, committedHours: committed > 0 ? committed : null, compared: 0, platformDiff: 0 };
       accounts.set(key, a);
     }
     a.shifts += 1;
     a.caMinutes += caMinutes;
+    if (onPlatform !== null) {
+      a.compared += 1;
+      a.platformDiff += onPlatform - caMinutes;
+    }
     if (!lines.some((l) => l.role === "co_host")) a.noAssistant += 1;
 
     const seen = new Set<string>();
