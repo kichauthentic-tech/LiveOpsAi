@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { LiveSession } from "../src/types";
 import {
   buildCreatorMatrix,
@@ -16,6 +16,8 @@ import {
 import { TIKTOK_TIMELINE } from "../src/lib/timeline/spec";
 import type { ProductStock } from "../src/lib/timeline/stock";
 import type { TimelineBar, TimelineDay } from "../src/lib/timeline/types";
+
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 function makeDay(date: string, overrides: Partial<TimelineDay> = {}): TimelineDay {
   return {

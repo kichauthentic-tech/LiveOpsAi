@@ -1243,7 +1243,7 @@ export const LiveCalendar: React.FC<LiveCalendarProps> = ({
                             style={d.open ? { boxShadow: `inset 0 0 0 1.5px ${d.c}` } : { background: d.c }}
                           />
                         ))}
-                        {dots.length > 3 && <span className="text-[9px] font-black leading-none text-[var(--text-faint)]">+</span>}
+                        {dots.length > 3 && <span className="text-2xs font-black leading-none text-[var(--text-faint)]">+</span>}
                       </span>
                       {hasLive && <span className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />}
                       {hasNew && !hasLive && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400" />}

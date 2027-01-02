@@ -1,6 +1,8 @@
 import type { LiveSession } from "../../types";
 import { normalizeSkuName, type TopSkuRow } from "../dataraw/monthlyProductSlice";
 import { addDays } from "../dateUtils";
+import { assertOnePlatform } from "../platforms/perf";
+import type { ReportPlatform } from "../reportPlatform";
 import type { OrderBook } from "../orders/orderView";
 import { isCountable, sessionHours } from "../performance/hostPerformance";
 import { between, mean } from "./build";
@@ -166,18 +168,18 @@ export function buildCreatorMatrix(
   if (cWith?.brandLivePerHour && cWithout?.brandLivePerHour) {
     const diffPct = ((cWith.brandLivePerHour - cWithout.brandLivePerHour) / cWithout.brandLivePerHour) * 100;
     if (diffPct <= -15) {
-      verdict = `Ngày Campaign có Creator lớn, Brand Live đạt ${mil(cWith.brandLivePerHour)}/giờ — thấp hơn ${vn(Math.abs(diffPct))}% so với Campaign không có Creator (${mil(cWithout.brandLivePerHour)}/giờ).`;
+      verdict = `Campaign có Creator lớn: Brand Live ${mil(cWith.brandLivePerHour)}/giờ, thấp hơn ${vn(Math.abs(diffPct))}%.`;
     } else if (diffPct >= 15) {
-      verdict = `Ngày Campaign không có Creator lớn, Brand Live lại thấp hơn (${mil(cWithout.brandLivePerHour)}/giờ so với ${mil(cWith.brandLivePerHour)}/giờ) — sụt giảm không chỉ do trùng Creator.`;
+      verdict = `Không Creator vẫn thấp (${mil(cWithout.brandLivePerHour)}/giờ): không chỉ do trùng Creator.`;
     } else {
-      verdict = `Hiệu suất Brand Live ngày Campaign gần ngang nhau giữa có Creator (${mil(cWith.brandLivePerHour)}/giờ) và không có Creator (${mil(cWithout.brandLivePerHour)}/giờ).`;
+      verdict = `Campaign có hay không Creator gần ngang: ${mil(cWith.brandLivePerHour)} và ${mil(cWithout.brandLivePerHour)}/giờ.`;
     }
   } else if (dWith?.brandLivePerHour && dWithout?.brandLivePerHour) {
     const diffPct = ((dWith.brandLivePerHour - dWithout.brandLivePerHour) / dWithout.brandLivePerHour) * 100;
     verdict =
       diffPct <= -15
-        ? `Ngày Daily có Creator lớn, Brand Live giảm ${vn(Math.abs(diffPct))}% GMV/giờ (${mil(dWith.brandLivePerHour)} so với ${mil(dWithout.brandLivePerHour)}/giờ).`
-        : `Ngày Daily có Creator lớn (${mil(dWith.brandLivePerHour)}/giờ) không làm giảm hiệu suất Brand Live so với ngày Daily thường (${mil(dWithout.brandLivePerHour)}/giờ).`;
+        ? `Daily có Creator lớn: Brand Live giảm ${vn(Math.abs(diffPct))}% GMV/giờ.`
+        : `Daily có Creator lớn (${mil(dWith.brandLivePerHour)}/giờ): Brand Live không giảm.`;
   }
 
   return { threshold, cells, verdict };
@@ -250,7 +252,7 @@ export function buildHalfMonthCompare(
 
   let verdict = "Hai nửa tháng vận hành tương đối cân bằng.";
   if (brandLiveRatePct != null && brandLiveRatePct <= -20) {
-    verdict = `Nửa sau tháng, Brand Live giảm ${vn(Math.abs(brandLiveRatePct))}% GMV/giờ (${mil(first.brandLivePerHour!)} → ${mil(second.brandLivePerHour!)}/giờ)${reasons.length ? ` — cùng lúc ${reasons.join(", ")}.` : "."}`;
+    verdict = `Brand Live nửa sau giảm ${vn(Math.abs(brandLiveRatePct))}% GMV/giờ${reasons.length ? `, cùng lúc ${reasons.join(", ")}.` : "."}`;
   } else if (gmvPerDayPct != null && gmvPerDayPct <= -20) {
     verdict = `Nửa sau tháng, doanh số toàn shop giảm ${vn(Math.abs(gmvPerDayPct))}%/ngày${reasons.length ? ` (${reasons.join(", ")}).` : "."}`;
   } else if (gmvPerDayPct != null && gmvPerDayPct >= 20) {
@@ -484,6 +486,7 @@ export interface LiveFunnelCheck {
 }
 
 export function buildLiveFunnelCheck(curSessions: LiveSession[], prevSessions: LiveSession[]): LiveFunnelCheck | null {
+  assertOnePlatform([...curSessions, ...prevSessions], "buildLiveFunnelCheck");
   const agg = (list: LiveSession[]) => {
     let hours = 0, gmv = 0, views = 0, clicks = 0, orders = 0, watchWeighted = 0;
     for (const s of list) {
@@ -732,14 +735,22 @@ export interface LivestreamAnalysis {
   headline: string;
 }
 
+/** Tên ô phễu phòng Live theo sàn; `viewerConversion` = sàn chỉ có Orders/Viewers, không có CTR · CTOR. */
+const LIVE_WORDS: Record<ReportPlatform, { gmv: string; rate: string; views: string; basket: string; viewerConversion: boolean }> = {
+  TikTok: { gmv: "LIVE GMV", rate: "GMV/giờ", views: "Views/giờ", basket: "AOV phòng Live", viewerConversion: false },
+  Shopee: { gmv: "Sales live", rate: "Sales/giờ", views: "Viewers/giờ", basket: "ABS phòng Live", viewerConversion: true }
+};
+
 export function buildLivestreamAnalysis(input: {
   curSessions: LiveSession[];
   prevSessions: LiveSession[];
-  platform: "TikTok" | "Shopee";
+  platform: ReportPlatform;
   totalShopGmv: number;
   liveTargetGmv?: number;
 }): LivestreamAnalysis {
   const { curSessions, prevSessions, platform, totalShopGmv, liveTargetGmv = 0 } = input;
+  const words = LIVE_WORDS[platform];
+  assertOnePlatform([...curSessions, ...prevSessions], "buildLivestreamAnalysis");
   const agg = (list: LiveSession[]) => {
     let sessions = 0, hours = 0, zeroHours = 0, gmv = 0, views = 0, clicks = 0, orders = 0, watchW = 0;
     for (const s of list) {
@@ -802,7 +813,7 @@ export function buildLivestreamAnalysis(input: {
   const metrics: LiveMetricTile[] = [
     {
       key: "liveGmv",
-      label: platform === "Shopee" ? "Sales live" : "LIVE GMV",
+      label: words.gmv,
       value: mil(c.gmv),
       sub: [
         shareOfShopPct != null ? `${vn(shareOfShopPct)}% toàn shop` : "",
@@ -821,19 +832,19 @@ export function buildLivestreamAnalysis(input: {
     },
     {
       key: "rate",
-      label: platform === "Shopee" ? "Sales/giờ" : "GMV/giờ",
+      label: words.rate,
       value: c.gmvPerHour != null ? `${mil(c.gmvPerHour)}/h` : "–",
       sub: p.gmvPerHour != null ? `Kỳ trước ${mil(p.gmvPerHour)}/h` : "Hiệu suất trung bình",
       deltaPct: pct(c.gmvPerHour, p.gmvPerHour)
     },
     {
       key: "views",
-      label: platform === "Shopee" ? "Viewers/giờ" : "Views/giờ",
+      label: words.views,
       value: c.viewsPerHour != null ? vn(Math.round(c.viewsPerHour)) : "–",
       sub: c.avgWatch != null ? `Avg. view ${vn(Math.round(c.avgWatch))}s` : `${vn(c.views)} tổng lượt xem`,
       deltaPct: pct(c.viewsPerHour, p.viewsPerHour)
     },
-    platform === "Shopee"
+    words.viewerConversion
       ? {
           key: "conv",
           label: "Orders/Viewers",
@@ -850,7 +861,7 @@ export function buildLivestreamAnalysis(input: {
         },
     {
       key: "aov",
-      label: platform === "Shopee" ? "ABS phòng Live" : "AOV phòng Live",
+      label: words.basket,
       value: c.aov != null ? fmtAov(c.aov) : "–",
       sub: p.aov != null ? `Kỳ trước ${fmtAov(p.aov)}` : `${vn(c.orders)} đơn`,
       deltaPct: pct(c.aov, p.aov)
@@ -948,7 +959,7 @@ export function buildLivestreamAnalysis(input: {
     ratePct != null && Math.abs(ratePct) >= 10
       ? `Hiệu suất phòng Live ${ratePct > 0 ? "tăng" : "giảm"} ${vn(Math.abs(ratePct))}% (${mil(p.gmvPerHour!)} → ${mil(c.gmvPerHour!)}/h)${bestSlot ? ` · Khung hiệu quả nhất: ${bestSlot.label} (${mil(bestSlot.gmvPerHour!)}/h).` : "."}`
       : bestSlot
-        ? `Đạt ${mil(c.gmv)} qua ${vn(c.hours, 1)}h (${mil(c.gmvPerHour!)}/h) · Khung hiệu quả nhất: ${bestSlot.label} (${mil(bestSlot.gmvPerHour!)}/h).`
+        ? `${mil(c.gmv)} / ${vn(c.hours, 1)}h (${mil(c.gmvPerHour!)}/h) · Tốt nhất: ${bestSlot.label} (${mil(bestSlot.gmvPerHour!)}/h).`
         : `Đạt ${mil(c.gmv)} qua ${vn(c.hours, 1)} giờ live.`;
 
   return {

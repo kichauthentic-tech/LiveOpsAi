@@ -52,7 +52,7 @@ export const DayXRayPanel: React.FC<Props> = ({ data, spec, onAskAi, onClose }) 
           {onAskAi && (
             <button
               type="button"
-              onClick={() => onAskAi(`Giải phẫu ngày ${dm(data.date)}: vì sao ${spec.words.gmv} thay đổi và yếu tố nào tác động mạnh nhất?`)}
+              onClick={() => onAskAi(`Ngày ${dm(data.date)}: vì sao ${spec.words.gmv} đổi?`)}
               className="tl-btn inline-flex items-center gap-1 text-[var(--accent)]"
             >
               <Sparkles className="w-3.5 h-3.5" /> Hỏi AI về ngày này
@@ -113,14 +113,14 @@ export const DayXRayPanel: React.FC<Props> = ({ data, spec, onAskAi, onClose }) 
               </b>
             </div>
             {data.adsPrev7Avg != null && data.ads != null && (
-              <div className="text-[11px] text-[var(--text-muted)]">
+              <div className="text-2xs text-[var(--text-muted)]">
                 7 ngày trước trung bình {mil(data.adsPrev7Avg)}/ngày
               </div>
             )}
           </div>
           {data.creatorLives.length > 0 && (
             <div className="mt-2 pt-2 border-t border-[var(--border)] space-y-1">
-              <div className="text-[11px] font-bold text-[var(--text-muted)]">Creator Live nổi bật:</div>
+              <div className="text-2xs font-bold text-[var(--text-muted)]">Creator Live nổi bật:</div>
               {data.creatorLives.slice(0, 4).map((c, i) => (
                 <div key={`${c.who}-${i}`} className="tl-kv text-xs">
                   <span className="truncate" title={c.title}>@{c.who} ({c.startTime})</span>
