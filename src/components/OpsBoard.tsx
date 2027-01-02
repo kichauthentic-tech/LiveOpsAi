@@ -28,6 +28,8 @@ import { StatTile } from "./common/StatTile";
 import { SlotDetailModal } from "./scheduling/SlotDetailModal";
 import { ShiftBenchmarkBoard, defaultBenchPick, todayGroups } from "./control-room/ShiftBenchmarkBoard";
 import { DailyTargetBriefCard } from "./DailyTargetBriefCard";
+import { ShiftNotesDesk } from "./ShiftNotesDesk";
+import { useShiftNotes } from "../hooks/useShiftNotes";
 import type { ShiftWindow } from "./OpsSupport";
 
 // Bảng Vận Hành — màn của NHỊP HẰNG NGÀY (tái cấu trúc 2026-09-21): ca nào, ai trực, phòng nào, ca nào còn thiếu gì. Click ca → Cửa sổ
@@ -336,6 +338,9 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
   const [benchPick, setBenchPick] = useState<string | null>(null);
   const briefOn = range === "today" || range === "tomorrow" || range === "day";
   const briefDate = range === "tomorrow" ? addDays(today, 1) : range === "day" ? anchor : today;
+  // Lưu ý ca (0279): OPS và trainer ghi theo ngày đang xem; cùng danh sách đi vào "Copy tin Zalo".
+  const canWriteNotes = isOps || currentRole === "trainer";
+  const { notes: shiftNotes, reload: reloadShiftNotes } = useShiftNotes(canWriteNotes && briefOn ? briefDate : undefined);
   const briefGroups = useMemo(() => todayGroups(sessions, today, briefDate), [sessions, today, briefDate]);
   const briefPicked = (briefGroups.find((x) => x.key === benchPick) ?? defaultBenchPick(briefGroups))?.key;
   // Mốc hoà vốn (06/12): công dự kiến các ca của tháng đang xem (RPC 0244 — role operations không đọc rate) + điều khoản ⇒ mốc từng
@@ -569,9 +574,11 @@ export const OpsBoard: React.FC<OpsBoardProps> = ({
           ngay dưới tiêu đề (user 10/11: thông báo chuông dễ miss). Không có yêu cầu thì không hiện gì. */}
       {isOps && <SwapApprovalQueue sessions={allSessions} />}
 
+      {canWriteNotes && briefOn && <ShiftNotesDesk sessions={allSessions} date={briefDate} notes={shiftNotes} onChanged={reloadShiftNotes} />}
+
       {isOps && (
         <div className="space-y-4">
-          <div hidden={!briefOn}><DailyTargetBriefCard brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={beHidden ? undefined : accountBreakEvenOf} sessionBreakEvenOf={beHidden ? undefined : (id) => breakEvenOf(id)?.gmv} /></div>
+          <div hidden={!briefOn}><DailyTargetBriefCard notes={shiftNotes ?? undefined} brands={brands} sessions={sessions} date={briefDate} pickedId={briefPicked} onPick={pickBench} accountBreakEvenOf={beHidden ? undefined : accountBreakEvenOf} sessionBreakEvenOf={beHidden ? undefined : (id) => breakEvenOf(id)?.gmv} /></div>
           <ShiftBenchmarkBoard sessions={sessions} today={today} brands={brands} date={briefOn ? briefDate : undefined} pick={benchPick} onPick={pickBench} hideChips={briefOn} breakEvenOf={beHidden ? undefined : breakEvenOf} />
         </div>
       )}

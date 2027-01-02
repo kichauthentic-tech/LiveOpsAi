@@ -11,6 +11,10 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { myPendingAcks, type PendingAck } from "../../lib/talent/acks";
 import { shiftPrep } from "../../lib/talent/prep";
 import type { ShiftAck } from "../../lib/db/shiftAcks";
+import { useShiftNotes } from "../../hooks/useShiftNotes";
+import { defaultNoteDate, noteChannelKey, noteChannels } from "../../lib/shiftNotes";
+import { isScheduleOnly, platformOf } from "../../lib/reportPlatform";
+import { ShiftNotesBoard } from "./ShiftNotesBoard";
 import { PlatformChip } from "../common/PlatformChip";
 import { BrandLogo } from "../ui/BrandLogo";
 import { SessionWindow } from "../SessionWindow";
@@ -92,6 +96,12 @@ export const TalentToday: React.FC<Props> = ({
   const brandById = useMemo(() => new Map(brands.map((b) => [b.id, b])), [brands]);
   const mine = useMemo(() => mySessions(sessions, myTalentId), [sessions, myTalentId]);
   const hero = useMemo(() => heroShift(mine, nowMs, 7, myTalentId), [mine, nowMs, myTalentId]);
+  // Bản tin Lưu ý ca: mở sẵn kênh + ngày của ca trong thẻ, người xem đổi kênh, ngày tuỳ ý. null = DB chưa có bảng ⇒ giữ bố cục cũ.
+  const [pickedNoteDate, setPickedNoteDate] = useState<string | null>(null);
+  const noteDate = pickedNoteDate ?? defaultNoteDate(hero?.session.date, today);
+  const { notes, failed: notesFailed, reload: reloadNotes } = useShiftNotes(noteDate);
+  const channels = useMemo(() => noteChannels(sessions, notes ?? [], noteDate, new Set(mine.map((s) => s.id))), [sessions, notes, noteDate, mine]);
+  const notesOn = notes !== null && channels.length > 0;
   const clashes = useMemo(() => myClashes(sessions, myTalentId, today), [sessions, myTalentId, today]);
   const pendingAcks = useMemo(() => (acks ? myPendingAcks(sessions, myTalentId, acks, nowMs) : []), [acks, sessions, myTalentId, nowMs]);
 
@@ -116,6 +126,28 @@ export const TalentToday: React.FC<Props> = ({
   const roleText = (s: LiveSession) => (myTalentId && myRole(s, myTalentId) === "host" ? "Host" : "Trợ live");
   const firstClash = clashes[0]?.session;
 
+  const alerts = (
+    <div className="space-y-3 empty:hidden">
+      {firstClash && (
+        <button
+          type="button"
+          onClick={() => jumpTo(firstClash)}
+          className="w-full text-left rounded-xl border border-rose-800 bg-rose-950/40 px-3 py-2.5 min-h-10 flex items-start gap-2 text-xs text-rose-100 hover:border-rose-500"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
+          <span>
+            <b className="text-rose-50">Bạn bị xếp {clashes.length} chỗ trùng giờ</b> · {[...new Set(clashes.map((c) => `${dayLabel(c.session.date)} ${c.session.startTime}`))].slice(0, 3).join(", ")}.
+            Một người chỉ làm được một ca — bấm để xem, mở ca → "Báo bận khẩn cấp" hoặc "Nhường/đổi ca".
+          </span>
+        </button>
+      )}
+
+      <SwapInbox sessions={sessions} myTalentId={myTalentId} />
+
+      {pendingAcks.length > 0 && onAck && <AckBar pending={pendingAcks} onAck={onAck} onOpenSession={setOpenId} />}
+    </div>
+  );
+
   return (
     <div className={`space-y-3 ${wide ? "" : "max-w-3xl"}`}>
       <div className="px-1">
@@ -133,7 +165,9 @@ export const TalentToday: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Màn rộng: ca kế tiếp bên trái, việc cần làm (trùng giờ / đổi ca / lịch mới) bên phải — cùng một màn đầu. */}
+      {/* Màn rộng: ca kế tiếp bên trái, bản tin lưu ý bên phải; việc cần làm (trùng giờ / đổi ca / lịch mới) thành dải trên cùng. Chưa có bản
+          tin thì việc cần làm đứng cạnh thẻ ca như cũ. Điện thoại: ca → việc cần làm → lưu ý. */}
+      {wide && notesOn && alerts}
       <div className={wide ? "grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] gap-3 items-start" : "space-y-3"}>
         {hero ? (
           <HeroCard hero={hero} mine={mine} sessions={sessions} brand={brandById.get(hero.session.brandId)} roleText={roleText(hero.session)} today={today} myTalentId={myTalentId} onOpen={setOpenId} />
@@ -146,25 +180,19 @@ export const TalentToday: React.FC<Props> = ({
           )
         )}
 
-        <div className="space-y-3 empty:hidden">
-          {firstClash && (
-            <button
-              type="button"
-              onClick={() => jumpTo(firstClash)}
-              className="w-full text-left rounded-xl border border-rose-800 bg-rose-950/40 px-3 py-2.5 min-h-10 flex items-start gap-2 text-xs text-rose-100 hover:border-rose-500"
-            >
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-300" />
-              <span>
-                <b className="text-rose-50">Bạn bị xếp {clashes.length} chỗ trùng giờ</b> · {[...new Set(clashes.map((c) => `${dayLabel(c.session.date)} ${c.session.startTime}`))].slice(0, 3).join(", ")}.
-                Một người chỉ làm được một ca — bấm để xem, mở ca → "Báo bận khẩn cấp" hoặc "Nhường/đổi ca".
-              </span>
-            </button>
-          )}
-
-          <SwapInbox sessions={sessions} myTalentId={myTalentId} />
-
-          {pendingAcks.length > 0 && onAck && <AckBar pending={pendingAcks} onAck={onAck} onOpenSession={setOpenId} />}
-        </div>
+        {!(wide && notesOn) && alerts}
+        {notesOn && (
+          <ShiftNotesBoard
+            notes={notes ?? undefined}
+            failed={notesFailed}
+            channels={channels}
+            defaultKey={hero && !isScheduleOnly(hero.session) ? noteChannelKey(hero.session.brandId, platformOf(hero.session)) : undefined}
+            date={noteDate}
+            today={today}
+            onDate={setPickedNoteDate}
+            onChanged={reloadNotes}
+          />
+        )}
       </div>
 
       {/* Lịch (LiveCalendar, cách nhìn talent đã tối ưu gọn cho mobile: Tuần / Tháng / Ngày · Của tôi / Toàn agency). */}
