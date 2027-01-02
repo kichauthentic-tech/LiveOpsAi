@@ -1,0 +1,181 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Download } from "lucide-react";
+import type { BrandMonthlyCommitment, LiveSession, Talent } from "../types";
+import { buildHrMonth, type HrPerson } from "../lib/hr/timesheet";
+import { downloadHrWorkbook } from "../lib/hr/timesheetExport";
+import { fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
+import { xlsxFailText } from "../lib/exportXlsx";
+import { defaultViewMonth } from "../lib/defaultMonth";
+import { todayVn } from "../lib/performance/brandCommitment";
+import { errorMessage } from "../lib/errorMessage";
+import { fmtFixed, fmtMonth } from "../lib/format";
+import { useToast } from "../hooks/useToast";
+import { MonthPicker } from "./common/MonthPicker";
+import { PageHeader } from "./common/PageHeader";
+import { PlatformChip } from "./common/PlatformChip";
+import { StatTile } from "./common/StatTile";
+import { DayGrid, PersonAccountMatrix, hText } from "./hr/TimesheetViews";
+
+const TH = "py-2 px-2 font-semibold text-[var(--text-muted)] whitespace-nowrap";
+const TD = "py-2 px-2";
+const NUM = `${TD} text-right tabular-nums whitespace-nowrap`;
+
+const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+
+type View = "people" | "accounts" | "checks";
+
+interface HrTimesheetProps {
+  sessions: LiveSession[];
+  talents: Talent[];
+}
+
+export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) => {
+  const { showToast } = useToast();
+  const [month, setMonth] = useState(() => defaultViewMonth(todayVn(), sessions));
+  const [view, setView] = useState<View>("people");
+  const [open, setOpen] = useState<string | null>(null);
+  const [commitments, setCommitments] = useState<BrandMonthlyCommitment[]>([]);
+
+  useEffect(() => {
+    let alive = true;
+    fetchBrandMonthlyCommitments()
+      .then((c) => alive && setCommitments(c))
+      .catch((e) => alive && showToast(`Không tải được giờ cam kết: ${errorMessage(e)}`));
+    return () => {
+      alive = false;
+    };
+  }, [showToast]);
+
+  const data = useMemo(() => buildHrMonth({ month, sessions, talents, commitments }), [month, sessions, talents, commitments]);
+  const total = (pick: (p: HrPerson) => number) => data.people.reduce((a, p) => a + pick(p), 0);
+
+  function exportXlsx() {
+    downloadHrWorkbook(data, month).catch((e) => showToast(xlsxFailText(e)));
+  }
+
+  const TABS: { id: View; label: string }[] = [
+    { id: "people", label: "Nhân sự" },
+    { id: "accounts", label: "Account" },
+    { id: "checks", label: data.checks.length ? `Cần kiểm (${data.checks.length})` : "Cần kiểm" }
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        icon={ClipboardList}
+        title="HCNS · Chấm công"
+        description="Giờ công tháng của host và trợ live, lấy từ lịch ca và khai báo lúc giao ca. OT, về sớm, trễ từ 5 phút trở lên tính đủ số phút; phần lẻ dưới 5 phút thì bỏ."
+        tabs={
+          <div role="tablist" className="inline-flex rounded-xl border border-[var(--border)] p-0.5">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={view === t.id}
+                onClick={() => setView(t.id)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold min-h-[28px] ${view === t.id ? "bg-[var(--surface)] text-[var(--text)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        }
+        actions={
+          <>
+            <MonthPicker value={month} onChange={setMonth} size="sm" />
+            <button
+              type="button"
+              onClick={exportXlsx}
+              disabled={data.people.length === 0}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] hover:border-[var(--accent)] min-h-[32px] disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />Tải Excel
+            </button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StatTile frame="card" label="Tổng giờ công" value={hText(total((p) => p.minutes))} hint={`${data.people.length} người`} />
+        <StatTile frame="card" label="Giờ host" value={hText(total((p) => p.hostMinutes))} />
+        <StatTile frame="card" label="Giờ trợ live" value={hText(total((p) => p.coHostMinutes))} />
+        <StatTile frame="card" label="Giờ đêm" value={hText(total((p) => p.night))} hint="host sau 00:00, trợ sau 23:00" />
+      </div>
+
+      <section className="bg-[var(--surface)] p-5 rounded-2xl border border-[var(--border)]">
+        {(view === "checks" ? data.checks.length : data.people.length) === 0 ? (
+          <p className="text-sm text-[var(--text-muted)]">
+            {view === "checks" ? `Tháng ${fmtMonth(month)} không có ca nào cần kiểm.` : `Tháng ${fmtMonth(month)} chưa có ca nào đã chạy.`}
+          </p>
+        ) : view === "people" ? (
+          <DayGrid people={data.people} accounts={data.accounts} month={month} open={open} onToggle={(id) => setOpen(open === id ? null : id)} />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              {view === "accounts" && (
+                <>
+                  <thead>
+                    <tr className="text-left border-b border-[var(--border)]">
+                      <th className={TH}>Brand · sàn</th>
+                      {["Ca", "Giờ ca / cam kết", "Giờ host", "Giờ trợ live", "Ca không có trợ"].map((c) => (
+                        <th key={c} className={`${TH} text-right`}>{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-muted)]">
+                    {data.accounts.map((a) => (
+                      <tr key={a.key}>
+                        <td className={`${TD} font-semibold text-[var(--text)]`}>
+                          {a.brandName} <PlatformChip platform={a.platform as LiveSession["platform"]} />
+                        </td>
+                        <td className={NUM}>{a.shifts}</td>
+                        <td className={NUM}>
+                          {hText(a.caMinutes)} / {a.committedHours != null ? fmtFixed(a.committedHours, 0) : "—"}
+                        </td>
+                        <td className={NUM}>{hText(a.hostMinutes)}</td>
+                        <td className={NUM}>{hText(a.coHostMinutes)}</td>
+                        <td className={NUM}>{a.noAssistant || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
+              {view === "checks" && (
+                <>
+                  <thead>
+                    <tr className="text-left border-b border-[var(--border)]">
+                      {["Ngày", "Ca", "Brand · sàn", "Host / Trợ", "Cần kiểm"].map((c) => (
+                        <th key={c} className={TH}>{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border-muted)]">
+                    {data.checks.map((c) => (
+                      <tr key={`${c.sessionId}|${c.reason}`}>
+                        <td className={`${TD} whitespace-nowrap`}>{dm(c.date)}</td>
+                        <td className={`${TD} whitespace-nowrap`}>{c.start}–{c.end}</td>
+                        <td className={`${TD} text-[var(--text)]`}>
+                          {c.brandName} <PlatformChip platform={c.platform as LiveSession["platform"]} />
+                        </td>
+                        <td className={TD}>{c.people || "—"}</td>
+                        <td className={`${TD} text-amber-300`}>{c.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
+            </table>
+          </div>
+        )}
+      </section>
+
+      {view === "accounts" && data.people.length > 0 && (
+        <section className="bg-[var(--surface)] p-5 rounded-2xl border border-[var(--border)] space-y-3">
+          <h3 className="font-bold text-[var(--text)] text-base">Giờ công từng người theo account</h3>
+          <PersonAccountMatrix people={data.people} accounts={data.accounts} />
+        </section>
+      )}
+    </div>
+  );
+};

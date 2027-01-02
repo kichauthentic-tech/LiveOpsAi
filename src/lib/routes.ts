@@ -29,6 +29,7 @@ const AGENCY_TAB_SLUGS: Record<string, string> = {
   tiktok_api: "tiktok-api",
   pnl: "pnl",
   accounting: "ke-toan",
+  hr_timesheet: "hcns",
   user_settings: "phan-quyen",
   ai_training: "ai-training",
   account_settings: "tai-khoan",

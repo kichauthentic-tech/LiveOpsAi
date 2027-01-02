@@ -20,7 +20,7 @@ export interface HistoryRow extends SheetRow {
 
 const n = (x: number | undefined) => x ?? null;
 
-function feedSession(s: LiveSession): FeedSession {
+export function feedSession(s: LiveSession): FeedSession {
   return {
     id: s.id, date: s.date, start_time: s.startTime, end_time: s.endTime, status: s.status, platform: s.platform, brand_name: s.brandName,
     host_id: s.hostId || null, host_name: s.hostName ?? null, co_host_id: s.coHostId ?? null, co_host_name: s.coHostName ?? null,
@@ -32,7 +32,7 @@ function feedSession(s: LiveSession): FeedSession {
   };
 }
 
-function feedReport(s: LiveSession): FeedReport | undefined {
+export function feedReport(s: LiveSession): FeedReport | undefined {
   const r = s.report;
   if (!r) return undefined;
   return {
@@ -42,7 +42,7 @@ function feedReport(s: LiveSession): FeedReport | undefined {
   };
 }
 
-const feedSegments = (s: LiveSession): FeedSegment[] =>
+export const feedSegments = (s: LiveSession): FeedSegment[] =>
   (s.staffSegments ?? []).map((g) => ({ session_id: s.id, talent_id: g.talentId, role: g.role, from_min: g.fromMin, to_min: g.toMin }));
 
 export function talentMap(talents: Talent[]): Map<string, FeedTalent> {

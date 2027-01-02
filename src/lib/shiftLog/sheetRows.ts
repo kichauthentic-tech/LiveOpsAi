@@ -1,4 +1,5 @@
 import { nightMinutesOfShift, nightOtApplies } from "../nightOt.js";
+import { payBoundary, payMinutes } from "../payRounding.js";
 
 // Một dòng sổ ca (Google Sheet "REPORT_Tracking" + màn "Lịch sử ca" của app talent) và giờ công từng người. Tách khỏi
 // server/sheetFeed.ts 23/12 để màn trong app và sheet ra CÙNG số từ cùng một hàm. Không import gì nặng: file này nằm trong
@@ -194,9 +195,10 @@ export function isPayable(s: FeedSession, report: FeedReport | undefined): boole
 export function payLines(s: FeedSession, report: FeedReport | undefined, segs: FeedSegment[], talents: Map<string, FeedTalent>): PayLine[] {
   if (!isPayable(s, report)) return [];
   const dur = planMinutes(s);
-  const ot = report?.ot_minutes ?? 0;
-  const early = report?.early_leave_minutes ?? 0;
-  const late = report?.late_minutes ?? 0;
+  // Làm tròn như pnl.ts (lib/payRounding.ts).
+  const ot = payMinutes(s.date, report?.ot_minutes);
+  const early = payMinutes(s.date, report?.early_leave_minutes);
+  const late = payMinutes(s.date, report?.late_minutes);
   const adj = ot - early - late;
   const own = segs.filter((g) => g.session_id === s.id);
   const out: PayLine[] = [];
@@ -228,10 +230,12 @@ export function payLines(s: FeedSession, report: FeedReport | undefined, segs: F
     const byPerson = new Map<string, { minutes: number; atEnd: boolean; night: number }>();
     for (const g of roleSegs) {
       const cur = byPerson.get(g.talent_id) ?? { minutes: 0, atEnd: false, night: 0 };
-      cur.minutes += g.to_min - g.from_min;
+      const from = payBoundary(s.date, g.from_min, dur);
+      const to = payBoundary(s.date, g.to_min, dur);
+      cur.minutes += to - from;
       // Đoạn đầu ca lùi theo trễ, đoạn cuối ca kéo theo OT − off sớm (như pnl.ts).
-      cur.night += night(role, g.from_min <= 0 ? workFrom : g.from_min, g.to_min >= dur ? workTo : g.to_min);
-      if (g.to_min >= dur) cur.atEnd = true;
+      cur.night += night(role, from <= 0 ? workFrom : from, to >= dur ? workTo : to);
+      if (to >= dur) cur.atEnd = true;
       byPerson.set(g.talent_id, cur);
     }
     for (const [pid, v] of byPerson) out.push(line(pid, role, v.minutes, v.atEnd, null, v.night));

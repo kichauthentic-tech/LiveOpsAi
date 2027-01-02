@@ -201,6 +201,10 @@ export function agencyNavGroups(currentRole: UserRole): NavGroup[] {
         ...(currentRole === "ceo" || currentRole === "admin"
           ? [{ id: "accounting", label: "Kế Toán", icon: Calculator, perm: undefined }]
           : []),
+        // HCNS (02/01/2027): giờ công host/trợ, tách khỏi Kế Toán — chỉ giờ, không tiền. Chưa có role HCNS riêng nên khoá như Kế Toán.
+        ...(currentRole === "ceo" || currentRole === "admin"
+          ? [{ id: "hr_timesheet", label: "HCNS", icon: ClipboardList, perm: undefined }]
+          : []),
         { id: "user_settings", label: "Phân Quyền & Role", icon: ShieldCheck, perm: "manage_users_permissions" as PermissionKey },
         // Tài khoản cá nhân đã dời vào User Card cuối sidebar (bấm vào card để mở), không
         // còn là 1 mục nav riêng — tránh trùng lặp lối vào.

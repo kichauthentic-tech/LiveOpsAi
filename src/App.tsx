@@ -106,6 +106,7 @@ const StudioEquipment = lazyNamed(() => import("./components/StudioEquipment"), 
 const CrmProjects = lazyNamed(() => import("./components/CrmProjects"), "CrmProjects");
 const TikTokApiAutomation = lazyNamed(() => import("./components/TikTokApiAutomation"), "TikTokApiAutomation");
 const Accounting = lazyNamed(() => import("./components/Accounting"), "Accounting");
+const HrTimesheet = lazyNamed(() => import("./components/HrTimesheet"), "HrTimesheet");
 const PnlDashboard = lazyNamed(() => import("./components/pnl/PnlDashboard"), "PnlDashboard");
 const UserRoleSettings = lazyNamed(() => import("./components/UserRoleSettings"), "UserRoleSettings");
 const AiTrainingCenter = lazyNamed(() => import("./components/AiTrainingCenter"), "AiTrainingCenter");
@@ -175,6 +176,7 @@ const TAB_CHUNKS: Record<string, { preload: () => void }[]> = {
   crm: [CrmProjects],
   tiktok_api: [TikTokApiAutomation],
   accounting: [Accounting],
+  hr_timesheet: [HrTimesheet],
   pnl: [PnlDashboard],
   ai_training: [AiTrainingHub, AiTrainingCenter, LogicRegistryCard, RuleComplianceCard, LaneMixCard, EngineTrainingPanel],
   user_settings: [UserRoleSettings],
@@ -2747,6 +2749,10 @@ export default function App() {
                     onMonthFeeInputSaved={(row) => setMonthFeeInputs((prev) => [...prev.filter((x) => x.id !== row.id), row])}
                     canEditFees
                   />
+                )}
+
+                {activeTab === "hr_timesheet" && (currentRole === "ceo" || currentRole === "admin") && (
+                  <HrTimesheet sessions={sessions} talents={talents} />
                 )}
 
                 {activeTab === "ai_training" && currentRole === "admin" && (
