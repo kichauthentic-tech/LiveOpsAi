@@ -5,6 +5,7 @@ import type { LiveSession } from "../types";
 import { isScheduleOnly, platformOf, type ReportPlatform } from "./reportPlatform";
 import { planTargetOf } from "./performance/targetAllocation";
 import { fmtVndShort } from "./format";
+import { notesFor, notesToText, type ShiftNote } from "./shiftNotes";
 import { salesTerm } from "./metricGlossary";
 
 export interface BriefChannel {
@@ -69,7 +70,7 @@ export function buildDailyTargetBrief(sessions: LiveSession[], date: string): Da
 const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 /** Tin chép vào nhóm Zalo của team live. Chỉ target + người + tiến độ; không dự báo, không nhãn rủi ro. */
-export function briefToText(b: DailyTargetBrief): string {
+export function briefToText(b: DailyTargetBrief, notes: readonly ShiftNote[] = []): string {
   if (b.totalSessions === 0) return `Bản tin target ${dm(b.date)}: hôm nay không có phiên live.`;
   const lines: string[] = [`BẢN TIN TARGET ${dm(b.date)} · ${b.totalSessions} phiên`];
   for (const c of b.channels) {
@@ -83,6 +84,7 @@ export function briefToText(b: DailyTargetBrief): string {
       const gap = Math.max(0, c.monthTarget - c.monthActual);
       lines.push(`Tháng: ${gmv} ${fmtVndShort(c.monthActual)} / ${fmtVndShort(c.monthTarget)} (còn thiếu ${fmtVndShort(gap)}, ${c.remainingDays} ngày)`);
     }
+    lines.push(...notesToText(notesFor(notes, c.sessions[0]?.brandId ?? "", c.platform, b.date)));
   }
   const t = b.dayTargetByPlatform;
   lines.push("", `Tổng target ngày: TikTok ${fmtVndShort(t.TikTok)} · Shopee ${fmtVndShort(t.Shopee)}`);
