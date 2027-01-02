@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { ClipboardList, Download } from "lucide-react";
 import type { BrandMonthlyCommitment, LiveSession, Talent } from "../types";
-import { buildHrMonth, type HrPerson } from "../lib/hr/timesheet";
+import { accountKeyOf, buildHrMonth, type HrPerson } from "../lib/hr/timesheet";
+import { roomSpans, type LiveRoomSpan } from "../lib/hr/platformHours";
+import { fetchBackfillPayloads } from "../lib/dataraw/backfillRooms";
+import { platformOf, isScheduleOnly } from "../lib/reportPlatform";
+import { addDays } from "../lib/dateUtils";
+import { monthLastDay } from "../lib/roster/monthRules";
 import { downloadHrWorkbook } from "../lib/hr/timesheetExport";
 import { fetchBrandMonthlyCommitments } from "../lib/db/brandContracts";
 import { xlsxFailText } from "../lib/exportXlsx";
@@ -34,6 +39,7 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
   const [month, setMonth] = useState(() => defaultViewMonth(todayVn(), sessions));
   const [view, setView] = useState<View>("people");
   const [open, setOpen] = useState<string | null>(null);
+  const [rooms, setRooms] = useState<{ month: string; byAccount: Map<string, LiveRoomSpan[]> } | null>(null);
   const [commitments, setCommitments] = useState<BrandMonthlyCommitment[]>([]);
 
   useEffect(() => {
@@ -46,7 +52,36 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
     };
   }, [showToast]);
 
-  const data = useMemo(() => buildHrMonth({ month, sessions, talents, commitments }), [month, sessions, talents, commitments]);
+  // Account có ca đã chạy trong tháng — chuỗi khoá ổn định để không tải lại mỗi lần `sessions` đổi.
+  const accountKeys = useMemo(
+    () => [...new Set(sessions.filter((s) => s.date.startsWith(month) && s.status === "Completed" && !s.isBackfill && !isScheduleOnly(s)).map(accountKeyOf))].sort().join(","),
+    [sessions, month]
+  );
+  useEffect(() => {
+    let alive = true;
+    const keys = accountKeys ? accountKeys.split(",") : [];
+    // Rộng thêm một ngày mỗi đầu: ca đêm cuối tháng chạy sang tháng sau.
+    const from = addDays(`${month}-01`, -1);
+    const to = addDays(monthLastDay(month), 1);
+    Promise.all(
+      keys.map(async (key) => {
+        const [brandId, platform] = key.split("|");
+        return [key, roomSpans(await fetchBackfillPayloads(brandId, platformOf({ platform: platform as LiveSession["platform"] }), from, to))] as const;
+      })
+    )
+      .then((r) => alive && setRooms({ month, byAccount: new Map(r) }))
+      .catch((e) => alive && showToast(`Không tải được giờ live từ Dữ Liệu Gốc: ${errorMessage(e)}`));
+    return () => {
+      alive = false;
+    };
+  }, [accountKeys, month, showToast]);
+
+  const data = useMemo(
+    () => buildHrMonth({ month, sessions, talents, commitments, rooms: rooms?.month === month ? rooms.byAccount : undefined }),
+    [month, sessions, talents, commitments, rooms]
+  );
+  const shifts = data.accounts.filter((x) => !isScheduleOnly(x)).reduce((a, x) => a + x.shifts, 0);
+  const compared = data.accounts.reduce((a, x) => a + x.compared, 0);
   const total = (pick: (p: HrPerson) => number) => data.people.reduce((a, p) => a + pick(p), 0);
 
   function exportXlsx() {
@@ -104,6 +139,11 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
       </div>
 
       <section className="bg-[var(--surface)] p-5 rounded-2xl border border-[var(--border)]">
+        {view === "checks" && shifts > 0 && (
+          <p className="text-xs text-[var(--text-muted)] mb-3">
+            Đã so {compared}/{shifts} ca với giờ live trong Dữ Liệu Gốc. Ca còn lại chờ file mới của sàn.
+          </p>
+        )}
         {(view === "checks" ? data.checks.length : data.people.length) === 0 ? (
           <p className="text-sm text-[var(--text-muted)]">
             {view === "checks" ? `Tháng ${fmtMonth(month)} không có ca nào cần kiểm.` : `Tháng ${fmtMonth(month)} chưa có ca nào đã chạy.`}
@@ -118,7 +158,7 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
                   <thead>
                     <tr className="text-left border-b border-[var(--border)]">
                       <th className={TH}>Brand · sàn</th>
-                      {["Ca", "Giờ ca / cam kết", "Giờ host", "Giờ trợ live", "Ca không có trợ"].map((c) => (
+                      {["Ca", "Giờ ca / cam kết", "Giờ host", "Giờ trợ live", "Ca không có trợ", "Ca đã so với sàn", "Sàn lệch giờ công"].map((c) => (
                         <th key={c} className={`${TH} text-right`}>{c}</th>
                       ))}
                     </tr>
@@ -136,6 +176,8 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
                         <td className={NUM}>{hText(a.hostMinutes)}</td>
                         <td className={NUM}>{hText(a.coHostMinutes)}</td>
                         <td className={NUM}>{a.noAssistant || "—"}</td>
+                        <td className={NUM}>{a.compared ? `${a.compared}/${a.shifts}` : "—"}</td>
+                        <td className={NUM}>{a.compared ? `${a.platformDiff < 0 ? "−" : "+"}${Math.abs(Math.round(a.platformDiff))} phút` : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
