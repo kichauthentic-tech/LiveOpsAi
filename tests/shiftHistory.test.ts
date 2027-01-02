@@ -1,10 +1,9 @@
 // Màn "Lịch sử ca" của app talent (23/12): cùng số với Google Sheet, chỉ ca đã diễn ra, Ads cost chỉ mở ở ca của mình đã có số.
 import { describe, expect, test, vi } from "vitest";
 vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
-import { historyMonths, historyRows, lateMap, myTimesheet, talentMap } from "../src/lib/shiftLog/history";
-import type { LiveSession, LiveSessionReport, Talent } from "../src/types";
+import { historyMonths, historyRows, lateMap, talentMap } from "../src/lib/shiftLog/history";
+import type { LiveSession, Talent } from "../src/types";
 
-const report = (o: Partial<LiveSessionReport> = {}) => ({ sessionId: "a", restartCount: 0, crossLive: false, hostLate: false, otMinutes: 0, earlyLeaveMinutes: 0, lateMinutes: 0, statusNote: "", ...o }) as LiveSessionReport;
 const ca = (o: Partial<LiveSession> = {}) =>
   ({
     id: "a", brandId: "v", brandName: "VERA", platform: "TikTok", date: "2026-12-10", startTime: "20:00", endTime: "23:00", status: "Completed",
@@ -44,20 +43,6 @@ describe("sổ ca", () => {
     expect(late({ fileLateMinutes: 12 }, ["host"])).toBe("Trễ 12p · Host");
     expect(late({ prevSessionId: "p" }, [])).toBe("Lùi 12p do ca trước");
   });
-});
-
-test("bảng công: tách Host / Trợ, OT − sớm, đổi người theo đoạn, bỏ ca huỷ", () => {
-  const rows = myTimesheet(
-    [
-      ca({ report: report({ otMinutes: 30 }) }),
-      ca({ id: "b", date: "2026-12-11", hostId: "khac", coHostId: "me", report: report({ earlyLeaveMinutes: 60 }) }),
-      ca({ id: "c", date: "2026-12-12", staffSegments: [{ talentId: "me", talentName: "", role: "host", fromMin: 0, toMin: 60 }, { talentId: "khac", talentName: "", role: "host", fromMin: 60, toMin: 180 }] }),
-      ca({ id: "d", status: "Cancelled" })
-    ],
-    base.month, base.today, "me", talents
-  );
-  expect(rows.map((r) => [r.role, r.shifts, r.minutes, r.ot, r.early])).toEqual([["host", 2, 270, 30, 0], ["co_host", 1, 120, 0, 60]]);
-  expect([rows[0].days.length, rows[0].days[9], rows[0].days[11]]).toEqual([31, 210, 60]);
 });
 
 test("tháng chọn được: ít nhất 3 tháng, lùi tới ca đầu tiên, qua năm", () => {

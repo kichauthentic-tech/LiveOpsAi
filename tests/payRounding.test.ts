@@ -1,20 +1,34 @@
 import { expect, test } from "vitest";
-import { payBoundary, payMinutes, roundPayMinutes } from "../src/lib/payRounding";
+import { payAdjust, payBoundary } from "../src/lib/payRounding";
 import { billableSessionHours } from "../src/lib/pnl";
 import { accountMinutes, buildHrMonth } from "../src/lib/hr/timesheet";
 import type { LiveSession, Talent } from "../src/types";
 
-test("dưới 5' bỏ, từ 5' tính đủ số phút, lẻ dưới 5' quanh mốc nửa giờ về mốc", () => {
-  expect([0, 4, 5, 6, 15, 21, 25, 26, 29, 34, 35, 45, 50, 58, 62, 70].map(roundPayMinutes)).toEqual([0, 0, 5, 6, 15, 21, 25, 30, 30, 30, 35, 45, 50, 60, 60, 70]);
+const net = (r: { ot?: number; early?: number; late?: number }, date = "2026-12-05") => {
+  const a = payAdjust(date, r);
+  return a.ot - a.early - a.late;
+};
+
+test("giờ công tròn xuống mốc 5': 2h34 = 2h30, 2h36 = 2h35, 2h39 = 2h35, 2h06 = 2h05", () => {
+  const ca3h = (early: number) => 180 + net({ early });
+  expect([26, 24, 21, 54].map(ca3h)).toEqual([150, 155, 155, 125]);
+  expect([6, 9, 15, 34, 58].map((ot) => net({ ot }))).toEqual([5, 5, 15, 30, 55]);
 });
 
-test("ca trước 01/12/2026 giữ số phút đã khai", () => {
-  expect(payMinutes("2026-11-30", 58)).toBe(58);
-  expect(payMinutes("2026-12-01", 58)).toBe(60);
+test("lệch dưới 5' bỏ, ca trước 01/12/2026 giữ số đã khai", () => {
+  expect(payAdjust("2026-12-05", { ot: 4, early: 2, late: 3 })).toEqual({ ot: 0, early: 0, late: 0 });
+  expect(net({ early: 58 }, "2026-11-30")).toBe(-58);
 });
 
-test("mốc đổi người: giữ đầu/cuối ca, mốc giữa theo cùng luật", () => {
-  expect([0, 50, 118, 180].map((m) => payBoundary("2026-12-05", m, 180))).toEqual([0, 50, 120, 180]);
+test("khai nhiều loại cùng ca: làm tròn một lần trên tổng, không khoản nào âm", () => {
+  for (let ot = 5; ot < 40; ot++) for (let early = 5; early < 40; early++) for (let late = 5; late < 40; late++) {
+    const a = payAdjust("2026-12-05", { ot, early, late });
+    if (a.ot - a.early - a.late !== Math.floor((ot - early - late) / 5) * 5 || Math.min(a.ot, a.early, a.late) < 0) throw new Error(`${ot}/${early}/${late}`);
+  }
+});
+
+test("mốc đổi người: giữ đầu/cuối ca, mốc giữa về mốc 5' bên dưới, đoạn dưới 5' bỏ", () => {
+  expect([0, 3, 50, 118, 178, 180].map((m) => payBoundary("2026-12-05", m, 180))).toEqual([0, 0, 50, 115, 180, 180]);
 });
 
 const session = (report: Partial<NonNullable<LiveSession["report"]>>, extra: Partial<LiveSession> = {}) =>

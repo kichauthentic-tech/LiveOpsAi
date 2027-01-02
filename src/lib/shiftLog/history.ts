@@ -3,7 +3,7 @@ import { hasLiveEvidence } from "../sessionStatus";
 import type { SessionTimeCheck } from "../shiftTime";
 import { isMine } from "../talent/myShifts";
 import { isScheduleOnly } from "../reportPlatform";
-import { payLines, toSheetRow, type FeedLate, type FeedReport, type FeedSegment, type FeedSession, type FeedTalent, type SheetRow } from "./sheetRows";
+import { toSheetRow, type FeedLate, type FeedReport, type FeedSegment, type FeedSession, type FeedTalent, type SheetRow } from "./sheetRows";
 
 // Màn "Lịch sử ca" của app talent (23/12, host/trợ xin): cùng dòng, cùng cột với Google Sheet REPORT_Tracking. Mọi con số đi qua
 // toSheetRow / payLines (sheetRows.ts) — chỗ này chỉ đổi LiveSession về dạng dòng DB mà hai hàm đó đọc.
@@ -95,40 +95,6 @@ export function historyRows(o: {
         canEnterAds: mine && s.status === "Completed" && !isScheduleOnly(s) && hasLiveEvidence(s)
       };
     });
-}
-
-/** Một dòng bảng công tháng (tab "Công MM/YYYY" của sheet): một vai của tôi. Đơn vị: phút. */
-export interface TimesheetRow {
-  role: "host" | "co_host";
-  shifts: number;
-  days: number[]; // [0] = ngày 1
-  minutes: number;
-  night: number;
-  ot: number;
-  early: number;
-  lateCount: number;
-}
-
-export function myTimesheet(sessions: LiveSession[], month: string, today: string, myTalentId: string | undefined, talents: Map<string, FeedTalent>): TimesheetRow[] {
-  const [y, m] = month.split("-").map(Number);
-  const dayCount = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const byRole = new Map<TimesheetRow["role"], TimesheetRow>();
-  for (const s of sessions) {
-    if (!myTalentId || !s.date.startsWith(month) || s.date > today || !isMine(s, myTalentId)) continue;
-    for (const l of payLines(feedSession(s), feedReport(s), feedSegments(s), talents)) {
-      if (l.pid !== myTalentId) continue;
-      const r = byRole.get(l.role) ?? { role: l.role, shifts: 0, days: Array.from({ length: dayCount }, () => 0), minutes: 0, night: 0, ot: 0, early: 0, lateCount: 0 };
-      r.shifts += 1;
-      r.days[Number(s.date.slice(8, 10)) - 1] += l.minutes;
-      r.minutes += l.minutes;
-      r.night += l.nightMinutes;
-      r.ot += l.otMinutes;
-      r.early += l.earlyMinutes;
-      if (l.lateMinutes > 0) r.lateCount += 1;
-      byRole.set(l.role, r);
-    }
-  }
-  return (["host", "co_host"] as const).flatMap((k) => byRole.get(k) ?? []);
 }
 
 /** Tháng chọn được: từ tháng có ca đầu tiên đã tải (ít nhất 3 tháng gần nhất) tới tháng này, mới nhất trước. */

@@ -14,7 +14,7 @@ import { feeInputOf, sessionFee } from "./commercial/fees";
 import { feeOf, resolveTerms, type TermsPeriod } from "./commercial/terms";
 import { isScheduleOnly, platformOf } from "./reportPlatform";
 import { nightMinutesOfShift, nightPremium } from "./nightOt";
-import { payBoundary, payMinutes } from "./payRounding";
+import { payAdjust, payBoundary, type PayAdjust } from "./payRounding";
 
 export const DEFAULT_FINANCE: Omit<SessionFinance, "sessionId"> = {
   agencyCommissionRate: 15,
@@ -140,9 +140,9 @@ export const PNL_MISSING_LABEL: Record<PnlMissingInput, string> = {
 };
 
 /** OT / kết thúc sớm / trễ DÙNG ĐỂ TÍNH CÔNG: số khai ở report sau khi làm tròn (lib/payRounding.ts). */
-export function payAdjustments(session: LiveSession): { ot: number; early: number; late: number } {
+export function payAdjustments(session: LiveSession): PayAdjust {
   const r = session.report;
-  return { ot: payMinutes(session.date, r?.otMinutes), early: payMinutes(session.date, r?.earlyLeaveMinutes), late: payMinutes(session.date, r?.lateMinutes) };
+  return payAdjust(session.date, { ot: r?.otMinutes, early: r?.earlyLeaveMinutes, late: r?.lateMinutes });
 }
 
 // Giờ tính lương của 1 phiên = giờ ca theo lịch + OT − off sớm (host tự khai trong report sau

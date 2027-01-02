@@ -1,6 +1,6 @@
 import { ENGINE_PARAM_META, type EngineParams } from "./scheduling/engineParams";
 import { NIGHT_OT } from "./nightOt";
-import { PAY_IGNORE_MIN } from "./payRounding";
+import { PAY_STEP_MIN } from "./payRounding";
 import { COMPLETE_DAY_SHARE, TARGET_HIGH_RATIO, TARGET_EASY_RATIO, PRODUCTIVITY_SHIFT, THIN_WAVE_RATIO, MATERIAL_PENDING_SHARE, MIN_COMPARE_SESSIONS } from "./performance/channelHealth";
 import { CONE_COEF } from "./performance/forecastCone";
 import { FATIGUE_WEEK_HOURS, MIN_SESSIONS_FOR_CONFIDENCE } from "./performance/hostSuggestion";
@@ -275,8 +275,8 @@ export const LOGIC_MODULES_MORE: LogicModule[] = [
       { kind: "hard", text: "Ca qua đêm cộng 24h; start = end ra 0 giờ", where: "pnl.ts" },
       {
         kind: "hard",
-        text: "Giờ công làm tròn: OT, về sớm, trễ và mốc đổi người từ 5 phút trở lên tính đủ số phút; lẻ dưới 5 phút quanh mốc nửa giờ thì bỏ (ca từ 01/12/2026)",
-        consts: [{ label: "Bỏ phần lẻ", value: `dưới ${PAY_IGNORE_MIN} phút` }],
+        text: "Giờ công làm tròn: tròn xuống mốc 5 phút (2h34 = 2h30, 2h36 = 2h35); OT, về sớm, trễ dưới 5 phút thì bỏ qua (ca từ 01/12/2026)",
+        consts: [{ label: "Bậc làm tròn", value: `${PAY_STEP_MIN} phút` }],
         where: "payRounding.ts → pnl.ts, sheetRows.ts (HCNS, Kế Toán, P&L, tab Tôi, sheet)"
       },
       {

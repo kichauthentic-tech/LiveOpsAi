@@ -19,7 +19,7 @@ const WEEK = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 const TH = "py-2 px-1 font-semibold text-[var(--text-muted)] whitespace-nowrap";
 const STICKY = "sticky left-0 z-10 bg-[var(--surface)]";
 
-const PersonCalendar: React.FC<{ p: HrPerson; month: string; accounts: HrAccount[] }> = ({ p, month, accounts }) => {
+export const PersonCalendar: React.FC<{ p: HrPerson; month: string; accounts: HrAccount[] }> = ({ p, month, accounts }) => {
   const facts: [string, number][] = [["Host", p.hostMinutes], ["Trợ live", p.coHostMinutes], ["Giờ đêm", p.night], ["OT", p.ot], ["Về sớm", p.early], ["Trễ", p.late]];
   const mine = accounts.map((a) => ({ a, min: accountMinutes(p, a.key) })).filter((x) => x.min > 0).sort((x, y) => y.min - x.min);
   return (
@@ -38,19 +38,19 @@ const PersonCalendar: React.FC<{ p: HrPerson; month: string; accounts: HrAccount
           </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1 min-w-[640px]">
+      <div className="grid grid-cols-7 gap-1 sm:min-w-[640px]">
         {WEEK.map((w) => <div key={w} className="text-center text-[var(--text-muted)]">{w}</div>)}
         {Array.from({ length: firstWeekday(month) }, (_, i) => <div key={`blank-${i}`} />)}
         {p.days.map((min, i) => {
           const date = `${month}-${String(i + 1).padStart(2, "0")}`;
           return (
             <div key={date} className={`rounded-lg border border-[var(--border-muted)] p-1.5 min-h-[56px] ${min >= HEAVY_DAY_MIN ? "bg-amber-950" : "bg-[var(--surface)]"}`}>
-              <div className="flex justify-between">
+              <div className="flex flex-col sm:flex-row sm:justify-between">
                 <span className="text-[var(--text-muted)]">{i + 1}</span>
                 {min > 0 && <b className={`tabular-nums ${min >= HEAVY_DAY_MIN ? "text-amber-300" : "text-[var(--text)]"}`}>{hText(min)}</b>}
               </div>
               {p.lines.filter((l) => l.date === date).map((l) => (
-                <div key={`${l.sessionId}|${l.role}`} className="mt-1 text-2xs leading-tight text-[var(--text-muted)]" title={`${roleText(l.role)} · ${l.platform} · ${hText(l.minutes)} giờ công`}>
+                <div key={`${l.sessionId}|${l.role}`} className="hidden sm:block mt-1 text-2xs leading-tight text-[var(--text-muted)]" title={`${roleText(l.role)} · ${l.platform} · ${hText(l.minutes)} giờ công`}>
                   <span className="tabular-nums">{l.start}–{l.end}</span> {l.brandName} · {roleText(l.role)}
                 </div>
               ))}
@@ -62,7 +62,14 @@ const PersonCalendar: React.FC<{ p: HrPerson; month: string; accounts: HrAccount
   );
 };
 
-export const DayGrid: React.FC<{ people: HrPerson[]; accounts: HrAccount[]; month: string; open: string | null; onToggle: (id: string) => void }> = ({ people, accounts, month, open, onToggle }) => {
+/** Cột thêm ở cuối lưới (HCNS: kết quả xác nhận) + phần hiện khi mở một người. */
+export interface RowStatus {
+  label: string;
+  cell: (p: HrPerson) => React.ReactNode;
+  detail: (p: HrPerson) => React.ReactNode;
+}
+
+export const DayGrid: React.FC<{ people: HrPerson[]; accounts: HrAccount[]; month: string; open: string | null; onToggle: (id: string) => void; status?: RowStatus }> = ({ people, accounts, month, open, onToggle, status }) => {
   const days = people[0]?.days.length ?? 0;
   const first = firstWeekday(month);
   return (
@@ -76,6 +83,7 @@ export const DayGrid: React.FC<{ people: HrPerson[]; accounts: HrAccount[]; mont
                 <th key={i} className={`${TH} text-center ${(first + i) % 7 === 6 ? "text-red-400" : ""}`} title={WEEK[(first + i) % 7]}>{i + 1}</th>
               ))}
               <th className={`${TH} text-right`}>Tổng</th>
+              {status && <th className={`${TH} text-left pl-3`}>{status.label}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border-muted)]">
@@ -94,10 +102,11 @@ export const DayGrid: React.FC<{ people: HrPerson[]; accounts: HrAccount[]; mont
                       <td key={i} className={`py-1 px-0.5 text-center min-w-[26px] ${min % 60 ? "text-2xs" : ""} ${dayTone(min)}`}>{min > 0 ? hText(min) : ""}</td>
                     ))}
                     <td className="py-1 pl-2 text-right font-bold text-[var(--text)]">{hText(p.minutes)}</td>
+                    {status && <td className="py-1 pl-3 whitespace-nowrap">{status.cell(p)}</td>}
                   </tr>
                   {isOpen && (
                     <tr>
-                      <td colSpan={days + 2} className="py-2"><PersonCalendar p={p} month={month} accounts={accounts} /></td>
+                      <td colSpan={days + (status ? 3 : 2)} className="py-2 space-y-2">{status?.detail(p)}<PersonCalendar p={p} month={month} accounts={accounts} /></td>
                     </tr>
                   )}
                 </React.Fragment>

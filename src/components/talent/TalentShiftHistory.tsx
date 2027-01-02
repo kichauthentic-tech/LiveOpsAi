@@ -6,11 +6,14 @@ import { fmtDateVn, fmtFixed } from "../../lib/format";
 import { METRIC } from "../../lib/metricGlossary";
 import { platformOf, type ReportPlatform } from "../../lib/reportPlatform";
 import { errorMessage } from "../../lib/errorMessage";
-import { channelKey, historyMonths, historyRows, lateMap, myTimesheet, talentMap, type HistoryRow } from "../../lib/shiftLog/history";
+import { channelKey, historyMonths, historyRows, lateMap, talentMap, type HistoryRow } from "../../lib/shiftLog/history";
 import type { FeedLate } from "../../lib/shiftLog/sheetRows";
 import { fetchSessionTimeChecksFor } from "../../lib/db/sessionTimeChecks";
 import { fetchLateReasons } from "../../lib/db/lateReasons";
 import { isMine } from "../../lib/talent/myShifts";
+import { useTimesheetConfirms } from "../../hooks/useTimesheetConfirms";
+import type { TimesheetConfirm } from "../../lib/hr/confirm";
+import { TalentTimesheet } from "./TalentTimesheet";
 import { AdsCostInput } from "../AdsCostInput";
 
 // "Lịch sử ca" (23/12, host/trợ xin một màn giống Google Sheet REPORT_Tracking): sổ ca cùng cột với tab từng kênh + bảng công tháng
@@ -25,6 +28,9 @@ interface Props {
   talents: Talent[];
   myTalentId?: string;
   onSessionsUpdated: (sessions: LiveSession[]) => void;
+  /** Tháng trước còn chờ xác nhận ⇒ mở thẳng Bảng công của tháng đó. */
+  askMonth: string | null;
+  onTimesheetSent: (c: TimesheetConfirm) => void;
 }
 
 const WEEKDAY = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
@@ -101,14 +107,19 @@ const selectCls = "min-h-10 rounded-lg border border-[var(--border)] bg-[var(--s
 const TH = "py-2.5 px-2.5 font-semibold whitespace-nowrap";
 const TD = "py-2 px-2.5 whitespace-nowrap tabular-nums";
 
-export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, onNeedPast, brands, talents, myTalentId, onSessionsUpdated }) => {
+export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, onNeedPast, brands, talents, myTalentId, onSessionsUpdated, askMonth, onTimesheetSent }) => {
   const today = getTodayDate();
-  const [view, setView] = useState<"log" | "timesheet">("log");
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [view, setView] = useState<"log" | "timesheet">(askMonth ? "timesheet" : "log");
+  const [month, setMonth] = useState(askMonth ?? today.slice(0, 7));
   const [channel, setChannel] = useState(""); // "" = ca của tôi, mọi kênh
   const [onlyMissingAds, setOnlyMissingAds] = useState(false);
   const [mobileLayout, setMobileLayout] = useState<"cards" | "table">("cards");
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const { confirms, error: confirmError, put } = useTimesheetConfirms(month, view === "timesheet");
+  const onConfirmed = (c: TimesheetConfirm) => {
+    put(c);
+    onTimesheetSent(c);
+  };
   const names = useMemo(() => talentMap(talents), [talents]);
   const months = useMemo(() => historyMonths(sessions, today), [sessions, today]);
 
@@ -156,7 +167,6 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
   const lates = useMemo<Map<string, FeedLate>>(() => (lateRaw && lateRaw.ids === myIds ? lateMap(sessions, lateRaw.checks, lateRaw.reasons) : new Map()), [lateRaw, myIds, sessions]);
 
   const rows = useMemo(() => historyRows({ sessions: all, month, channel: channel || null, today, myTalentId, talents: names, lates }), [all, month, channel, today, myTalentId, names, lates]);
-  const sheet = useMemo(() => myTimesheet(sessions, month, today, myTalentId, names), [sessions, month, today, myTalentId, names]);
 
   const missingAds = rows.filter((r) => r.canEnterAds && r.session.report?.adsCost == null).length;
   const shownRows = onlyMissingAds && missingAds > 0 ? rows.filter((r) => r.canEnterAds && r.session.report?.adsCost == null) : rows;
@@ -350,40 +360,7 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
           </div>
         </>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-          <table className="w-full text-xs text-[var(--text-muted)]">
-            <thead>
-              <tr className="border-b border-[var(--border)] text-2xs text-[var(--text-faint)]">
-                <th className={`${TH} sticky-col text-left`}>Vai</th>
-                <th className={`${TH} text-right`}>Số ca</th>
-                <th className={`${TH} text-right`}>Giờ công</th>
-                <th className={`${TH} text-right`} title="Host sau 00:00, trợ sau 23:00. Đã nằm trong Giờ công.">Giờ đêm</th>
-                <th className={`${TH} text-right`}>OT (giờ)</th>
-                <th className={`${TH} text-right`}>KT sớm (giờ)</th>
-                <th className={`${TH} text-right`}>Trễ (lần)</th>
-                {sheet[0]?.days.map((_, i) => {
-                  const d = `${month}-${String(i + 1).padStart(2, "0")}`;
-                  return <th key={d} className={`${TH} text-right ${weekday(d) === "CN" ? "text-rose-300" : ""}`}>{i + 1}<span className="block font-normal">{weekday(d)}</span></th>;
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {sheet.map((r) => (
-                <tr key={r.role} className="border-b border-[var(--border-muted)] last:border-0">
-                  <td className={`${TD} sticky-col font-bold text-[var(--text)]`}>{r.role === "host" ? "Host" : "Trợ"}</td>
-                  <td className={`${TD} text-right`}>{r.shifts}</td>
-                  <td className={`${TD} text-right font-bold text-[var(--text)]`}>{hours(r.minutes)}</td>
-                  <td className={`${TD} text-right`}>{hours(r.night)}</td>
-                  <td className={`${TD} text-right`}>{hours(r.ot)}</td>
-                  <td className={`${TD} text-right`}>{hours(r.early)}</td>
-                  <td className={`${TD} text-right`}>{r.lateCount || ""}</td>
-                  {r.days.map((m, i) => <td key={i} className={`${TD} text-right`}>{hours(m)}</td>)}
-                </tr>
-              ))}
-              {sheet.length === 0 && <tr><td colSpan={7} className="p-6 text-center">Chưa có giờ công trong {monthText(month).toLowerCase()}.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <TalentTimesheet sessions={sessions} talents={talents} myTalentId={myTalentId} month={month} today={today} confirms={confirms} confirmError={confirmError} onConfirmed={onConfirmed} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@
 // Chỉ GIỜ, không có tiền. Tổng dòng / tổng cột là công thức để HCNS sửa tay thì số tự chạy theo.
 import type { PaperSize, Workbook, Worksheet } from "exceljs";
 import { NIGHT_OT } from "../nightOt";
+import { CONFIRM_LABEL, confirmState, type TimesheetConfirm } from "./confirm";
 import { accountMinutes, type HrLine, type HrMonth, type HrPerson } from "./timesheet";
 
 // Màu chép từ THEME + renderTimesheet_ của Apps Script.
@@ -40,7 +41,20 @@ function roleRows(people: HrPerson[]): RoleRow[] {
   });
 }
 
-function timesheet(wb: Workbook, data: HrMonth, month: string) {
+function timesheet(wb: Workbook, data: HrMonth, month: string, confirms: TimesheetConfirm[]) {
+  const sentBy = new Map(confirms.map((c) => [c.talentId, c]));
+  /** Ô Xác nhận + Ghi chú: kết quả talent gửi trên app; chưa gửi thì để trống cho HCNS điền. */
+  const answer = (p: HrPerson): [string, string] => {
+    const sent = sentBy.get(p.talentId);
+    const state = confirmState(p, sent);
+    if (!sent || state === "none") return ["", ""];
+    if (state === "confirmed") return ["✓", ""];
+    const notes = sent.disputes.map((d) => {
+      const l = p.lines.find((x) => x.sessionId === d.sessionId);
+      return `${l ? `${l.date.slice(8, 10)}/${l.date.slice(5, 7)} ${l.start}: ` : ""}${d.note}`;
+    });
+    return [CONFIRM_LABEL[state], notes.join("; ")];
+  };
   const [y, m] = month.split("-").map(Number);
   const mm = String(m).padStart(2, "0");
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -102,7 +116,7 @@ function timesheet(wb: Workbook, data: HrMonth, month: string) {
       { formula: `SUM(${dayFrom}${r}:${dayTo}${r})`, result: work },
       night || null,
       { formula: `${col(at("Giờ công"))}${r}+${col(at("Giờ đêm"))}${r}*${up}`, result: work + night * up },
-      hr(sum((l) => l.ot)) || null, hr(sum((l) => l.early)) || null, hr(sum((l) => l.late)) || null, "", ""
+      hr(sum((l) => l.ot)) || null, hr(sum((l) => l.early)) || null, hr(sum((l) => l.late)) || null, ...(x.first ? answer(x.p) : ["", ""])
     ];
     for (let c = 1; c <= W; c++) {
       const cell = ws.getCell(r, c);
@@ -119,8 +133,9 @@ function timesheet(wb: Workbook, data: HrMonth, month: string) {
       cell.alignment = { vertical: "middle", horizontal: c === 2 || c === 3 || c === W ? "left" : c > F + days ? "right" : "center" };
       if (c > F && c < at("Xác nhận")) cell.numFmt = isDay ? "0.0#" : HOURS;
     }
-    ws.getCell(r, at("Xác nhận")).alignment = { vertical: "middle", horizontal: "center" };
-    if (x.first) ws.getCell(r, at("Xác nhận")).dataValidation = { type: "list", allowBlank: true, formulae: ['"✓"'] };
+    ws.getCell(r, at("Xác nhận")).alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    ws.getCell(r, at("Ghi chú HCNS")).alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+    if (x.first) ws.getCell(r, at("Xác nhận")).dataValidation = { type: "list", allowBlank: true, showErrorMessage: false, formulae: ['"✓"'] };
   });
   // Gộp SAU khi ghi hết: ghi vào ô đã gộp là ghi đè ô đầu ⇒ mất tên người hai vai.
   rows.forEach((x, i) => {
@@ -202,10 +217,10 @@ function listSheet<T>(wb: Workbook, name: string, title: string, columns: Column
   return ws;
 }
 
-export function fillHrWorkbook(wb: Workbook, data: HrMonth, month: string): void {
+export function fillHrWorkbook(wb: Workbook, data: HrMonth, month: string, confirms: TimesheetConfirm[] = []): void {
   const label = `tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`;
   const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-  timesheet(wb, data, month);
+  timesheet(wb, data, month, confirms);
 
   listSheet(wb, "Theo account", `Giờ live theo account ${label}`, [
     { head: "Account", width: 24, get: (a) => `${a.brandName} ${a.platform}` },
@@ -252,10 +267,10 @@ export function fillHrWorkbook(wb: Workbook, data: HrMonth, month: string): void
   ], data.checks);
 }
 
-export async function downloadHrWorkbook(data: HrMonth, month: string): Promise<void> {
+export async function downloadHrWorkbook(data: HrMonth, month: string, confirms: TimesheetConfirm[] = []): Promise<void> {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  fillHrWorkbook(wb, data, month);
+  fillHrWorkbook(wb, data, month, confirms);
   const buf = (await wb.xlsx.writeBuffer()) as ArrayBuffer;
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
   const a = document.createElement("a");

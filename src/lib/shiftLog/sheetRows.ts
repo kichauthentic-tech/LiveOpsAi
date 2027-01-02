@@ -1,5 +1,5 @@
 import { nightMinutesOfShift, nightOtApplies } from "../nightOt.js";
-import { payBoundary, payMinutes } from "../payRounding.js";
+import { payAdjust, payBoundary } from "../payRounding.js";
 
 // Một dòng sổ ca (Google Sheet "REPORT_Tracking" + màn "Lịch sử ca" của app talent) và giờ công từng người. Tách khỏi
 // server/sheetFeed.ts 23/12 để màn trong app và sheet ra CÙNG số từ cùng một hàm. Không import gì nặng: file này nằm trong
@@ -196,9 +196,7 @@ export function payLines(s: FeedSession, report: FeedReport | undefined, segs: F
   if (!isPayable(s, report)) return [];
   const dur = planMinutes(s);
   // Làm tròn như pnl.ts (lib/payRounding.ts).
-  const ot = payMinutes(s.date, report?.ot_minutes);
-  const early = payMinutes(s.date, report?.early_leave_minutes);
-  const late = payMinutes(s.date, report?.late_minutes);
+  const { ot, early, late } = payAdjust(s.date, { ot: report?.ot_minutes, early: report?.early_leave_minutes, late: report?.late_minutes });
   const adj = ot - early - late;
   const own = segs.filter((g) => g.session_id === s.id);
   const out: PayLine[] = [];

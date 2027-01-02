@@ -19,6 +19,9 @@ import { MonthPicker } from "./common/MonthPicker";
 import { PageHeader } from "./common/PageHeader";
 import { PlatformChip } from "./common/PlatformChip";
 import { StatTile } from "./common/StatTile";
+import { useTimesheetConfirms } from "../hooks/useTimesheetConfirms";
+import { canConfirmMonth, confirmState } from "../lib/hr/confirm";
+import { confirmColumn } from "./hr/ConfirmStatus";
 import { DayGrid, PersonAccountMatrix, hText } from "./hr/TimesheetViews";
 
 const TH = "py-2 px-2 font-semibold text-[var(--text-muted)] whitespace-nowrap";
@@ -80,18 +83,30 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
     () => buildHrMonth({ month, sessions, talents, commitments, rooms: rooms?.month === month ? rooms.byAccount : undefined }),
     [month, sessions, talents, commitments, rooms]
   );
+  // Talent xác nhận giờ công (0280) — chỉ hỏi khi tháng đã hết.
+  const { confirms: loaded, error: confirmError } = useTimesheetConfirms(month, canConfirmMonth(month, todayVn()));
+  const confirms = canConfirmMonth(month, todayVn()) ? loaded : null;
+  const states = confirms ? data.people.map((p) => confirmState(p, confirms.find((c) => c.talentId === p.talentId))) : [];
+  const count = (s: (typeof states)[number]) => states.filter((x) => x === s).length;
+  const disputes = (confirms ?? []).flatMap((c) => {
+    const p = data.people.find((x) => x.talentId === c.talentId);
+    // Đã sửa giờ sau khi báo sai ⇒ chờ người đó xác nhận lại, không còn là việc của HCNS.
+    if (!p || confirmState(p, c) !== "disputed") return [];
+    return c.disputes.map((d) => ({ ...d, name: p.name, line: p.lines.find((l) => l.sessionId === d.sessionId) }));
+  });
+  const todo = data.checks.length + disputes.length;
   const shifts = data.accounts.filter((x) => !isScheduleOnly(x)).reduce((a, x) => a + x.shifts, 0);
   const compared = data.accounts.reduce((a, x) => a + x.compared, 0);
   const total = (pick: (p: HrPerson) => number) => data.people.reduce((a, p) => a + pick(p), 0);
 
   function exportXlsx() {
-    downloadHrWorkbook(data, month).catch((e) => showToast(xlsxFailText(e)));
+    downloadHrWorkbook(data, month, confirms ?? []).catch((e) => showToast(xlsxFailText(e)));
   }
 
   const TABS: { id: View; label: string }[] = [
     { id: "people", label: "Nhân sự" },
     { id: "accounts", label: "Account" },
-    { id: "checks", label: data.checks.length ? `Cần kiểm (${data.checks.length})` : "Cần kiểm" }
+    { id: "checks", label: todo ? `Cần kiểm (${todo})` : "Cần kiểm" }
   ];
 
   return (
@@ -99,7 +114,7 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
       <PageHeader
         icon={ClipboardList}
         title="HCNS · Chấm công"
-        description="Giờ công tháng của host và trợ live, lấy từ lịch ca và khai báo lúc giao ca. OT, về sớm, trễ từ 5 phút trở lên tính đủ số phút; phần lẻ dưới 5 phút thì bỏ."
+        description="Giờ công tháng của host và trợ live, lấy từ lịch ca và khai báo lúc giao ca. Giờ công tròn xuống mốc 5 phút; OT, về sớm, trễ dưới 5 phút thì bỏ qua."
         tabs={
           <div role="tablist" className="inline-flex rounded-xl border border-[var(--border)] p-0.5">
             {TABS.map((t) => (
@@ -144,12 +159,20 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
             Đã so {compared}/{shifts} ca với giờ live trong Dữ Liệu Gốc. Ca còn lại chờ file mới của sàn.
           </p>
         )}
-        {(view === "checks" ? data.checks.length : data.people.length) === 0 ? (
+        {(view === "checks" ? todo : data.people.length) === 0 ? (
           <p className="text-sm text-[var(--text-muted)]">
             {view === "checks" ? `Tháng ${fmtMonth(month)} không có ca nào cần kiểm.` : `Tháng ${fmtMonth(month)} chưa có ca nào đã chạy.`}
           </p>
         ) : view === "people" ? (
-          <DayGrid people={data.people} accounts={data.accounts} month={month} open={open} onToggle={(id) => setOpen(open === id ? null : id)} />
+          <div className="space-y-3">
+            {confirms && (
+              <p className="text-xs text-[var(--text-muted)]">
+                Đã xác nhận <b className="text-[var(--text)]">{count("confirmed")}/{data.people.length}</b> người · Báo sai <b className="text-[var(--text)]">{count("disputed")}</b> · Chờ xác nhận lại <b className="text-[var(--text)]">{count("changed")}</b>
+              </p>
+            )}
+            {confirmError && <p role="alert" className="text-xs text-rose-300">Chưa tải được phần xác nhận: {confirmError}</p>}
+            <DayGrid people={data.people} accounts={data.accounts} month={month} open={open} onToggle={(id) => setOpen(open === id ? null : id)} status={confirms ? confirmColumn(confirms) : undefined} />
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -193,6 +216,17 @@ export const HrTimesheet: React.FC<HrTimesheetProps> = ({ sessions, talents }) =
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-muted)]">
+                    {disputes.map((d) => (
+                      <tr key={`${d.name}|${d.sessionId}`}>
+                        <td className={`${TD} whitespace-nowrap`}>{d.line ? dm(d.line.date) : "—"}</td>
+                        <td className={`${TD} whitespace-nowrap`}>{d.line ? `${d.line.start}–${d.line.end}` : "—"}</td>
+                        <td className={`${TD} text-[var(--text)]`}>
+                          {d.line && <>{d.line.brandName} <PlatformChip platform={d.line.platform as LiveSession["platform"]} /></>}
+                        </td>
+                        <td className={TD}>{d.name}</td>
+                        <td className={`${TD} text-rose-300`}>{d.name} báo sai: {d.note}</td>
+                      </tr>
+                    ))}
                     {data.checks.map((c) => (
                       <tr key={`${c.sessionId}|${c.reason}`}>
                         <td className={`${TD} whitespace-nowrap`}>{dm(c.date)}</td>

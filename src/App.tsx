@@ -49,9 +49,12 @@ import { myClashes, mySessions, openSlotsFrom } from "./lib/talent/myShifts";
 import { myBadgeCount } from "./lib/talent/agenda";
 import { myPendingAcks } from "./lib/talent/acks";
 import { useShiftAcks } from "./hooks/useShiftAcks";
+import { useTimesheetConfirms } from "./hooks/useTimesheetConfirms";
+import { buildHrMonth } from "./lib/hr/timesheet";
+import { canConfirmMonth, confirmState } from "./lib/hr/confirm";
 import { useShiftExpectations } from "./hooks/useShiftExpectations";
 import type { BoardView } from "./lib/todoList";
-import { getTodayDate } from "./lib/dateUtils";
+import { addDays, getTodayDate } from "./lib/dateUtils";
 import { Header, WorkspaceContext } from "./components/Header";
 import { Login } from "./components/Login";
 import { ResetPasswordScreen } from "./components/ResetPasswordScreen";
@@ -665,6 +668,16 @@ export default function App() {
     [swaps.items, myTalentIdForApp]
   );
   const talentMyBadge = myBadgeCount(talentAckCount, talentClashCount, talentIncomingSwapCount);
+  // 0280: giờ công tháng trước chưa xác nhận (hoặc HCNS sửa sau khi đã xác nhận) ⇒ chấm ở tab Lịch sử ca, mở thẳng Bảng công tháng đó.
+  const lastMonth = addDays(`${getTodayDate().slice(0, 7)}-01`, -1).slice(0, 7);
+  const { confirms: lastMonthConfirms, put: handleTimesheetSent } = useTimesheetConfirms(lastMonth, !!myTalentIdForApp);
+  const talentAskMonth = useMemo(() => {
+    if (!myTalentIdForApp || !lastMonthConfirms || !canConfirmMonth(lastMonth, getTodayDate())) return null;
+    const mine = mySessions(sessions.filter((s) => s.date.startsWith(lastMonth)), myTalentIdForApp);
+    const me = buildHrMonth({ month: lastMonth, sessions: mine, talents, commitments: [] }).people.find((p) => p.talentId === myTalentIdForApp);
+    const state = me && confirmState(me, lastMonthConfirms.find((c) => c.talentId === myTalentIdForApp));
+    return state === "none" || state === "changed" ? lastMonth : null;
+  }, [sessions, talents, myTalentIdForApp, lastMonth, lastMonthConfirms]);
   // Gộp tab "Ca đang mở" + "Ca đã đăng ký" thành 1 tab "Đăng ký ca" — giữ hỗ trợ link cũ /da-dang-ky.
   const [signupInitialMode, setSignupInitialMode] = useState<"open" | "registered">(() =>
     initialRoute?.tab === "shift_registered" ? "registered" : "open"
@@ -2650,6 +2663,8 @@ export default function App() {
                     talents={activeTalents}
                     myTalentId={activeUser.assignedTalentId}
                     onSessionsUpdated={handleSessionsUpdated}
+                    askMonth={talentAskMonth}
+                    onTimesheetSent={handleTimesheetSent}
                   />
                 )}
 
@@ -2839,7 +2854,7 @@ export default function App() {
               setActiveTab(tab);
               setMobileMenuOpen(false);
             }}
-            badges={{ my_shifts: talentMyBadge, shift_scheduling: talentOpenCount }}
+            badges={{ my_shifts: talentMyBadge, shift_scheduling: talentOpenCount, talent_history: talentAskMonth ? 1 : 0 }}
           />
         )}
       </div>
