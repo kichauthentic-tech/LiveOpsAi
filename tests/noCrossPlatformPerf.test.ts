@@ -85,6 +85,7 @@ const SUM_RE = new RegExp(`reduce\\s*[<(]|\\+=|\\+\\s*\\(?\\s*[\\w!?.]+\\.(${PER
  */
 const SINGLE_PLATFORM_FILES: Record<string, string> = {
   "lib/reconciliation/finalize.ts": "Chốt số ca: channelMonths cộng theo khoá `brandId|platformOf(s)`, mỗi dòng một kênh; tổng đầu bảng tách theo sàn (sumByPlatform)",
+  "lib/scheduling/accountPlan.ts": "Bảng Tất cả account: planNumbers nhận ca kế hoạch của MỘT kênh brand × sàn; platformTotals chỉ nhận dòng của một sàn",
   "lib/timeline/diagnostics.ts": "Analytics chẩn đoán: buildLiveFunnelCheck / buildLivestreamAnalysis gọi assertOnePlatform (hai kỳ cùng một sàn) trước khi cộng",
   "lib/timeline/load.ts": "Analytics: target Kế Hoạch Tháng cộng qua các tháng trong loadTikTok / loadShopee — mỗi hàm chỉ đọc kế hoạch của đúng một sàn",
   "lib/timeline/sessions.ts": "Analytics: liveDays có assertOnePlatform; màn lọc brand + sàn trước khi truyền",

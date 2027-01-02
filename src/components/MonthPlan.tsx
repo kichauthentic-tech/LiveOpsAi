@@ -1,7 +1,7 @@
 import { platformText } from "../lib/metricGlossary";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPlanMonth } from "../lib/defaultMonth";
-import { BoostSlot, Brand, BrandChannel, BrandContract, BrandMonthPlan, BrandMonthPlanSlot, BrandMonthlyCommitment, BrandStudio, CalendarEventRow, LiveSession, PlanCampRanges, PlanGroupTargets, PromoScheme, ShiftSlot, Studio, Talent } from "../types";
+import { BoostSlot, Brand, BrandChannel, BrandContract, BrandMonthPlan, BrandMonthPlanSlot, BrandMonthlyCommitment, BrandStudio, CalendarEventRow, LiveSession, PlanCampRanges, PlanGroupTargets, PromoScheme, ShiftSlot, Studio, Talent, SessionFinance, TalentRateHistoryEntry } from "../types";
 import { AlertTriangle, CalendarRange, Check, ChevronDown, Layers, Lock, Save, SlidersHorizontal, Sparkles, Wand2, X } from "lucide-react";
 import { commitmentsRead, contractsRead, upsertMonthlyCommitment } from "../lib/db/brandContracts";
 import type { TabPrefetchCtx } from "../lib/db/prefetch";
@@ -43,6 +43,7 @@ import { boostFillItems, boostLacksTarget, summarizeBoost } from "../lib/schedul
 import { RebasePlan, RebaseSet, activeDrafts, buildRebase, collectRebase, mergeAllocated } from "../lib/scheduling/rebase";
 import { PlanGroupTargetsBlock } from "./PlanGroupTargets";
 import { PlanMonthGrid, type GridExtra } from "./monthplan/PlanMonthGrid";
+import { AccountPlanTable } from "./monthplan/AccountPlanTable";
 import { MoreMenu, type MoreMenuItem } from "./ui/MoreMenu";
 import { BrandLogo } from "./ui/BrandLogo";
 import { getBrandTheme } from "../lib/brandTheme";
@@ -91,6 +92,12 @@ interface MonthPlanProps {
   onOpenRoster?: () => void;
   /** Role người đang dùng: sau chốt, đổi target ca có sẵn / chia lại cả tháng chỉ ceo/admin (DB chặn bằng guard 0185 + RPC 0164). */
   role: string;
+  /** Mọi brand + mọi sàn agency đang chạy — bảng "Tất cả account". Thiếu = chỉ sàn đang chọn. */
+  allBrands?: Brand[];
+  allPlatforms?: ReportPlatform[];
+  onPickPlatform?: (p: ReportPlatform) => void;
+  financeRecords?: SessionFinance[];
+  talentRateHistory?: TalentRateHistoryEntry[];
 }
 
 const fmtH = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
@@ -136,8 +143,20 @@ export default function MonthPlan({
   onOpenCrm,
   talents,
   onOpenRoster,
-  role
+  role,
+  allBrands,
+  allPlatforms,
+  onPickPlatform,
+  financeRecords,
+  talentRateHistory
 }: MonthPlanProps) {
+  // Xem kế hoạch của mọi account (brand × sàn) trong tháng, thay cho lưới của một brand.
+  const [overview, setOverview] = useState(false);
+  // Tiền công chỉ hiện cho ceo/admin (role khác không đọc được rate).
+  const payData = useMemo(
+    () => (role === "ceo" || role === "admin" ? { talents, finances: financeRecords ?? [], rateHistory: talentRateHistory ?? [] } : undefined),
+    [role, talents, financeRecords, talentRateHistory]
+  );
   const confirm = useConfirm();
   const prompt = usePrompt();
   const sessionActions = useContext(SessionActionsContext);
@@ -1292,15 +1311,24 @@ export default function MonthPlan({
         title={
           <span className="inline-flex flex-wrap items-center gap-2">
             <span>Kế Hoạch Tháng</span>
-            <span className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${statusBadge.cls}`}>{statusBadge.label}</span>
+            {!overview && <span className={`text-2xs font-bold px-2 py-0.5 rounded-full border ${statusBadge.cls}`}>{statusBadge.label}</span>}
           </span>
         }
         description="Giờ cam kết + target của tháng → lưới ca → chốt (ca tự tạo ở Bảng Vận Hành) → theo dõi ca đạt/hụt ngay trên lưới."
         tabs={
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Chọn brand">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={overview}
+              onClick={() => setOverview(true)}
+              className={`min-h-8 px-3 py-1 rounded-full border-2 text-xs font-bold transition-colors ${overview ? "seg-on border-[var(--accent)]" : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-elevated)]"}`}
+            >
+              Tất cả account
+            </button>
             {brands.map((b) => {
               const st = monthStatuses.get(brandPlatformKey(b.id, platform))?.status;
-              const active = b.id === brandId;
+              const active = !overview && b.id === brandId;
               const th = getBrandTheme(b.name);
               const stTitle = st === "locked" ? "Đã chốt" : st === "draft" ? "Còn nháp" : "Chưa lập";
               return (
@@ -1311,9 +1339,10 @@ export default function MonthPlan({
                   aria-selected={active}
                   title={`${b.name}: ${stTitle} tháng ${fmtMonth(month)}`}
                   onClick={async () => {
-                    if (b.id === brandId) return;
+                    if (b.id === brandId) { setOverview(false); return; }
                     if (!(await leaveDirty())) return;
                     userPicked.current = true;
+                    setOverview(false);
                     setBrandId(b.id);
                   }}
                   style={active ? { background: th.primary, borderColor: th.primary, color: th.onPrimary } : { borderColor: th.primary }}
@@ -1331,11 +1360,35 @@ export default function MonthPlan({
         actions={
           <>
             <MonthPicker value={month} onChange={async (m) => { if (!(await leaveDirty())) return; userPicked.current = true; setMonth(m); }} />
-            <MoreMenu items={moreItems} />
+            {!overview && <MoreMenu items={moreItems} />}
           </>
         }
       />
 
+      {overview ? (
+        <AccountPlanTable
+          month={month}
+          today={today}
+          brands={allBrands ?? brands}
+          channels={channels}
+          platforms={allPlatforms ?? [platform]}
+          sessions={sessions}
+          shiftSlots={shiftSlots}
+          commitments={commitments}
+          contracts={contracts}
+          pay={payData}
+          onOpen={async (id, p) => {
+            if (id !== brandId || p !== platform) {
+              if (!(await leaveDirty())) return;
+              userPicked.current = true;
+              setBrandId(id);
+              if (p !== platform) onPickPlatform?.(p);
+            }
+            setOverview(false);
+          }}
+        />
+      ) : (
+      <>
       {/* 2. Một khối gọn duy nhất trên lưới: 4 cột chỉ số phẳng + hàng thao tác & mở/đóng tại chỗ */}
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
         {/* 4 cột chỉ số ngang hàng (cùng nền, ngăn bằng đường kẻ mảnh) */}
@@ -1931,6 +1984,8 @@ export default function MonthPlan({
         <span><span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 align-middle" /> đã chốt người</span>
         {boostInfo && boostInfo.pending > 0 && <span className="text-amber-300">{boostInfo.pending} ca tăng cường chờ target</span>}
       </div>
+      </>
+      )}
     </div>
   );
 }

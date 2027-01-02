@@ -2410,6 +2410,11 @@ export default function App() {
                     talents={talents}
                     onOpenRoster={checkPermission("manage_roster") ? () => navigateTo("roster") : undefined}
                     role={currentRole}
+                    allPlatforms={agencyPlatforms}
+                    allBrands={visibleBrands.filter((b) => agencyPlatforms.some((p) => brandsOn(p).includes(b)))}
+                    onPickPlatform={pickAgencyScope}
+                    financeRecords={financeRecords}
+                    talentRateHistory={talentRateHistory}
                   />
                 )}
 
