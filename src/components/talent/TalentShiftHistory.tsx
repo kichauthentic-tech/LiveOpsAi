@@ -4,6 +4,7 @@ import type { Brand, LiveSession, Talent } from "../../types";
 import { getTodayDate } from "../../lib/dateUtils";
 import { fmtDateVn, fmtFixed } from "../../lib/format";
 import { METRIC } from "../../lib/metricGlossary";
+import { platformOf, type ReportPlatform } from "../../lib/reportPlatform";
 import { errorMessage } from "../../lib/errorMessage";
 import { channelKey, historyMonths, historyRows, lateMap, myTimesheet, talentMap, type HistoryRow } from "../../lib/shiftLog/history";
 import type { FeedLate } from "../../lib/shiftLog/sheetRows";
@@ -75,6 +76,26 @@ const COLS = (platforms: Set<string>, onSaved: (s: LiveSession) => void): Col[] 
   },
   { label: "Nguồn số", text: true, cell: (r) => r.source }
 ];
+
+/** Ô "Xem thêm chỉ số" trên thẻ ca: mỗi sàn một bộ, theo đúng tên chỉ số của sàn đó. */
+const EXTRA_METRICS: Record<ReportPlatform, [string, (r: HistoryRow) => string][]> = {
+  TikTok: [
+    [METRIC.aov, (r) => int(r.aov)],
+    [METRIC.views, (r) => int(r.views)],
+    [METRIC.liveImpressions, (r) => int(r.impressions)],
+    [METRIC.err, (r) => pct(r.err)],
+    [METRIC.liveCtr, (r) => pct(r.ctrLive)],
+    [METRIC.ctor, (r) => pct(r.ctor)],
+    [METRIC.avgView, (r) => (int(r.avgView) ? `${int(r.avgView)}s` : "")]
+  ],
+  Shopee: [
+    [METRIC.abs, (r) => int(r.aov)],
+    [METRIC.viewers, (r) => int(r.views)],
+    ["ATC", (r) => int(r.atc)],
+    ["GPM", (r) => int(r.gpm)],
+    [METRIC.avgViewingDuration, (r) => (int(r.avgView) ? `${int(r.avgView)}s` : "")]
+  ]
+};
 
 const selectCls = "min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface-base)] px-2 text-xs font-bold text-[var(--text)] focus:outline-none focus:border-[var(--accent)]";
 const TH = "py-2.5 px-2.5 font-semibold whitespace-nowrap";
@@ -273,23 +294,9 @@ export const TalentShiftHistory: React.FC<Props> = ({ sessions, pastSessions, on
 
                     {open && (
                       <div className="pt-2 border-t border-[var(--border-muted)] grid grid-cols-2 gap-x-3 gap-y-1.5 text-2xs text-[var(--text-muted)]">
-                        <div>{r.platform === "Shopee" ? METRIC.abs : METRIC.aov}: <b className="text-[var(--text)] tabular-nums">{int(r.aov) || "—"}</b></div>
-                        <div>{r.platform === "Shopee" ? METRIC.viewers : METRIC.views}: <b className="text-[var(--text)] tabular-nums">{int(r.views) || "—"}</b></div>
-                        {r.platform === "TikTok" && (
-                          <>
-                            <div>{METRIC.liveImpressions}: <b className="text-[var(--text)] tabular-nums">{int(r.impressions) || "—"}</b></div>
-                            <div>{METRIC.err}: <b className="text-[var(--text)] tabular-nums">{pct(r.err) || "—"}</b></div>
-                            <div>{METRIC.liveCtr}: <b className="text-[var(--text)] tabular-nums">{pct(r.ctrLive) || "—"}</b></div>
-                            <div>{METRIC.ctor}: <b className="text-[var(--text)] tabular-nums">{pct(r.ctor) || "—"}</b></div>
-                          </>
-                        )}
-                        {r.platform === "Shopee" && (
-                          <>
-                            <div>ATC: <b className="text-[var(--text)] tabular-nums">{int(r.atc) || "—"}</b></div>
-                            <div>GPM: <b className="text-[var(--text)] tabular-nums">{int(r.gpm) || "—"}</b></div>
-                          </>
-                        )}
-                        <div>{r.platform === "Shopee" ? METRIC.avgViewingDuration : METRIC.avgView}: <b className="text-[var(--text)] tabular-nums">{int(r.avgView) ? `${int(r.avgView)}s` : "—"}</b></div>
+                        {EXTRA_METRICS[platformOf(r)].map(([label, value]) => (
+                          <div key={label}>{label}: <b className="text-[var(--text)] tabular-nums">{value(r) || "—"}</b></div>
+                        ))}
                         <div>Nguồn: <b className="text-[var(--text)]">{r.source || "—"}</b></div>
                         {r.late && <div className="col-span-2 text-amber-300">Trễ: {r.late}</div>}
                         {r.statusLive && <div className="col-span-2">Ghi chú: {r.statusLive}</div>}

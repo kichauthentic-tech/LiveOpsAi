@@ -212,7 +212,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileBodyProps> = ({
   const filteredLogHours = logRows.reduce((a, s) => a + (incomeBySession.get(s.id)?.hours ?? sessionMinutes(s) / 60), 0);
   const filteredLogPayout = logRows.reduce((a, s) => a + (incomeBySession.get(s.id)?.payout ?? 0), 0);
   const incomeValue = !unlocked ? (
-    <span className="tracking-widest text-[var(--text-muted)]">••••••</span>
+    <span className="tracking-wide text-[var(--text-muted)]">••••••</span>
   ) : myTalent.rateHidden ? (
     <span className="text-sm text-[var(--text-muted)]">chưa xem được</span>
   ) : income.rows.length === 0 ? (
@@ -257,7 +257,7 @@ const MyTalentProfileBody: React.FC<MyTalentProfileBodyProps> = ({
                   {!myTalent.rateHidden && (myTalent.assistantRatePerHour || 0) > 0 && (myTalent.ratePerHour || 0) > 0 && myTalent.assistantRatePerHour !== myTalent.ratePerHour ? ` · trợ ${fmtVndFull(myTalent.assistantRatePerHour || 0)}/giờ` : ""}
                 </>
               ) : (
-                <> · rate <span className="tracking-widest">••••</span></>
+                <> · rate <span className="tracking-wide">••••</span></>
               )}
             </p>
           </div>

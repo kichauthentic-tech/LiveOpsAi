@@ -719,7 +719,7 @@ export function buildImpactCards(input: {
         kind: "leak",
         tag: "Ads & Biên",
         title: `CIR Ads tăng từ ${fmtPct(summary.prevCir, 1)} lên ${fmtPct(summary.cir, 1)}`,
-        body: `Ads cost tăng ${fmtSignedPct(adsPct)} trong khi ${spec.words.gmv} chỉ biến động ${fmtSignedPct(summary.gmvDeltaPct)} — tăng thêm khoảng ${mil(extraAdsCost)} chi phí Ads trên cùng quy mô doanh số.`,
+        body: `Ads cost ${fmtSignedPct(adsPct)}, ${spec.words.gmv} ${fmtSignedPct(summary.gmvDeltaPct)}: tốn thêm ~${mil(extraAdsCost)} Ads.`,
         score: extraAdsCost || gmvBase * 0.07,
         badge: `+${vn(cirDiff, 1)} điểm %`,
         action: { type: "focus", start, end }
@@ -731,7 +731,7 @@ export function buildImpactCards(input: {
         kind: "driver",
         tag: "Ads & Biên",
         title: `Hiệu quả Ads cải thiện: CIR giảm từ ${fmtPct(summary.prevCir, 1)} xuống ${fmtPct(summary.cir, 1)}`,
-        body: `Tiết kiệm khoảng ${mil(savedAds)} Ads cost so với tỷ lệ kỳ trước trong khi vẫn giữ được ${spec.words.gmv}.`,
+        body: `Tiết kiệm ~${mil(savedAds)} Ads cost, vẫn giữ được ${spec.words.gmv}.`,
         score: savedAds || gmvBase * 0.05,
         badge: `−${vn(Math.abs(cirDiff), 1)} điểm %`,
         action: { type: "focus", start, end }
@@ -755,11 +755,11 @@ export function buildImpactCards(input: {
         if (estUnits >= 3) {
           if (unitPrice > 0) {
             const estLostGmv = estUnits * unitPrice;
-            lostText = ` Tốc độ ${vn(ratePerDay, 1)} món/ngày × đơn giá ~${fmtAov(unitPrice)} → ước tính mất ~${mil(estLostGmv)} (${vn(estUnits)} món).`;
+            lostText = ` ${vn(ratePerDay, 1)} món/ngày × ~${fmtAov(unitPrice)} → mất ~${mil(estLostGmv)} (${vn(estUnits)} món).`;
             estScore = estLostGmv;
             badge = `Mất ~${mil(estLostGmv)}`;
           } else {
-            lostText = ` Tốc độ bình thường ${vn(ratePerDay, 1)} món/ngày, ước tính hụt khoảng ${vn(estUnits)} món.`;
+            lostText = ` Bình thường ${vn(ratePerDay, 1)} món/ngày, hụt ~${vn(estUnits)} món.`;
             if (shopAov > 0) estScore = estUnits * shopAov * 0.8;
           }
         }
@@ -812,7 +812,7 @@ export function buildImpactCards(input: {
           kind: "leak",
           tag: "Creator / KOL",
           title: `Creator trụ cột @${missingKey.name} giảm mạnh (${vn(missingKey.pn)} → ${vn(missingKey.cn)} đơn)`,
-          body: `Tháng trước chiếm ${vn((missingKey.pn / prevC.total) * 100)}% đơn toàn shop nhưng kỳ này gần như không có đơn.`,
+          body: `Tháng trước ${vn((missingKey.pn / prevC.total) * 100)}% đơn toàn shop, kỳ này gần hết.`,
           score: dropOrders * (shopAov || 300_000),
           badge: `−${vn(dropOrders)} đơn`,
           action: { type: "focus", start, end }
@@ -832,8 +832,8 @@ export function buildImpactCards(input: {
         tag: "Đơn hàng",
         title: `Tỷ lệ huỷ đơn ở mức ${fmtPct(cv.rate, 1)} (${mil(cv.value)})`,
         body: prevCv
-          ? `Tăng từ ${fmtPct(prevCv.rate, 1)} tháng trước. Tổng ${vn(cv.n)} đơn huỷ — xem chi tiết lý do và khung giờ huỷ ở tab Đơn hàng.`
-          : `Tổng ${vn(cv.n)} đơn bị huỷ trong kỳ — xem lý do huỷ chi tiết ở tab Đơn hàng.`,
+          ? `Tăng từ ${fmtPct(prevCv.rate, 1)}. ${vn(cv.n)} đơn huỷ, xem tab Đơn hàng.`
+          : `${vn(cv.n)} đơn huỷ, xem lý do ở tab Đơn hàng.`,
         score: cv.value || gmvBase * 0.06,
         badge: fmtPct(cv.rate, 1),
         action: { type: "tab", tab: "orders" }
@@ -850,7 +850,7 @@ export function buildImpactCards(input: {
         kind: "leak",
         tag: "Nguồn khách",
         title: `Nguồn "${weak.name}" nhiều lượt nhấp nhưng ít đơn`,
-        body: `${vn(weak.clicks)} lượt nhấp chỉ tạo ${vn(weak.orders)} đơn (mức chung khoảng ${vn(weak.expected)} đơn, hụt ~${vn(gapOrders)} đơn).`,
+        body: `${vn(weak.clicks)} nhấp, ${vn(weak.orders)} đơn (mức chung ~${vn(weak.expected)}, hụt ~${vn(gapOrders)}).`,
         score: gapOrders * (shopAov || 300_000),
         badge: `−${vn(gapOrders)} đơn`,
         action: { type: "tab", tab: "traffic" }
@@ -889,7 +889,7 @@ export function buildImpactCards(input: {
           kind: "leak",
           tag: "Khách hàng",
           title: `Khách mới giảm ${vn(Math.abs(pct), 0)}% so với tháng trước`,
-          body: `Còn ${vn(curNew)} khách mới (cùng số ngày tháng trước khoảng ${vn(Math.round(prevNew))} khách).`,
+          body: `Còn ${vn(curNew)} khách mới (tháng trước cùng ngày ~${vn(Math.round(prevNew))}).`,
           score: Math.abs(curNew - prevNew) * (shopAov || 300_000),
           badge: fmtSignedPct(pct),
           action: { type: "tab", tab: "customers" }
@@ -900,7 +900,7 @@ export function buildImpactCards(input: {
           kind: "driver",
           tag: "Khách hàng",
           title: `Khách mới tăng ${vn(pct, 0)}% so với tháng trước`,
-          body: `Đạt ${vn(curNew)} khách mới (cùng số ngày tháng trước khoảng ${vn(Math.round(prevNew))} khách).`,
+          body: `Đạt ${vn(curNew)} khách mới (tháng trước cùng ngày ~${vn(Math.round(prevNew))}).`,
           score: (curNew - prevNew) * (shopAov || 300_000),
           badge: fmtSignedPct(pct),
           action: { type: "tab", tab: "customers" }
@@ -990,7 +990,7 @@ export function buildImpactCards(input: {
       kind: isDrop ? "leak" : "driver",
       tag: "Phễu phòng Live",
       title: `Hiệu suất phòng Live ${isDrop ? "giảm" : "tăng"} ${vn(Math.abs(liveFunnel.rateChangePct))}%/giờ — chính do ${md.label}`,
-      body: `GMV/giờ ${mil(liveFunnel.prevGmvPerHour)} → ${mil(liveFunnel.curGmvPerHour)}. Yếu tố lệch mạnh nhất: ${md.label} (${md.prevText} → ${md.curText}, ${fmtSignedPct(md.pctChange)}).`,
+      body: `GMV/giờ ${mil(liveFunnel.prevGmvPerHour)} → ${mil(liveFunnel.curGmvPerHour)}. Lệch nhất: ${md.label} (${md.prevText} → ${md.curText}, ${fmtSignedPct(md.pctChange)}).`,
       score: gmvBase * 0.11,
       badge: fmtSignedPct(liveFunnel.rateChangePct),
       confidence: "verified",
@@ -1007,7 +1007,7 @@ export function buildImpactCards(input: {
       kind: "leak",
       tag: "Nhân sự Live",
       title: `Host trụ cột ${h.name} giảm giờ live (${vn(h.prevHours, 1)}h → ${vn(h.curHours, 1)}h)`,
-      body: `Kỳ trước ${h.name} đảm nhận ${vn(h.prevSharePct)}% tổng giờ live — cần kiểm tra ảnh hưởng lên hiệu suất phòng live.`,
+      body: `Kỳ trước ${h.name} giữ ${vn(h.prevSharePct)}% giờ live.`,
       score: gmvBase * 0.08,
       badge: `${vn(h.curHours - h.prevHours, 1)}h`,
       confidence: "verified",
@@ -1022,7 +1022,7 @@ export function buildImpactCards(input: {
       kind: "leak",
       tag: "Khung giờ Live",
       title: `Tỷ trọng khung giờ tối (18h–24h) giảm ${vn(Math.abs(pt.diffPts))} điểm %`,
-      body: `Từ ${vn(pt.prevPct)}% kỳ trước xuống ${vn(pt.curPct)}% kỳ này — lệch khung giờ vàng thường kéo giảm GMV/giờ.`,
+      body: `${vn(pt.prevPct)}% → ${vn(pt.curPct)}% giờ; lệch giờ vàng hay kéo giảm GMV/giờ.`,
       score: gmvBase * 0.07,
       badge: `−${vn(Math.abs(pt.diffPts))} điểm %`,
       confidence: "verified",
@@ -1037,7 +1037,7 @@ export function buildImpactCards(input: {
       kind: "leak",
       tag: "Trợ giá sàn",
       title: `Trợ giá sàn giảm từ ${vn(sub.prevPct, 1)}% xuống ${vn(sub.curPct, 1)}%`,
-      body: `Giảm ${vn(Math.abs(sub.diffPts), 1)} điểm % so với kỳ trước — khách phải trả cao hơn, dễ ảnh hưởng tỷ lệ chuyển đổi.`,
+      body: `Giảm ${vn(Math.abs(sub.diffPts), 1)} điểm %: khách trả cao hơn, dễ giảm chuyển đổi.`,
       score: gmvBase * 0.08,
       badge: `−${vn(Math.abs(sub.diffPts), 1)} điểm %`,
       confidence: "verified",
@@ -1053,7 +1053,7 @@ export function buildImpactCards(input: {
       kind: "leak",
       tag: "Hero SKU",
       title: `${topDrop.name.slice(0, 42)} tụt ${vn(Math.abs(topDrop.dropPct))}% dù còn hàng`,
-      body: `Giảm từ ${mil(topDrop.prevGmv)} xuống ${mil(topDrop.curGmv)} so với tháng trước${topDrop.endStock != null ? ` (tồn cuối kỳ vẫn còn ${vn(topDrop.endStock)})` : ""} — cần kiểm tra lại giá bán, đối thủ hoặc vị trí ghim giỏ live.`,
+      body: `${mil(topDrop.prevGmv)} → ${mil(topDrop.curGmv)}${topDrop.endStock != null ? ` (còn tồn ${vn(topDrop.endStock)})` : ""}. Kiểm tra giá, đối thủ, ghim giỏ.`,
       score: lost,
       badge: `−${mil(lost)}`,
       confidence: "verified",
@@ -1070,7 +1070,7 @@ export function buildImpactCards(input: {
       title: mixDown
         ? "Giảm một phần do ít ngày Campaign hơn kỳ trước"
         : "Tăng một phần nhờ tỷ trọng ngày Campaign cao hơn",
-      body: `Chênh ${fmtSignedMil(dayTypeMix.deltaPerDay)}/ngày: trong đó ${fmtSignedMil(dayTypeMix.mixImpactPerDay)}/ngày do cơ cấu lịch (${vn(dayTypeMix.prevCampSharePct)}% → ${vn(dayTypeMix.curCampSharePct)}% ngày Campaign), còn lại ${fmtSignedMil(dayTypeMix.perfImpactPerDay)}/ngày do hiệu suất bán thực tế.`,
+      body: `Chênh ${fmtSignedMil(dayTypeMix.deltaPerDay)}/ngày: lịch ${fmtSignedMil(dayTypeMix.mixImpactPerDay)} (Campaign ${vn(dayTypeMix.prevCampSharePct)}% → ${vn(dayTypeMix.curCampSharePct)}%), hiệu suất ${fmtSignedMil(dayTypeMix.perfImpactPerDay)}.`,
       score: Math.abs(dayTypeMix.mixImpactPerDay) * Math.max(1, known.length) * 0.5,
       badge: fmtSignedMil(dayTypeMix.mixImpactPerDay) + "/ngày",
       confidence: "verified",
@@ -1251,30 +1251,30 @@ export function buildSuggestedQuestions(input: {
   const qs: string[] = [];
 
   if (pinnedDate) {
-    qs.push(`Giải phẫu ngày ${dm(pinnedDate)}: vì sao ${spec.words.gmv} thay đổi và yếu tố nào tác động mạnh nhất?`);
+    qs.push(`Ngày ${dm(pinnedDate)}: vì sao ${spec.words.gmv} đổi?`);
   }
 
   const brandCh = summary.channelBridge.find((c) => c.key === "live");
   if (summary.gmvDelta != null && summary.gmvDelta > 0 && brandCh && brandCh.delta < 0) {
     qs.push(`Vì sao toàn shop tăng ${mil(summary.gmvDelta)} nhưng ${brandCh.label} lại giảm ${mil(Math.abs(brandCh.delta))}?`);
   } else if (summary.gmvDelta != null && summary.gmvDelta < 0) {
-    qs.push(`Nguyên nhân gốc rễ nào làm ${spec.words.gmv} giảm ${mil(Math.abs(summary.gmvDelta))} so với kỳ trước, và cần xử lý gì trước?`);
+    qs.push(`Vì sao ${spec.words.gmv} giảm ${mil(Math.abs(summary.gmvDelta))}, xử lý gì trước?`);
   }
 
   if (halfMonth && halfMonth.brandLiveRatePct != null && halfMonth.brandLiveRatePct <= -20) {
-    qs.push(`Vì sao nửa sau tháng hiệu suất Brand Live tụt ${vn(Math.abs(halfMonth.brandLiveRatePct))}%/giờ so với nửa đầu tháng?`);
+    qs.push(`Vì sao Brand Live nửa sau tụt ${vn(Math.abs(halfMonth.brandLiveRatePct))}%/giờ?`);
   }
 
   if (stockPlan.criticalCount > 0 || stockPlan.totalShortUnits > 0) {
-    qs.push(`Dựa trên Top 10 SKU và tồn kho hiện tại, tháng sau ${brandName} cần ưu tiên nhập bổ sung những mã nào?`);
+    qs.push(`Tháng sau ${brandName} nên nhập thêm mã nào?`);
   }
 
   if (leaks.some((l) => l.id === "ads-cir-up")) {
-    qs.push("Vì sao CIR Ads tăng mạnh trong kỳ này và nên tối ưu phân bổ ngân sách Ads thế nào?");
+    qs.push("Vì sao CIR Ads tăng, chia ngân sách sao?");
   }
 
   if (qs.length < 3) {
-    qs.push(`Tóm tắt 3 nguyên nhân ảnh hưởng lớn nhất tới ${spec.words.gmv} của ${brandName} và đề xuất 3 hành động cho tuần tới.`);
+    qs.push(`3 nguyên nhân lớn nhất của ${brandName} và 3 việc tuần tới?`);
   }
   return qs.slice(0, 4);
 }

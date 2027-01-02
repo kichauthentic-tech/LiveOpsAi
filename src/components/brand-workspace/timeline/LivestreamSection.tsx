@@ -36,7 +36,7 @@ export const LivestreamSection: React.FC<Props> = ({ analysis, periodLabel, comp
             className="tl-btn inline-flex items-center gap-1 text-[var(--accent)] shrink-0"
             onClick={() =>
               onAskAi(
-                `Phân tích riêng mảng Livestream kỳ ${periodLabel}: yếu tố nào trong phòng live (Views/giờ, CTR, CTOR, khung giờ hay Host) tác động lớn nhất và cần tối ưu gì tuần tới?`
+                `Live kỳ ${periodLabel}: yếu tố nào tác động nhất, tối ưu gì?`
               )
             }
           >

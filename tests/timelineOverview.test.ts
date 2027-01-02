@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   alignPrevDays,
   buildFunnelBridge,
@@ -13,6 +13,8 @@ import { normalizeSkuName } from "../src/lib/dataraw/monthlyProductSlice";
 import type { ProductStock } from "../src/lib/timeline/stock";
 import { SHOPEE_TIMELINE, TIKTOK_TIMELINE } from "../src/lib/timeline/spec";
 import type { TimelineBar, TimelineDay } from "../src/lib/timeline/types";
+
+vi.mock("../src/lib/supabaseClient", () => ({ supabase: {} }));
 
 function makeDay(date: string, overrides: Partial<TimelineDay> = {}): TimelineDay {
   return {

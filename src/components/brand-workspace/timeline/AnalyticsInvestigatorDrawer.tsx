@@ -125,9 +125,9 @@ export const AnalyticsInvestigatorDrawer: React.FC<Props> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
-  openRef.current = open;
 
   useEffect(() => {
+    openRef.current = open;
     if (open) setUnreadDone(false);
   }, [open]);
 
@@ -347,7 +347,7 @@ export const AnalyticsInvestigatorDrawer: React.FC<Props> = ({
               )}
               {m.role === "assistant" && (
                 <div className="mt-2.5 pt-2 border-t border-[var(--border)] flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[var(--text-muted)]">{m.modelLabel ?? ""}</span>
+                  <span className="text-2xs text-[var(--text-muted)]">{m.modelLabel ?? ""}</span>
                   <button
                     type="button"
                     className="tl-btn inline-flex items-center gap-1"

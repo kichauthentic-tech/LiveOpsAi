@@ -330,9 +330,9 @@ export const MonthChangesPage: React.FC<Props> = ({ no, title, platform, changes
             lanes={lanes}
             salesName={gmv}
             changeDays={c.days}
-            visitLabel={platform === "TikTok" ? t("khách vào shop", "shop visitors") : t("lượt nhấp", "clicks")}
+            visitLabel={{ TikTok: t("khách vào shop", "shop visitors"), Shopee: t("lượt nhấp", "clicks") }[platform]}
             platformSubsidy={platformSubsidyByDate(board.book)}
-            subsidyLabel={platform === "TikTok" ? t("TikTok trả thêm", "TikTok co-funded") : t("Sàn trợ giá", "Platform subsidy")}
+            subsidyLabel={{ TikTok: t("TikTok trả thêm", "TikTok co-funded"), Shopee: t("Sàn trợ giá", "Platform subsidy") }[platform]}
             liveMetrics={liveMetrics}
           />
         ) : (

@@ -439,7 +439,7 @@ test("Hồ Sơ Của Tôi (tab Tôi): số đứng trước, hai bảng một h�
   expect(src).toMatch(/\(myTalent\.ratePerSession \|\| 0\) > 0/);
   expect(src).not.toMatch(/commissionRate/);
   // Không có dòng lương nào thì không in tổng thu nhập (số 0 to ở màn lương của chính mình đọc như "không được trả đồng nào").
-  const total = src.indexOf("{money(income.total)}");
+  const total = src.indexOf("money(income.total)");
   const guard = src.indexOf("income.rows.length === 0 ? (");
   expect(guard >= 0 && guard < total, "tổng thu nhập phải nằm sau nhánh rows.length === 0").toBe(true);
   // Hiệu suất (09/11, user bỏ so sánh nhóm): chỉ số của chính mình, vai trợ không hiện GMV (GMV của ca tính cho host).
