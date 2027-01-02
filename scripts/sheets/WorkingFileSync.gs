@@ -164,7 +164,10 @@ function ensureAppColumns_(sheet, hdr) {
 }
 
 function tabNameOf_(row) {
-  return CFG.TAB_NAMES[row.tabKey] || (row.brand.toUpperCase() + (row.platform === 'Shopee' ? ' SHOPEE.' : row.platform === 'Website' ? ' WEB.' : ' TTS.'));
+  // So không phân biệt hoa/thường: app đổi "Franklin" thành "FRANKLIN" (ca T1/2027) từng làm sheet mọc thêm 2 tab Franklin.
+  const key = String(row.tabKey).toLowerCase();
+  const known = Object.keys(CFG.TAB_NAMES).filter(function (k) { return k.toLowerCase() === key; })[0];
+  return (known && CFG.TAB_NAMES[known]) || (row.brand.toUpperCase() + (row.platform === 'Shopee' ? ' SHOPEE.' : row.platform === 'Website' ? ' WEB.' : ' TTS.'));
 }
 
 function getOrCreateTab_(ss, row) {

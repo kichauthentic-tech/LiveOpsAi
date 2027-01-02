@@ -14,6 +14,7 @@ import { feeInputOf, sessionFee } from "./commercial/fees";
 import { feeOf, resolveTerms, type TermsPeriod } from "./commercial/terms";
 import { isScheduleOnly, platformOf } from "./reportPlatform";
 import { nightMinutesOfShift, nightPremium } from "./nightOt";
+import { payBoundary, payMinutes } from "./payRounding";
 
 export const DEFAULT_FINANCE: Omit<SessionFinance, "sessionId"> = {
   agencyCommissionRate: 15,
@@ -138,6 +139,12 @@ export const PNL_MISSING_LABEL: Record<PnlMissingInput, string> = {
   commission_default: `Chưa đặt % hoa hồng (đang dùng mặc định ${DEFAULT_FINANCE.agencyCommissionRate}%)`
 };
 
+/** OT / kết thúc sớm / trễ DÙNG ĐỂ TÍNH CÔNG: số khai ở report sau khi làm tròn (lib/payRounding.ts). */
+export function payAdjustments(session: LiveSession): { ot: number; early: number; late: number } {
+  const r = session.report;
+  return { ot: payMinutes(session.date, r?.otMinutes), early: payMinutes(session.date, r?.earlyLeaveMinutes), late: payMinutes(session.date, r?.lateMinutes) };
+}
+
 // Giờ tính lương của 1 phiên = giờ ca theo lịch + OT − off sớm (host tự khai trong report sau
 // phiên, ops duyệt). KHÔNG dùng thời lượng live thật từ TikTok: đối soát Giai đoạn 2 chỉ cảnh
 // báo lệch giờ chứ không ghi đè, theo đúng quyết định đã chốt với user.
@@ -147,10 +154,9 @@ export const PNL_MISSING_LABEL: Record<PnlMissingInput, string> = {
 // cho hai bên khớp nhau.
 export function billableSessionHours(session: LiveSession): number {
   const scheduled = sessionDurationHours(session.startTime, session.endTime);
-  const otMinutes = session.report?.otMinutes ?? 0;
   // Trễ không live bù (0213) trừ như kết thúc sớm.
-  const earlyLeaveMinutes = (session.report?.earlyLeaveMinutes ?? 0) + (session.report?.lateMinutes ?? 0);
-  return Math.max(0, scheduled + (otMinutes - earlyLeaveMinutes) / 60);
+  const { ot, early, late } = payAdjustments(session);
+  return Math.max(0, scheduled + (ot - early - late) / 60);
 }
 
 export function computeSessionPnl(
@@ -211,8 +217,9 @@ export function computeSessionPnl(
   let hostPayout = hostFixRate + (gmv * hostCommRate) / 100;
 
   // OT đêm (06/12, lib/nightOt.ts): khoảng làm thật của ca = [trễ, hết ca + OT − off sớm] tính từ giờ bắt đầu.
-  const workFrom = session.report?.lateMinutes ?? 0;
-  const workTo = sessionMinutes(session) + (session.report?.otMinutes ?? 0) - (session.report?.earlyLeaveMinutes ?? 0);
+  const adj = payAdjustments(session);
+  const workFrom = adj.late;
+  const workTo = sessionMinutes(session) + adj.ot - adj.early;
   const hostNightMin = hostPaidHourly ? nightMinutesOfShift("host", session.startTime, workFrom, workTo) : 0;
   const hostNightPremium = nightPremium("host", session.date, talentHourRate, hostNightMin);
   hostPayout += hostNightPremium;
@@ -252,19 +259,21 @@ export function computeSessionPnl(
     // đứng tới cuối ca của vai đó. Không có hoa hồng GMV theo người ở đây (user chốt 06/10) — phần % nếu có chỉ chia
     // theo phần giờ, giữ công thức cũ cho ca không đổi người.
     const durMin = sessionMinutes(session);
-    const adjHours = ((session.report?.otMinutes ?? 0) - (session.report?.earlyLeaveMinutes ?? 0) - (session.report?.lateMinutes ?? 0)) / 60;
+    const adjHours = (adj.ot - adj.early - adj.late) / 60;
     payouts = [];
     for (const role of ["host", "co_host"] as const) {
       const segs = segmentsOfRole(session, role);
       const byPerson = new Map<string, { name: string; minutes: number; endsAtEnd: boolean; night: number }>();
       for (const g of segs) {
         const cur = byPerson.get(g.talentId) ?? { name: g.talentName, minutes: 0, endsAtEnd: false, night: 0 };
-        cur.minutes += g.toMin - g.fromMin;
+        const from = payBoundary(session.date, g.fromMin, durMin);
+        const to = payBoundary(session.date, g.toMin, durMin);
+        cur.minutes += to - from;
         // OT đêm theo giờ đồng hồ của chính đoạn: đoạn đầu ca lùi theo trễ, đoạn cuối ca kéo theo OT − off sớm.
-        const segFrom = g.fromMin <= 0 ? workFrom : g.fromMin;
-        const segTo = g.toMin >= durMin ? workTo : g.toMin;
+        const segFrom = from <= 0 ? workFrom : from;
+        const segTo = to >= durMin ? workTo : to;
         cur.night += nightMinutesOfShift(role, session.startTime, segFrom, segTo);
-        if (g.toMin >= durMin) cur.endsAtEnd = true;
+        if (to >= durMin) cur.endsAtEnd = true;
         if (!cur.name && g.talentName) cur.name = g.talentName;
         byPerson.set(g.talentId, cur);
       }
@@ -330,9 +339,9 @@ export function computeSessionPnl(
     session, finance, talent, isHourly, agencyCommissionRate: termsPeriod ? termsPct?.pct ?? 0 : agencyCommissionRate, grossAgencyRev, hostPayout, netProfit,
     hostPaidHourly,
     billableHours,
-    otMinutes: session.report?.otMinutes ?? 0,
-    earlyLeaveMinutes: session.report?.earlyLeaveMinutes ?? 0,
-    lateMinutes: session.report?.lateMinutes ?? 0,
+    otMinutes: adj.ot,
+    earlyLeaveMinutes: adj.early,
+    lateMinutes: adj.late,
     coHost,
     coHostPayout,
     coHostPaidHourly,

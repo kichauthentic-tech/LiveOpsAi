@@ -26,6 +26,7 @@ export const AGENCY_TAB_LABELS: Record<string, string> = {
   pnl: "P&L",
   finance: "Finance", // đến 06/12 là "Finance & P&L" — khối lãi chuyển sang menu P&L
   accounting: "Kế Toán",
+  hr_timesheet: "HCNS",
   user_settings: "Phân Quyền & Role",
   ai_training: "AI Training Center",
   account_settings: "Tài Khoản Của Tôi",
