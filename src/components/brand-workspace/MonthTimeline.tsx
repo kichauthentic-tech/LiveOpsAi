@@ -193,7 +193,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
     return cur && { cur, prev: data.ordersBefore && bookOf(data.ordersBefore, mine) };
   }, [data, sessions, brandId, platform]);
   const traffic = useMemo(() => { const cur = data && mergeTraffic(data.traffic); return cur && { cur, prev: data.trafficBefore }; }, [data]);
-  const who = data?.customers ?? [], lastWho = who[who.length - 1];
+  const who = useMemo(() => data?.customers ?? [], [data]), lastWho = who[who.length - 1];
   const isCamp = useCallback((d: string) => isCampDay(d, platform, data?.camps[d.slice(0, 7)] ?? null), [data, platform]);
 
   // Hai cách xem của tab Toàn cảnh: biểu đồ (Tập trung GMV / Đầy đủ), hoặc bảng đơn từng ngày (28/12/2026).
@@ -334,7 +334,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
 
   // Chỉ tải tiktok_affiliate_lives cho đúng 1 tháng khi user bấm soi ngày có Creator Live > 0 (tiết kiệm egress).
   useEffect(() => {
-    if (!pinned || platform !== "TikTok" || !view) return;
+    if (!pinned || spec.loader !== "tiktok" || !view) return;
     const dayObj = view.days.find((d) => d.date === pinned);
     if (!dayObj || !(dayObj.creatorLive && dayObj.creatorLive > 0)) return;
     const m = pinned.slice(0, 7);
@@ -345,7 +345,7 @@ export const MonthTimeline: React.FC<Props> = ({ brandId, brandName, platform, s
       if (alive) setLazyCreatorLives((prev) => ({ ...prev, [cacheKey]: rows }));
     });
     return () => { alive = false; };
-  }, [pinned, platform, view, brandId, lazyCreatorLives]);
+  }, [pinned, spec, view, brandId, lazyCreatorLives]);
   const show = (m: string | null) => { setHover(null); setPinned(null); setSel(null); setSelectedWeekId(null); setWide(m === null); if (m) setMonth(m); };
   useEffect(() => {
     if (!sel) return;

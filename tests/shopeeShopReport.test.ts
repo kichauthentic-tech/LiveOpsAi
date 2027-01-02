@@ -137,13 +137,14 @@ describe("report Shopee có phần cả shop", () => {
     expect(at("products")).toBeLessThan(at("ads"));
     expect(html).toContain("Tăng trưởng &amp; khách hàng");
   });
-  test("flow mới: Key Metrics là trang 3, trước Nguyên nhân; mỗi trang đúng một đầu trang; bản nháp và report phát hành sau đều dùng", () => {
+  test("flow mới: Key Metrics là trang 3, gồm cả phần Nguyên nhân (30/12); mỗi trang đúng một đầu trang; bản nháp và report phát hành sau đều dùng", () => {
     for (const r of [null, { status: "published", publishedAt: "2026-12-30T00:00:00Z" }, { status: "draft", publishedAt: "2026-12-01T00:00:00Z" }]) {
       const html = render(snap(full), true, r as never);
       const pages = html.split("<section ").slice(1);
-      expect(pages.map((x) => /id="mr-(\w+)"/.exec(x)![1])).toEqual(["summary", "changes", "keymetrics", "why", "people", "slots", "products", "customers", "ads", "next"]);
+      expect(pages.map((x) => /id="mr-(\w+)"/.exec(x)![1])).toEqual(["summary", "changes", "keymetrics", "people", "slots", "products", "customers", "ads", "next"]);
       for (const x of pages) expect(x.match(/class="pt"/g)).toHaveLength(1);
       expect(pages[2]).toContain("3 · Key Metrics");
+      expect(pages[2]).toContain("Nguyên nhân doanh số live tăng, giảm");
     }
   });
   test("chưa có file cả shop: vẫn đủ trang, ops thấy cần tải file nào, brand không thấy lời nhắc", () => {

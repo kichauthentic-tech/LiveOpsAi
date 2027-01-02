@@ -149,6 +149,7 @@ test("chữ viết hoa bằng CSS toàn app: chỉ còn chỗ nhận diện cố
   const KEEP: Record<string, [number, string]> = {
     "components/Login.tsx": [1, "khẩu hiệu \"Agency Operating System\" dưới logo"],
     "components/AppSidebar.tsx": [2, "khẩu hiệu dưới logo + chữ cái đầu ở avatar"],
+    "components/Header.tsx": [1, "chữ cái đầu ở avatar (nút Tài khoản trên điện thoại)"],
     "components/UserRoleSettings.tsx": [6, "mã role (ADMIN, CEO…) đọc như huy hiệu + chữ cái đầu ở avatar"],
     // 14/11: màn thiếu quyền bỏ in mã role viết hoa ("ADMIN") — nay gọi tên vai trò bằng tiếng Việt (lib/roleLabel.ts).
     "components/ui/CampaignDayRibbon.tsx": [3, "dải camp D-Day / Mid-Month / Pay Day trên lịch"],
